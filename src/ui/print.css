@@ -1,0 +1,79 @@
+@layer components {
+  .ui-signature-pad,
+  .ui-signature {
+    inline-size: 100%;
+    max-inline-size: 30rem;
+  }
+
+  .ui-signature {
+    display: block;
+    color: var(--color-ink);
+    stroke-width: var(--stroke-signature);
+  }
+
+  .ui-signature-area {
+    cursor: crosshair;
+    background: var(--color-surface);
+    outline: var(--border-control);
+    border-radius: var(--radius-control);
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  .ui-qr {
+    display: block;
+    inline-size: min(100%, 36mm);
+    color: var(--color-ink);
+  }
+
+  .ui-label-sheet {
+    box-sizing: border-box;
+    inline-size: min(100%, 100mm);
+    aspect-ratio: 2 / 3;
+    padding: 5mm;
+    background: var(--color-surface);
+    color: var(--color-ink);
+    overflow-wrap: anywhere;
+  }
+}
+
+@page ui-label {
+  size: 100mm 150mm;
+  margin: 0;
+}
+
+@media print {
+  html:has(.ui-label-sheet),
+  body:has(.ui-label-sheet) {
+    page: ui-label;
+    margin: 0;
+    padding: 0;
+    min-block-size: 0;
+    block-size: 150mm;
+    overflow: hidden;
+    visibility: hidden;
+    background: var(--color-surface);
+  }
+
+  /* Remove surrounding layout boxes and siblings without hiding the sheet. */
+  body :has(.ui-label-sheet) {
+    display: contents !important;
+  }
+
+  body:has(.ui-label-sheet) :not(:has(.ui-label-sheet), .ui-label-sheet, .ui-label-sheet *) {
+    display: none !important;
+  }
+
+  .ui-label-sheet {
+    position: absolute;
+    inset: 0;
+    visibility: visible;
+    inline-size: 100mm;
+    block-size: 150mm;
+    margin: 0;
+    overflow: hidden;
+    break-inside: avoid;
+  }
+}

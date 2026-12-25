@@ -1,0 +1,70 @@
+@import "./base.css" layer(components);
+@import "./fields.css" layer(components);
+@import "./lists.css" layer(components);
+@import "./status.css" layer(components);
+@import "./track.css" layer(components);
+@import "./overlays.css" layer(components);
+@import "./frame.css" layer(components);
+@import "./print.css";
+
+/* Keep the complete palette available even when a state isn't in the initial route. */
+@theme static {
+  --color-canvas: #f6f8fa;
+  --color-surface: #ffffff;
+  --color-ink: #172534;
+  --color-muted: #546476;
+  --color-line: #dce2e8;
+  --color-control-line: #8594a3;
+  --color-hover: #eef2f6;
+  --color-accent: #165da1;
+  --color-live: #b31969;
+  --color-accent-hover: #104b85;
+  --color-accent-soft: #e7f1fc;
+  --color-on-accent: #ffffff;
+  --color-good: #176545;
+  --color-good-soft: #e6f5ed;
+  --color-warn: #825008;
+  --color-warn-soft: #fff2d6;
+  --color-bad: #ab2e30;
+  --color-bad-hover: #8b2225;
+  --color-bad-soft: #fcecec;
+  --color-scrim: rgb(14 27 41 / 42%);
+  --color-clear: transparent;
+
+  --font-sans: var(--font-app, system-ui), system-ui, "Segoe UI", Arial, sans-serif;
+  --font-weight-body: 400;
+  --font-weight-strong: 600;
+  --text-small: 0.90625rem;
+  --text-body: 1rem;
+  --text-lead: 1.125rem;
+  --text-title: 1.375rem;
+  --text-display: clamp(1.75rem, 1.5rem + 1vw, 2.125rem);
+  --leading-body: 1.6;
+  --leading-compact: 1.4;
+  --leading-heading: 1.32;
+
+  --radius-control: 0.5rem;
+  --radius-panel: 0.75rem;
+  --radius-sheet: 1rem;
+  --radius-pill: 9999px;
+  --border-width-ui: 1px;
+  --border-width-mark: 2px;
+  --border-ui: var(--border-width-ui) solid var(--color-line);
+  --border-control: var(--border-width-ui) solid var(--color-control-line);
+  --border-invisible: var(--border-width-ui) solid var(--color-clear);
+  --border-upload: var(--border-width-ui) dashed var(--color-control-line);
+  --border-selected: var(--border-width-mark) solid var(--color-accent);
+  --border-tab: var(--border-width-mark) solid var(--color-clear);
+  --border-timeline: var(--border-width-mark) solid var(--color-line);
+  --outline-focus: 3px solid var(--color-accent);
+  --shadow-overlay: 0 8px 32px rgb(14 27 41 / 16%);
+  --duration-ui: 140ms;
+  --duration-spin: 900ms;
+  --duration-toast-ms: 5000;
+  --target-size: 2.875rem;
+  --target-large: 3.375rem;
+  --icon-size: 1.25rem;
+  --stroke-signature: 2.5;
+  --stroke-active: 2.5;
+  --panel-padding: clamp(1rem, 2vw, 1.5rem);
+}

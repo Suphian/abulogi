@@ -1,0 +1,198 @@
+import type {
+  ComponentPropsWithRef, ComponentPropsWithoutRef, Key, MouseEventHandler,
+  ReactElement, ReactNode,
+} from "react";
+
+export type Tone = "neutral" | "info" | "good" | "warn" | "bad";
+export type TextTone = "ink" | "muted" | "good" | "warn" | "bad";
+export type TextSize = "small" | "body" | "lead" | "title" | "display";
+type Content = { children: ReactNode; className?: string };
+export type TextProps = ComponentPropsWithoutRef<"span"> & {
+  as?: "span" | "p" | "div" | "strong" | "small" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6";
+  size?: TextSize;
+  tone?: TextTone;
+  strong?: boolean;
+};
+export type LtrProps = ComponentPropsWithoutRef<"bdi">;
+
+type ButtonStyle = {
+  variant?: "primary" | "secondary" | "quiet" | "danger";
+  size?: "normal" | "large";
+  full?: boolean;
+  busy?: boolean;
+  icon?: ReactNode;
+};
+type ButtonControl = ComponentPropsWithRef<"button"> & { href?: undefined };
+type LinkControl = ComponentPropsWithRef<"a"> & { href: string; disabled?: boolean };
+export type ButtonProps = ButtonStyle & (ButtonControl | LinkControl);
+export type IconButtonProps = ButtonProps & { label: string; icon: ReactNode };
+
+export type FieldProps = {
+  label: ReactNode;
+  hint?: ReactNode;
+  error?: ReactNode;
+  optional?: string;
+  children: ReactElement<Pick<TextInputProps, "id" | "aria-describedby" | "aria-invalid" | "aria-labelledby">>;
+  className?: string;
+};
+export type TextInputProps = ComponentPropsWithRef<"input">;
+export type TextAreaProps = ComponentPropsWithRef<"textarea">;
+export type SelectOption = { value: string; label: string; disabled?: boolean };
+export type SelectProps = ComponentPropsWithRef<"select"> & {
+  options: readonly SelectOption[];
+};
+export type MoneyInputProps = TextInputProps;
+export type PhoneInputProps = TextInputProps;
+export type DayInputProps = TextInputProps;
+export type TimeInputProps = TextInputProps;
+export type CodeInputProps = TextInputProps;
+export type PasswordInputProps = TextInputProps;
+export type CheckboxProps = TextInputProps & { label?: string };
+export type SearchInputProps = TextInputProps & { label?: string };
+export type RadioOption<T extends string = string> = {
+  value: T;
+  title: ReactNode;
+  detail?: ReactNode;
+  disabled?: boolean;
+};
+export type RadioCardsProps<T extends string = string> =
+  Omit<ComponentPropsWithRef<"fieldset">, "onChange" | "defaultValue"> & {
+    name: string;
+    options: readonly RadioOption<T>[];
+    value?: T;
+    defaultValue?: T;
+    onChange?: (value: T) => void;
+  };
+export type FileDropProps = {
+  label: string;
+  accept: string;
+  onText: (text: string, file: File) => void;
+  onError?: (error: Error) => void;
+  disabled?: boolean;
+  className?: string;
+  id?: string;
+};
+
+type Heading = { title: ReactNode; detail?: ReactNode; actions?: ReactNode };
+export type PageHeaderProps = Heading & {
+  back?: { href: string; label: string };
+};
+export type SectionProps = Content & Partial<Heading> & { id?: string };
+export type CardProps = ComponentPropsWithoutRef<"div">;
+/** A numeric gap follows Tailwind spacing (one unit = 0.25rem). */
+export type StackProps = CardProps & { gap?: number | string };
+export type RowProps = StackProps;
+/** Minimum track size, in px if numeric, clamped to the available width. */
+export type GridProps = StackProps & { min?: number | string };
+export type DividerProps = ComponentPropsWithoutRef<"hr">;
+
+export type ListProps = Content;
+export type ListRowProps = {
+  title: ReactNode;
+  detail?: ReactNode;
+  leading?: ReactNode;
+  trailing?: ReactNode;
+  href?: string;
+  onClick?: MouseEventHandler<HTMLButtonElement | HTMLAnchorElement>;
+  selected?: boolean;
+  className?: string;
+};
+export type Column<T> = {
+  key: string;
+  header: ReactNode;
+  cell: (row: T) => ReactNode;
+  align?: "start" | "center" | "end";
+  /** The main identifier, shown first and without a repeated header on phones. */
+  primary?: boolean;
+};
+export type DataTableProps<T> = {
+  columns: readonly Column<T>[];
+  rows: readonly T[];
+  rowKey: (row: T) => Key;
+  onRowClick?: (row: T) => void;
+  rowHref?: (row: T) => string;
+  empty?: ReactNode;
+  label?: string;
+};
+
+export type PillProps = Content & { tone: Tone; icon?: ReactNode };
+export type StatProps = {
+  label: ReactNode;
+  value: ReactNode;
+  detail?: ReactNode;
+  tone?: Tone;
+};
+export type BarItem = { label: ReactNode; value: number; display: ReactNode };
+export type BarListProps = { items: readonly BarItem[] };
+export type Choice<T extends string = string> = {
+  value: T;
+  label: ReactNode;
+  disabled?: boolean;
+  controls?: string;
+};
+export type TabsProps<T extends string = string> = {
+  options: readonly Choice<T>[];
+  value: T;
+  onChange: (value: T) => void;
+  label?: string;
+};
+export type ChipsProps<T extends string = string> = TabsProps<T>;
+export type TimelineItem = {
+  title: ReactNode;
+  detail?: ReactNode;
+  time: ReactNode;
+  tone?: Tone;
+  done?: boolean;
+};
+export type TimelineProps = { items: readonly TimelineItem[] };
+export type TrackItem = {
+  key: Key;
+  title: ReactNode;
+  detail?: ReactNode;
+  time: ReactNode;
+  state: "done" | "current" | "next";
+  tone?: "good" | "warn" | "bad";
+  icon?: ReactNode;
+};
+export type TrackGroup = { key: Key; title: ReactNode; items: readonly TrackItem[] };
+export type TrackProps = { label: string; groups: readonly TrackGroup[] };
+export type DialogProps = {
+  open: boolean;
+  onClose: () => void;
+  title: ReactNode;
+  closeLabel: string;
+  children: ReactNode;
+  footer?: ReactNode;
+};
+export type NoticeProps = {
+  tone: Tone;
+  title: ReactNode;
+  children?: ReactNode;
+};
+export type EmptyStateProps = { title: ReactNode; detail?: ReactNode; action?: ReactNode };
+export type SkeletonProps = { lines?: number; className?: string; label?: string };
+export type ToastProviderProps = { children: ReactNode };
+/** const toast = useToast(); toast(message, "good"); */
+export type Toast = (message: string, tone?: Tone) => void;
+
+export type SignaturePadProps = {
+  value: string;
+  onChange: (path: string) => void;
+  clearLabel: string;
+  label: string;
+};
+export type SignatureViewProps = { path: string; label: string };
+export type QrCodeProps = { value: string; label: string };
+export type LabelSheetProps = Content;
+
+export type NavItem = { href: string; label: string; icon: ReactNode; active: boolean };
+export type AppFrameProps = {
+  brand: ReactNode;
+  nav: readonly NavItem[];
+  topActions: ReactNode;
+  banner?: ReactNode;
+  skipLabel: string;
+  /** Optional translated caption for the overflow menu when there are more than five links. */
+  moreLabel?: string;
+  children: ReactNode;
+};

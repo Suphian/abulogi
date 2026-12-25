@@ -1,0 +1,66 @@
+import { createElement as h } from "react";
+import { renderToStaticMarkup as render } from "react-dom/server";
+import { expect, it } from "vitest";
+import { Button } from "./button";
+import { Field, TextInput } from "./fields";
+import { Grid, Stack } from "./layout";
+import { DataTable } from "./list";
+import { BarList } from "./status";
+
+it("associates a control with its label, existing description, hint and error", () => {
+  const html = render(h(Field, {
+    label: "Label", hint: "Hint", error: "Error",
+    children: h(TextInput, { id: "example", "aria-describedby": "existing" }),
+  }));
+  expect(html).toContain('for="example"');
+  expect(html).toContain('aria-describedby="existing example-hint example-error"');
+  expect(html).toContain('aria-invalid="true"');
+  expect(html).toContain('id="example-hint"');
+  expect(html).toContain('id="example-error"');
+});
+
+it("defaults to a non-submitting button and makes busy links inactive", () => {
+  expect(render(h(Button, null, "Action"))).toContain('type="button"');
+  const html = render(h(Button, { href: "/example", busy: true }, "Action"));
+  expect(html).toContain('aria-disabled="true"');
+  expect(html).toContain('aria-busy="true"');
+  expect(html).not.toContain("href=");
+});
+
+it("uses spacing units for numeric gaps and limits grid tracks to the available width", () => {
+  expect(render(h(Stack, { gap: 0 }))).toContain("gap:calc(var(--spacing) * 0)");
+  expect(render(h(Stack, { gap: "1rem" }))).toContain("gap:1rem");
+  const grid = render(h(Grid, { gap: 3, min: 320 }));
+  expect(grid).toContain("gap:calc(var(--spacing) * 3)");
+  expect(grid).toContain("min(100%, 320px)");
+});
+
+it("keeps column and row headers for the same table on phones and desktops", () => {
+  const html = render(h(DataTable<string>, {
+    columns: [
+      { key: "value", header: "Value", cell: () => 10 },
+      { key: "name", header: "Name", cell: item => item, primary: true },
+    ],
+    rows: ["Example"],
+    rowKey: item => item,
+    onRowClick: () => {},
+  }));
+  expect(html).toContain('scope="col"');
+  expect(html).toContain('scope="row"');
+  const name = html.match(/aria-labelledby="([^"]+)"/)?.[1];
+  expect(name).toBeTruthy();
+  expect(html).toContain(`id="${name}">Example`);
+  expect(html).toContain('aria-hidden="true">Value');
+});
+
+it("renders labeled bars relative to the largest magnitude and handles all-zero data", () => {
+  function bars(...values: number[]) {
+    return render(h(BarList, {
+      items: values.map(value => ({ label: "Value", value, display: String(value) })),
+    }));
+  }
+  const html = bars(2, 8);
+  expect(html).toContain("width:25%");
+  expect(html).toContain("width:100%");
+  expect(bars(0, 0)).not.toMatch(/NaN|Infinity/);
+});
