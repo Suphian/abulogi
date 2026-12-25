@@ -1,0 +1,16 @@
+export const strings = {
+  start: { en: "Start", ar: "البداية" },
+  end: { en: "End", ar: "النهاية" },
+  stop: { en: "Stop", ar: "محطة" },
+  place: { en: "Place", ar: "موقع" },
+  done: { en: "Passed", ar: "تم المرور" },
+  current: { en: "Current", ar: "الحالية" },
+  next: { en: "Upcoming", ar: "قادمة" },
+  stale: { en: "Last known location", ar: "آخر موقع معروف" },
+  touch: { en: "Use two fingers to move the map", ar: "حرّك الخريطة بإصبعين" },
+  scroll: { en: "Hold Ctrl while scrolling to zoom", ar: "اضغط على Ctrl أثناء التمرير لتغيير التكبير" },
+  mac: { en: "Hold ⌘ while scrolling to zoom", ar: "اضغط على ⌘ أثناء التمرير لتغيير التكبير" },
+  osm: { en: "© OpenStreetMap contributors", ar: "© مساهمو OpenStreetMap" },
+  tiles: { en: "OpenFreeMap", ar: "OpenFreeMap" },
+  schema: { en: "OpenMapTiles", ar: "OpenMapTiles" },
+};

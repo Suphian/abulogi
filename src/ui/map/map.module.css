@@ -1,0 +1,191 @@
+@layer components {
+  .root {
+    block-size: clamp(23rem, 60svh, 44rem);
+    inline-size: 100%;
+  }
+}
+
+.root {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  min-inline-size: 0;
+  border-radius: var(--radius-panel);
+  background: var(--map-ground);
+  color: var(--map-ink);
+}
+
+.root .base, .overlay, .drawing {
+  position: absolute;
+  inset: 0;
+}
+
+.base :global(.maplibregl-canvas):focus-visible {
+  outline: 3px solid var(--map-route);
+  outline-offset: -4px;
+}
+
+.base :global(.maplibregl-cooperative-gesture-screen) {
+  font: inherit;
+  font-size: var(--text-body);
+}
+
+.overlay {
+  pointer-events: none;
+  overflow: clip;
+}
+
+/* Coordinates are measured from the west edge in both languages. */
+.marker, .caption {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+}
+.marker[dir="rtl"], .marker[dir="rtl"] .caption {
+  inset-inline-start: auto;
+  inset-inline-end: 0;
+}
+
+.marker {
+  display: grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  border: 0;
+  border-radius: 50%;
+  padding: 0;
+  background: var(--map-clear);
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+
+.marker:focus-visible, .controls button:focus-visible, .credit a:focus-visible {
+  z-index: 3;
+  outline: 3px solid var(--map-route);
+  outline-offset: -2px;
+}
+
+.dot {
+  display: grid;
+  place-items: center;
+  inline-size: 15px;
+  block-size: 15px;
+  border-radius: 50%;
+  border: 4px solid var(--map-route);
+  box-shadow: 0 0 0 2px var(--map-paper);
+  background: var(--map-paper);
+}
+.marker[data-state="done"] .dot {
+  border-width: 2px;
+  background: var(--map-route);
+  color: var(--map-paper);
+  inline-size: 17px;
+  block-size: 17px;
+}
+.marker[data-state="current"] .dot {
+  inline-size: 22px;
+  block-size: 22px;
+  outline: 2px solid var(--map-route);
+  outline-offset: 3px;
+}
+
+.caption {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding-inline: 6px;
+  background: var(--map-paper);
+  border: 1px solid var(--map-edge);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-overlay);
+  text-align: start;
+  font-size: var(--text-small);
+  line-height: 1.4;
+  font-weight: var(--font-weight-strong);
+}
+.caption > * {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.caption strong { color: var(--map-route); }
+.detail { color: var(--map-muted); font-weight: var(--font-weight-body); font-size: 0.875rem; }
+
+.vehicle {
+  z-index: 1;
+  background: var(--map-paper);
+  box-shadow: var(--shadow-overlay);
+}
+.vehicle[aria-pressed="true"] {
+  z-index: 2;
+  background: var(--map-halo);
+  box-shadow: 0 0 0 3px var(--map-route), 0 0 0 6px var(--map-paper);
+}
+.vehicle[data-stale="true"] {
+  outline: 2px dashed var(--map-stale);
+  outline-offset: 1px;
+}
+.vehicle:focus-visible {
+  outline: 3px solid var(--map-ink);
+  outline-offset: 5px;
+}
+.clock {
+  position: absolute;
+  inset-inline-end: -3px;
+  inset-block-end: -2px;
+  color: var(--map-stale);
+  background: var(--map-paper);
+  border-radius: 50%;
+}
+
+.controls {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  z-index: 2;
+  background: var(--map-paper);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-overlay);
+}
+.controls button {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  color: var(--map-route);
+}
+.controls button + button { border-block-start: 1px solid var(--map-edge); }
+
+.notice, .credit {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  line-height: var(--leading-compact);
+}
+.notice {
+  min-block-size: 44px;
+  font-size: var(--text-small);
+  pointer-events: none;
+}
+.notice span {
+  padding: 4px 10px;
+  border-radius: var(--radius-control);
+  background: var(--map-paper);
+  color: var(--map-muted);
+}
+.credit {
+  background: var(--map-paper);
+  color: var(--map-muted);
+  font-size: 0.75rem;
+}
+.credit a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 44px;
+  min-inline-size: 44px;
+  padding-inline: 5px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
