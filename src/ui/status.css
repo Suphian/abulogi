@@ -1,140 +1,131 @@
 .ui-pill {
   display: inline-flex;
   align-items: center;
-  gap: 0.375rem;
+  gap: 6px;
   max-inline-size: 100%;
-  padding: 0.25rem 0.625rem;
+  min-block-size: 22px;
+  padding: 1px 8px;
   border-radius: var(--radius-pill);
+  border: var(--border-ui);
   color: var(--ui-fg);
-  background: var(--ui-bg);
-  font-weight: var(--font-weight-strong);
+  font-weight: 500;
   font-size: var(--text-small);
-  line-height: var(--leading-compact);
   text-align: start;
 }
-.ui-pill .ui-icon { --icon-size: 1rem; }
-
-.ui-stat {
-  display: grid;
-  align-content: start;
-  gap: 0.25rem;
-  color: var(--color-muted);
-}
+.ui-pill .ui-icon { --icon-size: 14px; }
+.ui-stat { display: grid; align-content: start; gap: 4px; color: var(--color-muted); }
 .ui-stat dd:first-of-type {
   font-size: var(--text-display);
   font-variant-numeric: tabular-nums;
-  font-weight: var(--font-weight-strong);
+  font-weight: 600;
   line-height: var(--leading-heading);
   color: var(--ui-fg);
 }
 .ui-stat dd + dd { font-size: var(--text-small); }
-.ui-bar { display: grid; gap: 0.5rem; font-variant-numeric: tabular-nums; }
-.ui-bar-track {
-  block-size: 0.625rem;
-  background: var(--color-line);
-  border-radius: var(--radius-pill);
-}
-.ui-bar-track > div {
-  block-size: 100%;
-  border-radius: var(--radius-pill);
-  background: var(--color-accent);
-}
+.ui-bar { display: grid; gap: 6px; font-variant-numeric: tabular-nums; }
+.ui-bar-track { height: 5px; background: var(--color-line); border-radius: 9px; }
+.ui-bar-track > div { height: 100%; border-radius: inherit; background: var(--color-secondary); }
 
-.ui-timeline li { display: flex; gap: 0.75rem; position: relative; }
-.ui-timeline li:not(:last-child) { padding-block-end: 1.5rem; }
+.ui-timeline li { display: flex; gap: 11px; position: relative; color: var(--color-secondary); }
+.ui-timeline li:not(:last-child) { padding-block-end: 15px; }
 .ui-timeline li:not(:last-child)::before {
   content: "";
   position: absolute;
-  inset-inline-start: calc(0.75rem - var(--border-width-mark) / 2);
-  inset-block: 1.5rem 0;
+  inset-inline-start: 7px;
+  inset-block: 18px 1px;
   border-inline-start: var(--border-timeline);
 }
 .ui-timeline-mark {
   flex: none;
   display: grid;
   place-items: center;
-  inline-size: 1.5rem;
-  block-size: 1.5rem;
-  border-radius: var(--radius-pill);
-  background: var(--ui-bg);
+  margin-block-start: 1px;
+  inline-size: 16px;
+  block-size: 16px;
+  border-radius: 50%;
   color: var(--ui-fg);
 }
 .ui-timeline-mark:empty::after {
   content: "";
-  inline-size: 0.5rem;
-  block-size: 0.5rem;
-  border-radius: var(--radius-pill);
-  background: currentColor;
+  inline-size: 13px;
+  block-size: 13px;
+  border-radius: 50%;
+  border: 1.5px dashed currentColor;
 }
-.ui-timeline-mark svg { inline-size: 1rem; block-size: 1rem; stroke-width: var(--stroke-active); }
-.ui-timeline-event { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.25rem 1rem; }
+.ui-timeline-event { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; }
+.ui-timeline-event .ui-strong { font-weight: 500; }
+.ui-timeline-event .ui-small { font-size: inherit; font-variant-numeric: tabular-nums; }
 .ui-notice {
   display: flex;
-  gap: 0.75rem;
-  padding: 0.875rem 1rem;
+  gap: 9px;
+  padding: 10px 12px;
   border-radius: var(--radius-control);
+  border: var(--border-ui);
   background: var(--ui-bg);
   color: var(--ui-fg);
 }
-.ui-notice > .ui-icon { align-self: flex-start; margin-block-start: 0.125rem; }
-.ui-empty {
-  display: grid;
-  gap: 0.5rem;
-  padding: 2.5rem 1rem;
-  text-align: center;
-  justify-items: center;
-}
-.ui-skeleton { display: grid; gap: 1rem; padding-block: 0.5rem; }
-.ui-skeleton > div {
-  block-size: 1rem;
-  background: var(--color-line);
-  border-radius: var(--radius-control);
-}
+.ui-notice > .ui-icon { align-self: flex-start; margin-block-start: 1px; }
+.ui-notice .ui-strong { font-weight: 550; }
+.ui-empty { display: grid; gap: 6px; padding: 36px 16px; text-align: center; justify-items: center; }
+.ui-skeleton { display: grid; gap: 14px; padding-block: 8px; }
+.ui-skeleton > div { block-size: 12px; background: var(--color-line); border-radius: 5px; }
 .ui-skeleton > div:last-child { inline-size: 65%; }
 
 .ui-tabs, .ui-chips {
   display: flex;
-  gap: 0.5rem;
+  gap: 7px;
   min-inline-size: 0;
   max-inline-size: 100%;
 }
 .ui-tabs { overflow-x: auto; border-block-end: var(--border-ui); }
-.ui-chips { flex-wrap: wrap; }
+.ui-chips { flex-wrap: wrap; row-gap: 0; }
 .ui-tabs > button, .ui-chips > button {
   min-block-size: var(--target-size);
   min-inline-size: var(--target-size);
-  color: var(--color-muted);
+  color: var(--color-secondary);
   line-height: var(--leading-compact);
-  transition: background-color var(--duration-ui);
+  font-weight: 500;
 }
 .ui-tabs > button {
-  flex: 1 0 auto;
+  flex: none;
   max-inline-size: 80%;
-  padding: 0.625rem 0.75rem;
+  padding: 5px 10px;
   border-block-end: var(--border-tab);
-  font-weight: var(--font-weight-strong);
 }
 .ui-tabs > button[aria-selected="true"] {
-  border-color: var(--color-accent);
-  color: var(--color-accent);
+  border-color: var(--color-ink);
+  color: var(--color-ink);
+  font-weight: 550;
 }
 .ui-tabs > button:focus-visible { outline-offset: -3px; }
 .ui-chips > button {
+  position: relative;
   display: inline-flex;
-  gap: 0.375rem;
+  gap: 6px;
   justify-content: center;
   align-items: center;
-  padding: 0.5rem 0.875rem;
-  background: var(--color-surface);
-  border: var(--border-control);
+  padding-inline: 14px;
+  font-size: 14px;
+  isolation: isolate;
+}
+/* A quiet 32px capsule inside a full-size touch target. */
+.ui-chips > button::before {
+  content: "";
+  position: absolute;
+  inset: 6px 0;
+  z-index: -1;
+  border: var(--border-ui);
   border-radius: var(--radius-pill);
+  transition: background-color var(--duration-ui);
 }
-.ui-chips > button[aria-pressed="true"] {
-  border-color: var(--color-accent);
-  background: var(--color-accent-soft);
-  color: var(--color-accent);
-}
+.ui-chips > button[aria-pressed="true"] { color: var(--color-ink); }
+.ui-chips > button[aria-pressed="true"]::before { background: var(--color-selected); }
 @media (hover: hover) {
-  :is(.ui-tabs, .ui-chips) > button:enabled:hover { background: var(--color-hover); }
+  .ui-tabs > button:enabled:hover, .ui-chips > button:enabled:hover::before { background: var(--color-hover); }
 }
 :is(.ui-tabs, .ui-chips) > button:disabled { opacity: 0.6; }
+@media (width >= 64rem) {
+  .ui-chips { gap: 6px; }
+  .ui-chips > button { padding-inline: 11px; font-size: 12px; }
+  .ui-chips > button::before { inset-block: calc((var(--target-size) - 26px) / 2); }
+}

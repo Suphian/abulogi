@@ -1,12 +1,13 @@
+import { readFileSync } from "node:fs";
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { DataProvider } from "@/data";
 import { LanguageProvider, languageScript } from "@/i18n";
 import { ToastProvider } from "@/ui";
 import { MADE_BY, MADE_BY_MARK, MADE_BY_URL, SIGNATURE_SCRIPT } from "./signature";
+import "@fontsource-variable/inter/opsz.css";
 import "./globals.css";
 
-// The complete Plex Sans Arabic files also include Plex's Latin glyphs.
 const appFont = localFont({
   variable: "--font-app",
   display: "swap",
@@ -23,7 +24,18 @@ export const metadata: Metadata = {
   icons: { icon: "/mark.svg", apple: "/mark-192.png" },
 };
 
-export const viewport: Viewport = { viewportFit: "cover" };
+// Browser chrome needs literal colors. Read the two canvas tokens at build
+// time so palette changes stay in the UI theme.
+const css = readFileSync("src/ui/theme.css", "utf8");
+const [light, dark] = Array.from(css.matchAll(/--color-canvas:\s*([^;]+);/g), match => match[1]);
+
+export const viewport: Viewport = {
+  viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: light },
+    { media: "(prefers-color-scheme: dark)", color: dark },
+  ],
+};
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

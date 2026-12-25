@@ -1,4 +1,4 @@
 export { LanguageProvider, useLang } from "./LanguageProvider";
-export { languageScript, plural, translate, type PluralForms, type Values } from "./language";
+export { chooseLanguage, languageScript, plural, translate, type PluralForms, type Values, type Theme } from "./language";
 export { formatDay, formatMoney, formatRelative, formatTime, formatWindow } from "./format";
 export * from "./shared";

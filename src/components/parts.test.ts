@@ -1,14 +1,21 @@
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { createSeedState, parcelsFor } from "@/domain";
+import { createSeedState, driversFor, parcelsFor, type Actor } from "@/domain";
 import { LanguageProvider } from "@/i18n";
 import { Money, When } from "./format";
-import { PhoneLink, MapLink } from "./links";
-import { TwoTimelines } from "./parcels";
+import { PhoneLink, MapLink, PersonLinks } from "./links";
+import { BalanceLine, HolderText, MoneyTimeline, NextStepText } from "./parcels";
 import { ShopStatusPill } from "./status";
 
-vi.mock("@/data", () => ({ useNow: () => new Date("2026-12-26T08:05:00Z") }));
+const now = new Date("2026-12-26T08:05:00Z");
+let seq = 0;
+const state = createSeedState({ now: () => now, newId: () => String(++seq) });
+const actor: Actor = { kind: "user", userId: "u-dispatch" };
+vi.mock("@/data", () => ({
+  useNow: () => now, useAppState: () => state, useActor: () => actor,
+  useCurrentUser: () => state.users.find(user => user.id === actor.userId),
+}));
 
 function render(children: ReactNode) {
   return renderToStaticMarkup(createElement(LanguageProvider, null, children));
@@ -34,9 +41,13 @@ describe("shared parcel components", () => {
     expect(words).toContain(encodeURIComponent("الخليل & a/b"));
   });
 
-  it("separates parcel events from money events even when the payout is pending", () => {
-    let id = 0;
-    const state = createSeedState({ now: () => new Date("2026-12-26T08:05:00Z"), newId: () => String(++id) });
+  it("opens WhatsApp with the international form of a local demo number", () => {
+    const links = render(createElement(PersonLinks, { phone: "059 900 0001" }));
+    expect(links).toContain('href="tel:0599000001"');
+    expect(links).toContain('href="https://wa.me/970599000001"');
+  });
+
+  it("keeps parcel events out of the money timeline when the payout is pending", () => {
     const [sample] = parcelsFor(state, { kind: "user", userId: "u-shop-shoes" });
     const parcel = {
       ...sample, status: "delivered", money: "collected", hold: null,
@@ -46,10 +57,34 @@ describe("shared parcel components", () => {
       ],
     } satisfies typeof sample;
     expect(render(createElement(ShopStatusPill, { parcel }))).toContain("Delivered · payout pending");
-    const [delivery, money] = render(createElement(TwoTimelines, { parcel })).split("</section>");
-    expect(delivery).toContain("08:00");
-    expect(delivery).not.toContain("₪150");
+    const money = render(createElement(MoneyTimeline, { parcel }));
     expect(money).toContain("₪150");
-    expect(money).not.toContain("08:00");
+    expect(money).not.toContain("10:00</time>");
+  });
+
+  it("shows custody independently from the next assignment and never names a driver to a shop", () => {
+    const [driver, next] = driversFor(state, actor);
+    const parcel = {
+      ...parcelsFor(state, actor)[0], status: "picked_up" as const,
+      holder: { kind: "driver" as const, userId: driver.id },
+      assignee: { kind: "driver" as const, userId: next.id },
+    };
+    expect(render(createElement(HolderText, { parcel }))).toBe("With " + driver.name.en);
+    expect(render(createElement(HolderText, { parcel, shop: true }))).toBe("With the driver");
+    expect(render(createElement(NextStepText, { parcel }))).toBe("Take to the hub");
+  });
+
+  it("separates paid, outstanding, waived and refunded amounts", () => {
+    const parcels = parcelsFor(state, actor);
+    const part = parcels.find(p => p.money === "part_paid")!;
+    const partial = render(createElement(BalanceLine, { parcel: part }));
+    expect(partial).toContain("₪100");
+    expect(partial).toContain("₪50");
+    const waived = parcels.find(p => p.balanceWaived)!;
+    expect(render(createElement(BalanceLine, { parcel: waived }))).toContain("Waived");
+    const refund = parcels.find(p => p.money === "refunded")!;
+    const refunded = render(createElement(BalanceLine, { parcel: refund }));
+    expect(refunded).toContain("Refunded");
+    expect(refunded).toContain('Still due <bdi dir="ltr">₪0</bdi>');
   });
 });

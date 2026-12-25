@@ -41,7 +41,10 @@ export function isAppState(value: unknown): value is AppState {
     Array.isArray(value.settings.workDays) && record(value.settings.sizeSurchargeAgorot) &&
     record(value.settings.hub) && text(value.settings.hub.name) && point(value.settings.hub.at) &&
     typeof value.settings.allowPartPayment === "boolean" &&
-    Array.isArray(value.driverLocations) && value.driverLocations.every(point) &&
+    Array.isArray(value.driverLocations) && value.driverLocations.every(location =>
+      record(location) && point(location) && typeof location.userId === "string" &&
+      typeof location.at === "string" && (location.source === "phone" || location.source === "pretend")
+    ) &&
     rows(value.users) && value.users.every(person) &&
     rows(value.shops) && value.shops.every((shop) => text(shop.name) && record(shop.payoutAccount)) &&
     rows(value.areas) && value.areas.every((area) =>
@@ -49,6 +52,7 @@ export function isAppState(value: unknown): value is AppState {
     ) &&
     rows(value.parcels) && value.parcels.every((parcel) =>
       record(parcel.buyer) && text(parcel.buyer.locality) && record(parcel.buyerReply) &&
+      record(parcel.holder) && typeof parcel.holder.kind === "string" && typeof parcel.holderSince === "string" &&
       typeof parcel.status === "string" && typeof parcel.money === "string" &&
       Array.isArray(parcel.attempts) && rows(parcel.entries) && rows(parcel.history)
     ) &&

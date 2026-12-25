@@ -1,14 +1,30 @@
 import type { Lang, Text2 } from "@/domain";
 
 export const languageKey = "abulogi.lang";
+export const themeKey = "abulogi.theme";
+export type Theme = "light" | "dark" | "system";
 
-// Run in the root layout before the browser paints its first skeleton.
-export const languageScript = `try {
-  if (localStorage.getItem("${languageKey}") === "ar") {
-    document.documentElement.lang = "ar";
-    document.documentElement.dir = "rtl";
+// Keep these two functions self-contained. The same code runs in the head and
+// when another tab changes or clears a preference.
+export function chooseLanguage(languages: readonly string[], saved?: string | null): Lang {
+  if (saved === "ar" || saved === "en") return saved;
+  for (const locale of languages) {
+    const language = locale.toLowerCase().split("-")[0];
+    if (language === "ar" || language === "en") return language;
   }
-} catch {}`;
+  return "en";
+}
+
+export function chooseTheme(saved?: string | null): Theme {
+  return saved === "light" || saved === "dark" ? saved : "system";
+}
+
+export const languageScript = `(function(root) {
+  function read(key) { try { return localStorage.getItem(key) } catch {} }
+  root.lang = (${chooseLanguage.toString()})(navigator.languages || [], read("${languageKey}"));
+  root.dir = root.lang === "ar" ? "rtl" : "ltr";
+  root.dataset.theme = (${chooseTheme.toString()})(read("${themeKey}"));
+})(document.documentElement)`;
 
 export type Values = Readonly<Record<string, number | string>>;
 

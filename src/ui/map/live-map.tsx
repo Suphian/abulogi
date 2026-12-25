@@ -1,5 +1,5 @@
 import { clsx } from "clsx";
-import { Check, Clock3, LocateFixed, Minus, Plus } from "lucide-react";
+import { Icon } from "../icons";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { IconButton } from "../button";
 import type { LatLng } from "./geometry";
@@ -21,9 +21,9 @@ function Route({ route, project }: { route: MapRoute; project(at: LatLng): Pixel
       return `${x},${y}`;
     }).join(" ");
     return (
-      <g strokeDasharray={dashed ? "7 10" : undefined}>
-        <polyline points={points} stroke="var(--map-paper)" strokeWidth="8" />
-        <polyline points={points} strokeWidth={route.quiet ? 3 : 5} />
+      <g strokeDasharray={dashed ? ".1 8" : undefined}>
+        <polyline points={points} stroke="var(--map-ground)" strokeWidth="5" />
+        <polyline points={points} strokeWidth={route.quiet ? 2.5 : 3.5} />
       </g>
     );
   }
@@ -39,16 +39,19 @@ function location({ x, y }: Pixel) {
   return { transform: `translate(${x - 22}px, ${y - 22}px)` };
 }
 
-function Caption({ point, tag, box, anchor }: {
-  point: MapPoint; tag: string; box: Frame; anchor: Pixel;
+function Caption({ point, tag, box, anchor, dir }: {
+  point: MapPoint; tag: string; box: Frame; anchor: Pixel; dir: "rtl" | "ltr";
 }) {
+  const x = (anchor.x - box.x) / box.width;
+  const position = dir === "rtl" ? 1 - x : x;
   return (
-    <span className={css.caption} style={{
+    <span className={css.caption} data-compact={box.height === 22} style={{
       width: box.width, height: box.height,
+      textAlign: position < .3 ? "start" : position > .7 ? "end" : "center",
       transform: `translate(${box.x - anchor.x + 22}px, ${box.y - anchor.y + 22}px)`,
     }}>
-      <strong>{tag}</strong>
-      {point.title && <bdi>{point.title}</bdi>}
+      <strong>{point.tag || point.title || tag}</strong>
+      {point.tag && point.title && <bdi>{point.title}</bdi>}
       {point.detail && <bdi className={css.detail}>{point.detail}</bdi>}
     </span>
   );
@@ -70,7 +73,10 @@ function MapContents(props: LiveMapProps) {
   const captions = tags(pixels, [
     ...vehicles.map(() => false),
     ...points.map(p => p.kind === "start" || p.kind === "end" || (p.kind === "place" && !!p.tag)),
-  ], frame);
+  ], frame, [
+    ...vehicles.map(() => 0),
+    ...points.map(p => 22 + (p.tag && p.title ? 20 : 0) + (p.detail ? 20 : 0)),
+  ]);
   const edges = { insetInlineStart: inset?.start ?? 0, insetInlineEnd: inset?.end ?? 0 };
 
   return (
@@ -83,6 +89,7 @@ function MapContents(props: LiveMapProps) {
           {captions.map((caption, i) => {
             if (!caption) return null;
             const { x, y } = closestEdge(pixels[i], caption);
+            if (caption.height === 22 && x === pixels[i].x && Math.abs(y - pixels[i].y) <= 24) return null;
             return <line key={i} x1={pixels[i].x} y1={pixels[i].y} x2={x} y2={y}
               stroke="var(--map-quiet)" strokeWidth="1.5" />;
           })}
@@ -111,9 +118,9 @@ function MapContents(props: LiveMapProps) {
               onFocus={event => { if (event.currentTarget.matches(":focus-visible")) reveal(point.at); }}
               onClick={() => onPoint?.(point.key)}>
               <span className={css.dot} aria-hidden="true">
-                {point.state === "done" && <Check size={12} strokeWidth={3} />}
+                {point.state === "done" && <Icon name="check" size={11} />}
               </span>
-              {caption && <Caption point={point} tag={tag} box={caption} anchor={anchor} />}
+              {caption && <Caption point={point} tag={tag} box={caption} anchor={anchor} dir={dir} />}
             </button>
           );
         })}
@@ -126,7 +133,7 @@ function MapContents(props: LiveMapProps) {
               onFocus={event => { if (event.currentTarget.matches(":focus-visible")) reveal(vehicle.at); }}
               onClick={() => onVehicle?.(vehicle.key)}>
               <Vehicle kind={vehicle.kind} angle={vehicle.angle} />
-              {vehicle.stale && <Clock3 className={css.clock} size={18} aria-hidden="true" />}
+              {vehicle.stale && <span className={css.clock}><Icon name="clock" size={18} /></span>}
             </button>
           );
         })}
@@ -141,10 +148,10 @@ function MapContents(props: LiveMapProps) {
           insetInlineEnd: (inset?.end ?? 0) + 6, insetBlockEnd: (inset?.bottom ?? 0) + 50,
         }}>
           {paused && (
-            <IconButton label={words.recenter} icon={<LocateFixed />} onClick={recenter} />
+            <IconButton label={words.recenter} icon={<Icon name="locate" />} onClick={recenter} />
           )}
-          <IconButton label={words.zoomIn} icon={<Plus />} onClick={() => zoom(1)} />
-          <IconButton label={words.zoomOut} icon={<Minus />} onClick={() => zoom(-1)} />
+          <IconButton label={words.zoomIn} icon={<Icon name="zoomIn" />} onClick={() => zoom(1)} />
+          <IconButton label={words.zoomOut} icon={<Icon name="zoomOut" />} onClick={() => zoom(-1)} />
         </div>
       )}
       <div className={css.credit} style={{ ...edges, insetBlockEnd: inset?.bottom ?? 0 }}>

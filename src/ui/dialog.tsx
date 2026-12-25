@@ -1,15 +1,15 @@
 "use client";
 
-import { X } from "lucide-react";
 import { useId, useLayoutEffect, useRef } from "react";
 import { IconButton } from "./button";
+import { Icon } from "./icons";
 import { Text } from "./text";
 import type { DialogProps } from "./types";
 
-export function Dialog({ open, onClose, title, closeLabel, children, footer }: DialogProps) {
+// Native modal dialogs trap focus, make the rest of the page inert and stack
+// correctly when a second dialog opens from a sheet.
+export function useModal(open: boolean) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const heading = useId();
-
   useLayoutEffect(() => {
     const element = dialog.current;
     if (!element || !open) return;
@@ -22,7 +22,12 @@ export function Dialog({ open, onClose, title, closeLabel, children, footer }: D
       }
     };
   }, [open]);
+  return dialog;
+}
 
+export function Dialog({ open, onClose, title, closeLabel, children, footer }: DialogProps) {
+  const dialog = useModal(open);
+  const heading = useId();
   return (
     <dialog
       className="ui-dialog"
@@ -38,7 +43,7 @@ export function Dialog({ open, onClose, title, closeLabel, children, footer }: D
       <div className="ui-dialog-inner">
         <header>
           <Text id={heading} as="h2" size="title" strong>{title}</Text>
-          <IconButton label={closeLabel} icon={<X />} onClick={onClose} />
+          <IconButton label={closeLabel} icon={<Icon name="close" />} onClick={onClose} />
         </header>
         <div className="ui-dialog-content">{children}</div>
         {footer != null && <footer>{footer}</footer>}

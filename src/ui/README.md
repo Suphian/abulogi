@@ -14,7 +14,48 @@ Import from `@/ui`. The [exports](index.ts) and [prop types](types.ts) are the c
 | `Section` | `title?`, `detail?`, `actions?`, `id?`, children |
 | `Card`, `Divider` | Native div and hr props respectively |
 | `Stack`, `Row`, `Grid` | Native div props, `gap?` (number of Tailwind spacing units or CSS length). Grid also accepts `min?` (px or CSS length). |
-| `AppFrame` | `brand`, `nav: { href, label, icon, active }[]`, `topActions`, `banner?`, `skipLabel`, `moreLabel?`, children. Supply a translated overflow caption for more than five destinations. The frame supplies main. |
+| `Kbd` | Children, such as `Ctrl K`. The hint does not register a shortcut. |
+
+## Navigation and workspaces
+
+- `AppFrame` supplies the main landmark. Pass `brand`, `sections`, `tabs`, `footer`, `skipLabel`, `moreLabel`, `closeLabel`, optional `banner`, optional `search: { label, onOpen }` and children. Desktop navigation shows all sections. The phone shows up to five tabs, reserving one for More whenever the footer or additional pages need it. The sheet omits links already visible in the tab bar. Pass `null` for an unused footer.
+- `NavSection` takes `key`, optional `title` and `items`. Each item has `href`, `label`, `icon`, `active` and optional `count`. Use the same href for a section item and its matching tab.
+- `Workspace` takes `title`, optional `back: { href, label }`, `actions`, `bar`, `side`, `width` and children. Use `width="reading"` for forms or text. Full width is the default. The list scrolls below the toolbars on a laptop. On a phone the page scrolls. Avoid another scrolling wrapper around the list.
+- Supply `side: { title, closeLabel, onClose, children }` while details are open. Clear it on close. The 372px desktop panel leaves the list interactive. On phones the same contents open in a full-screen modal. Name the panel even if the content starts with a map.
+
+## Grouped rows
+
+`GroupedList` takes `label`, `groups` and an optional `empty` view. Each `LineGroup` has a stable `key`, `title`, `count`, `lines` and optional `icon`, `action` and `startsClosed`. Every line in a group needs its own key. `LineGroup` and `NavSection` are both component names and data types.
+
+`Line` requires `icon` and `title`. Use `href` to navigate or `onSelect()` to open details, and mark the active row with `selected`. Up, Down, Home and End move among visible links and buttons. Enter activates a row. The group heading toggles with Enter or Space.
+
+| Optional props | Use |
+| --- | --- |
+| `id`, `note`, `tags`, `person` | Short reference, secondary text, tags and avatar. The phone keeps the note under the title. |
+| `meta` | Columns of `{ key, value, width?, phone? }`. Width is in pixels. Use matching widths across rows. Columns with `phone: true` join the note on phones. |
+| `end`, `endNote` | Aligned value and secondary text. Use `Ltr` for amounts and time ranges. On a phone the value sits above the note. |
+| `check`, `action` | Pass `{ label, checked, onChange(checked) }` for multiple selection. Put an independent button or menu in `action`. Keep display cells free of controls. |
+
+## Indicators and detail panels
+
+| Component | Props |
+| --- | --- |
+| `StateIcon` | `shape` is dashed, empty, third, moving, done, stopped, back or closed. Include a translated `label` unless adjacent text already names the state. |
+| `Avatar`, `EmptyAvatar` | Supply `name`, optional `hue` (1–6) and `size` (small or large). The dashed empty version takes a translated `label`. |
+| `Tag` | Children and optional `tone`. Keep a short text label beside the dot. |
+| `Facts` | `items` of `{ key, label, value }` form a description list. |
+| `Progress` | `label`, `value` from 0 to 1, optional `start`, `end`, `startNote`, `endNote`, `status` and `moving`. Reserve moving orange for travel on the road. |
+| `VehicleArt` | `kind` is car, van or motorbike. Pass a translated `label`. The drawing faces the reading direction. |
+
+## Menus
+
+`CommandMenu` is controlled. Supply `open`, `onClose`, `query`, `onQuery`, `label`, `placeholder`, `empty` and `groups` of `{ key, title, items }`. An item has `key`, `title`, `onChoose()` and optional `note`, `icon` and `find`. Put translated aliases in `find`. All query words must occur across the title, note and aliases. Arabic marks and common alef and ya variants are ignored. The screen owns the shortcut, permitted results and what happens on selection. In `onChoose`, close the menu or replace it with another view.
+
+`Menu` takes `label`, `trigger` and `items` of `{ key, title, icon?, checked?, danger?, onChoose }`. Pass the contents of the trigger, since the component supplies the button. Set `checked` to a boolean for a toggle. Omit it for ordinary actions.
+
+## Theme and map
+
+Set `data-theme` on the document element to `light` or `dark`. Remove it to follow the device. The map reads resolved colors from the same stylesheet and updates when the preference changes. Import `LiveMap` and its geometry helpers from `@/ui/map`, and `Icon` from `@/ui/icons`. The [map contract](map/types.ts) lists route geometry, marker labels, focus and control text.
 
 ## Forms and filters
 

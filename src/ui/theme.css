@@ -2,69 +2,180 @@
 @import "./fields.css" layer(components);
 @import "./lists.css" layer(components);
 @import "./status.css" layer(components);
+@import "./details.css" layer(components);
 @import "./track.css" layer(components);
 @import "./overlays.css" layer(components);
 @import "./frame.css" layer(components);
 @import "./print.css";
 
-/* Keep the complete palette available even when a state isn't in the initial route. */
+/* Keep even the tokens used only by the WebGL renderer in the compiled CSS. */
 @theme static {
-  --color-canvas: #f6f8fa;
+  --color-canvas: #f4f4f5;
   --color-surface: #ffffff;
-  --color-ink: #172534;
-  --color-muted: #546476;
-  --color-line: #dce2e8;
-  --color-control-line: #8594a3;
-  --color-hover: #eef2f6;
-  --color-accent: #165da1;
-  --color-live: #b31969;
-  --color-accent-hover: #104b85;
-  --color-accent-soft: #e7f1fc;
-  --color-on-accent: #ffffff;
-  --color-good: #176545;
-  --color-good-soft: #e6f5ed;
-  --color-warn: #825008;
-  --color-warn-soft: #fff2d6;
-  --color-bad: #ab2e30;
-  --color-bad-hover: #8b2225;
-  --color-bad-soft: #fcecec;
-  --color-scrim: rgb(14 27 41 / 42%);
+  --color-raised: #ffffff;
+  --color-selected: #f3f3f5;
+  --color-line: #e8e8ea;
+  --color-ink: #1b1c1e;
+  --color-secondary: #4a4d53;
+  --color-muted: #6a6e76;
+  --color-control-line: #888a91;
+  --color-moving: #e8590c;
+  --color-ring: #757981;
+  --color-waiting: #ac7d04;
+  --color-done: #148656;
+  --color-stopped: #d63636;
+  --color-good: #126f48;
+  --color-warn: #825d05;
+  --color-bad: #b82d31;
+  --color-focus: #285bb7;
+  --color-map: #eef0f2;
+  --color-road: #ffffff;
+  --color-park: #e5efea;
+  --color-water: #e2effa;
+  --color-scrim: rgb(8 9 10 / 36%);
   --color-clear: transparent;
 
-  --font-sans: var(--font-app, system-ui), system-ui, "Segoe UI", Arial, sans-serif;
-  --font-weight-body: 400;
+  --font-sans: "Inter Variable", var(--font-app, "IBM Plex Sans Arabic"), system-ui, sans-serif;
+  --font-weight-body: 450;
   --font-weight-strong: 600;
-  --text-small: 0.90625rem;
-  --text-body: 1rem;
-  --text-lead: 1.125rem;
-  --text-title: 1.375rem;
-  --text-display: clamp(1.75rem, 1.5rem + 1vw, 2.125rem);
-  --leading-body: 1.6;
+  --text-small: 13.5px;
+  --text-body: 15px;
+  --text-lead: 16px;
+  --text-title: 20px;
+  --text-display: 22px;
+  --leading-body: 1.4;
   --leading-compact: 1.4;
   --leading-heading: 1.32;
 
-  --radius-control: 0.5rem;
-  --radius-panel: 0.75rem;
-  --radius-sheet: 1rem;
+  --radius-control: 8px;
+  --radius-panel: 10px;
+  --radius-sheet: 16px;
   --radius-pill: 9999px;
   --border-width-ui: 1px;
   --border-width-mark: 2px;
-  --border-ui: var(--border-width-ui) solid var(--color-line);
-  --border-control: var(--border-width-ui) solid var(--color-control-line);
-  --border-invisible: var(--border-width-ui) solid var(--color-clear);
-  --border-upload: var(--border-width-ui) dashed var(--color-control-line);
-  --border-selected: var(--border-width-mark) solid var(--color-accent);
-  --border-tab: var(--border-width-mark) solid var(--color-clear);
-  --border-timeline: var(--border-width-mark) solid var(--color-line);
-  --outline-focus: 3px solid var(--color-accent);
-  --shadow-overlay: 0 8px 32px rgb(14 27 41 / 16%);
   --duration-ui: 140ms;
   --duration-spin: 900ms;
   --duration-toast-ms: 5000;
-  --target-size: 2.875rem;
-  --target-large: 3.375rem;
-  --icon-size: 1.25rem;
+  --target-size: 44px;
+  --target-large: 50px;
+  --icon-size: 19px;
   --stroke-signature: 2.5;
   --stroke-active: 2.5;
-  --panel-padding: clamp(1rem, 2vw, 1.5rem);
+  --panel-padding: 18px;
+}
+
+/* Plain values work in CSSOM as well as CSS. The contrast test keeps the
+   explicit and automatic palettes in sync. */
+html:root { color-scheme: light; }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-canvas: #08090a;
+  --color-surface: #101113;
+  --color-raised: #191a1d;
+  --color-selected: #1a1c1f;
+  --color-line: #1f2124;
+  --color-ink: #f7f8f8;
+  --color-secondary: #b4b8bf;
+  --color-muted: #8a8f98;
+  --color-control-line: #6b727a;
+  --color-moving: #ff7a2f;
+  --color-ring: #c9ccd1;
+  --color-waiting: #f2c94c;
+  --color-done: #4cb782;
+  --color-stopped: #eb5757;
+  --color-good: #4cb782;
+  --color-warn: #f2c94c;
+  --color-bad: #ff7878;
+  --color-focus: #97baff;
+  --color-map: #15171a;
+  --color-road: #24272c;
+  --color-park: #17201d;
+  --color-water: #17232e;
+  --color-scrim: rgb(0 0 0 / 60%);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --color-canvas: #08090a;
+    --color-surface: #101113;
+    --color-raised: #191a1d;
+    --color-selected: #1a1c1f;
+    --color-line: #1f2124;
+    --color-ink: #f7f8f8;
+    --color-secondary: #b4b8bf;
+    --color-muted: #8a8f98;
+    --color-control-line: #6b727a;
+    --color-moving: #ff7a2f;
+    --color-ring: #c9ccd1;
+    --color-waiting: #f2c94c;
+    --color-done: #4cb782;
+    --color-stopped: #eb5757;
+    --color-good: #4cb782;
+    --color-warn: #f2c94c;
+    --color-bad: #ff7878;
+    --color-focus: #97baff;
+    --color-map: #15171a;
+    --color-road: #24272c;
+    --color-park: #17201d;
+    --color-water: #17232e;
+    --color-scrim: rgb(0 0 0 / 60%);
+  }
+}
+
+:root {
+  --color-hover: color-mix(in srgb, var(--color-selected) 72%, var(--color-surface));
+  --color-group: color-mix(in srgb, var(--color-selected) 55%, var(--color-surface));
+  --color-row-line: color-mix(in srgb, var(--color-line) 55%, transparent);
+  --color-accent: var(--color-ink);
+  --color-on-accent: var(--color-surface);
+  --color-accent-hover: color-mix(in srgb, var(--color-ink) 90%, var(--color-surface));
+  --color-accent-soft: var(--color-selected);
+  --color-live: var(--color-ink);
+  --color-bad-hover: color-mix(in srgb, var(--color-bad) 90%, var(--color-ink));
+  --color-good-soft: color-mix(in srgb, var(--color-done) 6%, var(--color-surface));
+  --color-warn-soft: color-mix(in srgb, var(--color-waiting) 6%, var(--color-surface));
+  --color-bad-soft: color-mix(in srgb, var(--color-stopped) 6%, var(--color-surface));
+  --border-ui: 1px solid var(--color-line);
+  --border-control: 1px solid var(--color-control-line);
+  --border-invisible: 1px solid transparent;
+  --border-upload: 1px dashed var(--color-control-line);
+  --border-selected: 2px solid var(--color-ink);
+  --border-tab: 2px solid transparent;
+  --border-timeline: 1.5px solid var(--color-line);
+  --outline-focus: 2px solid var(--color-focus);
+  --shadow-overlay: 0 8px 32px rgb(0 0 0 / 18%), 0 2px 6px rgb(0 0 0 / 8%);
+  --safe-inline: max(env(safe-area-inset-left), env(safe-area-inset-right));
+  --row-height: 44px;
+  --group-height: 40px;
+}
+
+body {
+  font-family: var(--font-sans);
+  letter-spacing: -.006em;
+  -webkit-font-smoothing: antialiased;
+}
+:lang(ar):is(html, [lang]), [dir="rtl"] {
+  --font-sans: var(--font-app, "IBM Plex Sans Arabic"), "Inter Variable", system-ui, sans-serif;
+  font-family: var(--font-sans);
+}
+:lang(ar), [dir="rtl"], [dir="rtl"] * { letter-spacing: 0 !important; }
+:where(input, select, textarea) { font-size: 16px; }
+bdi[dir="ltr"] { font-variant-numeric: tabular-nums; }
+@media (width >= 64rem) {
+  :root {
+    --text-body: 13px;
+    --text-small: 12px;
+    --text-lead: 14px;
+    --text-title: 15px;
+    --text-display: 20px;
+    --icon-size: 16px;
+    --panel-padding: 16px;
+    --group-height: 36px;
+  }
+}
+@media (width >= 64rem) and (pointer: fine) and (hover: hover) {
+  :root { --target-size: 30px; --row-height: 42px; --target-large: 40px; }
+}
+@media (any-pointer: coarse) {
+  :root { --target-size: 44px; --row-height: 44px; --target-large: 50px; }
 }

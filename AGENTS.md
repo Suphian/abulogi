@@ -1,6 +1,6 @@
 # AbuLogi
 
-A clickable, working prototype of a parcel delivery service in the southern West Bank. Two people use it to agree on features. The full spec is `docs/spec.md`, and `docs/additions.md` holds what was decided later. Read both first.
+A clickable, working prototype of a parcel delivery service in the southern West Bank. Two people use it to agree on features. The full spec is `docs/spec.md`, and `docs/additions.md` holds what was decided later, and `docs/design.md` holds the look. Read all three first.
 
 At its core this is logistics software. Moving parcels comes first: where each one is, who has it, what moves next, and whether it will be on time.
 
@@ -23,10 +23,10 @@ There is no server and no database. All data is made up and lives in the browser
 ## Rules
 
 1. **Rules live in the domain.** Screens call `useRun()` with a command and show the error it returns. A screen never edits state, never re-implements a rule, and never reads `state.parcels` directly. It uses the read functions, which already apply permissions.
-2. **The look lives in `src/ui`.** A new design is coming, and it must be a restyle of that one folder. In `src/features`, `src/components` and `src/app`, use Tailwind for layout only (flex, grid, gap, width, padding, margin, order, overflow, responsive prefixes). No colors, font sizes, font weights, borders, shadows, radii or hex values there. If a component is missing, add it to `src/ui`. A test enforces this.
+2. **The look lives in `src/ui`.** `docs/design.md` describes it. Changing the design must stay a change to that one folder. In `src/features`, `src/components` and `src/app`, use Tailwind for layout only (flex, grid, gap, width, padding, margin, order, overflow, responsive prefixes). No colors, font sizes, font weights, borders, shadows, radii or hex values there. If a component is missing, add it to `src/ui`. A test enforces this.
 3. **Every word has English and Arabic**, in `strings.ts` as `{ en, ar }`. No text in JSX. Plain, short words. Arabic should read like a person from Hebron or Bethlehem wrote it for a shop owner: simple Modern Standard Arabic, not a word-by-word translation.
 4. **Right to left works.** Use `ms/me/ps/pe/start/end`, never `ml/mr/pl/pr/left/right`. Wrap parcel IDs, phone numbers and references in `<Ltr>`. Use Western digits (0-9) in both languages. Flip arrows that mean forward or back.
-5. **Phones first.** Most people use an iPhone, some use Android, and staff also use laptops. It must work at 360px wide and look right at 1440px. Tap targets are at least 44px. Inputs are at least 16px, or iPhones zoom in. Use only browser features that work in Safari. No hover-only actions.
+5. **Phones first.** Most people use an iPhone, some use Android, and staff also use laptops. It must work at 360px wide and look right at 1440px. Tap targets are at least 44px on touch screens; with a mouse they may be as small as `docs/design.md` says. Inputs are at least 16px, or iPhones zoom in. Use only browser features that work in Safari. No hover-only actions.
 6. **Money is whole agorot.** Convert only at the edges, with `parseShekels` and `<Money>`.
 7. **Accessible.** Real buttons, links and labels, visible focus, errors tied to their field, status never shown by color alone.
 8. **Few words on screen.** Short labels, no explainer paragraphs, no tiny uppercase labels. Charts are labeled bars, never lines.

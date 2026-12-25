@@ -28,10 +28,7 @@ export function Vehicle({ kind, angle }: { kind: MapVehicle["kind"]; angle: numb
             {kind === "van" ? (
               <>
                 <path d="M-9 14V-12Q-9-18-4-18H4Q9-18 9-12V14Q9 18 6 18H-6Q-9 18-9 14Z" />
-                <path d="M-7-9Q0-12 7-9L6-5H-6Z" fill={glass} />
-                <rect x="-6.5" y="-1" width="13" height="14" rx="1.5" stroke={stripe} />
-                <path d="M-3 2V10M0 2V10M3 2V10" stroke="var(--map-edge)" />
-                <path d="M-6 16H-4M4 16H6" />
+                <rect x="-6.5" y="-13" width="13" height="6.5" rx="1.5" fill={glass} />
               </>
             ) : (
               <>

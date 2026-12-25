@@ -1,21 +1,39 @@
 import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
-import { languageKey, languageScript, plural, translate, type PluralForms } from "./language";
+import {
+  chooseLanguage, languageKey, languageScript, plural, themeKey, translate, type PluralForms,
+} from "./language";
 import { shopLabelText } from "./shared";
 
 describe("language bootstrap", () => {
-  it("applies the saved direction before hydration", () => {
-    const root = { lang: "en", dir: "ltr" };
-    const localStorage = { getItem: (key: string) => key === languageKey ? "ar" : null };
-    runInNewContext(languageScript, { document: { documentElement: root }, localStorage });
-    expect(root).toEqual({ lang: "ar", dir: "rtl" });
+  it.each([
+    [["ar"], null, "ar"],
+    [["ar-PS"], null, "ar"],
+    [["AR-JO", "en"], null, "ar"],
+    [["en-US", "ar"], null, "en"],
+    [["he", "ar"], null, "ar"],
+    [["he"], null, "en"],
+    [[], null, "en"],
+    [["ar"], "en", "en"],
+    [["en"], "ar", "ar"],
+    [["ar"], "bad", "ar"],
+  ] as const)("chooses from %j with saved %s", (languages, saved, expected) => {
+    expect(chooseLanguage(languages, saved)).toBe(expected);
   });
 
-  it("keeps the default language when storage is blocked", () => {
-    const root = { lang: "en", dir: "ltr" };
+  it.each(["light", "dark", "system"])("applies saved direction and %s before hydration", theme => {
+    const root = { lang: "en", dir: "ltr", dataset: {} };
+    const settings = { [languageKey]: "ar", [themeKey]: theme };
+    const localStorage = { getItem: (key: string) => settings[key as keyof typeof settings] };
+    runInNewContext(languageScript, { document: { documentElement: root }, localStorage, navigator: { languages: ["en"] } });
+    expect(root).toEqual({ lang: "ar", dir: "rtl", dataset: { theme } });
+  });
+
+  it("follows an Arabic phone even if storage is blocked", () => {
+    const root = { lang: "en", dir: "ltr", dataset: {} };
     const localStorage = { getItem() { throw new Error("Blocked"); } };
-    runInNewContext(languageScript, { document: { documentElement: root }, localStorage });
-    expect(root).toEqual({ lang: "en", dir: "ltr" });
+    runInNewContext(languageScript, { document: { documentElement: root }, localStorage, navigator: { languages: ["he", "ar-PS"] } });
+    expect(root).toEqual({ lang: "ar", dir: "rtl", dataset: { theme: "system" } });
   });
 });
 

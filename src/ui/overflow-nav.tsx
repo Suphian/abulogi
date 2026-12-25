@@ -1,45 +1,26 @@
 "use client";
 
-import { Ellipsis } from "lucide-react";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { Dialog } from "./dialog";
+import { Icon } from "./icons";
 
-export function OverflowNav({ label, accessibleName, active, children }: {
-  label?: string; accessibleName: string; active: boolean; children: ReactNode;
+export function OverflowNav({ label, accessibleName, active, children, closeLabel }: {
+  label?: string; accessibleName: string; active: boolean; children: ReactNode; closeLabel?: string;
 }) {
-  const menu = useRef<HTMLDetailsElement>(null);
-
-  useEffect(() => {
-    const element = menu.current;
-    function dismiss(event: Event) {
-      if (element?.open && !element.contains(event.target as Node)) element.open = false;
-    }
-    document.addEventListener("pointerdown", dismiss);
-    document.addEventListener("focusin", dismiss);
-    return () => {
-      document.removeEventListener("pointerdown", dismiss);
-      document.removeEventListener("focusin", dismiss);
-    };
-  }, []);
-
+  const [open, setOpen] = useState(false);
   return (
-    <details
-      className="ui-nav-more"
-      ref={menu}
-      onKeyDown={(event) => {
-        if (event.key === "Escape") {
-          event.currentTarget.open = false;
-          event.currentTarget.querySelector("summary")?.focus();
-        }
-      }}
-      onClick={(event) => {
-        if ((event.target as Element).closest("a")) event.currentTarget.open = false;
-      }}
-    >
-      <summary className="ui-nav-link" aria-label={accessibleName} data-active={active}>
-        <span className="ui-icon" aria-hidden="true"><Ellipsis /></span>
-        {label}
-      </summary>
-      <div className="ui-nav-menu">{children}</div>
-    </details>
+    <>
+      <button type="button" className="ui-nav-link" aria-haspopup="dialog" aria-expanded={open}
+        aria-label={accessibleName} data-active={active}
+        onClick={event => { event.currentTarget.focus({ preventScroll: true }); setOpen(true); }}>
+        <Icon name="more" /><span>{label}</span>
+      </button>
+      <Dialog open={open} title={label ?? accessibleName} closeLabel={closeLabel ?? accessibleName}
+        onClose={() => setOpen(false)}>
+        <div onClick={event => { if ((event.target as Element).closest("a")) setOpen(false); }}>
+          {children}
+        </div>
+      </Dialog>
+    </>
   );
 }

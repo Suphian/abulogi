@@ -1,6 +1,7 @@
 "use client";
 
-import { ChevronDown, CircleAlert, CircleCheck, TriangleAlert } from "lucide-react";
+import { ChevronDown } from "lucide-react";
+import { StateIcon } from "./details";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { trackPath } from "./track-path";
 import type { TrackItem, TrackProps } from "./types";
@@ -65,7 +66,7 @@ function Rail({ stops }: { stops: Stop[] }) {
     const origin = interrupted?.route === route ? interrupted.distance : distanceTo(from);
     const delta = distanceTo(current) - origin;
     path.setAttribute("d", route);
-    const duration = Math.min(420, 180 + Math.abs(delta) * 0.55);
+    const duration = 160;
     const start = performance.now();
     let frame: number;
     function travel(now: number) {
@@ -108,20 +109,19 @@ function Rail({ stops }: { stops: Stop[] }) {
   );
 }
 
-const toneIcons = { good: CircleCheck, warn: TriangleAlert, bad: CircleAlert };
+const toneShapes = { good: "done", warn: "third", bad: "stopped" } as const;
+const stepShapes = { done: "done", current: "empty", next: "dashed" } as const;
 
 function Step({ item }: { item: TrackItem }) {
   const id = useId();
   const { state, title, detail, time, icon, tone } = item;
-  const ToneIcon = tone && toneIcons[tone];
-  const symbol = icon ?? (ToneIcon && <ToneIcon />);
+  const shape = tone ? toneShapes[tone] : stepShapes[state];
   const expandable = detail != null && typeof detail !== "boolean" && detail !== "";
   const content = (
     <>
-      <span id={id} className="ui-track-mark" data-state={state} aria-hidden="true" />
-      {symbol && (
-        <span className="ui-icon" data-tone={tone} aria-hidden="true">{symbol}</span>
-      )}
+      <span id={id} className="ui-track-mark" data-state={state} data-tone={tone} aria-hidden="true">
+        {icon ?? <StateIcon shape={shape} />}
+      </span>
       <span className="ui-track-copy">
         <span className="ui-track-title">{title}</span>
         <bdi className="ui-track-time">{time}</bdi>
@@ -173,14 +173,13 @@ export function Track({ label, groups }: TrackProps) {
       <ol ref={list} role="list" aria-label={label}>
         {groups.map(group => (
           <li key={group.key}>
-            <div className="ui-track-row">
-              <span
-                className="ui-track-mark"
-                aria-hidden="true"
-                data-state={group.items[0]?.state === "next" ? "next" : undefined}
-              />
-              {group.title}
-            </div>
+            {group.title != null && (
+              <div className="ui-track-row">
+                <span className="ui-track-mark" aria-hidden="true"
+                  data-state={group.items[0]?.state === "next" ? "next" : undefined} />
+                {group.title}
+              </div>
+            )}
             <ol role="list">
               {group.items.map(item => <Step key={item.key} item={item} />)}
             </ol>

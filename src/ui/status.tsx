@@ -1,5 +1,6 @@
 import { clsx } from "clsx";
-import { Check, CircleAlert, CircleCheck, Info, TriangleAlert } from "lucide-react";
+import { CircleAlert, CircleCheck, Info, TriangleAlert } from "lucide-react";
+import { StateIcon } from "./details";
 import { Text } from "./text";
 import type {
   BarListProps, EmptyStateProps, NoticeProps, PillProps, SkeletonProps, StatProps, TimelineProps,
@@ -48,7 +49,7 @@ export function Timeline({ items }: TimelineProps) {
     <ol role="list" className="ui-timeline">
       {items.map(({ title, detail, time, done, tone }, index) => (
         <li key={index} data-tone={tone ?? (done ? "info" : "neutral")}>
-          <div className="ui-timeline-mark" aria-hidden="true">{done && <Check />}</div>
+          <div className="ui-timeline-mark" aria-hidden="true">{done && <StateIcon shape="done" />}</div>
           <div className="min-w-0 flex-1">
             <div className="ui-timeline-event">
               <Text strong>{title}</Text>

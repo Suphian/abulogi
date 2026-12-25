@@ -1,6 +1,6 @@
 "use client";
 
-import { Languages } from "lucide-react";
+import { Icon } from "@/ui/icons";
 import type { ReactNode } from "react";
 import { useLang } from "@/i18n";
 import { Button, Dialog, Row, Text } from "@/ui";
@@ -49,7 +49,7 @@ export function LanguageToggle() {
   const { lang, setLang, t } = useLang();
   const next = lang === "en" ? "ar" : "en";
   return (
-    <Button variant="quiet" lang={next} icon={<Languages />} onClick={() => setLang(next)}>
+    <Button variant="quiet" lang={next} icon={<Icon name="language" />} onClick={() => setLang(next)}>
       {t(words.language)}
     </Button>
   );

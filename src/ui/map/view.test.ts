@@ -51,6 +51,14 @@ it("separates coincident buttons and preserves the vehicle's actual location", (
   });
 });
 
+it("places compact endpoint names outside the route while leaving all pin targets clear", () => {
+  const frame = { x: 0, y: 0, width: 330, height: 250 };
+  const points = [{ x: 295, y: 54 }, { x: 40, y: 182 }];
+  const [start, end] = tags(points, [true, true], frame, [22, 22]);
+  expect(start && start.y + start.height).toBeLessThanOrEqual(points[0].y - 22);
+  expect(end?.y).toBeGreaterThanOrEqual(points[1].y + 22);
+});
+
 it("faces the next segment at a turn and uses the arrival heading at the end", () => {
   const a = { lat: 31, lng: 35 }, b = { lat: 31, lng: 36 }, c = { lat: 32, lng: 36 };
   const vehicle = { key: "v", at: b, kind: "car", label: "Car" } as const;

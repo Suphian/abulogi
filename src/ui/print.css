@@ -25,7 +25,8 @@
   .ui-qr {
     display: block;
     inline-size: min(100%, 36mm);
-    color: var(--color-ink);
+    --color-surface: #fff;
+    color: #101113;
   }
 
   .ui-label-sheet {
@@ -33,6 +34,8 @@
     inline-size: min(100%, 100mm);
     aspect-ratio: 2 / 3;
     padding: 5mm;
+    border-radius: var(--radius-control);
+    outline: var(--border-ui);
     background: var(--color-surface);
     color: var(--color-ink);
     overflow-wrap: anywhere;
@@ -45,6 +48,22 @@
 }
 
 @media print {
+  html:root, .ui-label-sheet {
+    color-scheme: light;
+    --color-surface: #fff;
+    --color-canvas: #fff;
+    --color-ink: #000;
+    --color-muted: #4a4d53;
+    --color-secondary: #1b1c1e;
+    --color-line: #d1d2d4;
+  }
+  .ui-sidebar, .ui-bottom, .ui-skip, .ui-toast { display: none !important; }
+  .ui-frame, .ui-frame-body, .ui-main, .ui-workspace, .ui-work-scroll {
+    display: block !important;
+    overflow: visible !important;
+    block-size: auto !important;
+    min-block-size: 0 !important;
+  }
   html:has(.ui-label-sheet),
   body:has(.ui-label-sheet) {
     page: ui-label;
@@ -67,6 +86,8 @@
   }
 
   .ui-label-sheet {
+    outline: none;
+    border-radius: 0;
     position: absolute;
     inset: 0;
     visibility: visible;

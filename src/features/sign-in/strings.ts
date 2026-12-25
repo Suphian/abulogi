@@ -1,5 +1,8 @@
 import type { Text2 } from "@/domain";
 
+// Public sample shown on the form. No personal password is stored or sent.
+export const demoPassword = "demo";
+
 export const words = {
   title: { en: "Sign in to AbuLogi", ar: "الدخول إلى أبو لوجي" },
   method: { en: "Sign in", ar: "تسجيل الدخول" },
@@ -9,12 +12,12 @@ export const words = {
   email: { en: "Email", ar: "البريد الإلكتروني" },
   password: { en: "Password", ar: "كلمة المرور" },
   pretendPassword: {
-    en: "Use any made-up password. Keep your real one private.",
-    ar: "اكتب أي كلمة مرور للتجربة. لا تستخدم كلمة مرورك الحقيقية.",
+    en: `Use the demo password “${demoPassword}”. Keep your real one private.`,
+    ar: `استخدم كلمة المرور التجريبية «${demoPassword}». لا تكتب كلمة مرورك الحقيقية.`,
   },
   badPhone: { en: "Enter a full mobile number.", ar: "أدخل رقم الجوال كاملًا." },
   badEmail: { en: "Enter a valid email address.", ar: "أدخل بريدًا إلكترونيًا صحيحًا." },
-  missingPassword: { en: "Enter a made-up password.", ar: "أدخل كلمة مرور للتجربة." },
+  badPassword: { en: "Enter the demo password shown here.", ar: "اكتب كلمة المرور التجريبية الموضّحة هنا." },
   getCode: { en: "Get code", ar: "احصل على الرمز" },
   next: { en: "Continue", ar: "متابعة" },
   code: { en: "6-digit code", ar: "الرمز المكوّن من 6 أرقام" },
@@ -52,8 +55,8 @@ export const help = {
   password: {
     title: { en: "Forgot password?", ar: "نسيت كلمة المرور؟" },
     detail: {
-      en: "This demo accepts any made-up password. No reset email will be sent.",
-      ar: "تقبل النسخة التجريبية أي كلمة مرور تختارها. لن نرسل رسالة لإعادة تعيينها.",
+      en: `The demo password is “${demoPassword}”. No reset email will be sent.`,
+      ar: `كلمة المرور التجريبية هي «${demoPassword}». لن نرسل رسالة لإعادة تعيينها.`,
     },
   },
   phone: {

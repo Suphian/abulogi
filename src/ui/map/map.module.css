@@ -1,6 +1,6 @@
 @layer components {
   .root {
-    block-size: clamp(23rem, 60svh, 44rem);
+    block-size: var(--ui-map-height, clamp(23rem, 60svh, 44rem));
     inline-size: 100%;
   }
 }
@@ -10,7 +10,6 @@
   isolation: isolate;
   overflow: clip;
   min-inline-size: 0;
-  border-radius: var(--radius-panel);
   background: var(--map-ground);
   color: var(--map-ink);
 }
@@ -21,7 +20,7 @@
 }
 
 .base :global(.maplibregl-canvas):focus-visible {
-  outline: 3px solid var(--map-route);
+  outline: var(--outline-focus);
   outline-offset: -4px;
 }
 
@@ -61,30 +60,29 @@
 
 .marker:focus-visible, .controls button:focus-visible, .credit a:focus-visible {
   z-index: 3;
-  outline: 3px solid var(--map-route);
+  outline: var(--outline-focus);
   outline-offset: -2px;
 }
 
 .dot {
   display: grid;
   place-items: center;
-  inline-size: 15px;
-  block-size: 15px;
+  inline-size: 11px;
+  block-size: 11px;
   border-radius: 50%;
-  border: 4px solid var(--map-route);
-  box-shadow: 0 0 0 2px var(--map-paper);
+  border: 2.5px solid var(--map-route);
   background: var(--map-paper);
 }
 .marker[data-state="done"] .dot {
   border-width: 2px;
   background: var(--map-route);
   color: var(--map-paper);
-  inline-size: 17px;
-  block-size: 17px;
+  inline-size: 15px;
+  block-size: 15px;
 }
 .marker[data-state="current"] .dot {
-  inline-size: 22px;
-  block-size: 22px;
+  inline-size: 14px;
+  block-size: 14px;
   outline: 2px solid var(--map-route);
   outline-offset: 3px;
 }
@@ -94,32 +92,34 @@
   flex-direction: column;
   justify-content: center;
   padding-inline: 6px;
-  background: var(--map-paper);
-  border: 1px solid var(--map-edge);
-  border-radius: var(--radius-control);
-  box-shadow: var(--shadow-overlay);
-  text-align: start;
-  font-size: var(--text-small);
+  background: var(--map-ground);
+  border-radius: 5px;
+  text-align: center;
+  font-size: 12px;
   line-height: 1.4;
-  font-weight: var(--font-weight-strong);
+  font-weight: 500;
+}
+.caption[data-compact="true"] {
+  background: transparent;
+  text-shadow: 0 1px 1px var(--map-ground), 0 -1px 1px var(--map-ground),
+    1px 0 1px var(--map-ground), -1px 0 1px var(--map-ground);
 }
 .caption > * {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.caption strong { color: var(--map-route); }
-.detail { color: var(--map-muted); font-weight: var(--font-weight-body); font-size: 0.875rem; }
+.caption strong { color: var(--map-ink); font-weight: 550; }
+.detail { color: var(--color-secondary); font-weight: var(--font-weight-body); }
 
 .vehicle {
   z-index: 1;
-  background: var(--map-paper);
-  box-shadow: var(--shadow-overlay);
+  background: radial-gradient(circle closest-side, var(--map-halo) 77%, transparent 80%);
 }
+.vehicle > svg { inline-size: 24px; block-size: 24px; }
 .vehicle[aria-pressed="true"] {
   z-index: 2;
-  background: var(--map-halo);
-  box-shadow: 0 0 0 3px var(--map-route), 0 0 0 6px var(--map-paper);
+  box-shadow: inset 0 0 0 2px var(--map-route);
 }
 .vehicle[data-stale="true"] {
   outline: 2px dashed var(--map-stale);
@@ -150,7 +150,7 @@
 .controls button {
   min-inline-size: 44px;
   min-block-size: 44px;
-  color: var(--map-route);
+  color: var(--map-ink);
 }
 .controls button + button { border-block-start: 1px solid var(--map-edge); }
 

@@ -2,7 +2,7 @@
 .ui-radio-group {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 0.5rem;
+  gap: 6px;
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }
@@ -10,7 +10,7 @@
 .ui-field-caption {
   display: block;
   color: var(--color-ink);
-  font-weight: var(--font-weight-strong);
+  font-weight: 550;
 }
 
 .ui-field-note,
@@ -33,7 +33,7 @@
 .ui-file-drop {
   min-block-size: var(--target-size);
   min-inline-size: 0;
-  padding: 0.625rem 0.875rem;
+  padding: 6px 10px;
   border: var(--border-control);
   border-radius: var(--radius-control);
   background: var(--color-surface);
@@ -44,7 +44,9 @@
 .ui-control {
   display: block;
   inline-size: 100%;
-  font-size: var(--text-body);
+  font-size: 16px;
+  min-block-size: max(36px, var(--target-size));
+  line-height: 1.4;
 }
 
 .ui-control::placeholder {
@@ -64,24 +66,25 @@
 
 .ui-input-mark {
   position: absolute;
-  inset-inline-start: 0.875rem;
+  inset-inline-start: 10px;
   inset-block: 0;
   display: grid;
   place-items: center;
   color: var(--color-muted);
   pointer-events: none;
+  font-size: 16px;
 }
 
 .ui-marked-input {
-  padding-inline-start: 2.125rem;
+  padding-inline-start: 28px;
 }
 
 .ui-marked-input[type="search"] {
-  padding-inline-start: 2.75rem;
+  padding-inline-start: 38px;
 }
 
 .ui-code-input {
-  letter-spacing: 0.5em;
+  letter-spacing: 0.2em;
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
@@ -91,7 +94,7 @@
   align-items: center;
   min-block-size: var(--target-size);
   min-inline-size: var(--target-size);
-  gap: 0.75rem;
+  gap: 9px;
   overflow-wrap: anywhere;
   cursor: pointer;
 }
@@ -99,7 +102,7 @@
 .ui-choice > input {
   inline-size: var(--icon-size);
   block-size: var(--icon-size);
-  font-size: var(--text-body);
+  font-size: 16px;
   flex: none;
   cursor: inherit;
   accent-color: var(--color-accent);
@@ -129,7 +132,7 @@
   inset: 0;
   inline-size: 100%;
   block-size: 100%;
-  font-size: var(--text-body);
+  font-size: 16px;
   opacity: 0;
   cursor: inherit;
 }

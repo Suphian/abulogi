@@ -12,7 +12,7 @@ import {
 import { CodeForm } from "./CodeForm";
 import { requestCode } from "./codes";
 import { identityFor, personFor, type Method } from "./identity";
-import { help, words } from "./strings";
+import { demoPassword, help, words } from "./strings";
 
 type Step =
   | { kind: "details" }
@@ -99,7 +99,7 @@ export function SignInScreen() {
 
 function DetailsForm({ method, onStart }: { method: Method; onStart: (identity: string) => void }) {
   const { t } = useLang();
-  const [error, setError] = useState<"badPhone" | "badEmail" | "missingPassword">();
+  const [error, setError] = useState<"badPhone" | "badEmail" | "badPassword">();
   const phone = method === "phone";
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -107,7 +107,7 @@ function DetailsForm({ method, onStart }: { method: Method; onStart: (identity: 
     const data = new FormData(event.currentTarget);
     const identity = identityFor(method, String(data.get("identity") ?? ""));
     if (!identity) return setError(phone ? "badPhone" : "badEmail");
-    if (!phone && !String(data.get("password") ?? "").trim()) return setError("missingPassword");
+    if (!phone && data.get("password") !== demoPassword) return setError("badPassword");
     onStart(identity);
   }
 
@@ -126,7 +126,7 @@ function DetailsForm({ method, onStart }: { method: Method; onStart: (identity: 
             <Field
               label={t(words.password)}
               hint={t(words.pretendPassword)}
-              error={error === "missingPassword" && t(words.missingPassword)}
+              error={error === "badPassword" && t(words.badPassword)}
             >
               <PasswordInput name="password" autoComplete="off" required />
             </Field>

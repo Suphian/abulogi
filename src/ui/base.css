@@ -1,9 +1,9 @@
 /* Tone variables are shared by text, indicators and tinted surfaces. */
 [data-tone="neutral"] { --ui-fg: var(--color-ink); --ui-bg: var(--color-hover); }
 [data-tone="info"] { --ui-fg: var(--color-accent); --ui-bg: var(--color-accent-soft); }
-[data-tone="good"] { --ui-fg: var(--color-good); --ui-bg: var(--color-good-soft); }
-[data-tone="warn"] { --ui-fg: var(--color-warn); --ui-bg: var(--color-warn-soft); }
-[data-tone="bad"] { --ui-fg: var(--color-bad); --ui-bg: var(--color-bad-soft); }
+[data-tone="good"] { --ui-fg: var(--color-good); --ui-bg: var(--color-good-soft); --ui-dot: var(--color-done); }
+[data-tone="warn"] { --ui-fg: var(--color-warn); --ui-bg: var(--color-warn-soft); --ui-dot: var(--color-waiting); }
+[data-tone="bad"] { --ui-fg: var(--color-bad); --ui-bg: var(--color-bad-soft); --ui-dot: var(--color-stopped); }
 [data-tone="ink"] { --ui-fg: var(--color-ink); }
 [data-tone="muted"] { --ui-fg: var(--color-muted); }
 
@@ -12,7 +12,7 @@
 .ui-small { font-size: var(--text-small); line-height: var(--leading-compact); }
 .ui-body { font-size: var(--text-body); line-height: var(--leading-body); }
 .ui-lead { font-size: var(--text-lead); line-height: var(--leading-compact); }
-.ui-title { font-size: var(--text-title); line-height: var(--leading-heading); }
+.ui-title { font-size: var(--text-title); line-height: var(--leading-body); letter-spacing: -.012em; }
 .ui-display { font-size: var(--text-display); line-height: var(--leading-heading); }
 .ui-strong, strong.ui-text { font-weight: var(--font-weight-strong); }
 
@@ -37,14 +37,14 @@
   min-block-size: var(--button-height);
   min-inline-size: var(--button-height);
   max-inline-size: 100%;
-  gap: 0.5rem;
-  padding: 0.5rem 1rem;
+  gap: 5px;
+  padding: 3px 10px;
   color: var(--button-fg);
   background-color: var(--button-bg);
   border: var(--border-invisible);
-  border-radius: var(--radius-control);
+  border-radius: 7px;
   font-size: var(--text-body);
-  font-weight: var(--font-weight-strong);
+  font-weight: 550;
   line-height: var(--leading-compact);
   text-align: center;
   overflow-wrap: anywhere;
@@ -52,20 +52,22 @@
 }
 .ui-button[data-size="large"] {
   --button-height: var(--target-large);
-  font-size: var(--text-lead);
+  font-size: 16px;
+  font-weight: 600;
+  border-radius: 12px;
   padding-inline: 1.25rem;
 }
 .ui-button[data-variant="secondary"] {
-  --button-bg: var(--color-surface);
+  --button-bg: transparent;
   --button-hover: var(--color-hover);
-  --button-fg: var(--color-ink);
+  --button-fg: var(--color-secondary);
   border: var(--border-control);
 }
 .ui-button[data-variant="quiet"] {
   --button-bg: var(--color-clear);
   --button-hover: var(--color-accent-soft);
-  --button-fg: var(--color-accent);
-  padding-inline: 0.625rem;
+  --button-fg: var(--color-secondary);
+  padding-inline: 8px;
 }
 .ui-button[data-variant="danger"] {
   --button-bg: var(--color-bad);
@@ -75,6 +77,17 @@
   flex: none;
   padding-inline: 0;
   inline-size: var(--button-height);
+  border-radius: var(--radius-control);
+}
+@media (width >= 64rem) {
+  .ui-button[data-size="normal"] { font-size: 12.5px; }
+  .ui-button:not(.ui-icon-button)[data-size="normal"] { --icon-size: 13px; }
+}
+@media (width >= 64rem) and (pointer: fine) and (hover: hover) {
+  .ui-button:not(.ui-icon-button)[data-size="normal"] { --button-height: 28px; }
+}
+@media (any-pointer: coarse) {
+  .ui-button:not(.ui-icon-button)[data-size="normal"] { --button-height: 44px; }
 }
 @media (hover: hover) {
   .ui-button:where(:not(:disabled, [aria-disabled="true"])):hover {
@@ -92,7 +105,7 @@
   display: flex;
   flex-direction: column;
   min-inline-size: 0;
-  gap: 1rem;
+  gap: 14px;
 }
 .ui-page-header { gap: 0.375rem; }
 .ui-page-header > .ui-button { align-self: flex-start; margin-inline-start: -0.625rem; }
@@ -100,7 +113,7 @@
 .ui-row, .ui-heading {
   display: flex;
   flex-flow: row wrap;
-  gap: 0.75rem;
+  gap: 10px;
   align-items: center;
 }
 .ui-heading { justify-content: space-between; }
@@ -108,9 +121,10 @@
   min-inline-size: 0;
   padding: var(--panel-padding);
   background: var(--color-surface);
-  border: var(--border-ui);
-  border-radius: var(--radius-panel);
+  border-block: var(--border-ui);
 }
+.ui-card .ui-card { padding-inline: 0; border-block-end: 0; }
+.ui-grid > .ui-card { border: var(--border-ui); border-radius: var(--radius-panel); }
 .ui-grid { display: grid; gap: 1rem; }
 :where(.ui-grid, .ui-row, .ui-stack, .ui-section) > * { min-inline-size: 0; }
 .ui-divider { border-block-start: var(--border-ui); inline-size: 100%; }

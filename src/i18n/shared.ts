@@ -1,8 +1,36 @@
 import type {
   DriverUpdateKind, ErrorCode, FailureOwner, FailureReason, HoldReason, Issue, LedgerRow, MoneyEntry,
   MoneyStatus, ParcelEventType, ParcelSize, ParcelStatus, PaymentMethod, PaymentType, Role, ShopLabel,
-  Text2, UserStatus,
+  Holder, NextStep, RunView, Text2, UserStatus,
 } from "@/domain";
+
+export const holderText: Record<Holder["kind"], Text2> = {
+  shop: { en: "At the shop", ar: "في المتجر" },
+  hub: { en: "At the hub", ar: "في مركز الفرز" },
+  driver: { en: "With the driver", ar: "مع السائق" },
+  carrier: { en: "With the carrier", ar: "مع شركة النقل" },
+  buyer: { en: "With the buyer", ar: "مع المستلم" },
+};
+
+export const nextStepText: Record<NextStep, Text2> = {
+  confirm: { en: "Confirm the order", ar: "تأكيد الطلب" },
+  assign_pickup: { en: "Assign a pickup driver", ar: "تعيين سائق للاستلام" },
+  pick_up: { en: "Pick up from the shop", ar: "الاستلام من المتجر" },
+  to_hub: { en: "Take to the hub", ar: "نقل الطرد إلى مركز الفرز" },
+  assign_delivery: { en: "Assign a delivery driver", ar: "تعيين سائق للتوصيل" },
+  start_delivery: { en: "Start delivery", ar: "بدء التوصيل" },
+  deliver: { en: "Deliver to the buyer", ar: "التسليم للمستلم" },
+  decide: { en: "Review with dispatch", ar: "المراجعة مع منسّق التوصيل" },
+  hand_back: { en: "Hand back to the shop", ar: "إعادة الطرد إلى المتجر" },
+  none: { en: "No more steps", ar: "لا خطوات أخرى" },
+};
+
+export const runTiming: Record<RunView["timing"], Text2> = {
+  on_time: { en: "On the way", ar: "في الطريق" },
+  late: { en: "Late", ar: "متأخر" },
+  finished: { en: "Finished", ar: "انتهت الجولة" },
+  not_started: { en: "Not started", ar: "لم تبدأ الجولة" },
+};
 
 export const parcelStatus: Record<ParcelStatus, Text2> = {
   submitted: { en: "Submitted", ar: "تم إرسال الطلب" },

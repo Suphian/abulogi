@@ -1,6 +1,6 @@
 "use client";
 
-import { PauseCircle } from "lucide-react";
+import { Icon } from "@/ui/icons";
 import { shopLabel, type MoneyStatus, type Parcel, type ParcelStatus, type ShopLabel } from "@/domain";
 import { holdReason, moneyStatus, parcelStatus, shopLabelText, useLang } from "@/i18n";
 import { Pill, type Tone } from "@/ui";
@@ -60,7 +60,7 @@ export function HoldPill({ hold }: { hold: Parcel["hold"] }) {
   const { t } = useLang();
   if (!hold) return null;
   return (
-    <Pill tone="warn" icon={<PauseCircle />}>
+    <Pill tone="warn" icon={<Icon name="onHold" />}>
       {[t(shopLabelText.on_hold), t(holdReason[hold.reason])].join(" · ")}
     </Pill>
   );

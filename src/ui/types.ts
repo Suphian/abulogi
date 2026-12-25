@@ -185,14 +185,104 @@ export type SignatureViewProps = { path: string; label: string };
 export type QrCodeProps = { value: string; label: string };
 export type LabelSheetProps = Content;
 
-export type NavItem = { href: string; label: string; icon: ReactNode; active: boolean };
+/** One circle that fills as something moves forward. Shape and color both change. */
+export type StateShape = "dashed" | "empty" | "third" | "moving" | "done" | "stopped" | "back" | "closed";
+/** Leave label out when the same words are already beside the icon. */
+export type StateIconProps = { shape: StateShape; label?: string };
+export type AvatarProps = { name: string; hue?: 1 | 2 | 3 | 4 | 5 | 6; size?: "small" | "large" };
+/** A dashed circle: nobody yet. */
+export type EmptyAvatarProps = { label: string };
+export type TagProps = Content & { tone?: Tone };
+
+/** A single line on laptops, two lines on phones. */
+export type LineProps = {
+  icon: ReactNode;
+  id?: ReactNode;
+  title: ReactNode;
+  note?: ReactNode;
+  tags?: ReactNode;
+  /** Aligned columns on laptops. Phones show the ones with phone: true, under the title. */
+  meta?: readonly { key: string; value: ReactNode; width?: number; phone?: boolean }[];
+  /** At the end of the row: an amount, over a time on phones. */
+  end?: ReactNode;
+  endNote?: ReactNode;
+  person?: ReactNode;
+  href?: string;
+  onSelect?: () => void;
+  selected?: boolean;
+  /** Shows a checkbox for choosing several. */
+  check?: { checked: boolean; label: string; onChange: (checked: boolean) => void };
+  /** A menu or a button that does not open the row. */
+  action?: ReactNode;
+};
+export type LineGroup = {
+  key: string;
+  icon?: ReactNode;
+  title: string;
+  count: number;
+  /** Beside the count, such as a select-all button. */
+  action?: ReactNode;
+  startsClosed?: boolean;
+  lines: readonly (LineProps & { key: string })[];
+};
+/** Sticky headers that fold. Up, Down, Home, End and Enter move through the lines. */
+export type GroupedListProps = { label: string; groups: readonly LineGroup[]; empty?: ReactNode };
+
+/** The whole panel: title bar, filter bar, content, and an optional panel beside it. */
+export type WorkspaceProps = {
+  title: ReactNode;
+  back?: { href: string; label: string };
+  actions?: ReactNode;
+  /** Filter chips and display options. */
+  bar?: ReactNode;
+  children: ReactNode;
+  /** Beside the content on laptops. A full page over it on phones, with a back button. */
+  side?: { title: string; closeLabel: string; onClose: () => void; children: ReactNode };
+  /** Reading and form pages: a comfortable column with padding. Lists: edge to edge. */
+  width?: "full" | "reading";
+};
+export type FactsProps = { items: readonly { key: string; label: ReactNode; value: ReactNode }[] };
+/** One bar from start to end. value is 0 to 1. moving uses the color for things on the road. */
+export type ProgressProps = {
+  label: string; value: number; moving?: boolean;
+  start?: ReactNode; end?: ReactNode; startNote?: ReactNode; endNote?: ReactNode; status?: ReactNode;
+};
+/** Side view of a vehicle, drawn. */
+export type VehicleArtProps = { kind: "car" | "van" | "motorbike"; label: string };
+
+export type CommandItem = {
+  key: string; title: string; note?: string; icon?: ReactNode;
+  /** Other words that should find this, in either language. */
+  find?: string; onChoose: () => void;
+};
+export type CommandMenuProps = {
+  open: boolean; onClose: () => void; label: string; placeholder: string; empty: string;
+  groups: readonly { key: string; title: string; items: readonly CommandItem[] }[];
+  query: string; onQuery: (query: string) => void;
+};
+export type MenuProps = {
+  label: string; trigger: ReactNode;
+  items: readonly { key: string; title: string; icon?: ReactNode; onChoose: () => void; danger?: boolean; checked?: boolean }[];
+};
+
+export type NavItem = {
+  href: string; label: string; icon: ReactNode; active: boolean;
+  count?: ReactNode;
+};
+export type NavSection = { key: string; title?: string; items: readonly NavItem[] };
 export type AppFrameProps = {
   brand: ReactNode;
-  nav: readonly NavItem[];
-  topActions: ReactNode;
+  /** The sidebar, in sections. */
+  sections: readonly NavSection[];
+  /** Up to five for the bottom of a phone. Everything else sits behind "more". */
+  tabs: readonly NavItem[];
+  /** Beside the name in the sidebar, and at the top of a phone. */
+  search?: { label: string; onOpen: () => void };
+  /** At the foot of the sidebar, and inside "more" on phones: person, language, look, prototype tools. */
+  footer: ReactNode;
   banner?: ReactNode;
   skipLabel: string;
-  /** Optional translated caption for the overflow menu when there are more than five links. */
-  moreLabel?: string;
+  moreLabel: string;
+  closeLabel: string;
   children: ReactNode;
 };

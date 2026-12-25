@@ -1,7 +1,6 @@
 "use client";
 
 import type { KeyboardEvent } from "react";
-import { Check } from "lucide-react";
 import type { ChipsProps, TabsProps } from "./types";
 
 export function Tabs<T extends string>({ options, value, onChange, label }: TabsProps<T>) {
@@ -61,7 +60,6 @@ export function Chips<T extends string>({ options, value, onChange, label }: Chi
           aria-controls={item.controls}
           onClick={() => onChange(item.value)}
         >
-          {value === item.value && <span className="ui-icon" aria-hidden="true"><Check /></span>}
           {item.label}
         </button>
       ))}

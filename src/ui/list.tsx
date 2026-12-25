@@ -11,11 +11,15 @@ export function ListRow({
   title, leading, trailing, detail, href, onClick, selected, className,
 }: ListRowProps) {
   const id = useId();
+  const select: ListRowProps["onClick"] = onClick && (event => {
+    event.currentTarget.focus({ preventScroll: true });
+    onClick(event);
+  });
   const action = {
     className: "ui-row-action",
     "aria-labelledby": id,
     "aria-describedby": detail != null ? `${id}-detail` : undefined,
-    onClick,
+    onClick: select,
   };
   return (
     <li className={clsx("ui-list-row", className)} data-selected={selected}>

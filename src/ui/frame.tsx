@@ -1,54 +1,105 @@
-import Link from "next/link";
-import { useId } from "react";
-import { OverflowNav } from "./overflow-nav";
-import type { AppFrameProps, NavItem } from "./types";
+"use client";
 
-function NavLink({ href, label, active, icon }: NavItem) {
+import Link from "next/link";
+import { createContext, useContext, useId, useSyncExternalStore, type ReactNode } from "react";
+import { IconButton } from "./button";
+import { OverflowNav } from "./overflow-nav";
+import { Icon } from "./icons";
+import type { AppFrameProps, NavItem, NavSection as Section } from "./types";
+
+const wide = "(min-width: 64rem)";
+function subscribe(update: () => void) {
+  const media = window.matchMedia(wide);
+  media.addEventListener("change", update);
+  return () => media.removeEventListener("change", update);
+}
+export function useDesktop() {
+  return useSyncExternalStore(subscribe, () => window.matchMedia(wide).matches, () => true);
+}
+
+const Search = createContext<AppFrameProps["search"]>(undefined);
+export function PhoneSearch() {
+  const search = useContext(Search);
+  return search && <IconButton className="ui-phone-search" label={search.label}
+    icon={<Icon name="search" size={21} />} onClick={search.onOpen} />;
+}
+
+function NavLink({ href, label, active, icon, count }: NavItem) {
   return (
     <Link href={href} className="ui-nav-link" aria-current={active ? "page" : undefined}>
       <span className="ui-icon" aria-hidden="true">{icon}</span>
       <span>{label}</span>
+      {count != null && <span className="ui-count">{count}</span>}
     </Link>
   );
 }
 
-export function AppFrame({
-  brand, nav, topActions, banner, skipLabel, moreLabel, children,
-}: AppFrameProps) {
+export type NavSection = Section;
+export function NavSection({ title, items }: NavSection) {
+  if (!items.length) return null;
+  return (
+    <div className="ui-nav-section">
+      {title && <h2>{title}</h2>}
+      {items.map(item => <NavLink key={item.href} {...item} />)}
+    </div>
+  );
+}
+
+type PreviousFrame = Pick<AppFrameProps, "brand" | "banner" | "children" | "skipLabel"> & {
+  nav: readonly NavItem[]; topActions: ReactNode; moreLabel?: string;
+};
+
+export function AppFrame(props: AppFrameProps | PreviousFrame) {
   const contentId = useId();
-  const visible = nav.length > 5 ? nav.slice(0, 4) : nav;
-  const extra = nav.slice(visible.length);
+  const desktop = useDesktop();
+  const { children, banner, brand, skipLabel } = props;
+  const { sections, tabs, footer, search, moreLabel, closeLabel }: AppFrameProps = "nav" in props ? {
+    ...props, sections: [{ key: "main", items: props.nav }], tabs: props.nav,
+    footer: props.topActions, moreLabel: props.moreLabel ?? props.skipLabel,
+    closeLabel: props.moreLabel ?? props.skipLabel,
+  } : props;
+  const overflow = tabs.length > 5 || footer != null ||
+    sections.some(s => s.items.some(i => !tabs.some(tab => tab.href === i.href)));
+  const visible = tabs.slice(0, overflow ? 4 : 5);
+  const remaining = sections.map(section => ({
+    ...section, items: section.items.filter(item => !visible.some(tab => tab.href === item.href)),
+  }));
+  const unlisted = tabs.slice(visible.length).filter(tab =>
+    !remaining.some(section => section.items.some(item => item.href === tab.href)));
+  if (unlisted.length) remaining.push({ key: "overflow", items: unlisted });
 
   return (
     <div className="ui-frame">
       <a href={`#${contentId}`} className="ui-skip">{skipLabel}</a>
-      <header className="ui-frame-top">
-        <div className="ui-brand">{brand}</div>
-        <div className="ui-top-actions">{topActions}</div>
-      </header>
-      {nav.length > 0 && (
-        <nav className="ui-nav">
-          {visible.map((link) => <NavLink key={link.href} {...link} />)}
-          {extra.length > 0 && (
-            <>
-              <div className="ui-nav-extra">
-                {extra.map((link) => <NavLink key={link.href} {...link} />)}
-              </div>
-              <OverflowNav
-                label={moreLabel}
-                accessibleName={moreLabel ?? extra.map(({ label }) => label).join(", ")}
-                active={extra.some(({ active }) => active)}
-              >
-                {extra.map((link) => <NavLink key={link.href} {...link} />)}
-              </OverflowNav>
-            </>
+      <aside className="ui-sidebar">
+        <div className="ui-brand">
+          {brand}
+          {search && <IconButton label={search.label} icon={<Icon name="search" />} onClick={search.onOpen} />}
+        </div>
+        <nav>{sections.map(section => <NavSection {...section} key={section.key} />)}</nav>
+        {desktop && footer != null && <div className="ui-sidebar-footer">{footer}</div>}
+      </aside>
+      <div className="ui-frame-body">
+        {banner}
+        <Search.Provider value={search}>
+          <main className="ui-main" id={contentId} tabIndex={-1}>
+            {search && <div className="ui-fallback-search"><PhoneSearch /></div>}
+            {children}
+          </main>
+        </Search.Provider>
+      </div>
+      {(visible.length > 0 || overflow) && (
+        <nav className="ui-bottom">
+          {visible.map(item => <NavLink key={item.href} {...item} />)}
+          {overflow && !desktop && (
+            <OverflowNav label={moreLabel} accessibleName={moreLabel} closeLabel={closeLabel}
+              active={remaining.some(s => s.items.some(item => item.active))}>
+              {remaining.map(section => <NavSection {...section} key={section.key} />)}
+              {footer != null && <div className="ui-sidebar-footer">{footer}</div>}
+            </OverflowNav>
           )}
         </nav>
       )}
-      <div className="ui-frame-body">
-        {banner}
-        <main className="ui-main" id={contentId} tabIndex={-1}>{children}</main>
-      </div>
     </div>
   );
 }

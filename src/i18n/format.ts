@@ -10,6 +10,7 @@ function formatters(locale: string) {
     day: new Intl.DateTimeFormat(locale, { timeZone, weekday: "short", day: "numeric", month: "short" }),
     time: new Intl.DateTimeFormat(locale, { timeZone, hourCycle: "h23", hour: "2-digit", minute: "2-digit" }),
     relative: new Intl.RelativeTimeFormat(locale, { numeric: "auto" }),
+    shortRelative: new Intl.RelativeTimeFormat(locale, { numeric: "auto", style: "short" }),
   };
 }
 
@@ -37,9 +38,9 @@ export function formatWindow(window: DeliveryWindow, lang: Lang) {
   return lang === "ar" ? `${day}، \u2066${range}\u2069` : `${day}, ${range}`;
 }
 
-export function formatRelative(value: Date | string, now: Date, lang: Lang) {
+export function formatRelative(value: Date | string, now: Date, lang: Lang, style: "long" | "short" = "long") {
   const minutes = (new Date(value).getTime() - now.getTime()) / 60_000;
-  const { relative } = formats[lang];
+  const relative = style === "short" ? formats[lang].shortRelative : formats[lang].relative;
   if (Math.abs(minutes) < 1) return relative.format(0, "second");
   if (Math.abs(minutes) < 60) return relative.format(Math.trunc(minutes), "minute");
   if (Math.abs(minutes) < 1_440) return relative.format(Math.trunc(minutes / 60), "hour");

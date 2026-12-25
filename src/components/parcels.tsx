@@ -1,15 +1,37 @@
 "use client";
 
 import type { ReactNode } from "react";
-import type { Parcel, ParcelEvent, Track } from "@/domain";
-import { driverUpdateKind, parcelEventType, useLang } from "@/i18n";
-import { Grid, ListRow, Ltr, Row, Section, Stack, Timeline } from "@/ui";
+import { useActor, useAppState, useCurrentUser } from "@/data";
+import { balanceOf, driversFor, nextStep, type Parcel } from "@/domain";
+import { holderText, nextStepText, parcelEventType, useLang } from "@/i18n";
+import { ListRow, Ltr, Row, Section, Stack, Text, Timeline } from "@/ui";
 import { Money, When } from "./format";
-import { HoldPill, MoneyStatusPill, ParcelStatusPill, ShopStatusPill } from "./status";
+import { parcelLine, useParcelOptions } from "./parcelLine";
+import { MoneyStatusPill, ShopStatusPill } from "./status";
 import { words } from "./strings";
 
-interface ParcelRowProps {
-  parcel: Parcel;
+type ParcelProps = { parcel: Parcel };
+
+export function HolderText({ parcel, shop }: ParcelProps & { shop?: boolean }) {
+  const { t } = useLang();
+  const state = useAppState();
+  const actor = useActor();
+  const viewer = useCurrentUser();
+  const { holder } = parcel;
+  if (holder.kind === "driver" && !shop && !viewer?.roles.includes("merchant") && actor.kind === "user") {
+    const driver = viewer?.id === holder.userId ? viewer
+      : driversFor(state, actor).find(user => user.id === holder.userId);
+    if (driver) return t(words.withDriver, { name: t(driver.name) });
+  }
+  return t(holderText[holder.kind]);
+}
+
+export function NextStepText({ parcel }: ParcelProps) {
+  const { t } = useLang();
+  return t(nextStepText[nextStep(parcel)]);
+}
+
+interface ParcelRowProps extends ParcelProps {
   href?: string;
   onClick?: () => void;
   selected?: boolean;
@@ -18,74 +40,68 @@ interface ParcelRowProps {
 }
 
 export function ParcelRow({ parcel, shop, trailing, ...action }: ParcelRowProps) {
-  const { t } = useLang();
+  const options = useParcelOptions();
+  const merchant = shop || options.shop;
+  const line = parcelLine(parcel, { ...options, shop: merchant });
   return (
     <ListRow
       {...action}
-      title={<Row gap={2}><Ltr>{parcel.id}</Ltr><bdi>{parcel.buyer.name}</bdi></Row>}
+      leading={line.icon}
+      title={<Row gap={2}>{line.id}{line.title}</Row>}
       detail={
-        <Stack gap={2}>
+        <Stack gap={1}>
           <Row gap={2}>
-            <span>{t(parcel.buyer.locality)}</span>
+            <bdi>{parcel.buyer.name}</bdi>
+            <span>{line.meta?.[0].value}</span>
             <Ltr>{parcel.invoiceNumber}</Ltr>
           </Row>
-          {shop ? <ShopStatusPill parcel={parcel} /> : (
-            <Row gap={2}>
-              <ParcelStatusPill status={parcel.status} />
-              <HoldPill hold={parcel.hold} />
-            </Row>
-          )}
+          <Row gap={2}>
+            <span><HolderText parcel={parcel} shop={merchant} /></span>
+            {merchant ? <ShopStatusPill parcel={parcel} /> : <span><NextStepText parcel={parcel} /></span>}
+            {!merchant && line.tags}
+          </Row>
         </Stack>
       }
-      trailing={trailing}
+      trailing={trailing ?? line.end}
     />
   );
 }
 
-function EventDetail({ event }: { event: ParcelEvent }) {
+export function BalanceLine({ parcel }: ParcelProps) {
   const { t } = useLang();
+  const { paidAgorot, refundedAgorot, waivedAgorot, balanceAgorot } = balanceOf(parcel);
   return (
-    <Row gap={2}>
-      {event.place && <span>{t(event.place)}</span>}
-      {event.update?.minutesLate && <span>{t(words.minutesLate, { count: event.update.minutesLate })}</span>}
-      {event.amountAgorot != null && <Money agorot={event.amountAgorot} />}
-      {event.note && <bdi>{event.note}</bdi>}
+    <Row gap={3}>
+      {paidAgorot > 0 && <span>{t(words.paid)} <Money agorot={paidAgorot} /></span>}
+      {refundedAgorot > 0 && <span>{t(words.refunded)} <Money agorot={refundedAgorot} /></span>}
+      {waivedAgorot > 0 && <span>{t(words.waived)} <Money agorot={waivedAgorot} /></span>}
+      <Text strong>{t(words.balance)} <Money agorot={balanceAgorot} /></Text>
     </Row>
   );
 }
 
-function History({ parcel, track }: { parcel: Parcel; track: Track }) {
+/** The domain removes money events the current actor may not see. */
+export function MoneyTimeline({ parcel }: ParcelProps) {
   const { t } = useLang();
-  const events = parcel.history
-    .filter(event => event.track === track)
-    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
-  const items = events.map(event => ({
-    title: t(event.update ? driverUpdateKind[event.update.kind] : parcelEventType[event.type]),
-    detail: event.place || event.note || event.amountAgorot != null || event.update?.minutesLate
-      ? <EventDetail event={event} /> : undefined,
-    time: <When at={event.at} />,
-    done: true,
-  }));
-  const delivery = track === "parcel";
-  return (
-    <Section title={t(delivery ? words.parcelTrack : words.moneyTrack)}>
-      {delivery ? (
+  const items = parcel.history
+    .filter(event => event.track === "money")
+    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+    .map(event => ({
+      title: t(parcelEventType[event.type]),
+      detail: event.amountAgorot != null || event.note ? (
         <Row gap={2}>
-          <ParcelStatusPill status={parcel.status} />
-          <HoldPill hold={parcel.hold} />
+          {event.amountAgorot != null && <Money agorot={event.amountAgorot} />}
+          {event.note && <bdi>{event.note}</bdi>}
         </Row>
-      ) : <div><MoneyStatusPill status={parcel.money} /></div>}
+      ) : undefined,
+      time: <When at={event.at} />,
+      done: true,
+    }));
+  return (
+    <Section title={t(words.moneyTrack)}>
+      <div><MoneyStatusPill status={parcel.money} /></div>
+      <BalanceLine parcel={parcel} />
       {items.length > 0 && <Timeline items={items} />}
     </Section>
-  );
-}
-
-/** Pass the permission-filtered parcel from parcelFor or parcelsFor. */
-export function TwoTimelines({ parcel }: { parcel: Parcel }) {
-  return (
-    <Grid min={320} gap={6}>
-      <History parcel={parcel} track="parcel" />
-      <History parcel={parcel} track="money" />
-    </Grid>
   );
 }

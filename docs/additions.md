@@ -19,7 +19,7 @@ These count as much as `spec.md`. Where they differ from the spec, these win.
 
 ## Live map (Dec 25, 2026)
 
-Reference for the functions, **not the look**: https://x.com/AdheebHameed/status/2136137892682735864. The look stays neutral and lives only in `src/ui`.
+Reference for the functions, **not the look**: https://x.com/AdheebHameed/status/2136137892682735864. The look is in `design.md` and lives only in `src/ui`.
 
 - Dispatch sees drivers on a map, each on the route for their run: the part already driven, the part ahead, and the stops.
 - Opening a driver shows their vehicle, their load, a way to call or message them, progress from start to end, whether they are on time, and the trip's history.

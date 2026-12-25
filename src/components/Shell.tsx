@@ -1,14 +1,19 @@
 "use client";
 
-import { LogOut, MessagesSquare, Network, RotateCcw, UsersRound } from "lucide-react";
-import { redirect, usePathname } from "next/navigation";
-import { useState, type ReactNode } from "react";
-import { resetDemo, signOut, useAppState, useCurrentUser } from "@/data";
-import { can, homePathFor, type Role, type User } from "@/domain";
+import { redirect, usePathname, useRouter, useSearchParams } from "next/navigation";
+import { MotionConfig } from "motion/react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { resetDemo, signOut, useActor, useAppState, useCurrentUser, useNow } from "@/data";
+import { homePathFor, parcelFor, trackFor, type Role, type User } from "@/domain";
 import { useLang } from "@/i18n";
-import { AppFrame, Button, Dialog, EmptyState, Pill, Row, Text } from "@/ui";
+import { AppFrame, Avatar, Button, Dialog, EmptyState, List, Menu, Pill, Row, Stack, Text } from "@/ui";
+import { Icon } from "@/ui/icons";
+import { Commands } from "./Commands";
 import { ConfirmDialog, LanguageToggle } from "./common";
-import { navigation } from "./navigation";
+import { frameNav } from "./frameNav";
+import { workspaceFor } from "./navigation";
+import { MoneyTimeline, ParcelRow } from "./parcels";
+import { ParcelTrack } from "./ParcelTrack";
 import { PersonSwitcher } from "./PersonSwitcher";
 import { screens, words } from "./strings";
 
@@ -38,102 +43,127 @@ export function NeedsRole({ roles, children }: { roles: readonly Role[]; childre
   return roles.some(role => user.roles.includes(role)) ? children : <Denied user={user} />;
 }
 
-function PrototypeActions({ user, path }: { user: User | null; path: string }) {
-  const { t } = useLang();
-  const [dialog, setDialog] = useState<"people" | "reset" | null>(null);
-  const close = () => setDialog(null);
+function AccountMenu({ user, onSwitch, onReset }: {
+  user: User; onSwitch: () => void; onReset: () => void;
+}) {
+  const { lang, setLang, theme, setTheme, t } = useLang();
+  const router = useRouter();
+  return (
+    <Menu label={t(user.name)} trigger={
+      <Row gap={2}>
+        <Avatar name={t(user.name)} size="small" />
+        <span>{t(user.name)}</span>
+        <Icon name="more" />
+      </Row>
+    } items={[
+      { key: "switch", title: t(words.switch), icon: <Icon name="switchUser" />, onChoose: onSwitch },
+      { key: "messages", title: t(screens.messages), icon: <Icon name="messages" />, onChoose: () => router.push("/messages") },
+      { key: "features", title: t(screens.featureMap), icon: <Icon name="featureMap" />, onChoose: () => router.push("/features") },
+      { key: "language", title: t(words.language), icon: <Icon name="language" />, onChoose: () => setLang(lang === "en" ? "ar" : "en") },
+      ...(["light", "dark", "system"] as const).map(key => ({
+        key, title: t(words[key]), checked: theme === key, onChoose: () => setTheme(key),
+      })),
+      { key: "reset", title: t(words.reset), icon: <Icon name="reset" />, danger: true, onChoose: onReset },
+      { key: "out", title: t(words.signOut), icon: <Icon name="signOut" />, onChoose: signOut },
+    ]} />
+  );
+}
+
+type Overlay = "search" | "people" | "reset" | { parcelId: string } | null;
+
+function SignedIn({ user, path, children }: { user: User; path: string; children: ReactNode }) {
+  const { lang, t } = useLang();
+  const state = useAppState();
+  const actor = useActor();
+  const now = useNow();
+  const params = useSearchParams();
+  const view = path === "/dispatch" ? params.get("view") : null;
+  const driver = path === "/dispatch" ? params.get("driver") : null;
+  const destination = view === "hub" ? "/dispatch?view=hub"
+    : path === "/driver" && params.get("view") === "parcels" ? "/driver?view=parcels" : path;
+  const menu = useMemo(() => workspaceFor(state, user, destination, now), [state, user, destination, now]);
+  const nav = frameNav(menu, lang, driver, view === "map");
+  const shared = path === "/messages" || path === "/features";
+  const [overlay, setOverlay] = useState<Overlay>(null);
+  const close = () => setOverlay(null);
+  const switchPerson = () => setOverlay("people");
+  const parcel = overlay && typeof overlay === "object" ? parcelFor(state, actor, overlay.parcelId) : null;
+
+  useEffect(() => {
+    function shortcut(event: KeyboardEvent) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k" && !event.isComposing) {
+        event.preventDefault();
+        setOverlay("search");
+      }
+    }
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, []);
 
   return (
-    <>
-      {user ? (
-        <Button
-          variant="quiet"
-          aria-label={t(words.switch)}
-          icon={<UsersRound />}
-          onClick={() => setDialog("people")}
-        >
-          <span className="hidden md:inline">{t(words.switch)}</span>
-        </Button>
-      ) : path !== "/sign-in" && (
-        <Button variant="quiet" href="/sign-in">{t(words.signIn)}</Button>
+    // Icon also reacts to hover and presses. Keep chrome still without masking
+    // one-off feedback supplied by the screen itself.
+    <MotionConfig isStatic>
+      <AppFrame
+        key={path}
+        {...nav}
+        brand={<Text strong>{t(words.app)}</Text>}
+        moreLabel={t(words.more)}
+        closeLabel={t(words.close)}
+        skipLabel={t(words.skip)}
+        search={{ label: t(words.search), onOpen: () => setOverlay("search") }}
+        footer={<AccountMenu user={user} onSwitch={switchPerson} onReset={() => setOverlay("reset")} />}
+      >
+        <MotionConfig isStatic={false}>
+          {shared || menu.permitted ? children : <Denied user={user} />}
+        </MotionConfig>
+      </AppFrame>
+      {overlay === "search" && (
+        <Commands menu={menu} user={user} onClose={close} onSwitch={switchPerson}
+          onParcel={parcelId => setOverlay({ parcelId })} />
       )}
-      <Button variant="quiet" href="/features" aria-label={t(screens.featureMap)} icon={<Network />}>
-        <span className="hidden md:inline">{t(screens.featureMap)}</span>
-      </Button>
-      <Button variant="quiet" href="/messages" aria-label={t(screens.messages)} icon={<MessagesSquare />}>
-        <span className="hidden md:inline">{t(screens.messages)}</span>
-      </Button>
-      <LanguageToggle />
-      {user && (
-        <>
-          <Button
-            variant="quiet"
-            aria-label={t(words.reset)}
-            icon={<RotateCcw />}
-            onClick={() => setDialog("reset")}
-          >
-            <span className="hidden md:inline">{t(words.reset)}</span>
-          </Button>
-          <Dialog
-            open={dialog === "people"}
-            title={t(words.switch)}
-            closeLabel={t(words.close)}
-            onClose={close}
-            footer={<Button variant="secondary" icon={<LogOut />} onClick={signOut}>{t(words.signOut)}</Button>}
-          >
-            <PersonSwitcher onSwitch={close} />
-          </Dialog>
-          <ConfirmDialog
-            open={dialog === "reset"}
-            title={t(words.resetTitle)}
-            confirmLabel={t(words.reset)}
-            danger
-            onConfirm={resetDemo}
-            onClose={close}
-          >
-            <Text as="p">{t(words.resetDetail)}</Text>
-          </ConfirmDialog>
-        </>
+      <Dialog open={overlay === "people"} title={t(words.switch)} closeLabel={t(words.close)} onClose={close}>
+        <PersonSwitcher onSwitch={close} />
+      </Dialog>
+      <ConfirmDialog open={overlay === "reset"} title={t(words.resetTitle)} confirmLabel={t(words.reset)}
+        danger onConfirm={resetDemo} onClose={close}>
+        <Text as="p">{t(words.resetDetail)}</Text>
+      </ConfirmDialog>
+      {parcel && (
+        <Dialog open title={t(screens.parcel)} closeLabel={t(words.close)} onClose={close}>
+          <Stack>
+            <List><ParcelRow parcel={parcel} /></List>
+            <ParcelTrack events={trackFor(state, actor, parcel.id)} parcelStatus={parcel.status} />
+            <MoneyTimeline parcel={parcel} />
+          </Stack>
+        </Dialog>
       )}
-    </>
+    </MotionConfig>
   );
 }
 
 export function Shell({ children }: { children: ReactNode }) {
   const user = useCurrentUser();
-  const state = useAppState();
   const path = usePathname();
   const { t } = useLang();
-  const shared = path === "/messages" || path === "/features";
-  if (!user && !shared && path !== "/sign-in") redirect("/sign-in");
-  if (user && path === "/sign-in") redirect(home(user));
-
-  const menu = user && navigation(path, user.roles, command =>
-    can(state, { kind: "user", userId: user.id }, command),
-  );
-  const nav = menu?.visible.map(item => ({
-    href: item.href,
-    label: t(screens[item.label]),
-    icon: <item.icon />,
-    active: menu.current === item,
-  }));
-
+  if (user) {
+    if (path === "/sign-in") redirect(home(user));
+    return <SignedIn key={user.id} user={user} path={path}>{children}</SignedIn>;
+  }
+  if (path !== "/sign-in" && path !== "/messages" && path !== "/features") redirect("/sign-in");
   return (
-    <AppFrame
-      key={user?.id}
-      brand={
-        <Row gap={3}>
-          {path !== "/sign-in" && <span>{t(words.app)}</span>}
-          <Pill tone="info">{t(words.prototype)}</Pill>
-          {user && <Text tone="muted" size="small">{t(user.name)}</Text>}
-        </Row>
-      }
-      nav={nav ?? []}
-      moreLabel={t(words.more)}
-      topActions={<PrototypeActions user={user} path={path} />}
-      skipLabel={t(words.skip)}
-    >
-      {user && !shared && !menu?.permitted ? <Denied user={user} /> : children}
-    </AppFrame>
+    <main className="mx-auto flex max-w-3xl flex-col gap-4 p-4">
+      <Row className="justify-between">
+        <Text strong>{t(words.app)}</Text>
+        <Pill tone="neutral">{t(words.prototype)}</Pill>
+        <LanguageToggle />
+      </Row>
+      {children}
+      <Row className="justify-center">
+        {path !== "/sign-in" && <Button variant="quiet" href="/sign-in">{t(words.signIn)}</Button>}
+        <Button variant="quiet" href="/features">{t(screens.featureMap)}</Button>
+        <Button variant="quiet" href="/messages">{t(screens.messages)}</Button>
+      </Row>
+    </main>
   );
 }

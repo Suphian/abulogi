@@ -54,14 +54,26 @@ export function positions(anchors: Pixel[], frame: Frame) {
 
 /** Reserve marker targets before placing tags. Try both sides, then above
  * and below. If a dense overview is full the button keeps its complete name. */
-export function tags(anchors: Pixel[], labelled: boolean[], frame: Frame) {
+export function tags(anchors: Pixel[], labelled: boolean[], frame: Frame, heights?: number[]) {
   const occupied = anchors.map(target);
   const preferred = clamp(Math.floor(frame.width * 0.46), 112, 164);
-  const height = 70;
   return anchors.map(({ x, y }, i): Frame | undefined => {
     if (!labelled[i] || !overlaps(target({ x, y }), frame)) return;
+    const height = heights?.[i] ?? 70;
     const inline = clamp(x - preferred / 2, frame.x + 4, frame.x + frame.width - preferred - 4);
     const block = clamp(y - height / 2, frame.y + 4, frame.y + frame.height - height - 4);
+    // Put short place names directly above or below their own pin, away
+    // from the middle of the route, before considering a leader line.
+    if (height === 22) {
+      const above = y - height - 23, below = y + 23;
+      const ys = y < frame.y + frame.height / 2 ? [above, below] : [below, above];
+      for (const ty of ys) {
+        const box = { x: inline, y: ty, width: preferred, height };
+        if (ty < frame.y || ty + height > frame.y + frame.height || occupied.some(o => overlaps(box, o))) continue;
+        occupied.push(box);
+        return box;
+      }
+    }
     // Slide the tag past a nearby vehicle or stop before giving up its space.
     let best: Frame | undefined;
     let nearest = 80;

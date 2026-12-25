@@ -18,6 +18,14 @@ function useBasemap(lang: LiveMapProps["lang"], label: string, initial: LatLng) 
     if (!element || failed) return;
     let disposed = false;
     let instance: MapLibreMap | undefined;
+    const scheme = window.matchMedia("(prefers-color-scheme: dark)");
+    function repaint() {
+      if (!disposed && instance && element) {
+        // Diff the paint properties in place, preserving the camera and loaded tiles.
+        instance.setStyle(baseStyle(lang, getComputedStyle(element)), { diff: true });
+      }
+    }
+    const observer = new MutationObserver(repaint);
     function fail() {
       if (!disposed) setStatus("failed");
     }
@@ -40,6 +48,8 @@ function useBasemap(lang: LiveMapProps["lang"], label: string, initial: LatLng) 
         },
       });
       instance.on("error", fail);
+      observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+      scheme.addEventListener("change", repaint);
       instance.on("webglcontextlost", fail);
       // A missing vector tile (HTTP 404) is reported as loaded but empty.
       // Don't discard a good map for a single missing tile at the edge.
@@ -64,6 +74,8 @@ function useBasemap(lang: LiveMapProps["lang"], label: string, initial: LatLng) 
     void start(element).catch(fail);
     return () => {
       disposed = true;
+      observer.disconnect();
+      scheme.removeEventListener("change", repaint);
       clearTimeout(timeout);
       instance?.remove();
     };
