@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>AbuLogi</title>
+  <rect width="64" height="64" rx="13" fill="#165da1"/>
+  <path d="M9 47 20 17h3l11 30M14 37h15M41 17v30h14" fill="none" stroke="white" stroke-width="5" stroke-linejoin="round" stroke-linecap="square"/>
+</svg>

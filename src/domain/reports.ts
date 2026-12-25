@@ -1,0 +1,137 @@
+import { active, has, seesShopMoney } from "./access";
+import type { DomainApi, LedgerRow, Overview } from "./api";
+import { balanceOf, feeDue, isOverdue, outstanding, payable, payoutLineFor, signed } from "./money";
+import { dayOf, timeOf } from "./rules";
+
+export const shopTotals: DomainApi["shopTotals"] = (s, a, shopId, now) => {
+  if (!seesShopMoney(s, active(s, a), shopId)) return null;
+  const parcels = s.parcels.filter(p => p.shopId === shopId);
+  const paidAgorot = s.payouts.reduce((sum, b) =>
+    b.shopId === shopId && b.status === "paid" ? sum + b.netAgorot : sum, 0);
+  let collectedAgorot = 0, feesAgorot = 0, overdueAgorot = 0;
+  for (const p of parcels) {
+    for (const e of p.entries) collectedAgorot += signed(e);
+    feesAgorot += feeDue(p);
+    if (isOverdue(p, s.settings, now)) overdueAgorot += outstanding(p);
+  }
+  return { deliveredCount: parcels.filter(p => p.status === "delivered").length,
+    returnedCount: parcels.filter(p => p.status === "returned").length,
+    collectedAgorot, feesAgorot, owedAgorot: collectedAgorot - feesAgorot - paidAgorot,
+    paidAgorot, overdueAgorot };
+};
+
+export const overview: DomainApi["overview"] = (s, a, now) => {
+  if (!has(active(s, a), "owner", "admin", "finance")) return null;
+  const totals: Overview = {
+    parcelsByStatus: { submitted: 0, confirmed: 0, picked_up: 0, out_for_delivery: 0, attempt_failed: 0,
+      delivered: 0, returning: 0, returned: 0, cancelled: 0 },
+    onHold: 0, buyersStillOweAgorot: 0, withDriversAgorot: 0, withCarrierAgorot: 0, waitingForMatchAgorot: 0,
+    shortAgorot: 0, readyForShopsAgorot: 0, inPayoutsAgorot: 0, paidToShopsAgorot: 0,
+    refundedAgorot: 0, feesEarnedAgorot: 0, overdueShops: 0,
+  };
+  const overdue = new Set<string>();
+  for (const p of s.parcels) {
+    totals.parcelsByStatus[p.status]++;
+    if (p.hold) totals.onHold++;
+    if (p.status === "delivered") totals.buyersStillOweAgorot += balanceOf(p).balanceAgorot;
+    for (const e of p.entries) {
+      if (e.kind === "refund") totals.refundedAgorot += e.amountAgorot;
+      if (e.stage === "held") {
+        if (e.by === "carrier") totals.withCarrierAgorot += e.amountAgorot;
+        else totals.withDriversAgorot += e.amountAgorot;
+      }
+    }
+    // Recognize the fee alongside its first payable line, including fee-only returns.
+    if (p.feePayoutId || payable(p)) totals.feesEarnedAgorot += feeDue(p);
+    if (payable(p)) totals.readyForShopsAgorot += payoutLineFor(p).netAgorot;
+    if (isOverdue(p, s.settings, now)) overdue.add(p.shopId);
+  }
+  totals.overdueShops = overdue.size;
+  for (const r of s.remittances) {
+    if (r.status === "submitted") totals.waitingForMatchAgorot += r.expectedAgorot;
+    if (r.status === "short") {
+      // Keep counted funds separate from the unresolved difference until finance clears both.
+      totals.waitingForMatchAgorot += r.receivedAgorot;
+      totals.shortAgorot += r.expectedAgorot - r.receivedAgorot;
+    }
+  }
+  for (const b of s.payouts) {
+    if (b.status === "paid") totals.paidToShopsAgorot += b.netAgorot;
+    if (b.status === "prepared" || b.status === "approved") totals.inPayoutsAgorot += b.netAgorot;
+  }
+  return totals;
+};
+
+export const moneyLedger: DomainApi["moneyLedger"] = (s, a, filter = {}) => {
+  if (!has(active(s, a), "owner", "admin", "finance")) return [];
+  const rows: LedgerRow[] = [];
+  for (const p of s.parcels) {
+    const ids = { parcelId: p.id, shopId: p.shopId };
+    let paid = 0;
+    for (const e of p.entries) {
+      const part = e.kind === "payment" && (paid > 0 || e.amountAgorot < p.amountDueAgorot);
+      if (e.kind === "payment") paid += e.amountAgorot;
+      rows.push({ ...ids, ...e, amountAgorot: signed(e), movesCash: true, part });
+    }
+    const waiver = p.balanceWaived;
+    if (waiver) rows.push({ ...ids, id: p.id + "-waiver", at: waiver.at, by: waiver.by,
+      kind: "waived", amountAgorot: waiver.amountAgorot, note: waiver.reason, movesCash: false, part: false });
+    const fee = feeDue(p);
+    if (fee) {
+      const e = p.history.findLast(e => e.type === "delivered" || e.type === "returned");
+      rows.push({ ...ids, id: p.id + "-fee", kind: "fee", amountAgorot: fee, movesCash: false, part: false,
+        at: e?.at ?? p.createdAt, by: e?.by ?? p.shopId, payoutId: p.feePayoutId });
+    }
+  }
+  for (const r of s.remittances) {
+    // Handovers move existing money internally. Never count them as new receipts.
+    if (!filter.shopId) {
+      rows.push({ id: r.id, kind: "handover", remittanceId: r.id, amountAgorot: r.receivedAgorot,
+        at: r.createdAt, by: r.createdBy, movesCash: false, part: false, number: r.reference, note: r.note });
+    } else {
+      const amount = rows.reduce((n, row) => row.kind === "payment" && row.shopId === filter.shopId &&
+        row.remittanceId === r.id ? n + row.amountAgorot : n, 0);
+      if (amount) rows.push({ id: r.id, shopId: filter.shopId, kind: "handover", remittanceId: r.id,
+        amountAgorot: amount, at: r.createdAt, by: r.createdBy, movesCash: false, part: false, number: r.reference });
+    }
+  }
+  for (const b of s.payouts) {
+    if (b.status === "paid") rows.push({ id: b.id, shopId: b.shopId, at: b.paidAt!, kind: "payout",
+      amountAgorot: -b.netAgorot, movesCash: true, part: false, payoutId: b.id, number: b.reference,
+      by: s.audit.find(e => e.action === "confirmPayoutSent" && e.subject.id === b.id)?.by ?? b.preparedBy });
+  }
+  return rows.filter(row => {
+    if (filter.shopId && row.shopId !== filter.shopId) return false;
+    const day = dayOf(new Date(row.at));
+    return (!filter.from || day >= filter.from) && (!filter.to || day <= filter.to);
+  }).sort((x, y) => Date.parse(y.at) - Date.parse(x.at));
+};
+
+export const ownerReport: DomainApi["ownerReport"] = (s, a, from, to) => {
+  if (!has(active(s, a), "owner")) return null;
+  const inRange = (at: string) => {
+    const day = dayOf(new Date(at));
+    return from <= day && day <= to;
+  };
+  const delivered = s.parcels.filter(p => p.deliveredAt && inRange(p.deliveredAt));
+  const onTime = delivered.filter(p => {
+    const date = new Date(p.deliveredAt!);
+    return p.window && dayOf(date) === p.window.day && timeOf(date) >= p.window.from && timeOf(date) <= p.window.to;
+  });
+  const counts = new Map<string, number>();
+  const attempts = s.parcels.flatMap(p => p.attempts.filter(t => inRange(t.at)));
+  for (const t of attempts) counts.set(t.reason, (counts.get(t.reason) ?? 0) + 1);
+  const returned = s.parcels.filter(p => p.returnedTo && inRange(p.returnedTo.at));
+  return {
+    volume: s.parcels.filter(p => inRange(p.createdAt)).length, delivered: delivered.length,
+    returned: returned.length, onTimeRate: delivered.length ? onTime.length / delivered.length : null,
+    failedAttempts: attempts.length, reasons: Array.from(counts, ([reason, count]) => ({ reason, count })),
+    byArea: s.areas.map(area => {
+      const trips = delivered.filter(p => p.buyer.areaId === area.id);
+      const revenueAgorot = [...trips, ...returned.filter(p => p.buyer.areaId === area.id)]
+        .reduce((total, p) => total + feeDue(p), 0);
+      const costAgorot = trips.length * area.costAgorot;
+      return { area, delivered: trips.length, revenueAgorot, costAgorot, profitAgorot: revenueAgorot - costAgorot };
+    }),
+  };
+};

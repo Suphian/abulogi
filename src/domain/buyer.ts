@@ -1,0 +1,44 @@
+import { fail, required, type Context, type Handlers } from "./context";
+import { isDay } from "./rules";
+import type { HoldReason, Parcel } from "./types";
+
+export function canReply(p: Parcel) {
+  return ["confirmed", "picked_up", "out_for_delivery", "attempt_failed"].includes(p.status)
+    && p.buyerReply.state !== "refused";
+}
+
+function replying(ctx: Context) {
+  const p = ctx.buyerParcel;
+  return canReply(p) ? p : fail("wrong_status");
+}
+
+export function hold(ctx: Context, p: Parcel, reason: HoldReason, note?: string) {
+  p.hold = { reason, note, at: ctx.at, by: ctx.by };
+  ctx.event(p, "hold_placed", { note });
+  ctx.delay(p, reason, "dispatch");
+}
+
+export const buyer = {
+  buyerConfirm(ctx) {
+    const p = replying(ctx);
+    p.buyerReply = { state: "confirmed", at: ctx.at };
+    ctx.event(p, "buyer_confirmed");
+  },
+  buyerDirections(ctx, { landmark }) {
+    const p = replying(ctx);
+    p.buyer.landmark = required(landmark, "landmark");
+    ctx.event(p, "buyer_directions");
+  },
+  buyerReschedule(ctx, { preferredDay, note }) {
+    const p = replying(ctx);
+    if (!isDay(preferredDay)) fail("missing_field", "preferredDay");
+    p.buyerReply = { state: "reschedule_requested", at: ctx.at, preferredDay, note };
+    ctx.event(p, "buyer_reschedule", { note });
+  },
+  buyerRefuse(ctx, { reason }) {
+    const p = replying(ctx);
+    p.buyerReply = { state: "refused", at: ctx.at, reason: required(reason, "reason") };
+    ctx.event(p, "buyer_refused");
+    hold(ctx, p, "buyer_refused");
+  },
+} satisfies Partial<Handlers>;

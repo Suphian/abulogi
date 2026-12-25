@@ -13,6 +13,7 @@ export type Day = string;
 export type Lang = "en" | "ar";
 /** Names and places that people read in both languages. */
 export type Text2 = { en: string; ar: string };
+export type LatLng = { lat: number; lng: number };
 
 // ---------- People and access ----------
 
@@ -78,6 +79,8 @@ export interface Area {
   /** What one delivery in this area costs the company. Used for profit by route. */
   costAgorot: Agorot;
   dailyCapacity: number;
+  /** Middle of the area, for the simple driver map. */
+  center: LatLng;
   /** Orders after this local time ("14:00") go to the next day. */
   cutoff: string;
   active: boolean;
@@ -100,6 +103,10 @@ export interface Settings {
   maxAmountDueAgorot: Agorot;
   /** Days after delivery before an unpaid shop counts as overdue. */
   payoutDueDays: number;
+  /** Off means a driver must collect the full amount or report a failed stop. */
+  allowPartPayment: boolean;
+  /** Where parcels are sorted between pickup and delivery. */
+  hub: { name: Text2; at: LatLng };
 }
 
 // ---------- Parcels ----------
@@ -119,11 +126,13 @@ export type ParcelStatus =
 export type MoneyStatus =
   | "to_collect" // payment on delivery, not collected yet
   | "nothing_to_collect" // prepaid and not delivered yet
+  | "part_paid" // delivered, and the buyer still owes a balance
   | "collected" // the driver or carrier holds it
   | "short" // the handover did not match the receipts
   | "reconciled" // matched by finance, ready for a payout (prepaid parcels arrive here on delivery)
   | "in_payout" // in a batch that is not paid yet
   | "paid"
+  | "refunded" // everything the buyer paid was given back
   | "closed"; // cancelled or returned with nothing owed
 
 export type PaymentType = "prepaid" | "on_delivery";
@@ -156,7 +165,7 @@ export interface Buyer {
   areaId: Id;
   locality: Text2;
   landmark: string;
-  mapPin?: { lat: number; lng: number };
+  mapPin?: LatLng;
 }
 
 export type BuyerReply =
@@ -173,14 +182,56 @@ export interface Attempt {
   note?: string;
 }
 
-export interface Receipt {
-  /** Unique across the whole company. */
-  number: string;
-  method: PaymentMethod;
+/**
+ * One movement of a buyer's money. A parcel can have several: a part payment, the balance later,
+ * a refund. Each moves through handover, matching and payout on its own.
+ * `Parcel.money` is a summary worked out from these entries. The entries are the truth.
+ */
+export interface MoneyEntry {
+  id: Id;
+  kind: "payment" | "refund";
+  /** Always above 0. `kind` says which way it went. */
   amountAgorot: Agorot;
+  method: PaymentMethod;
+  /** Receipt or refund number. Unique across the whole company. */
+  number: string;
   /** True when it was written on the numbered paper pad because there was no signal. */
   paper: boolean;
   at: IsoTime;
+  by: string;
+  /** Why it was a part payment, or why it was refunded. */
+  note?: string;
+  stage:
+    | "held" // with the driver or carrier
+    | "handed_over" // in a remittance, waiting for finance
+    | "short"
+    | "reconciled" // ready for the shop's next payout. Refunds and money paid at the office start here
+    | "in_payout"
+    | "settled"; // part of a payout that was sent
+  remittanceId?: Id;
+  payoutId?: Id;
+}
+
+/** A quick message from the driver, one tap, no typing. */
+export type DriverUpdateKind =
+  | "on_my_way"
+  | "on_time"
+  | "running_late"
+  | "arriving_soon"
+  | "checkpoint" // held at a checkpoint
+  | "road_closed";
+
+export interface DriverUpdate {
+  kind: DriverUpdateKind;
+  /** For running_late: 15, 30 or 60. */
+  minutesLate?: number;
+}
+
+/** Last known position of a driver on shift. The prototype can also move it along by itself. */
+export interface DriverLocation extends LatLng {
+  userId: Id;
+  at: IsoTime;
+  source: "phone" | "pretend";
 }
 
 export interface Proof {
@@ -204,7 +255,9 @@ export type ParcelEventType =
   | "window_changed"
   | "assigned"
   | "picked_up"
+  | "arrived_hub"
   | "out_for_delivery"
+  | "driver_update"
   | "delivered"
   | "attempt_failed"
   | "retry_scheduled"
@@ -221,6 +274,10 @@ export type ParcelEventType =
   | "issue_opened"
   | "issue_resolved"
   | "payment_collected"
+  | "part_payment"
+  | "balance_paid"
+  | "balance_waived"
+  | "refunded"
   | "handed_over"
   | "shortage_flagged"
   | "shortage_resolved"
@@ -238,6 +295,9 @@ export interface ParcelEvent {
   by: string;
   note?: string;
   amountAgorot?: Agorot;
+  /** Where it happened or where it left from: the shop, the hub, the buyer's town. */
+  place?: Text2;
+  update?: DriverUpdate;
 }
 
 export interface Parcel {
@@ -277,10 +337,12 @@ export interface Parcel {
   returnedTo?: { name: string; at: IsoTime };
   pickedUpAt?: IsoTime;
   deliveredAt?: IsoTime;
-  receipt?: Receipt;
   proof?: Proof;
-  remittanceId?: Id;
-  payoutId?: Id;
+  entries: MoneyEntry[];
+  /** Finance gave up collecting the rest. */
+  balanceWaived: { amountAgorot: Agorot; reason: string; by: Id; at: IsoTime } | null;
+  /** The payout that charged the delivery or return fee. A fee is charged once. */
+  feePayoutId?: Id;
   history: ParcelEvent[];
 }
 
@@ -309,7 +371,8 @@ export interface Remittance {
   createdAt: IsoTime;
   createdBy: Id;
   parcelIds: Id[];
-  /** Sum of the receipts. */
+  entryIds: Id[];
+  /** Sum of the entries. */
   expectedAgorot: Agorot;
   /** What was counted or transferred. */
   receivedAgorot: Agorot;
@@ -324,8 +387,10 @@ export interface Remittance {
 
 export interface PayoutLine {
   parcelId: Id;
+  entryIds: Id[];
+  /** Payments minus refunds in this batch. Below 0 when a refund came after an earlier payout. */
   collectedAgorot: Agorot;
-  /** Delivery fee, or the return fee for a returned parcel. */
+  /** Delivery fee, or the return fee for a returned parcel. 0 when an earlier payout charged it. */
   feeAgorot: Agorot;
   netAgorot: Agorot;
 }
@@ -361,7 +426,13 @@ export type MessageTemplate =
   | "delay_shop"
   | "delay_buyer"
   | "retry_buyer"
+  | "driver_update_buyer"
+  | "driver_update_dispatch"
   | "delivered_shop"
+  | "part_paid_shop"
+  | "balance_paid_shop"
+  | "refund_buyer"
+  | "refund_shop"
   | "returned_shop"
   | "payout_paid"
   | "payout_overdue_shop"
@@ -407,6 +478,7 @@ export interface AppState {
   issues: Issue[];
   remittances: Remittance[];
   payouts: Payout[];
+  driverLocations: DriverLocation[];
   messages: Message[];
   audit: AuditEntry[];
 }
@@ -436,6 +508,13 @@ export interface CarrierRow {
   reason?: FailureReason;
 }
 
+export interface ReceiptInput {
+  number: string;
+  method: PaymentMethod;
+  amountAgorot: Agorot;
+  paper: boolean;
+}
+
 export type Command =
   // Shop
   | { type: "createParcel"; submitKey: string; draft: ParcelDraft }
@@ -460,20 +539,29 @@ export type Command =
   | { type: "importCarrierReport"; rows: CarrierRow[] }
   // Driver (dispatch may also record these for the carrier)
   | { type: "markPickedUp"; parcelId: Id }
+  | { type: "arriveAtHub"; parcelIds: Id[] } // optional step: parcels sorted at the hub
   | { type: "startDelivery"; parcelIds: Id[] }
+  | { type: "sendDriverUpdate"; parcelIds: Id[]; update: DriverUpdate }
+  | { type: "shareLocation"; at: LatLng; source: DriverLocation["source"] }
+  | { type: "stopSharingLocation" }
   | {
       type: "completeDelivery";
       parcelId: Id;
       signedBy: string;
       signaturePath: string;
       /** Required for payment on delivery, left out when prepaid. */
-      receipt?: { number: string; method: PaymentMethod; amountAgorot: Agorot; paper: boolean };
+      receipt?: ReceiptInput;
+      /** Required when the receipt is for less than the amount due. */
+      partReason?: string;
     }
+  | { type: "recordPayment"; parcelId: Id; receipt: ReceiptInput } // the balance, paid later
   | { type: "reportFailure"; parcelId: Id; reason: FailureReason; owner: FailureOwner; note?: string }
   | { type: "handBackReturn"; parcelId: Id; receivedBy: string }
   | { type: "endShift"; countedAgorot: Agorot; note?: string }
   // Finance
   | { type: "recordCarrierTransfer"; parcelIds: Id[]; receivedAgorot: Agorot; reference: string }
+  | { type: "issueRefund"; parcelId: Id; amountAgorot: Agorot; method: PaymentMethod; number: string; reason: string }
+  | { type: "waiveBalance"; parcelId: Id; reason: string }
   | { type: "matchRemittance"; remittanceId: Id }
   | { type: "resolveShortage"; remittanceId: Id; note: string }
   | { type: "preparePayout"; shopId: Id; parcelIds: Id[] }
@@ -518,7 +606,11 @@ export type ErrorCode =
   | "bad_phone"
   | "bad_amount"
   | "amount_over_limit"
-  | "amount_mismatch" // must collect exactly the amount due
+  | "amount_mismatch" // more than the amount due, or a carrier row that does not match
+  | "part_payment_off"
+  | "part_reason_required"
+  | "nothing_owed"
+  | "refund_too_large"
   | "duplicate_invoice"
   | "duplicate_receipt"
   | "duplicate_reference"

@@ -1,0 +1,77 @@
+import { fail, required, type Context } from "./context";
+import { balanceOf } from "./money";
+import { dayOf, isAmount, normalized } from "./rules";
+import type { AppState, Assignee, MoneyEntry, Parcel, ReceiptInput } from "./types";
+
+export function usedNumber(state: AppState, number: string) {
+  return state.parcels.some(p => p.entries.some(e => normalized(e.number) === normalized(number)));
+}
+
+export function bankReference(state: AppState, reference: string) {
+  const value = required(reference, "reference");
+  if ([...state.remittances, ...state.payouts].some(x => x.reference &&
+    normalized(x.reference) === normalized(value))) fail("duplicate_reference", "reference");
+  return value;
+}
+
+export function addEntry(ctx: Context, p: Parcel, receipt: ReceiptInput, kind: MoneyEntry["kind"],
+                         office: boolean, note?: string, at = ctx.at) {
+  const number = required(receipt.number, "number");
+  if (usedNumber(ctx.state, number)) fail("duplicate_receipt", "number");
+  if (!isAmount(receipt.amountAgorot) || !receipt.amountAgorot) fail("bad_amount", "amountAgorot");
+  if (!["cash", "electronic"].includes(receipt.method)) fail("missing_field", "method");
+  const by = !office && p.assignee?.kind === "carrier" ? "carrier" : ctx.by;
+  const entry: MoneyEntry = { id: ctx.env.newId(), number, kind, method: receipt.method,
+    amountAgorot: receipt.amountAgorot, paper: receipt.paper, by, note, at,
+    stage: office ? "reconciled" : "held" };
+  p.entries.push(entry);
+  return entry;
+}
+
+export function collect(ctx: Context, p: Parcel, receipt: ReceiptInput, later: boolean,
+                        office: boolean, reason?: string, at = ctx.at) {
+  const balance = balanceOf(p).balanceAgorot;
+  if (!balance) fail("nothing_owed");
+  if (!receipt?.number?.trim()) fail("receipt_required", "number");
+  const amount = receipt.amountAgorot;
+  if (!amount || !isAmount(amount)) fail("bad_amount", "amountAgorot");
+  if (amount > balance) fail("amount_mismatch", "amountAgorot");
+  const partial = amount < balance;
+  if (partial && !later) {
+    if (!ctx.state.settings.allowPartPayment) fail("part_payment_off");
+    if (!reason?.trim()) fail("part_reason_required", "partReason");
+  }
+  const entry = addEntry(ctx, p, receipt, "payment", office, reason, at);
+  ctx.event(p, later ? "balance_paid" : partial ? "part_payment" : "payment_collected",
+    { at, by: entry.by, track: "money", amountAgorot: amount, note: reason });
+  if (later || partial) ctx.notify(p, later ? "balance_paid_shop" : "part_paid_shop", "shop",
+    { amount: String(amount), balance: String(balance - amount) });
+}
+
+export function handOver(ctx: Context, source: Assignee, parcels: Parcel[], receivedAgorot: number,
+                         note?: string, reference?: string) {
+  if (!isAmount(receivedAgorot)) fail("bad_amount", "receivedAgorot");
+  const id = ctx.env.newId();
+  const parcelIds: string[] = [], entryIds: string[] = [];
+  let expectedAgorot = 0;
+  for (const p of parcels) {
+    const entries = p.entries.filter(e => e.stage === "held" &&
+      e.by === (source.kind === "carrier" ? "carrier" : source.userId));
+    if (!entries.length) {
+      if (source.kind === "carrier") fail("nothing_to_hand_over", undefined, p.id);
+      continue;
+    }
+    parcelIds.push(p.id);
+    for (const e of entries) {
+      e.stage = "handed_over";
+      e.remittanceId = id;
+      entryIds.push(e.id);
+      expectedAgorot += e.amountAgorot;
+      ctx.money(p, "handed_over", e.amountAgorot);
+    }
+  }
+  if (!entryIds.length) fail("nothing_to_hand_over");
+  ctx.state.remittances.push({ id, source, parcelIds, entryIds, expectedAgorot, receivedAgorot,
+    status: "submitted", createdAt: ctx.at, day: dayOf(new Date(ctx.at)), createdBy: ctx.by, note, reference });
+  ctx.audit("remittance", id);
+}

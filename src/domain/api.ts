@@ -1,14 +1,27 @@
 import type {
-  Actor, Agorot, AppState, Area, CarrierRow, Command, Day, Env, ErrorCode, Id, Issue, MoneyStatus,
-  Parcel, ParcelSize, Payout, Remittance, Result, Role, Settings, Shop, User,
+  Actor, Agorot, AppState, Area, CarrierRow, Command, Day, DriverLocation, DriverUpdate, Env, ErrorCode, Id,
+  IsoTime, Issue, MoneyEntry, Parcel, ParcelEventType, ParcelSize, Payout, Remittance, Result, Role, Settings, Shop, Text2, User,
 } from "./types";
 
 /** What a shop reads on its parcel, e.g. "Delivered · payout pending". */
 export type ShopLabel =
   | "submitted" | "confirmed" | "picked_up" | "out_for_delivery" | "problem" | "on_hold"
-  | "delivered_payout_pending" | "paid" | "returning" | "returned" | "cancelled";
+  | "delivered_part_paid" | "delivered_payout_pending" | "paid" | "refunded" | "returning" | "returned" | "cancelled";
 
-/** The only fields a buyer may see. No fee, no shop phone, no history, no staff names. */
+/** One step on the tracking timeline that buyers and shops see. Safe words only, no staff names or notes. */
+export interface TrackEvent {
+  id: Id;
+  at: IsoTime;
+  type: Extract<ParcelEventType,
+    | "submitted" | "confirmed" | "window_changed" | "picked_up" | "arrived_hub" | "out_for_delivery"
+    | "driver_update" | "delivered" | "attempt_failed" | "retry_scheduled" | "return_started" | "returned"
+    | "cancelled">;
+  /** Where it was, or where it left from. */
+  place?: Text2;
+  update?: DriverUpdate;
+}
+
+/** The only fields a buyer may see. No fee, no shop phone, no staff names, no driver position. */
 export interface BuyerView {
   parcelId: Id;
   shopName: Shop["name"];
@@ -23,6 +36,60 @@ export interface BuyerView {
   reply: Parcel["buyerReply"];
   supportPhone: string;
   canReply: boolean;
+  /** Oldest first. */
+  track: TrackEvent[];
+  latestUpdate: { update: DriverUpdate; at: IsoTime } | null;
+  /** Stops before this one while the parcel is out for delivery. */
+  stopsAhead: number | null;
+  paidAgorot: Agorot;
+  refundedAgorot: Agorot;
+  balanceAgorot: Agorot;
+}
+
+export interface Balance {
+  dueAgorot: Agorot;
+  paidAgorot: Agorot;
+  refundedAgorot: Agorot;
+  waivedAgorot: Agorot;
+  /** What the buyer still owes. Never below 0. */
+  balanceAgorot: Agorot;
+}
+
+/** One row of the money book: every payment, refund, handover, fee and payout in one list. */
+export interface LedgerRow {
+  id: Id;
+  at: IsoTime;
+  kind: "payment" | "refund" | "fee" | "waived" | "handover" | "payout";
+  /** Money in is above 0, money out is below 0. Fees and waived amounts move no cash. */
+  amountAgorot: Agorot;
+  movesCash: boolean;
+  part: boolean;
+  stage?: MoneyEntry["stage"];
+  method?: MoneyEntry["method"];
+  number?: string;
+  by: string;
+  parcelId?: Id;
+  shopId?: Id;
+  remittanceId?: Id;
+  payoutId?: Id;
+  note?: string;
+}
+
+/** Where every shekel is right now, and what needs attention. For owners, admins and finance. */
+export interface Overview {
+  parcelsByStatus: Record<Parcel["status"], number>;
+  onHold: number;
+  buyersStillOweAgorot: Agorot;
+  withDriversAgorot: Agorot;
+  withCarrierAgorot: Agorot;
+  waitingForMatchAgorot: Agorot;
+  shortAgorot: Agorot;
+  readyForShopsAgorot: Agorot;
+  inPayoutsAgorot: Agorot;
+  paidToShopsAgorot: Agorot;
+  refundedAgorot: Agorot;
+  feesEarnedAgorot: Agorot;
+  overdueShops: number;
 }
 
 export interface ExceptionItem {
@@ -85,7 +152,13 @@ export interface DomainApi {
   /** Parcels ready for a shop's next payout. */
   payableParcels(state: AppState, actor: Actor, shopId: Id): Parcel[];
   /** Collected cash a driver still holds. */
-  cashInHand(state: AppState, driverId: Id): { parcels: Parcel[]; totalAgorot: Agorot };
+  cashInHand(state: AppState, driverId: Id): { entries: { parcel: Parcel; entry: MoneyEntry }[]; totalAgorot: Agorot };
+  balanceOf(parcel: Parcel): Balance;
+  moneyLedger(state: AppState, actor: Actor, filter?: { from?: Day; to?: Day; shopId?: Id }): LedgerRow[];
+  overview(state: AppState, actor: Actor, now: Date): Overview | null;
+  trackFor(state: AppState, actor: Actor, parcelId: Id): TrackEvent[];
+  /** Dispatch, admins and owners only. Never buyers, shops or other drivers. */
+  driverLocationsFor(state: AppState, actor: Actor): DriverLocation[];
   shopTotals(state: AppState, actor: Actor, shopId: Id, now: Date): ShopTotals | null;
   ownerReport(state: AppState, actor: Actor, from: Day, to: Day): OwnerReport | null;
   auditFor(state: AppState, actor: Actor): AppState["audit"];
@@ -93,15 +166,16 @@ export interface DomainApi {
   shopLabel(parcel: Parcel): ShopLabel;
   isOverdue(parcel: Parcel, settings: Settings, now: Date): boolean;
   feeFor(area: Area, size: ParcelSize, settings: Settings): Agorot;
-  payoutNet(parcel: Parcel): { collectedAgorot: Agorot; feeAgorot: Agorot; netAgorot: Agorot };
+  /** What the next payout would hold for this parcel: unpaid entries and the fee if not charged yet. */
+  payoutLineFor(parcel: Parcel): Payout["lines"][number];
   homePathFor(roles: Role[]): string;
   isEditable(parcel: Parcel): boolean;
-  moneyIsWithCompany(status: MoneyStatus): boolean;
 
   parseCarrierCsv(text: string): CarrierPreviewRow[];
   /** Adds the problems that need the state: unknown parcel, duplicate receipt, wrong amount. */
   previewCarrierRows(state: AppState, actor: Actor, rows: CarrierPreviewRow[]): CarrierPreviewRow[];
   statementCsv(state: AppState, actor: Actor, shopId: Id): string | null;
+  ledgerCsv(state: AppState, actor: Actor, filter?: { from?: Day; to?: Day; shopId?: Id }): string | null;
   manifestCsv(state: AppState, actor: Actor, driverId: Id, day: Day): string | null;
 
   dayOf(date: Date): Day;

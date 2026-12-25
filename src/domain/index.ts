@@ -1,0 +1,31 @@
+import type { DomainApi } from "./api";
+import * as commands from "./execute";
+import * as access from "./access";
+import * as seed from "./seed";
+import * as carrier from "./carrier";
+import * as csv from "./csv";
+import * as reads from "./reads";
+import * as reports from "./reports";
+import * as money from "./money";
+import * as rules from "./rules";
+
+export * from "./types";
+export type * from "./api";
+
+const api: DomainApi = {
+  execute: commands.execute, can: access.can, createSeedState: seed.createSeedState,
+  ...reads, ...reports, ...csv,
+  parseCarrierCsv: carrier.parseCarrierCsv, previewCarrierRows: carrier.previewCarrierRows,
+  balanceOf: money.balanceOf, payoutLineFor: money.payoutLineFor, isOverdue: money.isOverdue,
+  shopLabel: rules.shopLabel, feeFor: rules.feeFor, homePathFor: rules.homePathFor,
+  isEditable: rules.isEditable, dayOf: rules.dayOf, parseShekels: rules.parseShekels,
+};
+
+export const {
+  execute, can, createSeedState, parcelsFor, parcelFor, searchParcels, buyerView,
+  exceptionsFor, issuesFor, usersFor, shopsFor, driversFor, remittancesFor,
+  payoutsFor, payableParcels, cashInHand, balanceOf, moneyLedger, overview,
+  trackFor, driverLocationsFor, shopTotals, ownerReport, auditFor, shopLabel,
+  isOverdue, feeFor, payoutLineFor, homePathFor, isEditable, parseCarrierCsv,
+  previewCarrierRows, statementCsv, ledgerCsv, manifestCsv, dayOf, parseShekels,
+} = api;

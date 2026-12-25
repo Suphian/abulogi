@@ -1,0 +1,127 @@
+import { has } from "./access";
+import { fail, movable, required, status, type Context, type Handlers } from "./context";
+import { collect, handOver } from "./entries";
+import { validPoint } from "./rules";
+import { shopTown } from "./shop";
+import type { FailureOwner, FailureReason, Parcel, ReceiptInput } from "./types";
+
+function courier(ctx: Context, p: Parcel) {
+  return p.assignee?.kind === "carrier" ? "carrier" : ctx.by;
+}
+
+export function pickedUp(ctx: Context, p: Parcel, at = ctx.at) {
+  status(p, "confirmed");
+  movable(p);
+  if (!p.assignee) fail("wrong_status");
+  p.status = "picked_up";
+  p.pickedUpAt = at;
+  ctx.event(p, "picked_up", { at, by: courier(ctx, p), place: shopTown(ctx, p) });
+}
+
+export function depart(ctx: Context, p: Parcel, at = ctx.at) {
+  status(p, "picked_up");
+  movable(p);
+  const hub = p.history.find(e => e.type === "arrived_hub");
+  p.status = "out_for_delivery";
+  ctx.event(p, "out_for_delivery", { at, by: courier(ctx, p), place: hub?.place ?? shopTown(ctx, p) });
+  ctx.notify(p, "buyer_out_for_delivery", "buyer");
+}
+
+export function deliver(ctx: Context, p: Parcel, signedBy: string, signaturePath: string,
+                        receipt?: ReceiptInput, partReason?: string, importedAt?: string) {
+  status(p, "out_for_delivery");
+  movable(p);
+  if (!signedBy?.trim() || (!importedAt && !signaturePath?.trim())) fail("signature_required",
+    signedBy?.trim() ? "signaturePath" : "signedBy");
+  const at = importedAt ?? ctx.at;
+  if (p.payment === "prepaid") {
+    if (receipt) fail("amount_mismatch");
+  } else if (!receipt) fail("receipt_required");
+  p.status = "delivered";
+  p.deliveredAt = at;
+  p.proof = { at, signedBy: signedBy.trim(), signaturePath };
+  ctx.event(p, "delivered", { at, by: courier(ctx, p), place: p.buyer.locality });
+  if (receipt) collect(ctx, p, receipt, false, false, partReason, at);
+  else ctx.event(p, "reconciled", { track: "money", amountAgorot: 0, at });
+  ctx.notify(p, "delivered_shop", "shop", { signedBy: p.proof.signedBy, ...ctx.localTime(at) });
+}
+
+export function failure(ctx: Context, p: Parcel, reason: FailureReason, owner: FailureOwner,
+                        note?: string, at = ctx.at) {
+  status(p, "out_for_delivery");
+  required(reason, "reason");
+  required(owner, "owner");
+  const by = courier(ctx, p);
+  p.status = "attempt_failed";
+  p.attempts.push({ at, by, reason, owner, note });
+  ctx.event(p, "attempt_failed", { at, by, note });
+  if (reason === "buyer_refused" && p.hold?.reason !== "buyer_refused") {
+    p.hold = { at, by, reason };
+    ctx.event(p, "hold_placed", { at, by });
+  }
+  ctx.delay(p, reason, owner);
+}
+
+export function returned(ctx: Context, p: Parcel, receivedBy: string, at = ctx.at) {
+  status(p, "returning");
+  p.status = "returned";
+  p.returnedTo = { name: required(receivedBy, "receivedBy"), at };
+  p.hold = null;
+  p.returnFeeAgorot = ctx.state.settings.returnFeeAgorot;
+  ctx.event(p, "returned", { at, by: courier(ctx, p), place: shopTown(ctx, p) });
+  if (p.returnFeeAgorot) ctx.money(p, "reconciled", -p.returnFeeAgorot);
+  ctx.notify(p, "returned_shop", "shop", { receivedBy, ...ctx.localTime(at) });
+}
+
+function stopSharing(ctx: Context) {
+  ctx.state.driverLocations = ctx.state.driverLocations.filter(l => l.userId !== ctx.by);
+}
+
+export const driver = {
+  markPickedUp(ctx, { parcelId }) { pickedUp(ctx, ctx.parcel(parcelId)); },
+  arriveAtHub(ctx, { parcelIds }) {
+    for (const p of ctx.parcels(parcelIds)) {
+      status(p, "picked_up");
+      if (p.history.some(e => e.type === "arrived_hub")) fail("wrong_status");
+      ctx.event(p, "arrived_hub", { by: courier(ctx, p), place: ctx.state.settings.hub.name });
+    }
+  },
+  startDelivery(ctx, { parcelIds }) {
+    for (const p of ctx.parcels(parcelIds)) depart(ctx, p);
+  },
+  completeDelivery(ctx, c) {
+    deliver(ctx, ctx.parcel(c.parcelId), c.signedBy, c.signaturePath, c.receipt, c.partReason);
+  },
+  reportFailure(ctx, c) { failure(ctx, ctx.parcel(c.parcelId), c.reason, c.owner, c.note); },
+  handBackReturn(ctx, c) { returned(ctx, ctx.parcel(c.parcelId), c.receivedBy); },
+  recordPayment(ctx, { parcelId, receipt }) {
+    const p = ctx.parcel(parcelId);
+    status(p, "delivered");
+    collect(ctx, p, receipt, true, has(ctx.user, "finance", "owner"));
+  },
+  endShift(ctx, { countedAgorot, note }) {
+    handOver(ctx, { kind: "driver", userId: ctx.by }, ctx.state.parcels, countedAgorot, note);
+    stopSharing(ctx);
+  },
+  shareLocation(ctx, { at, source }) {
+    if (!validPoint(at)) fail("missing_field", "at");
+    stopSharing(ctx);
+    ctx.state.driverLocations.push({ lat: at.lat, lng: at.lng, source, userId: ctx.by, at: ctx.at });
+  },
+  stopSharingLocation(ctx) { stopSharing(ctx); },
+  sendDriverUpdate(ctx, { parcelIds, update }) {
+    const { kind, minutesLate } = update;
+    if (kind === "running_late" && ![15, 30, 60].includes(minutesLate ?? 0)) fail("missing_field", "minutesLate");
+    const values: Record<string, string> = { kind };
+    if (minutesLate !== undefined) values.minutesLate = String(minutesLate);
+    for (const p of ctx.parcels(parcelIds)) {
+      status(p, "picked_up", "out_for_delivery");
+      if (p.history.some(e => e.update?.kind === kind && e.update.minutesLate === minutesLate &&
+        Date.parse(ctx.at) - Date.parse(e.at) < 120000)) continue;
+      ctx.event(p, "driver_update", { update: { kind, minutesLate } });
+      ctx.notify(p, "driver_update_buyer", "buyer", values);
+      ctx.notify(p, "driver_update_dispatch", "dispatch", values);
+    }
+    if (!ctx.changed.size) ctx.ignored = true;
+  },
+} satisfies Partial<Handlers>;

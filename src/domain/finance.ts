@@ -1,0 +1,143 @@
+import { fail, required, type Context, type Handlers } from "./context";
+import { addEntry, bankReference, handOver } from "./entries";
+import { balanceOf, isOverdue, outstanding, payable, payoutLineFor } from "./money";
+import { dayOf, isAmount } from "./rules";
+import type { Parcel, Payout, Shop } from "./types";
+
+function match(ctx: Context, id: string, resolving: boolean, note?: string) {
+  const r = ctx.state.remittances.find(r => r.id === id) ?? fail("not_found");
+  if (r.status !== (resolving ? "short" : "submitted")) fail("wrong_status");
+  if (resolving) r.resolution = { at: ctx.at, by: ctx.by, note: required(note, "note") };
+  const short = !resolving && r.expectedAgorot !== r.receivedAgorot;
+  r.status = short ? "short" : "matched";
+  r.matchedAt = ctx.at;
+  r.matchedBy = ctx.by;
+  ctx.audit("remittance", id);
+  for (const p of ctx.parcels(r.parcelIds)) {
+    for (const e of p.entries.filter(e => e.remittanceId === id)) {
+      e.stage = short ? "short" : "reconciled";
+      ctx.money(p, short ? "shortage_flagged" : resolving ? "shortage_resolved" : "reconciled", e.amountAgorot, note);
+    }
+  }
+}
+
+function payout(ctx: Context, id: string, ...allowed: Payout["status"][]) {
+  const batch = ctx.state.payouts.find(x => x.id === id) ?? fail("not_found");
+  if (!allowed.includes(batch.status)) fail("wrong_status");
+  ctx.audit("payout", id);
+  return batch;
+}
+
+function moveLines(ctx: Context, batch: Payout, move: "reserve" | "release" | "settle") {
+  for (const line of batch.lines) {
+    const p = ctx.state.parcels.find(p => p.id === line.parcelId) ?? fail("not_found");
+    if (move === "reserve") p.feePayoutId ??= batch.id;
+    if (move === "release" && p.feePayoutId === batch.id) delete p.feePayoutId;
+    for (const e of p.entries.filter(e => line.entryIds.includes(e.id))) {
+      if (move === "release") {
+        delete e.payoutId;
+        e.stage = "reconciled";
+      } else {
+        e.payoutId = batch.id;
+        e.stage = move === "reserve" ? "in_payout" : "settled";
+      }
+    }
+    ctx.money(p, move === "reserve" ? "added_to_payout" : move === "release" ? "removed_from_payout" : "paid_out",
+      line.netAgorot);
+  }
+}
+
+function notices(ctx: Context, shop: Shop, parcelIds: string[], amount: number, paid?: Payout) {
+  const values = { shopId: shop.id, shop: shop.name.en, shopAr: shop.name.ar,
+    parcelIds: parcelIds.join(", "), count: String(parcelIds.length), amount: String(amount),
+    status: paid ? "paid" : "overdue", reference: paid?.reference ?? "" };
+  const details = { payoutId: paid?.id };
+  ctx.send(paid ? "payout_paid" : "payout_overdue_shop",
+    { kind: "shop", name: shop.name.en, address: shop.phone }, values, details);
+  ctx.send(paid ? "payout_paid" : "payout_overdue_finance",
+    { kind: "finance", name: "finance", address: "finance" }, values, details);
+}
+
+function delivered(ctx: Context, parcelId: string): Parcel {
+  const p = ctx.parcel(parcelId);
+  if (p.status !== "delivered") fail("wrong_status");
+  return p;
+}
+
+export const finance = {
+  issueRefund(ctx, c) {
+    const p = delivered(ctx, c.parcelId);
+    const b = balanceOf(p);
+    const reason = required(c.reason, "reason");
+    const amount = c.amountAgorot;
+    if (!isAmount(amount) || !amount) fail("bad_amount", "amountAgorot");
+    if (amount > b.paidAgorot - b.refundedAgorot) fail("refund_too_large", "amountAgorot");
+    addEntry(ctx, p, { number: c.number, method: c.method, amountAgorot: amount, paper: false },
+      "refund", true, reason);
+    ctx.money(p, "refunded", amount, reason);
+    const values = { amount: String(amount), number: c.number };
+    ctx.notify(p, "refund_buyer", "buyer", values);
+    ctx.notify(p, "refund_shop", "shop", values);
+  },
+  waiveBalance(ctx, { parcelId, reason }) {
+    const p = delivered(ctx, parcelId);
+    const amountAgorot = balanceOf(p).balanceAgorot;
+    if (!amountAgorot) fail("nothing_owed");
+    p.balanceWaived = { at: ctx.at, by: ctx.by, reason: required(reason, "reason"), amountAgorot };
+    ctx.money(p, "balance_waived", amountAgorot, reason);
+  },
+  recordCarrierTransfer(ctx, { parcelIds, receivedAgorot, reference }) {
+    const parcels = ctx.parcels(parcelIds);
+    if (parcels.some(p => p.assignee?.kind !== "carrier")) fail("not_found");
+    handOver(ctx, { kind: "carrier" }, parcels, receivedAgorot, undefined, bankReference(ctx.state, reference));
+  },
+  matchRemittance(ctx, { remittanceId }) { match(ctx, remittanceId, false); },
+  resolveShortage(ctx, { remittanceId, note }) { match(ctx, remittanceId, true, note); },
+  preparePayout(ctx, { shopId, parcelIds }) {
+    const parcels = ctx.parcels(parcelIds);
+    if (!ctx.state.shops.some(s => s.id === shopId) || parcels.some(p => p.shopId !== shopId)) fail("not_found");
+    if (parcels.some(p => !payable(p))) fail("wrong_status");
+    const lines = parcels.map(payoutLineFor);
+    const collectedAgorot = lines.reduce((total, line) => total + line.collectedAgorot, 0);
+    const feesAgorot = lines.reduce((total, line) => total + line.feeAgorot, 0);
+    const netAgorot = collectedAgorot - feesAgorot;
+    if (netAgorot <= 0) fail("payout_not_positive");
+    const batch: Payout = { id: ctx.env.newId(), shopId, lines, collectedAgorot, feesAgorot,
+      netAgorot, status: "prepared", preparedAt: ctx.at, preparedBy: ctx.by };
+    ctx.state.payouts.push(batch);
+    ctx.audit("payout", batch.id);
+    moveLines(ctx, batch, "reserve");
+  },
+  approvePayout(ctx, { payoutId }) {
+    const batch = payout(ctx, payoutId, "prepared");
+    if (batch.preparedBy === ctx.by) fail("own_payout");
+    batch.approvedAt = ctx.at;
+    batch.approvedBy = ctx.by;
+    batch.status = "approved";
+  },
+  rejectPayout(ctx, { payoutId, note }) {
+    const batch = payout(ctx, payoutId, "prepared", "approved");
+    batch.rejection = { at: ctx.at, by: ctx.by, note: required(note, "note") };
+    batch.status = "rejected";
+    moveLines(ctx, batch, "release");
+  },
+  confirmPayoutSent(ctx, { payoutId, reference }) {
+    const batch = payout(ctx, payoutId, "approved");
+    batch.reference = bankReference(ctx.state, reference);
+    batch.paidAt = ctx.at;
+    batch.status = "paid";
+    moveLines(ctx, batch, "settle");
+    const shop = ctx.state.shops.find(s => s.id === batch.shopId)!;
+    notices(ctx, shop, batch.lines.map(l => l.parcelId), batch.netAgorot, batch);
+  },
+  sendOverdueNotices(ctx) {
+    const now = new Date(ctx.at);
+    ctx.audit("settings", "company");
+    for (const shop of ctx.state.shops) {
+      if (ctx.state.messages.some(m => m.template === "payout_overdue_shop" &&
+        m.values.shopId === shop.id && dayOf(new Date(m.at)) === dayOf(now))) continue;
+      const due = ctx.state.parcels.filter(p => p.shopId === shop.id && isOverdue(p, ctx.state.settings, now));
+      if (due.length) notices(ctx, shop, due.map(p => p.id), due.reduce((sum, p) => sum + outstanding(p), 0));
+    }
+  },
+} satisfies Partial<Handlers>;

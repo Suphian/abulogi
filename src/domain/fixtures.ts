@@ -1,0 +1,76 @@
+import { expect } from "vitest";
+import {
+  createSeedState, execute, moneyLedger, overview, shopTotals, type Actor, type AppState,
+  type Command, type Env, type ErrorCode, type ParcelDraft, type ReceiptInput,
+} from "./index";
+import { moneyStatus } from "./money";
+
+export const owner = "u-owner", admin = "u-admin", finance = "u-finance", approver = "u-approver";
+export const shop = "u-shop-shoes", dispatch = "u-dispatch", driver = "u-driver-1", other = "u-driver-2";
+export const user = (userId: string): Actor => ({ kind: "user", userId });
+export const window = { day: "2026-12-25", from: "10:00", to: "13:00" };
+export const draft: ParcelDraft = {
+  invoiceNumber: "S-150", contents: "Shoes", size: "small", payment: "on_delivery", amountDueAgorot: 15000,
+  buyer: { areaId: "hebron", locality: { en: "Hebron", ar: "الخليل" }, name: "Safa", phone: "+970599000099",
+    landmark: "Book shop" },
+};
+export const receipt: ReceiptInput = { amountAgorot: 15000, number: "C-01", method: "cash", paper: false };
+export const proof = { signedBy: "Safa", signaturePath: "M1 2L3 4" };
+export const create = { type: "createParcel", submitKey: "key", draft } as const;
+
+export function freeze<T>(data: T): T {
+  if (data && typeof data === "object" && !Object.isFrozen(data)) {
+    Object.freeze(data);
+    for (const item of Object.values(data)) freeze(item);
+  }
+  return data;
+}
+
+export function fixture(seeded = false) {
+  let seq = 0;
+  const now = new Date("2026-12-25T10:00:00Z");
+  const env: Env = { now: () => new Date(now), newId: () => "test-" + ++seq };
+  let state = createSeedState(env);
+  if (!seeded) {
+    state = { ...state, nextParcelNumber: 1, parcels: [], payouts: [], audit: [], issues: [],
+      messages: [], remittances: [], driverLocations: [], areas: state.areas.map(a => ({ ...a, paused: null })) };
+  }
+  const actor = (who: string | Actor) => typeof who === "string" ? user(who) : who;
+  function run(who: string | Actor, command: Command) {
+    const result = execute(freeze(state), actor(who), freeze(command), env);
+    if (!result.ok) throw new Error(command.type + " " + JSON.stringify(result.error));
+    state = result.value;
+    return state;
+  }
+  function blocked(who: string | Actor, command: Command, code: ErrorCode) {
+    const result = execute(freeze(state), actor(who), freeze(command), env);
+    expect(result, command.type).toMatchObject({ ok: false, error: { code } });
+  }
+  function out(order = draft, id = "ABU-" + state.nextParcelNumber) {
+    run(shop, { ...create, submitKey: id, draft: order });
+    run(dispatch, { type: "confirmParcel", parcelId: id, window });
+    run(dispatch, { type: "assignParcels", parcelIds: [id], assignee: { kind: "driver", userId: driver } });
+    run(driver, { type: "markPickedUp", parcelId: id });
+    run(driver, { type: "startDelivery", parcelIds: [id] });
+    return id;
+  }
+  return { get s() { return state; }, env, now, run, blocked, out,
+    parcel: (id = "ABU-1") => state.parcels.find(p => p.id === id)! };
+}
+
+export function conserved(s: AppState, now: Date) {
+  const o = overview(s, user(finance), now)!;
+  const ledger = moneyLedger(s, user(finance));
+  const external = ledger.filter(r => r.movesCash).reduce((sum, r) => sum + r.amountAgorot, 0);
+  const held = o.withDriversAgorot + o.withCarrierAgorot + o.waitingForMatchAgorot + o.shortAgorot +
+    o.readyForShopsAgorot + o.inPayoutsAgorot + o.feesEarnedAgorot;
+  expect(held).toBe(external);
+  const gross = s.parcels.flatMap(p => p.entries).reduce((sum, e) =>
+    sum + (e.kind === "payment" ? 1 : -1) * e.amountAgorot, 0);
+  expect(held + o.paidToShopsAgorot).toBe(gross);
+  for (const p of s.parcels) expect(p.money, p.id).toBe(moneyStatus(p, s.payouts));
+  for (const shop of s.shops) {
+    const t = shopTotals(s, user(owner), shop.id, now)!;
+    expect(t.owedAgorot + t.paidAgorot + t.feesAgorot).toBe(t.collectedAgorot);
+  }
+}

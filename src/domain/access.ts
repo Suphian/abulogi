@@ -1,0 +1,87 @@
+import type { Actor, AppState, Command, Parcel, Role, User } from "./types";
+
+type Grant = Role | "buyer";
+const shop: Grant[] = ["merchant"];
+const dispatch: Grant[] = ["dispatcher", "owner"];
+const transport: Grant[] = [...dispatch, "driver"];
+const finance: Grant[] = ["finance", "owner"];
+const approve: Grant[] = ["payout_approver", "owner"];
+const admin: Grant[] = ["admin", "owner"];
+const accounts: Grant[] = ["owner", "admin", "dispatcher", "finance", "payout_approver", "merchant", "driver"];
+
+export const permissions: Record<Command["type"], Grant[]> = {
+  createParcel: shop, editParcel: shop, cancelParcel: shop, requestReturn: shop,
+  requestPickup: shop, openIssue: [...shop, ...dispatch],
+  confirmParcel: dispatch, changeWindow: dispatch, assignParcels: dispatch,
+  reorderStops: dispatch, placeHold: dispatch, liftHold: dispatch, logContact: dispatch,
+  scheduleRetry: dispatch, startReturn: dispatch, resolveIssue: dispatch,
+  pauseArea: dispatch, resumeArea: dispatch, importCarrierReport: dispatch,
+  markPickedUp: transport, arriveAtHub: transport, startDelivery: transport,
+  sendDriverUpdate: ["driver"], shareLocation: ["driver"], stopSharingLocation: ["driver"],
+  completeDelivery: transport, recordPayment: [...finance, "driver"],
+  reportFailure: transport, handBackReturn: transport, endShift: ["driver"],
+  recordCarrierTransfer: finance, issueRefund: finance, waiveBalance: finance,
+  matchRemittance: finance, resolveShortage: finance, preparePayout: finance,
+  approvePayout: approve, rejectPayout: approve, confirmPayoutSent: finance,
+  sendOverdueNotices: finance, inviteUser: admin, resendInvite: admin, acceptInvite: admin,
+  changeRoles: admin, changePhone: admin, suspendUser: admin, reactivateUser: admin,
+  signOutDevice: accounts, signOutEverywhere: accounts, saveShop: admin,
+  saveArea: admin, saveSettings: admin,
+  buyerConfirm: ["buyer"], buyerDirections: ["buyer"], buyerReschedule: ["buyer"], buyerRefuse: ["buyer"],
+};
+
+export function has(user: User | undefined, ...roles: Role[]) {
+  return !!user && roles.some(r => user.roles.includes(r));
+}
+
+export function active(state: AppState, actor: Actor) {
+  if (actor.kind !== "user") return;
+  return state.users.find(u => u.id === actor.userId && u.status === "active");
+}
+
+export function inArea(user: User, areaId: string) {
+  return !user.areaIds?.length || user.areaIds.includes(areaId);
+}
+
+export function assigned(p: Parcel, driverId: string) {
+  return p.assignee?.kind === "driver" && p.assignee.userId === driverId;
+}
+
+export function shopOf(state: AppState, user: User) {
+  if (has(user, "merchant")) return state.shops.find(s => s.id === user.shopId && s.status === "active");
+}
+
+export function dispatchScope(user: User, areaId: string) {
+  return has(user, "owner") || (has(user, "dispatcher") && inArea(user, areaId));
+}
+
+export function seesParcel(state: AppState, user: User, p: Parcel) {
+  return has(user, "admin", "finance", "payout_approver") || dispatchScope(user, p.buyer.areaId) ||
+    (has(user, "driver") && assigned(p, user.id)) || shopOf(state, user)?.id === p.shopId;
+}
+
+export function seesShopMoney(state: AppState, user: User | undefined, id: string) {
+  return !!user && (has(user, "owner", "admin", "finance", "payout_approver") || shopOf(state, user)?.id === id)
+    && state.shops.some(s => s.id === id);
+}
+
+export function can(state: AppState, actor: Actor, type: Command["type"]) {
+  const grants = permissions[type];
+  if (actor.kind === "buyer") {
+    return grants.includes("buyer") && !!actor.token && state.parcels.some(p => p.buyerToken === actor.token);
+  }
+  const user = active(state, actor);
+  return !!user && user.roles.some(role => grants.includes(role) && (role !== "merchant" || !!shopOf(state, user)));
+}
+
+// Check the grant used for this command. A second role must never widen its scope.
+export function mayActOn(state: AppState, user: User, type: Command["type"], p: Parcel) {
+  const grants = permissions[type];
+  if (grants.includes("merchant") && shopOf(state, user)?.id === p.shopId) return true;
+  if (grants.includes("driver") && has(user, "driver") && assigned(p, user.id)) return true;
+  if (grants.includes("finance") && has(user, "finance", "owner")) return true;
+  if (grants.includes("dispatcher") && dispatchScope(user, p.buyer.areaId)) {
+    return !grants.includes("driver") || p.assignee?.kind === "carrier";
+  }
+  return false;
+}

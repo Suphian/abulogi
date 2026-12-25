@@ -1,0 +1,56 @@
+"use client";
+
+import { Languages } from "lucide-react";
+import type { ReactNode } from "react";
+import { useLang } from "@/i18n";
+import { Button, Dialog, Row, Text } from "@/ui";
+import { words } from "./strings";
+
+interface ConfirmDialogProps {
+  open: boolean;
+  title: ReactNode;
+  children?: ReactNode;
+  onClose: () => void;
+  onConfirm: () => void;
+  confirmLabel?: string;
+  danger?: boolean;
+}
+
+export function ConfirmDialog({
+  open, title, children, onClose, onConfirm, confirmLabel, danger,
+}: ConfirmDialogProps) {
+  const { t } = useLang();
+  return (
+    <Dialog
+      open={open}
+      title={title}
+      onClose={onClose}
+      closeLabel={t(words.close)}
+      footer={
+        <Row gap={2} className="justify-end">
+          <Button variant="secondary" onClick={onClose}>{t(words.cancel)}</Button>
+          <Button variant={danger ? "danger" : "primary"} onClick={onConfirm}>
+            {confirmLabel ?? t(words.confirm)}
+          </Button>
+        </Row>
+      }
+    >
+      {children}
+    </Dialog>
+  );
+}
+
+export function SimulatedNote({ children }: { children?: ReactNode }) {
+  const { t } = useLang();
+  return <Text as="p" tone="muted">{children ?? t(words.pretend)}</Text>;
+}
+
+export function LanguageToggle() {
+  const { lang, setLang, t } = useLang();
+  const next = lang === "en" ? "ar" : "en";
+  return (
+    <Button variant="quiet" lang={next} icon={<Languages />} onClick={() => setLang(next)}>
+      {t(words.language)}
+    </Button>
+  );
+}

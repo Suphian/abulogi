@@ -1,0 +1,195 @@
+import { active, assigned, dispatchScope, has, inArea, seesParcel, seesShopMoney, shopOf } from "./access";
+import type { BuyerView, DomainApi, ExceptionItem, TrackEvent } from "./api";
+import { canReply } from "./buyer";
+import { balanceOf, payable } from "./money";
+import { dayOf, isOpen, normalized, timeOf } from "./rules";
+import type { Actor, AppState, MoneyEntry, Parcel, User } from "./types";
+
+function driverEntry(e: MoneyEntry): MoneyEntry {
+  const { id, kind, amountAgorot, method, number, paper, at, by } = e;
+  return { id, kind, amountAgorot, method, number, paper, at, by, stage: "held" };
+}
+
+function forDriver(p: Parcel): Parcel {
+  const result: Parcel = {
+    ...p, buyerToken: "", submitKey: "", feeAgorot: 0, returnFeeAgorot: 0,
+    entries: p.entries.filter(e => e.kind === "payment").map(driverEntry),
+    history: p.history.filter(e => e.track === "parcel" ||
+      ["payment_collected", "part_payment", "balance_paid"].includes(e.type)),
+  };
+  delete result.feePayoutId;
+  result.money = p.status === "cancelled" || p.status === "returned" ? "closed"
+    : p.payment === "prepaid" ? "nothing_to_collect" : !result.entries.length ? "to_collect"
+    : balanceOf(p).balanceAgorot ? "part_paid" : "collected";
+  return result;
+}
+
+function withoutNote<T extends { note?: string }>(item: T) {
+  const copy = { ...item };
+  delete copy.note;
+  return copy;
+}
+
+function visible(p: Parcel, user: User): Parcel {
+  if (has(user, "dispatcher") && inArea(user, p.buyer.areaId)) return { ...p };
+  if (has(user, "owner", "finance", "admin", "payout_approver")) return { ...p, buyerToken: "" };
+  if (has(user, "merchant") && user.shopId === p.shopId) {
+    return { ...p, buyerToken: "", hold: p.hold && withoutNote(p.hold),
+      history: p.history.map(withoutNote), attempts: p.attempts.map(withoutNote),
+      entries: p.entries.map(withoutNote), balanceWaived: p.balanceWaived && { ...p.balanceWaived, reason: "" } };
+  }
+  return forDriver(p);
+}
+
+export const parcelsFor: DomainApi["parcelsFor"] = (s, a) => {
+  const u = active(s, a);
+  return u ? s.parcels.filter(p => seesParcel(s, u, p)).map(p => visible(p, u)) : [];
+};
+
+export const parcelFor: DomainApi["parcelFor"] = (s, a, id) => {
+  const u = active(s, a);
+  const p = s.parcels.find(p => p.id === id);
+  return p && u && seesParcel(s, u, p) ? visible(p, u) : null;
+};
+
+export const searchParcels: DomainApi["searchParcels"] = (s, a, query) => {
+  const q = normalized(query).replace(/^\+97[02]0?/, "0");
+  return parcelsFor(s, a).filter(p => [p.id, p.buyer.phone, p.buyer.name, p.invoiceNumber]
+    .some(value => normalized(value).includes(q)));
+};
+
+function track(p: Parcel): TrackEvent[] {
+  const safe: TrackEvent["type"][] = ["submitted", "confirmed", "window_changed", "picked_up",
+    "arrived_hub", "out_for_delivery", "driver_update", "delivered", "attempt_failed",
+    "retry_scheduled", "return_started", "returned", "cancelled"];
+  return p.history.flatMap(({ id, at, type, place, update }) =>
+    safe.some(t => t === type) ? [{ id, at, type: type as TrackEvent["type"], place, update }] : [])
+    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+}
+
+export const trackFor: DomainApi["trackFor"] = (s, a, id) => {
+  const p = a.kind === "buyer" ? s.parcels.find(p => a.token && p.buyerToken === a.token && p.id === id)
+    : parcelFor(s, a, id);
+  return p ? track(p) : [];
+};
+
+export function buyerView(s: AppState, token: string): BuyerView | null {
+  const p = s.parcels.find(p => token && p.buyerToken === token);
+  if (!p) return null;
+  const shop = s.shops.find(shop => shop.id === p.shopId);
+  if (!shop) return null;
+  const steps = track(p);
+  const latest = steps.findLast(e => e.update);
+  const driverId = p.assignee?.kind === "driver" && p.assignee.userId;
+  const order = p.stopOrder;
+  const stopsAhead = p.status === "out_for_delivery" && driverId && order !== null
+    ? s.parcels.filter(q => assigned(q, driverId) && isOpen(q) && q.stopOrder !== null && q.stopOrder < order).length
+    : null;
+  const { paidAgorot, refundedAgorot, balanceAgorot } = balanceOf(p);
+  return { parcelId: p.id, shopName: shop.name, contents: p.contents, status: p.status,
+    onHold: !!p.hold, window: p.window, amountDueAgorot: p.amountDueAgorot, payment: p.payment,
+    landmark: p.buyer.landmark, locality: p.buyer.locality, reply: p.buyerReply,
+    supportPhone: s.settings.supportPhone, canReply: canReply(p), track: steps, stopsAhead,
+    latestUpdate: latest?.update ? { update: latest.update, at: latest.at } : null,
+    paidAgorot, refundedAgorot, balanceAgorot };
+}
+
+export const issuesFor: DomainApi["issuesFor"] = (s, a) => {
+  const u = active(s, a);
+  if (!u) return [];
+  return s.issues.filter(i => {
+    const p = s.parcels.find(p => p.id === i.parcelId);
+    return p && (has(u, "admin") || dispatchScope(u, p.buyer.areaId) || shopOf(s, u)?.id === p.shopId);
+  });
+};
+
+export function exceptionsFor(s: AppState, a: Actor, now: Date) {
+  const u = active(s, a);
+  const items: ExceptionItem[] = [];
+  if (!u || !has(u, "owner", "admin", "dispatcher")) return items;
+  const issues = issuesFor(s, a);
+  const today = dayOf(now), time = timeOf(now);
+  for (const parcel of parcelsFor(s, a)) {
+    if (!has(u, "admin") && !dispatchScope(u, parcel.buyer.areaId)) continue;
+    for (const issue of issues.filter(i => i.parcelId === parcel.id && i.status === "open")) {
+      items.push({ kind: "issue", parcel, issue, since: issue.openedAt });
+    }
+    if (!isOpen(parcel)) continue;
+    if (parcel.hold) items.push({ kind: "hold", parcel, since: parcel.hold.at });
+    if (parcel.returnRequest && parcel.status !== "returning") {
+      items.push({ kind: "return_requested", parcel, since: parcel.returnRequest.at });
+    }
+    if (parcel.buyerReply.state === "reschedule_requested") {
+      items.push({ kind: "reschedule", parcel, since: parcel.buyerReply.at });
+    }
+    if (parcel.status === "attempt_failed") {
+      items.push({ kind: "failed", parcel, since: parcel.attempts.at(-1)?.at ?? parcel.createdAt });
+    }
+    const w = parcel.window;
+    const update = parcel.history.findLast(e => e.update || e.type === "retry_scheduled");
+    const delayed = update?.update && ["running_late", "road_closed", "checkpoint"].includes(update.update.kind);
+    if (["confirmed", "picked_up", "out_for_delivery"].includes(parcel.status) &&
+      (delayed || (w && (w.day < today || (w.day === today && w.to < time))))) {
+      items.push({ kind: "late", parcel, since: update?.at ?? parcel.pickedUpAt ?? parcel.createdAt });
+    }
+  }
+  return items;
+}
+
+export const usersFor: DomainApi["usersFor"] = (s, a) => {
+  const u = active(s, a);
+  return has(u, "owner", "admin") ? s.users : u ? [u] : [];
+};
+
+export const shopsFor: DomainApi["shopsFor"] = (s, a) => {
+  const u = active(s, a);
+  if (!u) return [];
+  if (has(u, "owner", "admin", "finance", "payout_approver")) return s.shops;
+  const own = shopOf(s, u);
+  return s.shops.flatMap(shop => {
+    if (shop.id === own?.id) return [shop];
+    if (s.parcels.some(p => p.shopId === shop.id && seesParcel(s, u, p))) {
+      return [{ ...shop, payoutAccount: { bank: "", last4: "", updatedAt: "" } }];
+    }
+    return [];
+  });
+};
+
+export const driversFor: DomainApi["driversFor"] = (s, a) => {
+  const u = active(s, a);
+  if (!u || !has(u, "admin", "owner", "dispatcher", "finance")) return [];
+  const all = has(u, "admin", "owner", "finance");
+  return s.users.filter(d => has(d, "driver") && d.status === "active" &&
+    (all || !d.areaIds?.length || d.areaIds.some(id => inArea(u, id)))).map(d => ({ ...d, sessions: [] }));
+};
+
+export const driverLocationsFor: DomainApi["driverLocationsFor"] = (s, a) => {
+  const u = active(s, a);
+  if (!u || !has(u, "admin", "owner", "dispatcher")) return [];
+  const all = has(u, "admin", "owner") || !u.areaIds?.length;
+  return s.driverLocations.filter(l => all || s.parcels.some(p => isOpen(p) &&
+    assigned(p, l.userId) && inArea(u, p.buyer.areaId)));
+};
+
+export const remittancesFor: DomainApi["remittancesFor"] = (s, a) =>
+  has(active(s, a), "owner", "admin", "finance") ? s.remittances : [];
+
+export const payoutsFor: DomainApi["payoutsFor"] = (s, a) => {
+  const u = active(s, a);
+  return s.payouts.filter(batch => seesShopMoney(s, u, batch.shopId));
+};
+
+export const payableParcels: DomainApi["payableParcels"] = (s, a, shopId) => {
+  if (!seesShopMoney(s, active(s, a), shopId)) return [];
+  return parcelsFor(s, a).filter(p => p.shopId === shopId && payable(p));
+};
+
+export const cashInHand: DomainApi["cashInHand"] = (s, driverId) => {
+  const d = active(s, { kind: "user", userId: driverId });
+  const entries = !has(d, "driver") ? [] : s.parcels.filter(p => assigned(p, driverId))
+    .flatMap(p => p.entries.filter(e => e.by === driverId && e.stage === "held")
+      .map(entry => ({ parcel: forDriver(p), entry: driverEntry(entry) })));
+  return { entries, totalAgorot: entries.reduce((sum, x) => sum + x.entry.amountAgorot, 0) };
+};
+
+export const auditFor: DomainApi["auditFor"] = (s, a) => has(active(s, a), "owner", "admin") ? s.audit : [];

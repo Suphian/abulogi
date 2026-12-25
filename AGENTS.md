@@ -1,6 +1,8 @@
 # AbuLogi
 
-A clickable, working prototype of a parcel delivery service in the southern West Bank. Two people use it to agree on features. The full spec is `docs/spec.md`. Read it first.
+A clickable, working prototype of a parcel delivery service in the southern West Bank. Two people use it to agree on features. The full spec is `docs/spec.md`, and `docs/additions.md` holds what was decided later. Read both first.
+
+At its core this is logistics software. Moving parcels comes first: where each one is, who has it, what moves next, and whether it will be on time.
 
 There is no server and no database. All data is made up and lives in the browser (`localStorage`). The signed-in person lives in the tab (`sessionStorage`), so one browser can hold a shop tab and a driver tab side by side.
 
