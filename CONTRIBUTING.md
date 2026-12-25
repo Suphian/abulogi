@@ -1,5 +1,19 @@
 # Working on AbuLogi together
 
+## Where things stand (Dec 25, 2026)
+
+The foundation is in: the delivery rules, the look, the app shell, the map, and English and Arabic.
+
+The screens for shop, dispatch, driver, office, buyer, messages and the feature map are being built right now. They will land in one push soon. **Until then, please do not edit `src/features`.** Many of those screens only show a title for now.
+
+Good ways to start today:
+
+- Run the app and click through it.
+- Read the spec.
+- Check the Arabic wording in `src/i18n/shared.ts` and `src/components/strings.ts`.
+- Try https://abulogi.vercel.app on real phones.
+- Open an issue with what you find or want changed.
+
 ## Start here
 
 1. Ask Suphian to add your GitHub account to the repo, so you can push.

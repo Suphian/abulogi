@@ -1,0 +1,33 @@
+name: Problem
+description: Something is broken or confusing
+title: "Problem: "
+body:
+  - type: markdown
+    attributes:
+      value: This page is public. Leave out real names, phone numbers and addresses.
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: dropdown
+    id: device
+    attributes:
+      label: Phone or laptop
+      options: [iPhone, Android phone, Laptop]
+    validations:
+      required: true
+  - type: dropdown
+    id: language
+    attributes:
+      label: Language
+      options: [English, Arabic, Both]
+    validations:
+      required: true

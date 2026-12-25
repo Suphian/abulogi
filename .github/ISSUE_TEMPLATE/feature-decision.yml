@@ -1,0 +1,24 @@
+name: Feature decision
+description: Say if we keep a feature, change it, or leave it for later
+title: "Feature: "
+body:
+  - type: input
+    id: feature
+    attributes:
+      label: Feature
+      placeholder: Part payments
+    validations:
+      required: true
+  - type: dropdown
+    id: decision
+    attributes:
+      label: Decision
+      options: [Keep, Change, Later]
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why
+    validations:
+      required: true
