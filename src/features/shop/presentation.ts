@@ -1,0 +1,50 @@
+import { balanceOf, isEditable, type Parcel, type PayoutLine } from "@/domain";
+
+export const filters = ["all", "waiting", "moving", "problem", "delivered", "returned"] as const;
+export type Filter = typeof filters[number];
+
+export function bucket(p: Parcel) {
+  if (p.status === "returned" || p.status === "cancelled" || p.status === "delivered") return p.status;
+  if (p.status === "returning") return "returning";
+  if (p.returnRequest) return "returnAsked";
+  if (p.buyerReply.state === "refused") return "refused";
+  if (p.hold || p.status === "attempt_failed" || p.buyerReply.state === "reschedule_requested") return "problems";
+  if (p.status === "submitted") return "check";
+  if (p.status === "confirmed") return "pickup";
+  return p.holder.kind === "hub" ? "hub" : "moving";
+}
+
+export const attention = ["problems", "refused", "returnAsked", "returning"] as const;
+export const active = [...attention, "moving", "hub", "pickup", "check"] as const;
+export const groups = {
+  all: [...active, "delivered", "returned", "cancelled"],
+  waiting: ["pickup", "check"],
+  moving: ["moving", "hub"],
+  problem: attention,
+  delivered: ["delivered"],
+  returned: ["returned"],
+} as const;
+
+export function pickupAvailable(parcel: Parcel) {
+  return isEditable(parcel) && !parcel.pickupRequested;
+}
+
+export function parcelAmounts(parcel: Parcel) {
+  const { dueAgorot, paidAgorot, refundedAgorot } = balanceOf(parcel);
+  const back = parcel.status === "returning" || parcel.status === "returned";
+  const fee = back ? parcel.returnFeeAgorot : parcel.status === "cancelled" ? 0 : parcel.feeAgorot;
+  const amount = parcel.status === "delivered" ? paidAgorot - refundedAgorot :
+    back || parcel.status === "cancelled" ? 0 : dueAgorot;
+  return { back, fee, net: amount - fee };
+}
+
+// Only entries included in this batch count. A later refund belongs on a different statement.
+export function payoutBreakdown(lines: PayoutLine[], parcels: Parcel[]) {
+  const included = new Set(lines.flatMap(line => line.entryIds));
+  const refunds = parcels.flatMap(parcel => parcel.entries
+    .filter(entry => entry.kind === "refund" && included.has(entry.id))
+    .map(entry => ({ parcelId: parcel.id, entry })));
+  const collected = lines.reduce((sum, line) => sum + line.collectedAgorot, 0)
+    + refunds.reduce((sum, { entry }) => sum + entry.amountAgorot, 0);
+  return { collected, refunds };
+}

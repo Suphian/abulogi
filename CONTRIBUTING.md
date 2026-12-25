@@ -4,7 +4,9 @@
 
 The foundation is in: the delivery rules, the look, the app shell, the map, and English and Arabic.
 
-The screens for shop, dispatch, driver, office, buyer, messages and the feature map are being built right now. They will land in one push soon. **Until then, please do not edit `src/features`.** Many of those screens only show a title for now.
+The first version of the shop, dispatch, driver, office and buyer screens is in, and you can click through them. Still missing: the feature map, people, shops and rates, carrier results and the printed manifest.
+
+These screens are still being finished and tested. **Until this note is gone, please do not edit `src/features`.**
 
 Good ways to start today:
 

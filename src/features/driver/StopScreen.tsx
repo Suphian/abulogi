@@ -1,5 +1,93 @@
-import { Placeholder } from "@/components/Placeholder";
+"use client";
+
+import {
+  HolderText, MapLink, Money, ParcelStateIcon, PhoneLink, WindowText,
+} from "@/components";
+import { useActor, useAppState, useCurrentUser } from "@/data";
+import { shopsFor, type Parcel } from "@/domain";
+import { failureOwner, failureReason, holdReason, parcelStatus, useLang } from "@/i18n";
+import { Facts, Ltr, Notice, Row, Stack, Text, Workspace } from "@/ui";
+import { MissingStop, useStop } from "./driver";
+import { Failure } from "./Failure";
+import { StopAction } from "./Move";
+import { outstanding, ownParcel } from "./route";
+import { words } from "./strings";
+import { Updates } from "./Updates";
 
 export function StopScreen({ id }: { id: string }) {
-  return <Placeholder screen="stop" reference={id} />;
+  const { t } = useLang();
+  const parcel = useStop(id);
+  return (
+    <Workspace width="reading" title={t(words.stop)} back={{ href: "/driver", label: t(words.stops) }}>
+      {parcel ? <StopDetail key={id} parcel={parcel} /> : <MissingStop />}
+    </Workspace>
+  );
+}
+
+export function StopDetail({ parcel }: { parcel: Parcel }) {
+  const { t } = useLang();
+  const { buyer, status, hold, returnedTo } = parcel;
+  const assigned = ownParcel(parcel, useCurrentUser()!.id);
+  const shop = shopsFor(useAppState(), useActor()).find(s => s.id === parcel.shopId);
+  const toShop = status === "returning" || status === "confirmed";
+  const amount = outstanding(parcel);
+  const failed = status === "attempt_failed" && parcel.attempts.at(-1);
+  const facts = [
+    { key: "parcel", label: t(words.parcel), value: <bdi>{parcel.contents}</bdi> },
+    ...(assigned && !["returning", "returned", "cancelled"].includes(status) ? [{
+      key: "collect", label: t(status === "delivered" ? words.still : words.collect),
+      value: amount ? <Text strong><Money agorot={amount} /></Text> : t(words.paid),
+    }] : []),
+    ...(buyer.landmark ? [{ key: "landmark", label: t(words.landmark), value: <bdi>{buyer.landmark}</bdi> }] : []),
+    ...(parcel.window && !returnedTo ? [{
+      key: "window", label: t(words.window), value: <WindowText window={parcel.window} />,
+    }] : []),
+    ...(shop ? [{ key: "shop", label: t(words.shop), value: t(shop.name) }] : []),
+    ...(shop && toShop ? [{ key: "address", label: t(words.address), value: t(shop.address) }] : []),
+    { key: "holder", label: t(words.holder), value: <HolderText parcel={parcel} /> },
+    ...(returnedTo ? [{ key: "received", label: t(words.receivedBy), value: <bdi>{returnedTo.name}</bdi> }] : []),
+    ...(failed ? [
+      { key: "reason", label: t(words.reason), value: t(failureReason[failed.reason]) },
+      { key: "owner", label: t(words.owner), value: t(failureOwner[failed.owner]) },
+    ] : []),
+  ];
+  return (
+    <Stack gap={4}>
+      <Row gap={2}>
+        <ParcelStateIcon parcel={parcel} />
+        <Ltr>{parcel.id}</Ltr>
+        <Text tone="muted">{t(parcelStatus[status])}</Text>
+      </Row>
+      {hold && <Notice tone="warn" title={t(holdReason[hold.reason])}>{hold.note}</Notice>}
+      {buyer.name ? (
+        <Stack gap={2}>
+          <Row>
+            <Text as="h2" size="title" strong><bdi>{buyer.name}</bdi></Text>
+            <Text tone="muted">{t(buyer.locality)}</Text>
+          </Row>
+          <Row>
+            <PhoneLink phone={buyer.phone}>{t(words.call)}</PhoneLink>
+            <MapLink pin={buyer.mapPin} place={t(buyer.locality) + " " + buyer.landmark}>
+              {t(words.openMap)}
+            </MapLink>
+          </Row>
+        </Stack>
+      ) : toShop && shop && (
+        <Row>
+          <PhoneLink phone={shop.phone}>{t(words.call)}</PhoneLink>
+          <MapLink pin={shop.at} place={t(shop.address)}>{t(words.openMap)}</MapLink>
+        </Row>
+      )}
+      <Facts items={facts} />
+      {assigned && (
+        <>
+          <Updates parcels={[parcel]} />
+          <Stack gap={2}>
+            <StopAction parcel={parcel} />
+            <Failure parcel={parcel} />
+          </Stack>
+        </>
+      )}
+    </Stack>
+  );
 }

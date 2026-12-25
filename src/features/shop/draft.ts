@@ -1,0 +1,78 @@
+import { parseShekels, type Area, type LatLng, type Parcel, type ParcelDraft, type ParcelSize, type PaymentType } from "@/domain";
+
+const number = "([+-]?\\d{1,3}(?:\\.\\d+)?)";
+const pair = new RegExp("^" + number + "\\s*,\\s*" + number + "$");
+
+function coordinates(match: RegExpMatchArray | null): LatLng | null {
+  if (!match) return null;
+  const lat = Number(match[1]);
+  const lng = Number(match[2]);
+  return Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : null;
+}
+
+export function parseMapPin(input: string): LatLng | null {
+  const text = input.trim();
+  const direct = text.match(pair);
+  if (direct) return coordinates(direct);
+  try {
+    const url = new URL(text);
+    if (!/^https?:$/.test(url.protocol) ||
+        !/^(?:www\.|maps\.)?google\.(?:com|ps|co\.il|[a-z]{2}|com\.[a-z]{2}|co\.[a-z]{2})$/i.test(url.hostname) ||
+        !(url.hostname.startsWith("maps.") || /^\/maps(?:\/|$)/.test(url.pathname))) return null;
+    const path = decodeURIComponent(url.pathname);
+    // The marker in a place link is more precise than the viewport after @.
+    const marker = path.match(new RegExp("!3d" + number + "!4d" + number + "(?=!|/|$)"));
+    if (marker) return coordinates(marker);
+    for (const key of ["destination", "query", "q", "ll", "center"]) {
+      const value = url.searchParams.get(key);
+      if (value) return coordinates(value.replace(/^loc:/, "").trim().match(pair));
+    }
+    const pin = path.match(new RegExp("/(?:place/|search/|@)" + number + ",\\s*" + number + "(?=[,/]|$)"));
+    return coordinates(pin);
+  } catch {
+    return null;
+  }
+}
+
+export interface DraftFields {
+  name: string;
+  phone: string;
+  areaId: string;
+  locality: string;
+  landmark: string;
+  mapPin: string;
+  contents: string;
+  size: ParcelSize;
+  invoiceNumber: string;
+  payment: PaymentType;
+  amountDueAgorot: string;
+}
+
+export function fieldsFor(parcel?: Parcel): DraftFields {
+  const buyer = parcel?.buyer;
+  const pin = buyer?.mapPin;
+  return {
+    name: buyer?.name ?? "", phone: buyer?.phone ?? "", areaId: buyer?.areaId ?? "",
+    locality: buyer?.locality.en ?? "", landmark: buyer?.landmark ?? "",
+    mapPin: pin ? `${pin.lat}, ${pin.lng}` : "",
+    contents: parcel?.contents ?? "", size: parcel?.size ?? "small", invoiceNumber: parcel?.invoiceNumber ?? "",
+    payment: parcel?.payment ?? "on_delivery",
+    amountDueAgorot: parcel?.amountDueAgorot ? String(parcel.amountDueAgorot / 100) : "",
+  };
+}
+
+export function amountFor(fields: DraftFields) {
+  return fields.payment === "prepaid" ? 0 : parseShekels(fields.amountDueAgorot);
+}
+
+export function toDraft(fields: DraftFields, area?: Area): ParcelDraft {
+  const { name, phone, areaId, landmark, contents, size, invoiceNumber, payment } = fields;
+  const locality = area?.localities.find(item => item.en === fields.locality);
+  return {
+    contents, size, invoiceNumber, payment, amountDueAgorot: amountFor(fields) ?? 0,
+    buyer: {
+      name, phone, areaId, landmark, locality: locality ?? { en: "", ar: "" },
+      mapPin: parseMapPin(fields.mapPin) ?? undefined,
+    },
+  };
+}

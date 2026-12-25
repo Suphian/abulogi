@@ -1,0 +1,105 @@
+import type { Lang, Message, MessageTemplate, Text2 } from "@/domain";
+import {
+  driverUpdateKind, failureOwner, failureReason, formatDay, formatMoney, formatTime,
+  formatWindow, holdReason, role, translate, type Values,
+} from "@/i18n";
+import { copy, words } from "./strings";
+
+type Raw = Message["values"];
+type Template = (values: Raw, lang: Lang) => string;
+
+// Isolates also keep the plain text readable when copied into a messaging app.
+const ltr = (value: string) => `\u2066${value}\u2069`;
+const money = (value: string, lang: Lang) => ltr(formatMoney(Number(value), lang));
+const shop = (v: Raw, lang: Lang) => lang === "ar" ? v.shopAr || v.shop : v.shop;
+
+function windowText(value: string, lang: Lang) {
+  if (!value) return words.noTime[lang];
+  const [day, hours] = value.split(" ");
+  const [from, to] = hours.split("-");
+  return formatWindow({ day, from, to }, lang);
+}
+
+function time(day: string, hour: string, lang: Lang) {
+  return [formatDay(day, lang), ltr(formatTime(hour, lang))].join(words.separator[lang]);
+}
+
+function update(v: Raw, lang: Lang) {
+  if (v.kind === "checkpoint") return words.checkpoint[lang];
+  if (v.kind === "running_late" && v.minutesLate) return translate(words.late, lang, { minutes: v.minutesLate });
+  return (driverUpdateKind[v.kind as keyof typeof driverUpdateKind] ?? words.update)[lang];
+}
+
+const reasons: Record<string, Text2> = { ...failureReason, ...holdReason, other: words.review };
+function delay(v: Raw, lang: Lang, audience: "buyer" | "shop") {
+  // Avoid disclosing payment problems or internal review flags.
+  const safe = ["no_money", "check_order", "buyer_refused"].includes(v.reason) ? words.review : reasons[v.reason];
+  const next = v.next === audience || v.reason === "buyer_refused"
+    ? audience === "shop" ? words.shopAction : words.buyerAction
+    : words.wait;
+  return { reason: (safe ?? words.review)[lang], next: next[lang] };
+}
+
+function message(key: MessageTemplate, values: (v: Raw, lang: Lang) => Values = () => ({})): Template {
+  return (v, lang) => translate(copy[key], lang, {
+    id: ltr(v.parcelId), shop: shop(v, lang), ...values(v, lang),
+  }).trim();
+}
+
+function buyer(key: MessageTemplate, values: (v: Raw, lang: Lang) => Values): Template {
+  const body = message(key, values);
+  return (v, lang) => [
+    body(v, lang), translate(words.support, lang, { support: ltr(v.support) }),
+  ].join(" ");
+}
+
+const delivery = (v: Raw, lang: Lang) => ({ window: windowText(v.window, lang), amount: money(v.amount, lang) });
+const payment = (v: Raw, lang: Lang) => ({ amount: money(v.amount, lang), balance: money(v.balance, lang) });
+const refund = (v: Raw, lang: Lang) => ({ amount: money(v.amount, lang), number: ltr(v.number) });
+const payout = (v: Raw, lang: Lang) => ({
+  amount: money(v.amount, lang), ids: ltr(v.parcelIds),
+  reference: v.reference ? translate(words.reference, lang, { reference: ltr(v.reference) }) : "",
+});
+
+export const templates: Record<MessageTemplate, Template> = {
+  invite: message("invite", (v, lang) => ({
+    roles: v.roles.split(", ").map(r => role[r as keyof typeof role][lang]).join(words.separator[lang]),
+    expiry: time(v.expiresAt, v.expiresAt, lang),
+  })),
+  pickup_accepted: message("pickup_accepted", (v, lang) => ({
+    window: windowText(v.window, lang), label: ltr(v.label),
+  })),
+  driver_assigned: message("driver_assigned", (v, lang) => {
+    const windows = v.windows.split(", ");
+    return {
+      count: v.count,
+      stops: v.parcelIds.split(", ").map((id, i) => [ltr(id), windowText(windows[i], lang)].join(" ")).join(" · "),
+    };
+  }),
+  buyer_confirm_request: buyer("buyer_confirm_request", delivery),
+  buyer_out_for_delivery: buyer("buyer_out_for_delivery", delivery),
+  delay_dispatch: message("delay_dispatch", (v, lang) => ({
+    reason: (reasons[v.reason] ?? words.review)[lang],
+    owner: failureOwner[v.next as keyof typeof failureOwner][lang], window: windowText(v.window, lang),
+  })),
+  delay_shop: message("delay_shop", (v, lang) => delay(v, lang, "shop")),
+  delay_buyer: buyer("delay_buyer", (v, lang) => delay(v, lang, "buyer")),
+  retry_buyer: buyer("retry_buyer", delivery),
+  driver_update_buyer: buyer("driver_update_buyer", (v, lang) => ({ update: update(v, lang) })),
+  driver_update_dispatch: message("driver_update_dispatch", (v, lang) => ({
+    update: update(v, lang), window: windowText(v.window, lang),
+  })),
+  delivered_shop: message("delivered_shop", (v, lang) => ({ when: time(v.day, v.time, lang), name: v.signedBy })),
+  part_paid_shop: message("part_paid_shop", payment),
+  balance_paid_shop: message("balance_paid_shop", payment),
+  refund_buyer: buyer("refund_buyer", refund),
+  refund_shop: message("refund_shop", refund),
+  returned_shop: message("returned_shop", (v, lang) => ({ when: time(v.day, v.time, lang), name: v.receivedBy })),
+  payout_paid: message("payout_paid", payout),
+  payout_overdue_shop: message("payout_overdue_shop", payout),
+  payout_overdue_finance: message("payout_overdue_finance", payout),
+};
+
+export function renderMessage(message: Message, lang: Lang) {
+  return templates[message.template](message.values, lang);
+}

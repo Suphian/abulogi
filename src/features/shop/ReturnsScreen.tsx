@@ -1,5 +1,5 @@
-import { Placeholder } from "@/components/Placeholder";
+import { ShopList } from "./ShopList";
 
 export function ReturnsScreen() {
-  return <Placeholder screen="returns" />;
+  return <ShopList view="returns" />;
 }

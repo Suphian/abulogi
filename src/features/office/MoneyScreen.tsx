@@ -1,5 +1,140 @@
-import { Placeholder } from "@/components/Placeholder";
+"use client";
+
+import { useState } from "react";
+import { Money, When } from "@/components";
+import {
+  ledgerCsv, moneyLedger, overview, payoutsFor, remittancesFor, type LedgerRow, type Overview,
+} from "@/domain";
+import { entryStage, formatDay, formatMoney, ledgerKind, paymentMethod } from "@/i18n";
+import {
+  BarList, Button, DayInput, EmptyState, Field, GroupedList, Ltr, Notice, Row, SearchInput, Select,
+  Stack, StateIcon, Text, Workspace, type LineProps,
+} from "@/ui";
+import { Icon } from "@/ui/icons";
+import { change, download, Missing, Office, useOffice } from "./common";
+import { csv, matches } from "./helpers";
+import { HandoverDetails } from "./Handover";
+import { PlaceRows } from "./PlaceRows";
+import { ParcelDetails } from "./ParcelDetails";
+import { PayoutDetails, ShopDetails } from "./PayoutDetails";
+import { places, w } from "./strings";
 
 export function MoneyScreen() {
-  return <Placeholder screen="money" />;
+  return <Office roles={["owner", "finance", "admin"]}><MoneyBook /></Office>;
+}
+
+export const clearDetails = { parcel: null, action: null, shop: null, payout: null, handover: null, line: null };
+const clearFilters = { from: null, to: null, kind: null, store: null, q: null };
+const kinds = { ...ledgerKind, part: w.part };
+
+function useMoneySide() {
+  const { panel, t, state, actor, params, shops } = useOffice();
+  const parcel = params.get("parcel");
+  const payout = params.get("payout");
+  const shop = params.get("shop");
+  const handover = params.get("handover");
+  const close = () => change(clearDetails, true);
+  if (parcel !== null) return panel(parcel, t(w.parcel), <ParcelDetails id={parcel} payments />,
+    () => change({ parcel: null, action: null }, true));
+  if (handover !== null) return panel(handover, t(w.handover),
+    <HandoverDetails item={remittancesFor(state, actor).find(r => r.id === handover)} />, close);
+  if (payout !== null) return panel(payout, t(w.payout),
+    <PayoutDetails batch={payoutsFor(state, actor).find(p => p.id === payout)} />, close);
+  if (shop !== null) return panel(shop, t(w.shop), <ShopDetails shop={shops.find(s => s.id === shop)} />, close);
+}
+
+function MoneyBook() {
+  const { t, state, actor, params, now, shops, lang } = useOffice();
+  const side = useMoneySide();
+  const place = params.get("place");
+  const from = params.get("from") || "";
+  const to = params.get("to") || "";
+  const shopId = params.get("store") || "";
+  const kind = params.get("kind") || "";
+  const query = params.get("q") || "";
+  const [search, setSearch] = useState(query);
+  const filtered = !!(from || to || shopId || kind);
+  const [filters, setFilters] = useState(filtered);
+  const totals = overview(state, actor, now);
+  if (!totals) return <Workspace title={t(w.money)}><Missing /></Workspace>;
+  if (place !== null) return <PlaceRows place={place} side={side} />;
+  const invalid = !!(from && to && from > to);
+  const filter = { from, to, shopId };
+  const book = moneyLedger(state, actor, filter);
+  const shopName = (row: LedgerRow) => shops.find(s => s.id === row.shopId)?.name;
+  const title = (row: LedgerRow) => t(row.part ? w.part : ledgerKind[row.kind]);
+  const rows = book.filter(row => {
+    if (kind && (kind === "part" ? !row.part : row.kind !== kind)) return false;
+    const name = shopName(row);
+    return matches(query, name?.en, name?.ar, row.parcelId, row.number, row.by, row.note, row.payoutId,
+      row.remittanceId, title(row), row.method && t(paymentMethod[row.method]), formatMoney(row.amountAgorot, lang));
+  });
+  function exportRows() {
+    if (!query && !kind) return download("money", ledgerCsv(state, actor, filter));
+    download("money", csv([
+      [w.date, w.kind, w.shop, w.parcel, w.amount, w.status, w.how, w.number, w.by, w.note].map(text => t(text)),
+      ...rows.map(r => [r.at, title(r), shopName(r)?.[lang], r.parcelId, r.amountAgorot / 100,
+        r.stage && t(entryStage[r.stage]), r.method && t(paymentMethod[r.method]), r.number, r.by, r.note]),
+    ]));
+  }
+  const lines = rows.map(row => {
+    const name = shopName(row);
+    const detail = row.parcelId ? { parcel: row.parcelId } : row.payoutId ? { payout: row.payoutId } : { handover: row.remittanceId! };
+    const line: LineProps = {
+      icon: <StateIcon shape={row.kind === "refund" ? "back" : row.stage === "short" ? "stopped"
+        : row.stage === "held" || row.stage === "handed_over" ? "empty" : row.kind === "fee" ? "closed" : "done"} />,
+      title: title(row), id: row.parcelId && <Ltr>{row.parcelId}</Ltr>,
+      note: name ? t(name) : row.number && <Ltr>{row.number}</Ltr>,
+      meta: [
+        { key: "ref", value: row.number && <Ltr>{row.number}</Ltr>, width: 125 },
+        { key: "date", value: <When at={row.at} />, width: 170 },
+      ],
+      endNote: <><span className="lg:hidden">{formatDay(row.at, lang)}</span>
+        <span className="hidden lg:inline">{row.method && t(paymentMethod[row.method])}</span></>,
+      end: <Money agorot={row.amountAgorot} />,
+      selected: Object.entries(detail).some(([key, id]) => params.get(key) === id),
+      onSelect: () => change({ ...clearDetails, ...detail }),
+    };
+    return { key: row.id, ...line };
+  });
+  const clear = () => { setSearch(""); change({ ...clearFilters, ...clearDetails }, true); };
+  return <Workspace title={t(w.money)} side={side}
+    actions={<Button variant="secondary" disabled={!lines.length} icon={<Icon name="download" />} onClick={exportRows}>{t(w.csv)}</Button>}
+    bar={<>
+      <div className="min-w-0 max-w-sm flex-1">
+        <SearchInput label={t(w.search)} placeholder={t(w.search)} value={search} onChange={e => { setSearch(e.currentTarget.value); change({ q: e.currentTarget.value }, true); }} />
+      </div>
+      <Button variant="secondary" aria-expanded={filters} onClick={() => setFilters(!filters)}>{t(w.filter)}</Button>
+      {filtered && <Button variant="quiet" onClick={clear}>{t(w.clear)}</Button>}
+    </>}>
+    {filters && <div className="grid grid-cols-2 gap-3 p-4 xl:grid-cols-4">
+      <Field label={t(w.from)}><DayInput value={from} onChange={e => change({ from: e.currentTarget.value }, true)} /></Field>
+      <Field label={t(w.to)}><DayInput value={to} onChange={e => change({ to: e.currentTarget.value }, true)} /></Field>
+      <Field label={t(w.kind)}><Select value={kind} onChange={e => change({ kind: e.currentTarget.value }, true)}
+        options={[{ value: "", label: t(w.all) }, ...Object.entries(kinds).map(([value, text]) => ({ value, label: t(text) }))]} /></Field>
+      <Field label={t(w.shop)}><Select value={shopId} onChange={e => change({ store: e.currentTarget.value }, true)}
+        options={[{ value: "", label: t(w.all) }, ...shops.map(s => ({ value: s.id, label: t(s.name) }))]} /></Field>
+    </div>}
+    {invalid && <Notice title={t(w.badDates)} tone="bad" />}
+    {!query && !filtered && <MoneyBars totals={totals} />}
+    <GroupedList label={t(w.book)} groups={lines.length ? [{ key: "book", title: t(w.book), count: lines.length, lines }] : []}
+      empty={<EmptyState title={t(query || filtered ? w.none : w.noEntries)}
+        action={(query || filtered) && <Button variant="secondary" onClick={clear}>{t(w.clear)}</Button>} />} />
+  </Workspace>;
+}
+
+function MoneyBars({ totals }: { totals: Overview }) {
+  const { t } = useOffice();
+  return <Stack className="p-4">
+    <Text as="h2" strong>{t(w.places)}</Text>
+    <div className="[&>ul]:grid! [&>ul]:gap-x-8! [&>ul]:gap-y-2! md:[&>ul]:grid-cols-2">
+      <BarList items={(Object.keys(places) as (keyof typeof places)[]).map(key => ({
+        value: totals[key],
+        label: <Button variant="quiet" onClick={() => change({ ...clearDetails, place: key })}>
+          {t(places[key])}<Icon name="forward" size="small" />
+        </Button>,
+        display: <span className="inline-flex min-h-7 items-center"><Money agorot={totals[key]} /></span>,
+      }))} />
+    </div>
+  </Stack>;
 }

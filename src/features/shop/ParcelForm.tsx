@@ -1,0 +1,215 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useRef, useState, type FormEvent } from "react";
+import { Money } from "@/components";
+import { useRun } from "@/data";
+import { feeFor, parcelsFor, type Parcel, type ParcelSize, type Text2 } from "@/domain";
+import { errorText, parcelSize, useLang } from "@/i18n";
+import {
+  Button, Divider, EmptyState, Field, Grid, MoneyInput, Notice, PhoneInput,
+  RadioCards, Row, Select, Stack, Text, TextInput,
+} from "@/ui";
+import { Icon } from "@/ui/icons";
+import { amountFor, fieldsFor, parseMapPin, toDraft, type DraftFields } from "./draft";
+import { shipmentPath, useShop } from "./shop";
+import { words } from "./strings";
+
+type Problem = { field?: string; message: Text2 };
+
+function loadDraft(key: string, parcel?: Parcel) {
+  const fields = fieldsFor(parcel);
+  try {
+    const raw = sessionStorage.getItem(key);
+    const saved = raw && JSON.parse(raw);
+    if (saved && typeof saved.submitKey === "string" &&
+      Object.keys(fields).every(field => typeof saved.fields?.[field] === "string") &&
+      ["small", "medium", "large"].includes(saved.fields.size) &&
+      ["prepaid", "on_delivery"].includes(saved.fields.payment)) {
+      return { fields: saved.fields as DraftFields, submitKey: saved.submitKey as string };
+    }
+  } catch {
+    // Storage can be blocked on a phone. The form still works in memory.
+  }
+  return { fields, submitKey: crypto.getRandomValues(new Uint32Array(4)).join("-") };
+}
+
+export function ParcelForm({ parcel }: { parcel?: Parcel }) {
+  const { state, actor, allowed, user, shopId } = useShop();
+  const { t } = useLang();
+  const router = useRouter();
+  const run = useRun();
+  const storageKey = `abulogi.draft.${shopId}.${user?.id}.${parcel?.id ?? "new"}`;
+  const [initial] = useState(() => loadDraft(storageKey, parcel));
+  const [fields, setFields] = useState(initial.fields);
+  const latest = useRef(fields);
+  const [error, setError] = useState<Problem>();
+  const [memoryOnly, setMemoryOnly] = useState(false);
+  const [locating, setLocating] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const sent = useRef(false);
+  const area = state.areas.find(item => item.id === fields.areaId);
+  const areas = state.areas.filter(item => item.active);
+  const sizes: ParcelSize[] = ["small", "medium", "large"];
+
+  if (!allowed(parcel ? "editParcel" : "createParcel")) return <EmptyState title={t(errorText.not_allowed)} />;
+  if (!areas.some(item => !item.paused && item.localities.length)) return <EmptyState title={t(words.noAreas)} />;
+
+  function change(values: Partial<DraftFields>) {
+    if (sent.current) return;
+    const next = { ...latest.current, ...values };
+    latest.current = next;
+    setFields(next);
+    setError(undefined);
+    try {
+      sessionStorage.setItem(storageKey, JSON.stringify({ fields: next, submitKey: initial.submitKey }));
+    } catch {
+      setMemoryOnly(true);
+    }
+  }
+
+  function input(key: keyof DraftFields) {
+    return {
+      name: key, value: fields[key], required: key !== "mapPin",
+      onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
+        // eslint-disable-next-line react-hooks/refs -- the ref is only read when the field changes
+        change({ [key]: event.currentTarget.value }),
+    };
+  }
+
+  function label(key: keyof DraftFields) {
+    return { label: t(words[key]), error: error?.field === key && t(error.message) };
+  }
+
+  function locate() {
+    function failed() {
+      setLocating(false);
+      setError({ field: "mapPin", message: words.noLocation });
+    }
+    if (!navigator.geolocation) return failed();
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(({ coords }) => {
+      setLocating(false);
+      change({ mapPin: `${coords.latitude}, ${coords.longitude}` });
+    }, failed, { timeout: 12000, enableHighAccuracy: true });
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (sent.current || locating) return;
+    const form = event.currentTarget;
+    function show(problem: Problem) {
+      const control = problem.field && form.elements.namedItem(problem.field);
+      if (control instanceof HTMLElement) {
+        control.focus();
+        control.scrollIntoView({ block: "center" });
+      }
+      setError(control ? problem : { message: problem.message });
+    }
+
+    for (const control of form.elements) {
+      if ((control instanceof HTMLInputElement || control instanceof HTMLSelectElement) &&
+        control.required && !control.disabled && !control.value.trim()) {
+        return show({ field: control.name, message: words.required });
+      }
+    }
+    if (fields.mapPin.trim() && !parseMapPin(fields.mapPin)) {
+      return show({ field: "mapPin", message: words.badPin });
+    }
+    const draft = toDraft(fields, area);
+    const result = run(parcel
+      ? { type: "editParcel", parcelId: parcel.id, draft }
+      : { type: "createParcel", submitKey: initial.submitKey, draft },
+    { success: parcel ? words.saved : words.created });
+    if (!result.ok) return show({ field: result.error.field, message: errorText[result.error.code] });
+    const saved = parcel ?? parcelsFor(result.value, actor).find(
+      item => item.shopId === shopId && item.submitKey === initial.submitKey,
+    );
+    if (!saved) return show({ message: words.missing });
+    sent.current = true;
+    setSaving(true);
+    try { sessionStorage.removeItem(storageKey); } catch { /* Nothing was stored. */ }
+    router.replace(shipmentPath(saved.id));
+  }
+
+  return (
+    <form onSubmit={submit} noValidate autoComplete="off">
+      <Stack gap={4}>
+        {memoryOnly && <Notice title={t(words.notSaved)} tone="warn" />}
+        <Grid gap={3}>
+          <Field {...label("name")}><TextInput {...input("name")} dir="auto" /></Field>
+          <Field {...label("phone")}><PhoneInput {...input("phone")} autoComplete="off" /></Field>
+        </Grid>
+        <Grid gap={3}>
+          <Field {...label("areaId")}>
+            <Select {...input("areaId")} onChange={e => change({ areaId: e.currentTarget.value, locality: "" })}
+              options={[{ value: "", label: t(words.choose), disabled: true }, ...areas.map(item => ({
+                value: item.id, label: t(item.name), disabled: !!item.paused || !item.localities.length,
+              }))]} />
+          </Field>
+          <Field {...label("locality")}>
+            <Select {...input("locality")} disabled={!area}
+              options={[{ value: "", label: t(words.choose), disabled: true },
+                ...(area?.localities ?? []).map(item => ({ value: item.en, label: t(item) }))]} />
+          </Field>
+        </Grid>
+        <Field {...label("landmark")}><TextInput {...input("landmark")} dir="auto" /></Field>
+        <div className="flex flex-wrap items-end gap-x-2">
+          <Field {...label("mapPin")} optional={t(words.optional)} className="min-w-0 grow basis-56">
+            <TextInput {...input("mapPin")} dir="auto" placeholder={t(words.paste)} readOnly={locating} />
+          </Field>
+          <Button variant="quiet" icon={<Icon name="locate" />} busy={locating} onClick={locate}>
+            {t(words.locate)}
+          </Button>
+        </div>
+        <Divider />
+        <Grid gap={3} min={190}>
+          <Field {...label("contents")}><TextInput {...input("contents")} dir="auto" /></Field>
+          <Field {...label("size")}>
+            <Select {...input("size")} options={sizes.map(value => ({ value, label: t(parcelSize[value]) }))} />
+          </Field>
+          <Field {...label("invoiceNumber")}><TextInput {...input("invoiceNumber")} dir="ltr" /></Field>
+        </Grid>
+        <Grid gap={3}>
+          <Field {...label("payment")}>
+            <RadioCards name="payment" value={fields.payment} onChange={payment => change({ payment })}
+              options={[
+                { value: "on_delivery", title: t(words.on_delivery) },
+                { value: "prepaid", title: t(words.prepaid) },
+              ]} />
+          </Field>
+          {fields.payment === "on_delivery" && (
+            <Field {...label("amountDueAgorot")}><MoneyInput {...input("amountDueAgorot")} /></Field>
+          )}
+        </Grid>
+        <Divider />
+        <Summary due={amountFor(fields)} fee={area && feeFor(area, fields.size, state.settings)} />
+        {error && !error.field && <Notice title={t(error.message)} tone="bad" />}
+        <Button type="submit" busy={saving} disabled={locating} size="large" className="sm:self-end">
+          {t(parcel ? words.save : words.create)}
+        </Button>
+      </Stack>
+    </form>
+  );
+}
+
+function Summary({ due, fee }: { due: number | null; fee?: number }) {
+  const { t } = useLang();
+  const net = due != null && fee != null ? due - fee : null;
+  return (
+    <Stack gap={2} aria-live="polite">
+      <Row className="justify-between">
+        <Text tone="muted">{t(words.door)}</Text>
+        {due != null && <Money agorot={due} />}
+      </Row>
+      <Row className="justify-between">
+        <Text tone="muted">{t(words.deduction)}</Text>
+        {fee != null && <Money agorot={fee} />}
+      </Row>
+      <Row className="justify-between">
+        <Text strong>{t(net != null && net < 0 ? words.netDeduction : words.receive)}</Text>
+        {net != null && <Text strong><Money agorot={Math.abs(net)} /></Text>}
+      </Row>
+    </Stack>
+  );
+}

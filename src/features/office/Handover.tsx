@@ -1,0 +1,82 @@
+"use client";
+
+import { Money, parcelLine, SimulatedNote, useParcelOptions, When } from "@/components";
+import { driversFor, parcelsFor, type Remittance } from "@/domain";
+import { paymentMethod } from "@/i18n";
+import { Button, Facts, Field, GroupedList, Ltr, Row, Stack, StateIcon, Text, TextArea, type LineProps } from "@/ui";
+import { Icon } from "@/ui/icons";
+import { change, Missing, Save, useAction, useOffice } from "./common";
+import { value } from "./helpers";
+import { w } from "./strings";
+
+function useSource() {
+  const { state, actor, t, users } = useOffice();
+  const people = [...driversFor(state, actor), ...users];
+  return (source: Remittance["source"]) => {
+    if (source.kind === "carrier") return t(state.settings.carrierName);
+    const driver = people.find(d => d.id === source.userId);
+    return driver ? t(driver.name) : source.userId;
+  };
+}
+
+export function useHandoverLine() {
+  const { t, params } = useOffice();
+  const source = useSource();
+  return (item: Remittance, onSelect: () => void, amount = item.receivedAgorot): LineProps & { key: string } => {
+    const short = item.status === "short";
+    const difference = item.expectedAgorot - item.receivedAgorot;
+    return {
+      key: item.id, icon: <StateIcon shape={short ? "stopped" : item.status === "matched" ? "done" : "empty"} />,
+      title: source(item.source), note: item.reference ? <Ltr>{item.reference}</Ltr> : <When at={item.createdAt} />,
+      endNote: short ? <Text tone="bad">{t(difference > 0 ? w.shortage : w.extra)} <Money agorot={Math.abs(difference)} /></Text> : <Ltr>{item.day}</Ltr>,
+      meta: [{ key: "expected", value: <>{t(w.expected)} <Money agorot={item.expectedAgorot} /></>, width: 148 }],
+      end: <Money agorot={amount} />, onSelect, selected: params.get("handover") === item.id,
+    };
+  };
+}
+
+export function HandoverDetails({ item, editable }: { item?: Remittance; editable?: boolean }) {
+  const { t, state, actor, allowed } = useOffice();
+  const { submit, feedback, pending, done } = useAction();
+  const options = useParcelOptions();
+  const source = useSource();
+  if (!item) return <Missing />;
+  const difference = item.expectedAgorot - item.receivedAgorot;
+  const remittanceId = item.id;
+  const lines = parcelsFor(state, actor).flatMap(p => p.entries.filter(e => item.entryIds.includes(e.id)).map(e => ({
+    ...parcelLine(p, { ...options, onSelect: () => change({ parcel: p.id }) }), key: e.id,
+    title: <><Ltr>{p.id}</Ltr> <Ltr>{e.number}</Ltr></>, note: t(paymentMethod[e.method]),
+    end: <Money agorot={e.amountAgorot} />, endNote: null,
+  })));
+  return <>
+    <Row className="justify-between"><Text strong>{source(item.source)}</Text><When at={item.createdAt} /></Row>
+    {item.reference && <SimulatedNote>{t(w.simulated)} <Ltr>{item.reference}</Ltr></SimulatedNote>}
+    <Facts items={[
+      { key: "expected", label: t(w.expected), value: <Money agorot={item.expectedAgorot} /> },
+      { key: "received", label: t(w.received), value: <Money agorot={item.receivedAgorot} /> },
+      ...(difference ? [{ key: "difference", label: t(difference > 0 ? w.shortage : w.extra),
+        value: <Text tone={item.status === "matched" ? "muted" : "bad"}><Money agorot={Math.abs(difference)} /></Text> }] : []),
+    ]} />
+    {item.note && <Text><bdi>{item.note}</bdi></Text>}
+    <GroupedList label={t(w.receipt)} groups={[{ key: "receipts", title: t(w.receipt), count: lines.length, lines }]} />
+    {item.status === "matched" && <Row><Icon name="verified" play={done} /><Text tone="good">{t(w.matched)}</Text>
+      {item.matchedAt && <When at={item.matchedAt} />}</Row>}
+    {item.resolution && <Text><bdi>{item.resolution.note}</bdi></Text>}
+    {editable && allowed("matchRemittance") && item.status === "submitted" &&
+      <Button onClick={() => submit({ type: "matchRemittance", remittanceId })}>{t(difference ? w.flag : w.match)}</Button>}
+    {editable && allowed("resolveShortage") && item.status === "short" &&
+      <form onSubmit={event => {
+        event.preventDefault();
+        submit({ type: "resolveShortage", remittanceId, note: value(new FormData(event.currentTarget), "note") }, {
+          confirm: { title: difference > 0 ? w.resolve : w.resolveExtra, detail: <Money agorot={Math.abs(difference)} /> },
+        });
+      }}>
+        <Stack><Field label={t(w.note)}><TextArea required name="note" /></Field>
+          <Save label={difference > 0 ? w.resolve : w.resolveExtra} secondary={pending} />
+        </Stack>
+      </form>}
+    {!editable && allowed("matchRemittance") && item.status !== "matched" &&
+      <Button variant="secondary" href={"/office/close?handover=" + encodeURIComponent(item.id)}>{t(w.closeDay)}</Button>}
+    {feedback}
+  </>;
+}

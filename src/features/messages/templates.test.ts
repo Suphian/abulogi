@@ -1,0 +1,57 @@
+import { describe, expect, it } from "vitest";
+import { createSeedState, type Message, type MessageTemplate } from "@/domain";
+import { messageDays } from "./days";
+import { renderMessage, templates } from "./templates";
+
+let seq = 0;
+const now = () => new Date("2026-12-25T12:00:00Z");
+const { messages } = createSeedState({ now, newId: () => String(++seq) });
+const values = {
+  parcelId: "ABU-101", shop: "Demo shop", shopAr: "متجر تجريبي", support: "0599000000",
+  window: "2026-12-26 10:00-13:00", amount: "15025", label: "ABU-101", count: "2",
+  roles: "merchant, driver", expiresAt: now().toISOString(), parcelIds: "ABU-101, ABU-102",
+  windows: "2026-12-26 10:00-13:00, 2026-12-26 12:00-14:00", day: "2026-12-26", time: "11:00",
+  kind: "running_late", minutesLate: "30", reason: "road_closed", next: "dispatch",
+  reference: "TR-7", number: "R-9", signedBy: "A", receivedBy: "B", balance: "2500",
+};
+
+function check(message: Message) {
+  const en = renderMessage(message, "en");
+  const ar = renderMessage(message, "ar");
+  expect(en).toMatch(/[a-z]/i);
+  expect(ar).toMatch(/[ء-ي]/);
+  for (const result of [en, ar]) {
+    expect(result).not.toMatch(/[{}]|undefined|null|NaN|Invalid Date|\w_\w/);
+    if (message.to.kind === "buyer") expect(result).toContain(message.values.support);
+  }
+}
+
+describe("message wording", () => {
+  it("renders the actual seed payloads in both languages", () => {
+    expect(messages.length).toBeGreaterThan(0);
+    messages.forEach(check);
+  });
+  it.each(Object.keys(templates) as MessageTemplate[])("renders %s", template => {
+    const buyer = template.includes("buyer");
+    check({ ...messages[0], to: { ...messages[0].to, kind: buyer ? "buyer" : "shop" }, template, values });
+  });
+  it("pairs windows, formats agorot, and hides private details", () => {
+    expect(templates.driver_assigned(values, "ar")).toMatch(/ABU-101.*10:00–13:00.*ABU-102.*12:00–14:00/);
+    expect(templates.buyer_confirm_request(values, "en")).toContain("₪150.25");
+    expect(templates.driver_update_buyer(values, "ar")).toContain("30");
+    expect(templates.driver_update_buyer({ ...values, kind: "checkpoint" }, "en")).toContain("Held at a checkpoint");
+    expect(templates.delay_buyer({ ...values, reason: "no_money", note: "private" }, "en"))
+      .not.toMatch(/private|unable to pay/i);
+    expect(templates.payout_paid({ ...values, reference: "" }, "en")).not.toContain("Transfer");
+  });
+  it("orders by event time, breaks ties by insertion and filters without mutating the log", () => {
+    const make = (id: string, at: string) => ({ ...messages[0], id, at });
+    const log = [make("1", "2026-12-26T00:00Z"), make("2", "2026-12-25T20:00Z"), make("3", "2026-12-26T00:00Z")];
+    expect(messageDays(log, "all").map(([day, items]) => [day, items.map(m => m.id)]))
+      .toEqual([["2026-12-26", ["3", "1"]], ["2026-12-25", ["2"]]]);
+    expect(log[0].id).toBe("1");
+    const buyers = messageDays(messages, "buyer").flatMap(([, list]) => list);
+    expect(buyers).toHaveLength(messages.filter(m => m.to.kind === "buyer").length);
+    expect(buyers.every(m => m.to.kind === "buyer" && m.link?.startsWith("/b/"))).toBe(true);
+  });
+});

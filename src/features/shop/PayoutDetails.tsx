@@ -1,0 +1,58 @@
+import { Money, parcelLine, SimulatedNote, useParcelOptions, When } from "@/components";
+import type { MoneyEntry, Parcel, Payout } from "@/domain";
+import { useLang } from "@/i18n";
+import { Facts, GroupedList, Line, Ltr, Row, Stack, StateIcon, Text } from "@/ui";
+import { payoutBreakdown } from "./presentation";
+import { words } from "./strings";
+
+type Interaction = { selected: boolean; onSelect: () => void };
+
+export function RefundLine({ entry, parcelId, ...interaction }: {
+  entry: MoneyEntry; parcelId: string;
+} & Interaction) {
+  const { t } = useLang();
+  return (
+    <Line {...interaction} title={<>{t(words.refund)} <Ltr>{parcelId}</Ltr></>}
+      note={<Ltr>{entry.number}</Ltr>} icon={<StateIcon shape="back" />}
+      end={<Money agorot={-entry.amountAgorot} />} />
+  );
+}
+
+export function PayoutDetails({ payout, parcels, select }: {
+  payout: Payout; parcels: Parcel[]; select: (id: string) => Interaction;
+}) {
+  const { t } = useLang();
+  const options = useParcelOptions();
+  const { collected, refunds } = payoutBreakdown(payout.lines, parcels);
+  const lines = payout.lines.flatMap(line => {
+    const parcel = parcels.find(item => item.id === line.parcelId);
+    if (!parcel) return [];
+    const row = parcelLine(parcel, { ...options, ...select(parcel.id), shop: true });
+    return [{
+      ...row, key: parcel.id, title: <><Ltr>{parcel.id}</Ltr> {row.title}</>,
+      note: <Ltr>{parcel.invoiceNumber}</Ltr>, end: <Money agorot={line.netAgorot} />, endNote: undefined,
+    }];
+  });
+  return (
+    <>
+      <Stack className="p-4" gap={3}>
+        <Row className="justify-between lg:ps-9">
+          <Text strong>{t(words[payout.status])}</Text>
+          <When at={payout.paidAt ?? payout.preparedAt} />
+        </Row>
+        {payout.reference && <>
+          <Facts items={[{ key: "ref", label: t(words.transfer), value: <Ltr>{payout.reference}</Ltr> }]} />
+          <SimulatedNote>{t(words.pretend)}</SimulatedNote>
+        </>}
+      </Stack>
+      <Line icon={null} title={t(words.collected)} end={<Money agorot={collected} />} />
+      {refunds.map(({ entry, parcelId }) => (
+        <RefundLine key={entry.id} parcelId={parcelId} entry={entry} {...select(parcelId)} />
+      ))}
+      <Line icon={null} title={t(words.fees)} end={<Money agorot={-payout.feesAgorot} />} />
+      <Line icon={null} title={t(words.net)} end={<Text strong><Money agorot={payout.netAgorot} /></Text>} />
+      <GroupedList label={t(words.parcels)}
+        groups={[{ key: payout.id, title: t(words.parcels), count: lines.length, lines }]} />
+    </>
+  );
+}
