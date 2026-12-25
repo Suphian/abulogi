@@ -88,6 +88,7 @@ export function previewCarrierRows(state: AppState, actor: Actor, rows: CarrierP
     if (!p || !dispatchScope(user, p.buyer.areaId) || p.assignee?.kind !== "carrier") return "not_found";
     if (seen.has(p.id)) return "duplicate_row";
     seen.add(p.id);
+    if (Date.parse(row.at) < Date.parse(p.holderSince)) return "wrong_status";
     if (row.outcome === "returned" ? p.status !== "returning" :
       !["confirmed", "picked_up", "out_for_delivery"].includes(p.status)) return "wrong_status";
     if (p.hold && row.outcome !== "returned") return "on_hold";

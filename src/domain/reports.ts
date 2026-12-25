@@ -1,7 +1,7 @@
 import { active, has, seesShopMoney } from "./access";
 import type { DomainApi, LedgerRow, Overview } from "./api";
 import { balanceOf, feeDue, isOverdue, outstanding, payable, payoutLineFor, signed } from "./money";
-import { dayOf, timeOf } from "./rules";
+import { areaLoad, dayOf, timeOf } from "./rules";
 
 export const shopTotals: DomainApi["shopTotals"] = (s, a, shopId, now) => {
   if (!seesShopMoney(s, active(s, a), shopId)) return null;
@@ -114,6 +114,12 @@ export const ownerReport: DomainApi["ownerReport"] = (s, a, from, to) => {
     return from <= day && day <= to;
   };
   const delivered = s.parcels.filter(p => p.deliveredAt && inRange(p.deliveredAt));
+  const hours = delivered.flatMap(p => p.pickedUpAt
+    ? [(Date.parse(p.deliveredAt!) - Date.parse(p.pickedUpAt)) / 3600000] : []).sort((a, b) => a - b);
+  const middle = Math.floor(hours.length / 2);
+  const medianHoursToDeliver = !hours.length ? null : hours.length % 2
+    ? hours[middle] : (hours[middle - 1] + hours[middle]) / 2;
+  const days = Math.max(0, (Date.parse(to) - Date.parse(from)) / 86400000 + 1);
   const onTime = delivered.filter(p => {
     const date = new Date(p.deliveredAt!);
     return p.window && dayOf(date) === p.window.day && timeOf(date) >= p.window.from && timeOf(date) <= p.window.to;
@@ -125,13 +131,15 @@ export const ownerReport: DomainApi["ownerReport"] = (s, a, from, to) => {
   return {
     volume: s.parcels.filter(p => inRange(p.createdAt)).length, delivered: delivered.length,
     returned: returned.length, onTimeRate: delivered.length ? onTime.length / delivered.length : null,
+    medianHoursToDeliver,
     failedAttempts: attempts.length, reasons: Array.from(counts, ([reason, count]) => ({ reason, count })),
     byArea: s.areas.map(area => {
       const trips = delivered.filter(p => p.buyer.areaId === area.id);
       const revenueAgorot = [...trips, ...returned.filter(p => p.buyer.areaId === area.id)]
         .reduce((total, p) => total + feeDue(p), 0);
       const costAgorot = trips.length * area.costAgorot;
-      return { area, delivered: trips.length, revenueAgorot, costAgorot, profitAgorot: revenueAgorot - costAgorot };
+      return { area, delivered: trips.length, revenueAgorot, costAgorot, profitAgorot: revenueAgorot - costAgorot,
+        load: areaLoad(s.parcels, area.id, from, to), capacity: area.dailyCapacity * days };
     }),
   };
 };

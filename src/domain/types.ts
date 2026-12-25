@@ -29,6 +29,13 @@ export type Role =
 
 export type UserStatus = "invited" | "active" | "suspended";
 
+export interface Vehicle {
+  kind: "car" | "van" | "motorbike";
+  /** Make and model, e.g. "Ford Transit". */
+  name: string;
+  plate: string;
+}
+
 export interface DeviceSession {
   id: Id;
   device: string;
@@ -50,6 +57,8 @@ export interface User {
   areaIds?: Id[];
   /** Drivers only: most open stops at once. */
   maxStops?: number;
+  /** Drivers only. */
+  vehicle?: Vehicle;
   invitedAt?: IsoTime;
   inviteExpiresAt?: IsoTime;
   sessions: DeviceSession[];
@@ -66,6 +75,8 @@ export interface Shop {
   contactName: string;
   phone: string;
   address: Text2;
+  /** Where drivers pick up. Missing means dispatch only has the address. */
+  at?: LatLng;
   status: "active" | "suspended";
   payoutAccount: { bank: string; last4: string; updatedAt: IsoTime };
 }
@@ -243,6 +254,14 @@ export interface Proof {
 
 export type Assignee = { kind: "driver"; userId: Id } | { kind: "carrier" };
 
+/** Who physically has the parcel now. Changes only at a handoff. */
+export type Holder =
+  | { kind: "shop" }
+  | { kind: "driver"; userId: Id }
+  | { kind: "carrier" }
+  | { kind: "hub" }
+  | { kind: "buyer" };
+
 /** Which of the two timelines an event belongs to. */
 export type Track = "parcel" | "money";
 
@@ -298,6 +317,8 @@ export interface ParcelEvent {
   /** Where it happened or where it left from: the shop, the hub, the buyer's town. */
   place?: Text2;
   update?: DriverUpdate;
+  /** Set on handoffs: who has the parcel after this event. */
+  holder?: Holder;
 }
 
 export interface Parcel {
@@ -325,7 +346,10 @@ export interface Parcel {
   hold: { reason: HoldReason; note?: string; at: IsoTime; by: string } | null;
   window: DeliveryWindow | null;
   pickupRequested: boolean;
+  /** Who moves it next: the pickup driver, then maybe another driver from the hub. */
   assignee: Assignee | null;
+  holder: Holder;
+  holderSince: IsoTime;
   /** Order in the driver's route, 1 first. */
   stopOrder: number | null;
   buyerToken: string;
@@ -483,7 +507,7 @@ export interface AppState {
   audit: AuditEntry[];
 }
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 // ---------- Commands: the only way to change anything ----------
 

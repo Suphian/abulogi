@@ -8,6 +8,7 @@ import * as reads from "./reads";
 import * as reports from "./reports";
 import * as money from "./money";
 import * as rules from "./rules";
+import * as runs from "./runs";
 
 export * from "./types";
 export type * from "./api";
@@ -15,6 +16,7 @@ export type * from "./api";
 const api: DomainApi = {
   execute: commands.execute, can: access.can, createSeedState: seed.createSeedState,
   ...reads, ...reports, ...csv,
+  ...runs, nextStep: rules.nextStep,
   parseCarrierCsv: carrier.parseCarrierCsv, previewCarrierRows: carrier.previewCarrierRows,
   balanceOf: money.balanceOf, payoutLineFor: money.payoutLineFor, isOverdue: money.isOverdue,
   shopLabel: rules.shopLabel, feeFor: rules.feeFor, homePathFor: rules.homePathFor,
@@ -25,7 +27,7 @@ export const {
   execute, can, createSeedState, parcelsFor, parcelFor, searchParcels, buyerView,
   exceptionsFor, issuesFor, usersFor, shopsFor, driversFor, remittancesFor,
   payoutsFor, payableParcels, cashInHand, balanceOf, moneyLedger, overview,
-  trackFor, driverLocationsFor, shopTotals, ownerReport, auditFor, shopLabel,
+  nextStep, runFor, dayBoard, trackFor, driverLocationsFor, shopTotals, ownerReport, auditFor, shopLabel,
   isOverdue, feeFor, payoutLineFor, homePathFor, isEditable, parseCarrierCsv,
   previewCarrierRows, statementCsv, ledgerCsv, manifestCsv, dayOf, parseShekels,
 } = api;

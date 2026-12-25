@@ -115,6 +115,7 @@ export const admin = {
     const current = ctx.state.shops.find(s => s.id === shop.id);
     if (shop.id && !current) fail("not_found");
     name(shop.name);
+    if (shop.at && !validPoint(shop.at)) fail("missing_field", "at");
     const id = current?.id ?? ctx.env.newId();
     const { bank, last4 } = shop.payoutAccount;
     required(bank, "bank");

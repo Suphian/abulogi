@@ -70,7 +70,11 @@ export function handOver(ctx: Context, source: Assignee, parcels: Parcel[], rece
       ctx.money(p, "handed_over", e.amountAgorot);
     }
   }
-  if (!entryIds.length) fail("nothing_to_hand_over");
+  if (!entryIds.length) {
+    if (source.kind !== "driver" || receivedAgorot !== 0) fail("nothing_to_hand_over");
+    ctx.audit("user", source.userId);
+    return;
+  }
   ctx.state.remittances.push({ id, source, parcelIds, entryIds, expectedAgorot, receivedAgorot,
     status: "submitted", createdAt: ctx.at, day: dayOf(new Date(ctx.at)), createdBy: ctx.by, note, reference });
   ctx.audit("remittance", id);

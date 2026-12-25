@@ -1,6 +1,6 @@
 import type {
   Actor, Agorot, AppState, Area, CarrierRow, Command, Day, DriverLocation, DriverUpdate, Env, ErrorCode, Id,
-  IsoTime, Issue, MoneyEntry, Parcel, ParcelEventType, ParcelSize, Payout, Remittance, Result, Role, Settings, Shop, Text2, User,
+  IsoTime, Issue, LatLng, MoneyEntry, Parcel, ParcelEventType, ParcelSize, Payout, Remittance, Result, Role, Settings, Shop, Text2, User,
 } from "./types";
 
 /** What a shop reads on its parcel, e.g. "Delivered · payout pending". */
@@ -124,9 +124,74 @@ export interface OwnerReport {
   returned: number;
   /** 0 to 1, or null when nothing has been delivered yet. */
   onTimeRate: number | null;
+  /** Middle value, pickup to delivery. */
+  medianHoursToDeliver: number | null;
   failedAttempts: number;
   reasons: { reason: string; count: number }[];
-  byArea: { area: Area; delivered: number; revenueAgorot: Agorot; costAgorot: Agorot; profitAgorot: Agorot }[];
+  byArea: { area: Area; delivered: number; revenueAgorot: Agorot; costAgorot: Agorot; profitAgorot: Agorot; load: number; capacity: number }[];
+}
+
+/** What has to happen next to a parcel. */
+export type NextStep =
+  | "confirm" | "assign_pickup" | "pick_up" | "to_hub" | "assign_delivery" | "start_delivery" | "deliver"
+  | "decide" | "hand_back" | "none";
+
+/** One place on a run, in driving order. */
+export interface RunPoint {
+  key: string;
+  kind: "shop" | "hub" | "delivery" | "return";
+  /** Null when nobody has given a map position. The stop still counts and is listed. */
+  at: LatLng | null;
+  name: Text2;
+  state: "done" | "current" | "next";
+  /** When it was finished. */
+  doneAt: IsoTime | null;
+  window: Parcel["window"];
+  parcelIds: Id[];
+}
+
+/** One driver's day, or the carrier's. For dispatch, admins, owners and that driver only. */
+export interface RunView {
+  who: { kind: "driver"; user: User } | { kind: "carrier" };
+  day: Day;
+  pickups: { shop: Shop; parcels: Parcel[] }[];
+  deliveries: Parcel[];
+  returns: Parcel[];
+  doneToday: Parcel[];
+  points: RunPoint[];
+  position: DriverLocation | null;
+  /** First pickup or departure today. */
+  startedAt: IsoTime | null;
+  /** End of the last open window today. */
+  expectedEnd: IsoTime | null;
+  timing: "on_time" | "late" | "not_started" | "finished";
+  done: number;
+  left: number;
+  late: number;
+  failed: number;
+  toCollectAgorot: Agorot;
+  inHandAgorot: Agorot;
+  load: { open: number; max: number | null };
+  latestUpdate: { update: DriverUpdate; at: IsoTime } | null;
+}
+
+/** Where every parcel of the day is in the flow. Each open parcel is in exactly one of the first six lists. */
+export interface DayBoard {
+  day: Day;
+  toCheck: Parcel[];
+  toPickUp: Parcel[];
+  /** Picked up and still with the driver or carrier, not yet at the hub or out for delivery. */
+  collected: Parcel[];
+  atHub: { parcel: Parcel; since: IsoTime }[];
+  onTheWay: Parcel[];
+  /** Failed, on hold, or going back to the shop. */
+  problems: Parcel[];
+  delivered: Parcel[];
+  /** These two overlap the lists above. */
+  late: Parcel[];
+  unassigned: Parcel[];
+  runs: RunView[];
+  areas: { area: Area; planned: number; delivered: number; capacity: number }[];
 }
 
 /** Everything `src/domain/index.ts` exports. Screens import from "@/domain" and nowhere deeper. */
@@ -156,6 +221,10 @@ export interface DomainApi {
   balanceOf(parcel: Parcel): Balance;
   moneyLedger(state: AppState, actor: Actor, filter?: { from?: Day; to?: Day; shopId?: Id }): LedgerRow[];
   overview(state: AppState, actor: Actor, now: Date): Overview | null;
+  nextStep(parcel: Parcel): NextStep;
+  /** Null for anyone who may not see this run. Leave driverId null for the carrier. */
+  runFor(state: AppState, actor: Actor, driverId: Id | null, day: Day, now: Date): RunView | null;
+  dayBoard(state: AppState, actor: Actor, day: Day, now: Date): DayBoard | null;
   trackFor(state: AppState, actor: Actor, parcelId: Id): TrackEvent[];
   /** Dispatch, admins and owners only. Never buyers, shops or other drivers. */
   driverLocationsFor(state: AppState, actor: Actor): DriverLocation[];

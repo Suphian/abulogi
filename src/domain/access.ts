@@ -1,4 +1,5 @@
 import type { Actor, AppState, Command, Parcel, Role, User } from "./types";
+import { isOpen } from "./rules";
 
 type Grant = Role | "buyer";
 const shop: Grant[] = ["merchant"];
@@ -55,6 +56,19 @@ export function dispatchScope(user: User, areaId: string) {
   return has(user, "owner") || (has(user, "dispatcher") && inArea(user, areaId));
 }
 
+export function managesRuns(user: User) {
+  return has(user, "admin", "owner", "dispatcher");
+}
+
+export function managesArea(user: User, areaId: string) {
+  return has(user, "admin") || dispatchScope(user, areaId);
+}
+
+export function seesDriver(state: AppState, user: User, driverId: string) {
+  return has(user, "admin", "owner") || (has(user, "dispatcher") && (!user.areaIds?.length ||
+    state.parcels.some(p => isOpen(p) && assigned(p, driverId) && inArea(user, p.buyer.areaId))));
+}
+
 export function seesParcel(state: AppState, user: User, p: Parcel) {
   return has(user, "admin", "finance", "payout_approver") || dispatchScope(user, p.buyer.areaId) ||
     (has(user, "driver") && assigned(p, user.id)) || shopOf(state, user)?.id === p.shopId;
@@ -81,7 +95,7 @@ export function mayActOn(state: AppState, user: User, type: Command["type"], p: 
   if (grants.includes("driver") && has(user, "driver") && assigned(p, user.id)) return true;
   if (grants.includes("finance") && has(user, "finance", "owner")) return true;
   if (grants.includes("dispatcher") && dispatchScope(user, p.buyer.areaId)) {
-    return !grants.includes("driver") || p.assignee?.kind === "carrier";
+    return type === "arriveAtHub" || !grants.includes("driver") || p.assignee?.kind === "carrier";
   }
   return false;
 }

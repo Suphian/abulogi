@@ -1,5 +1,5 @@
-import type { ShopLabel } from "./api";
-import type { Area, Day, LatLng, Parcel, ParcelSize, Role, Settings } from "./types";
+import type { NextStep, ShopLabel } from "./api";
+import type { Area, Day, DeliveryWindow, LatLng, Parcel, ParcelSize, Role, Settings } from "./types";
 
 const clock = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Asia/Hebron", hourCycle: "h23", year: "numeric", month: "2-digit",
@@ -18,6 +18,20 @@ export function dayOf(date: Date): Day {
 export function timeOf(date: Date) {
   const { hour, minute } = localParts(date);
   return `${hour}:${minute}`;
+}
+
+// Resolve a Hebron wall time without relying on the computer's time zone.
+export function windowEnd(w: DeliveryWindow) {
+  const target = Date.parse(w.day + "T" + w.to + ":00Z");
+  let instant = target;
+  // Recheck the offset if the first adjustment crosses a daylight-saving boundary.
+  for (let i = 0; i < 2; i++) {
+    const { year, month, day, hour, minute } = localParts(new Date(instant));
+    const local = Date.parse(`${year}-${month}-${day}T${hour}:${minute}:00Z`);
+    if (local === target) break;
+    instant += target - local;
+  }
+  return instant;
 }
 
 export function isDay(day: string) {
@@ -52,6 +66,35 @@ export function parseShekels(input: string): number | null {
 
 export function isOpen(p: Parcel) {
   return !["delivered", "returned", "cancelled"].includes(p.status);
+}
+
+export function nextStep(p: Parcel): NextStep {
+  if (!isOpen(p)) return "none";
+  if (p.hold || p.status === "attempt_failed" || (p.returnRequest && p.status !== "returning")) return "decide";
+  if (p.status === "submitted") return "confirm";
+  if (p.status === "confirmed") return p.assignee ? "pick_up" : "assign_pickup";
+  if (p.status === "out_for_delivery") return "deliver";
+  if (p.holder.kind === "hub") return p.assignee ? "start_delivery" : "assign_delivery";
+  if (p.status === "returning") return "hand_back";
+  return p.retryUsed ? "start_delivery" : "to_hub";
+}
+
+export function lateSince(p: Parcel, now: Date) {
+  if (!isOpen(p)) return null;
+  const end = p.window && windowEnd(p.window);
+  const incident = p.history.find(e => e.update?.kind === "checkpoint" || e.update?.kind === "road_closed")?.at
+    ?? p.attempts.find(a => a.reason === "road_closed")?.at
+    ?? (p.hold?.reason === "road_closed" ? p.hold.at : null);
+  if (end !== null && end < now.getTime() && (!incident || end < Date.parse(incident))) {
+    return new Date(end).toISOString();
+  }
+  return incident;
+}
+
+// A non-cancelled booking occupies capacity even after the driver finishes it.
+export function areaLoad(parcels: Parcel[], areaId: string, from: Day, to = from) {
+  return parcels.filter(p => p.buyer.areaId === areaId && p.status !== "cancelled" &&
+    p.window && p.window.day >= from && p.window.day <= to).length;
 }
 
 export function isEditable(p: Parcel) {

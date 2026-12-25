@@ -24,7 +24,7 @@ export const dispatch = {
   confirmParcel(ctx, { parcelId, window }) {
     const p = ctx.parcel(parcelId);
     status(p, "submitted");
-    checkWindow(ctx.state, p, window);
+    checkWindow(ctx, p, window);
     p.status = "confirmed";
     p.window = window;
     ctx.event(p, "confirmed", { place: shopTown(ctx, p) });
@@ -34,7 +34,7 @@ export const dispatch = {
   changeWindow(ctx, { parcelId, window }) {
     const p = ctx.parcel(parcelId);
     status(p, "confirmed", "picked_up", "out_for_delivery");
-    checkWindow(ctx.state, p, window);
+    checkWindow(ctx, p, window);
     p.window = window;
     if (p.buyerReply.state !== "refused") p.buyerReply = { state: "waiting" };
     ctx.event(p, "window_changed");
@@ -47,7 +47,9 @@ export const dispatch = {
     if (u && stops.length + parcels.length > (u.maxStops ?? Infinity)) fail("driver_full");
     let order = Math.max(0, ...stops.map(p => p.stopOrder ?? 0));
     for (const p of parcels) {
-      status(p, "confirmed");
+      if (p.holder.kind === "shop") status(p, "confirmed");
+      else if (p.holder.kind === "hub") status(p, "picked_up", "attempt_failed", "returning");
+      else fail("wrong_status", undefined, p.id);
       if (u && !inArea(u, p.buyer.areaId)) fail("area_unavailable");
       p.assignee = assignee;
       p.stopOrder = u ? ++order : null;
@@ -91,7 +93,7 @@ export const dispatch = {
     movable(p);
     if (p.retryUsed) fail("retry_used");
     if (!buyerAgreed) fail("buyer_not_agreed");
-    checkWindow(ctx.state, p, window);
+    checkWindow(ctx, p, window);
     if (windowText(p.window) === windowText(window)) fail("missing_field", "window");
     p.status = "picked_up";
     p.window = window;

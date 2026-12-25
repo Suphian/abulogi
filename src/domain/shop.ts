@@ -26,7 +26,7 @@ function order(ctx: Context, draft: ParcelDraft, shopId: string, editing?: Parce
   if (amountDueAgorot > state.settings.maxAmountDueAgorot) fail("amount_over_limit", "amountDueAgorot");
 
   if (editing?.window && area.id !== editing.buyer.areaId) {
-    checkWindow(state, editing, editing.window, area.id);
+    checkWindow(ctx, editing, editing.window, area.id);
     const a = editing.assignee;
     if (a?.kind === "driver" && !state.users.some(u => u.id === a.userId && inArea(u, area.id))) {
       fail("area_unavailable", "areaId");
@@ -54,11 +54,12 @@ export const shop = {
       ...order(ctx, draft, shopId), id: `ABU-${state.nextParcelNumber++}`, submitKey,
       createdAt: ctx.at, status: "submitted", money: "to_collect", returnFeeAgorot: 0,
       hold: null, window: null, pickupRequested: false, assignee: null, stopOrder: null,
+      holder: { kind: "shop" }, holderSince: ctx.at,
       buyerToken: ctx.env.newId(), buyerReply: { state: "waiting" }, attempts: [], retryUsed: false,
       returnRequest: null, entries: [], balanceWaived: null, history: [],
     };
     state.parcels.push(p);
-    ctx.event(p, "submitted", { place: shopTown(ctx, p) });
+    ctx.event(p, "submitted", { place: shopTown(ctx, p), holder: p.holder });
   },
   editParcel(ctx, { parcelId, draft }) {
     const p = ctx.parcel(parcelId);

@@ -1,5 +1,5 @@
 import { dispatchScope, mayActOn } from "./access";
-import { dayOf, isDay, isTime, timeOf } from "./rules";
+import { areaLoad, dayOf, isDay, isTime, timeOf, windowEnd } from "./rules";
 import type {
   AppState, AuditEntry, Command, DeliveryWindow, DomainError, Env, ErrorCode, Message,
   Parcel, ParcelEvent, ParcelEventType, ParcelStatus, User,
@@ -34,16 +34,17 @@ export function uniqueIds(ids: string[]) {
   return ids;
 }
 
-export function checkWindow(state: AppState, p: Parcel, w: DeliveryWindow, areaId = p.buyer.areaId) {
+export function checkWindow(ctx: Context, p: Parcel, w: DeliveryWindow, areaId = p.buyer.areaId) {
+  const { state } = ctx;
   if (!w || !isDay(w.day) || !isTime(w.from) || !isTime(w.to) || w.from >= w.to) fail("missing_field", "window");
+  if (windowEnd(w) < Date.parse(ctx.at)) fail("wrong_status", "window");
   const area = state.areas.find(a => a.id === areaId);
   if (!area?.active || area.paused) fail("area_unavailable", "areaId");
   const created = new Date(p.createdAt);
   const day = dayOf(created);
   if (w.day < day || (w.day === day && timeOf(created) > area.cutoff)) fail("wrong_status", "window");
-  const booked = state.parcels.filter(other => other.id !== p.id && other.buyer.areaId === areaId &&
-    other.status !== "cancelled" && other.window?.day === w.day);
-  if (booked.length >= area.dailyCapacity) fail("area_full", "window");
+  const booked = areaLoad(state.parcels.filter(other => other !== p), areaId, w.day);
+  if (booked >= area.dailyCapacity) fail("area_full", "window");
 }
 
 export function windowText(w: DeliveryWindow | null) {
@@ -94,7 +95,12 @@ export class Context {
   event(p: Parcel, type: ParcelEventType, details: Partial<ParcelEvent> = {}) {
     this.changed.add(p);
     this.subject ??= { kind: "parcel", id: p.id };
-    p.history.push({ id: this.env.newId(), type, at: this.at, by: this.by, track: "parcel", ...details });
+    const event: ParcelEvent = { id: this.env.newId(), type, at: this.at, by: this.by, track: "parcel", ...details };
+    p.history.push(event);
+    if (event.holder) {
+      p.holder = event.holder;
+      p.holderSince = event.at;
+    }
   }
 
   money(p: Parcel, type: ParcelEventType, amountAgorot?: number, note?: string) {

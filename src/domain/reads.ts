@@ -1,8 +1,8 @@
-import { active, assigned, dispatchScope, has, inArea, seesParcel, seesShopMoney, shopOf } from "./access";
+import { active, assigned, dispatchScope, has, inArea, seesDriver, seesParcel, seesShopMoney, shopOf } from "./access";
 import type { BuyerView, DomainApi, ExceptionItem, TrackEvent } from "./api";
 import { canReply } from "./buyer";
 import { balanceOf, payable } from "./money";
-import { dayOf, isOpen, normalized, timeOf } from "./rules";
+import { isOpen, lateSince, normalized } from "./rules";
 import type { Actor, AppState, MoneyEntry, Parcel, User } from "./types";
 
 function driverEntry(e: MoneyEntry): MoneyEntry {
@@ -10,14 +10,25 @@ function driverEntry(e: MoneyEntry): MoneyEntry {
   return { id, kind, amountAgorot, method, number, paper, at, by, stage: "held" };
 }
 
-function forDriver(p: Parcel): Parcel {
+export function forDriver(p: Parcel, driverId: string): Parcel {
+  const needsBuyer = assigned(p, driverId) && ["confirmed", "picked_up", "out_for_delivery"].includes(p.status);
   const result: Parcel = {
     ...p, buyerToken: "", submitKey: "", feeAgorot: 0, returnFeeAgorot: 0,
-    entries: p.entries.filter(e => e.kind === "payment").map(driverEntry),
+    entries: p.entries.filter(e => e.kind === "payment" && e.by === driverId).map(driverEntry),
     history: p.history.filter(e => e.track === "parcel" ||
-      ["payment_collected", "part_payment", "balance_paid"].includes(e.type)),
+      (e.by === driverId && ["payment_collected", "part_payment", "balance_paid"].includes(e.type))),
   };
   delete result.feePayoutId;
+  if (!needsBuyer) {
+    result.buyer = { name: "", phone: "", landmark: "", areaId: p.buyer.areaId, locality: p.buyer.locality };
+    result.buyerReply = { state: "waiting" };
+    delete result.proof;
+    result.history = result.history.map(withoutNote);
+    result.attempts = p.attempts.map(withoutNote);
+    result.hold = p.hold && withoutNote(p.hold);
+    result.returnRequest = p.returnRequest && { ...p.returnRequest, reason: "" };
+    result.balanceWaived = p.balanceWaived && { ...p.balanceWaived, reason: "" };
+  }
   result.money = p.status === "cancelled" || p.status === "returned" ? "closed"
     : p.payment === "prepaid" ? "nothing_to_collect" : !result.entries.length ? "to_collect"
     : balanceOf(p).balanceAgorot ? "part_paid" : "collected";
@@ -30,7 +41,7 @@ function withoutNote<T extends { note?: string }>(item: T) {
   return copy;
 }
 
-function visible(p: Parcel, user: User): Parcel {
+export function visible(p: Parcel, user: User): Parcel {
   if (has(user, "dispatcher") && inArea(user, p.buyer.areaId)) return { ...p };
   if (has(user, "owner", "finance", "admin", "payout_approver")) return { ...p, buyerToken: "" };
   if (has(user, "merchant") && user.shopId === p.shopId) {
@@ -38,7 +49,7 @@ function visible(p: Parcel, user: User): Parcel {
       history: p.history.map(withoutNote), attempts: p.attempts.map(withoutNote),
       entries: p.entries.map(withoutNote), balanceWaived: p.balanceWaived && { ...p.balanceWaived, reason: "" } };
   }
-  return forDriver(p);
+  return forDriver(p, user.id);
 }
 
 export const parcelsFor: DomainApi["parcelsFor"] = (s, a) => {
@@ -108,7 +119,6 @@ export function exceptionsFor(s: AppState, a: Actor, now: Date) {
   const items: ExceptionItem[] = [];
   if (!u || !has(u, "owner", "admin", "dispatcher")) return items;
   const issues = issuesFor(s, a);
-  const today = dayOf(now), time = timeOf(now);
   for (const parcel of parcelsFor(s, a)) {
     if (!has(u, "admin") && !dispatchScope(u, parcel.buyer.areaId)) continue;
     for (const issue of issues.filter(i => i.parcelId === parcel.id && i.status === "open")) {
@@ -125,13 +135,8 @@ export function exceptionsFor(s: AppState, a: Actor, now: Date) {
     if (parcel.status === "attempt_failed") {
       items.push({ kind: "failed", parcel, since: parcel.attempts.at(-1)?.at ?? parcel.createdAt });
     }
-    const w = parcel.window;
-    const update = parcel.history.findLast(e => e.update || e.type === "retry_scheduled");
-    const delayed = update?.update && ["running_late", "road_closed", "checkpoint"].includes(update.update.kind);
-    if (["confirmed", "picked_up", "out_for_delivery"].includes(parcel.status) &&
-      (delayed || (w && (w.day < today || (w.day === today && w.to < time))))) {
-      items.push({ kind: "late", parcel, since: update?.at ?? parcel.pickedUpAt ?? parcel.createdAt });
-    }
+    const since = lateSince(parcel, now);
+    if (since) items.push({ kind: "late", parcel, since });
   }
   return items;
 }
@@ -165,10 +170,7 @@ export const driversFor: DomainApi["driversFor"] = (s, a) => {
 
 export const driverLocationsFor: DomainApi["driverLocationsFor"] = (s, a) => {
   const u = active(s, a);
-  if (!u || !has(u, "admin", "owner", "dispatcher")) return [];
-  const all = has(u, "admin", "owner") || !u.areaIds?.length;
-  return s.driverLocations.filter(l => all || s.parcels.some(p => isOpen(p) &&
-    assigned(p, l.userId) && inArea(u, p.buyer.areaId)));
+  return u ? s.driverLocations.filter(l => seesDriver(s, u, l.userId)) : [];
 };
 
 export const remittancesFor: DomainApi["remittancesFor"] = (s, a) =>
@@ -186,9 +188,9 @@ export const payableParcels: DomainApi["payableParcels"] = (s, a, shopId) => {
 
 export const cashInHand: DomainApi["cashInHand"] = (s, driverId) => {
   const d = active(s, { kind: "user", userId: driverId });
-  const entries = !has(d, "driver") ? [] : s.parcels.filter(p => assigned(p, driverId))
+  const entries = !has(d, "driver") ? [] : s.parcels
     .flatMap(p => p.entries.filter(e => e.by === driverId && e.stage === "held")
-      .map(entry => ({ parcel: forDriver(p), entry: driverEntry(entry) })));
+      .map(entry => ({ parcel: forDriver(p, driverId), entry: driverEntry(entry) })));
   return { entries, totalAgorot: entries.reduce((sum, x) => sum + x.entry.amountAgorot, 0) };
 };
 
