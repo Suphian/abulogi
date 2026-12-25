@@ -1,0 +1,553 @@
+/**
+ * The shared contract for AbuLogi. Every screen and every rule uses these types.
+ * Changing this file affects every area, so agree on it first (see AGENTS.md).
+ *
+ * Money is always a whole number of agorot. 150 shekels = 15000.
+ * Dates are ISO strings. Calendar days are "YYYY-MM-DD" in Asia/Hebron.
+ */
+
+export type Id = string;
+export type Agorot = number;
+export type IsoTime = string;
+export type Day = string;
+export type Lang = "en" | "ar";
+/** Names and places that people read in both languages. */
+export type Text2 = { en: string; ar: string };
+
+// ---------- People and access ----------
+
+/** Grants, not job titles. Admin, finance preparation and payout approval are granted separately. */
+export type Role =
+  | "owner"
+  | "admin"
+  | "dispatcher"
+  | "finance"
+  | "payout_approver"
+  | "merchant"
+  | "driver";
+
+export type UserStatus = "invited" | "active" | "suspended";
+
+export interface DeviceSession {
+  id: Id;
+  device: string;
+  lastSeenAt: IsoTime;
+}
+
+export interface User {
+  id: Id;
+  name: Text2;
+  roles: Role[];
+  status: UserStatus;
+  /** Merchants and drivers sign in by phone. */
+  phone?: string;
+  /** Staff sign in by email, password and authenticator code. */
+  email?: string;
+  /** Merchants belong to exactly one shop. */
+  shopId?: Id;
+  /** Drivers and dispatchers may be limited to areas. Empty or missing means all areas. */
+  areaIds?: Id[];
+  /** Drivers only: most open stops at once. */
+  maxStops?: number;
+  invitedAt?: IsoTime;
+  inviteExpiresAt?: IsoTime;
+  sessions: DeviceSession[];
+}
+
+/** Who is doing something. A buyer has no account, only the private link token. */
+export type Actor = { kind: "user"; userId: Id } | { kind: "buyer"; token: string };
+
+// ---------- Company setup ----------
+
+export interface Shop {
+  id: Id;
+  name: Text2;
+  contactName: string;
+  phone: string;
+  address: Text2;
+  status: "active" | "suspended";
+  payoutAccount: { bank: string; last4: string; updatedAt: IsoTime };
+}
+
+export interface Area {
+  id: Id;
+  name: Text2;
+  localities: Text2[];
+  /** Charged to the shop and taken out of its payout. Never added at the door. */
+  feeAgorot: Agorot;
+  /** What one delivery in this area costs the company. Used for profit by route. */
+  costAgorot: Agorot;
+  dailyCapacity: number;
+  /** Orders after this local time ("14:00") go to the next day. */
+  cutoff: string;
+  active: boolean;
+  paused: { reason: string; at: IsoTime; by: Id } | null;
+}
+
+export type ParcelSize = "small" | "medium" | "large";
+
+export interface Settings {
+  companyName: Text2;
+  supportPhone: string;
+  openFrom: string;
+  openTo: string;
+  /** Local weekday numbers the company works, 0 = Sunday. */
+  workDays: number[];
+  carrierName: Text2;
+  sizeSurchargeAgorot: Record<ParcelSize, Agorot>;
+  /** Taken from the shop's payout when a parcel comes back. 0 = no charge. */
+  returnFeeAgorot: Agorot;
+  maxAmountDueAgorot: Agorot;
+  /** Days after delivery before an unpaid shop counts as overdue. */
+  payoutDueDays: number;
+}
+
+// ---------- Parcels ----------
+
+export type ParcelStatus =
+  | "submitted" // the shop sent the order
+  | "confirmed" // dispatch checked it and set a delivery window
+  | "picked_up" // the driver or carrier has it
+  | "out_for_delivery"
+  | "attempt_failed" // needs a retry or a return
+  | "delivered"
+  | "returning"
+  | "returned"
+  | "cancelled"; // only before pickup
+
+/** Where the money is. Kept apart from where the parcel is. */
+export type MoneyStatus =
+  | "to_collect" // payment on delivery, not collected yet
+  | "nothing_to_collect" // prepaid and not delivered yet
+  | "collected" // the driver or carrier holds it
+  | "short" // the handover did not match the receipts
+  | "reconciled" // matched by finance, ready for a payout (prepaid parcels arrive here on delivery)
+  | "in_payout" // in a batch that is not paid yet
+  | "paid"
+  | "closed"; // cancelled or returned with nothing owed
+
+export type PaymentType = "prepaid" | "on_delivery";
+export type PaymentMethod = "cash" | "electronic";
+
+export type FailureReason =
+  | "no_answer"
+  | "wrong_address"
+  | "buyer_not_home"
+  | "buyer_refused"
+  | "no_money"
+  | "damaged"
+  | "road_closed"
+  | "other";
+
+/** Who has to act next on a failed stop. */
+export type FailureOwner = "dispatch" | "shop" | "buyer";
+
+export type HoldReason = "area_paused" | "road_closed" | "buyer_refused" | "check_order" | "other";
+
+export interface DeliveryWindow {
+  day: Day;
+  from: string; // "10:00"
+  to: string; // "13:00"
+}
+
+export interface Buyer {
+  name: string;
+  phone: string;
+  areaId: Id;
+  locality: Text2;
+  landmark: string;
+  mapPin?: { lat: number; lng: number };
+}
+
+export type BuyerReply =
+  | { state: "waiting" }
+  | { state: "confirmed"; at: IsoTime }
+  | { state: "reschedule_requested"; at: IsoTime; preferredDay: Day; note?: string }
+  | { state: "refused"; at: IsoTime; reason: string };
+
+export interface Attempt {
+  at: IsoTime;
+  by: Id;
+  reason: FailureReason;
+  owner: FailureOwner;
+  note?: string;
+}
+
+export interface Receipt {
+  /** Unique across the whole company. */
+  number: string;
+  method: PaymentMethod;
+  amountAgorot: Agorot;
+  /** True when it was written on the numbered paper pad because there was no signal. */
+  paper: boolean;
+  at: IsoTime;
+}
+
+export interface Proof {
+  signedBy: string;
+  /** SVG path data on a 320x140 canvas, so it stays small in browser storage. */
+  signaturePath: string;
+  at: IsoTime;
+}
+
+export type Assignee = { kind: "driver"; userId: Id } | { kind: "carrier" };
+
+/** Which of the two timelines an event belongs to. */
+export type Track = "parcel" | "money";
+
+export type ParcelEventType =
+  | "submitted"
+  | "edited"
+  | "cancelled"
+  | "pickup_requested"
+  | "confirmed"
+  | "window_changed"
+  | "assigned"
+  | "picked_up"
+  | "out_for_delivery"
+  | "delivered"
+  | "attempt_failed"
+  | "retry_scheduled"
+  | "return_requested"
+  | "return_started"
+  | "returned"
+  | "hold_placed"
+  | "hold_lifted"
+  | "buyer_confirmed"
+  | "buyer_directions"
+  | "buyer_reschedule"
+  | "buyer_refused"
+  | "contacted"
+  | "issue_opened"
+  | "issue_resolved"
+  | "payment_collected"
+  | "handed_over"
+  | "shortage_flagged"
+  | "shortage_resolved"
+  | "reconciled"
+  | "added_to_payout"
+  | "removed_from_payout"
+  | "paid_out";
+
+export interface ParcelEvent {
+  id: Id;
+  at: IsoTime;
+  track: Track;
+  type: ParcelEventType;
+  /** A user id, "buyer" or "carrier". */
+  by: string;
+  note?: string;
+  amountAgorot?: Agorot;
+}
+
+export interface Parcel {
+  /** Printed on the label and used everywhere, e.g. "ABU-1042". */
+  id: Id;
+  shopId: Id;
+  /** The shop's own invoice number. Unique within a shop, so it blocks double submits. */
+  invoiceNumber: string;
+  /** Set by the form, so a double tap on Submit creates one parcel. */
+  submitKey: string;
+  createdAt: IsoTime;
+  contents: string;
+  size: ParcelSize;
+  buyer: Buyer;
+  payment: PaymentType;
+  /** Exactly what the buyer pays at the door. 0 when prepaid. */
+  amountDueAgorot: Agorot;
+  /** The delivery fee, fixed when the order is created. Shown separately, paid by the shop. */
+  feeAgorot: Agorot;
+  /** Set when a parcel is returned and settings charge for it. */
+  returnFeeAgorot: Agorot;
+  status: ParcelStatus;
+  money: MoneyStatus;
+  /** A hold sits on top of the status. Lifting it leaves the status as it was. */
+  hold: { reason: HoldReason; note?: string; at: IsoTime; by: string } | null;
+  window: DeliveryWindow | null;
+  pickupRequested: boolean;
+  assignee: Assignee | null;
+  /** Order in the driver's route, 1 first. */
+  stopOrder: number | null;
+  buyerToken: string;
+  buyerReply: BuyerReply;
+  attempts: Attempt[];
+  retryUsed: boolean;
+  /** The shop asked to cancel after pickup, or dispatch decided to send it back. */
+  returnRequest: { at: IsoTime; by: Id; reason: string } | null;
+  returnedTo?: { name: string; at: IsoTime };
+  pickedUpAt?: IsoTime;
+  deliveredAt?: IsoTime;
+  receipt?: Receipt;
+  proof?: Proof;
+  remittanceId?: Id;
+  payoutId?: Id;
+  history: ParcelEvent[];
+}
+
+/** A shop asking for help, or a claim on a parcel. */
+export interface Issue {
+  id: Id;
+  parcelId: Id;
+  kind: "help" | "claim";
+  topic: "where_is_it" | "change_details" | "damaged" | "lost" | "wrong_amount" | "other";
+  note: string;
+  openedBy: Id;
+  openedAt: IsoTime;
+  status: "open" | "resolved";
+  resolution?: string;
+  resolvedBy?: Id;
+  resolvedAt?: IsoTime;
+}
+
+// ---------- Money ----------
+
+/** Money handed to the company: a driver's cash at End shift, or a carrier's transfer. */
+export interface Remittance {
+  id: Id;
+  source: { kind: "driver"; userId: Id } | { kind: "carrier" };
+  day: Day;
+  createdAt: IsoTime;
+  createdBy: Id;
+  parcelIds: Id[];
+  /** Sum of the receipts. */
+  expectedAgorot: Agorot;
+  /** What was counted or transferred. */
+  receivedAgorot: Agorot;
+  /** Carrier transfers: the bank reference. Unique. */
+  reference?: string;
+  note?: string;
+  status: "submitted" | "short" | "matched";
+  resolution?: { note: string; by: Id; at: IsoTime };
+  matchedBy?: Id;
+  matchedAt?: IsoTime;
+}
+
+export interface PayoutLine {
+  parcelId: Id;
+  collectedAgorot: Agorot;
+  /** Delivery fee, or the return fee for a returned parcel. */
+  feeAgorot: Agorot;
+  netAgorot: Agorot;
+}
+
+export interface Payout {
+  id: Id;
+  shopId: Id;
+  lines: PayoutLine[];
+  collectedAgorot: Agorot;
+  feesAgorot: Agorot;
+  netAgorot: Agorot;
+  status: "prepared" | "approved" | "paid" | "rejected";
+  preparedBy: Id;
+  preparedAt: IsoTime;
+  /** Never the same person as preparedBy. */
+  approvedBy?: Id;
+  approvedAt?: IsoTime;
+  rejection?: { by: Id; at: IsoTime; note: string };
+  /** Bank transfer reference. Unique. */
+  reference?: string;
+  paidAt?: IsoTime;
+}
+
+// ---------- Messages and audit ----------
+
+export type MessageTemplate =
+  | "invite"
+  | "pickup_accepted"
+  | "driver_assigned"
+  | "buyer_confirm_request"
+  | "buyer_out_for_delivery"
+  | "delay_dispatch"
+  | "delay_shop"
+  | "delay_buyer"
+  | "retry_buyer"
+  | "delivered_shop"
+  | "returned_shop"
+  | "payout_paid"
+  | "payout_overdue_shop"
+  | "payout_overdue_finance";
+
+/** A message the real app would have sent. The prototype only lists it. */
+export interface Message {
+  id: Id;
+  at: IsoTime;
+  template: MessageTemplate;
+  channel: "whatsapp" | "sms" | "email" | "app";
+  to: { kind: "buyer" | "shop" | "driver" | "dispatch" | "finance" | "user"; name: string; address: string };
+  parcelId?: Id;
+  payoutId?: Id;
+  /** Values for the wording, e.g. window, amount, reason, support number. */
+  values: Record<string, string>;
+  /** Buyer messages link to the buyer page: "/b/<token>". */
+  link?: string;
+}
+
+export interface AuditEntry {
+  id: Id;
+  at: IsoTime;
+  by: string;
+  action: Command["type"];
+  subject: { kind: "user" | "shop" | "area" | "settings" | "parcel" | "remittance" | "payout" | "issue"; id: Id };
+  /** Short before and after text for sensitive changes such as roles and payout details. */
+  before?: string;
+  after?: string;
+}
+
+// ---------- The whole state ----------
+
+export interface AppState {
+  /** Raise SCHEMA_VERSION when this shape changes. Browsers with older data start over. */
+  schemaVersion: number;
+  nextParcelNumber: number;
+  settings: Settings;
+  users: User[];
+  shops: Shop[];
+  areas: Area[];
+  parcels: Parcel[];
+  issues: Issue[];
+  remittances: Remittance[];
+  payouts: Payout[];
+  messages: Message[];
+  audit: AuditEntry[];
+}
+
+export const SCHEMA_VERSION = 1;
+
+// ---------- Commands: the only way to change anything ----------
+
+export interface ParcelDraft {
+  invoiceNumber: string;
+  contents: string;
+  size: ParcelSize;
+  buyer: Buyer;
+  payment: PaymentType;
+  amountDueAgorot: Agorot;
+}
+
+export interface CarrierRow {
+  line: number;
+  parcelId: string;
+  outcome: "delivered" | "failed" | "returned";
+  amountAgorot: Agorot;
+  receiptNumber: string;
+  method: PaymentMethod;
+  at: IsoTime;
+  signedBy: string;
+  reason?: FailureReason;
+}
+
+export type Command =
+  // Shop
+  | { type: "createParcel"; submitKey: string; draft: ParcelDraft }
+  | { type: "editParcel"; parcelId: Id; draft: ParcelDraft }
+  | { type: "cancelParcel"; parcelId: Id; reason: string } // before pickup only
+  | { type: "requestReturn"; parcelId: Id; reason: string } // after pickup
+  | { type: "requestPickup"; parcelIds: Id[] }
+  | { type: "openIssue"; parcelId: Id; kind: Issue["kind"]; topic: Issue["topic"]; note: string }
+  // Dispatch
+  | { type: "confirmParcel"; parcelId: Id; window: DeliveryWindow }
+  | { type: "changeWindow"; parcelId: Id; window: DeliveryWindow }
+  | { type: "assignParcels"; parcelIds: Id[]; assignee: Assignee }
+  | { type: "reorderStops"; driverId: Id; parcelIds: Id[] }
+  | { type: "placeHold"; parcelId: Id; reason: HoldReason; note?: string }
+  | { type: "liftHold"; parcelId: Id }
+  | { type: "logContact"; parcelId: Id; who: "buyer" | "shop"; note: string }
+  | { type: "scheduleRetry"; parcelId: Id; window: DeliveryWindow; buyerAgreed: boolean }
+  | { type: "startReturn"; parcelId: Id; reason: string }
+  | { type: "resolveIssue"; issueId: Id; resolution: string }
+  | { type: "pauseArea"; areaId: Id; reason: string }
+  | { type: "resumeArea"; areaId: Id }
+  | { type: "importCarrierReport"; rows: CarrierRow[] }
+  // Driver (dispatch may also record these for the carrier)
+  | { type: "markPickedUp"; parcelId: Id }
+  | { type: "startDelivery"; parcelIds: Id[] }
+  | {
+      type: "completeDelivery";
+      parcelId: Id;
+      signedBy: string;
+      signaturePath: string;
+      /** Required for payment on delivery, left out when prepaid. */
+      receipt?: { number: string; method: PaymentMethod; amountAgorot: Agorot; paper: boolean };
+    }
+  | { type: "reportFailure"; parcelId: Id; reason: FailureReason; owner: FailureOwner; note?: string }
+  | { type: "handBackReturn"; parcelId: Id; receivedBy: string }
+  | { type: "endShift"; countedAgorot: Agorot; note?: string }
+  // Finance
+  | { type: "recordCarrierTransfer"; parcelIds: Id[]; receivedAgorot: Agorot; reference: string }
+  | { type: "matchRemittance"; remittanceId: Id }
+  | { type: "resolveShortage"; remittanceId: Id; note: string }
+  | { type: "preparePayout"; shopId: Id; parcelIds: Id[] }
+  | { type: "approvePayout"; payoutId: Id }
+  | { type: "rejectPayout"; payoutId: Id; note: string }
+  | { type: "confirmPayoutSent"; payoutId: Id; reference: string }
+  | { type: "sendOverdueNotices" }
+  // Admin
+  | {
+      type: "inviteUser";
+      name: Text2;
+      roles: Role[];
+      phone?: string;
+      email?: string;
+      shopId?: Id;
+      areaIds?: Id[];
+      maxStops?: number;
+    }
+  | { type: "resendInvite"; userId: Id }
+  | { type: "acceptInvite"; userId: Id }
+  | { type: "changeRoles"; userId: Id; roles: Role[]; shopId?: Id; areaIds?: Id[] }
+  | { type: "changePhone"; userId: Id; phone: string; verifiedWith: string }
+  | { type: "suspendUser"; userId: Id }
+  | { type: "reactivateUser"; userId: Id }
+  | { type: "signOutDevice"; userId: Id; sessionId: Id }
+  | { type: "signOutEverywhere"; userId: Id }
+  | { type: "saveShop"; shop: Omit<Shop, "id" | "payoutAccount"> & { id?: Id; payoutAccount: { bank: string; last4: string } } }
+  | { type: "saveArea"; area: Omit<Area, "id" | "paused"> & { id?: Id } }
+  | { type: "saveSettings"; settings: Settings }
+  // Buyer, from the private link
+  | { type: "buyerConfirm" }
+  | { type: "buyerDirections"; landmark: string }
+  | { type: "buyerReschedule"; preferredDay: Day; note?: string }
+  | { type: "buyerRefuse"; reason: string };
+
+export type ErrorCode =
+  | "not_allowed" // the role or scope does not permit it
+  | "not_found" // missing, or not yours to see
+  | "wrong_status"
+  | "on_hold"
+  | "missing_field"
+  | "bad_phone"
+  | "bad_amount"
+  | "amount_over_limit"
+  | "amount_mismatch" // must collect exactly the amount due
+  | "duplicate_invoice"
+  | "duplicate_receipt"
+  | "duplicate_reference"
+  | "area_unavailable"
+  | "driver_full"
+  | "area_full"
+  | "retry_used"
+  | "buyer_not_agreed"
+  | "signature_required"
+  | "receipt_required"
+  | "nothing_to_hand_over"
+  | "own_payout" // cannot approve a payout you prepared
+  | "own_access" // cannot change your own roles or status
+  | "payout_not_positive"
+  | "invite_expired"
+  | "last_owner";
+
+export interface DomainError {
+  code: ErrorCode;
+  /** The form field to point at, when there is one. */
+  field?: string;
+  parcelId?: Id;
+}
+
+export type Result<T> = { ok: true; value: T } | { ok: false; error: DomainError };
+
+/** Passed in so rules stay predictable and testable. */
+export interface Env {
+  now: () => Date;
+  /** Random, unguessable ids and tokens. */
+  newId: () => string;
+}
