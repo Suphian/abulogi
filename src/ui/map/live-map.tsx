@@ -5,7 +5,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { IconButton } from "../button";
 import type { LatLng } from "./geometry";
 import { useVehicles } from "./motion";
-import { closestEdge, positions, tags } from "./placement";
+import { closestEdge, settle, tags } from "./placement";
 import { strings } from "./strings";
 import { mapColors } from "./style";
 import type { LiveMapProps, MapPoint, MapRoute } from "./types";
@@ -98,10 +98,10 @@ function MapContents(props: LiveMapProps) {
   const { container, failed, project, frame, live, paused, recenter, zoom, reveal } =
     useMap(props, box ?? { west: 0, east: 0, north: 0, south: 0 }, followed?.at);
   const anchors = [...vehicles, ...points].map(marker => project(marker.at));
-  const pixels = positions(anchors, frame);
   const counted = (p: MapPoint) => p.count !== undefined;
-  // Names stay clear of the note along the top edge.
-  const room = note ? { ...frame, y: frame.y + 26, height: Math.max(0, frame.height - 26) } : frame;
+  const pixels = settle(anchors, [...vehicles.map(() => false), ...points.map(counted)], frame);
+  // Names stay clear of the note along the top edge. A steady map already leaves that row free.
+  const room = note && (failed || props.steady === undefined) ? { ...frame, y: frame.y + 26, height: Math.max(0, frame.height - 26) } : frame;
   const captions = tags(pixels, [
     ...vehicles.map(v => !!v.tag),
     ...points.map(p => p.kind === "start" || p.kind === "end" || (p.kind === "place" && !!p.tag) || counted(p)),

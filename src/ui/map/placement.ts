@@ -52,6 +52,16 @@ export function positions(anchors: Pixel[], frame: Frame) {
   });
 }
 
+/** Place the still markers first, so one that moves gives way to them and never
+ * pushes them aside. The result keeps the order given. */
+export function settle(anchors: Pixel[], still: boolean[], frame: Frame) {
+  const order = anchors.map((_, i) => i).sort((a, b) => Number(still[b]) - Number(still[a]));
+  const placed = positions(order.map(i => anchors[i]), frame);
+  const result: Pixel[] = [];
+  order.forEach((i, at) => { result[i] = placed[at]; });
+  return result;
+}
+
 /** Reserve marker targets before placing tags. Try both sides, then above
  * and below. If a dense overview is full the button keeps its complete name. */
 export function tags(anchors: Pixel[], labelled: boolean[], frame: Frame, heights?: number[]) {

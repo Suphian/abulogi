@@ -15,11 +15,14 @@ export function extent({ routes, points, vehicles }: Pick<LiveMapProps, "routes"
 }
 
 // Screen coordinates always increase eastward, including in Arabic.
-export function frameFor(size: Size, { lang, inset }: Pick<LiveMapProps, "lang" | "inset">,
+export function frameFor(size: Size, { lang, inset, steady }: Pick<LiveMapProps, "lang" | "inset" | "steady">,
   live: boolean, failed: boolean): Frame {
   const { start = 0, end = 0, top = 0, bottom = 0 } = inset ?? {};
-  const controls = live ? 60 : 0;
-  const y = top + (failed ? 44 : 0);
+  // A steady map keeps this room from the start, so its markers stay under the
+  // finger when the base map arrives or fails.
+  const held = steady !== undefined;
+  const controls = live || held ? 60 : 0;
+  const y = top + (failed || held ? 44 : 0);
   return {
     x: lang === "ar" ? end + controls : start, y,
     width: Math.max(1, size.width - start - end - controls),

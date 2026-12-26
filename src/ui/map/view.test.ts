@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { routeHeading } from "./motion";
-import { positions, tags } from "./placement";
+import { positions, settle, tags } from "./placement";
 import { diagram, frameFor } from "./view";
 
 const phone = { width: 360, height: 480 };
@@ -66,4 +66,23 @@ it("faces the next segment at a turn and uses the arrival heading at the end", (
   expect(routeHeading(vehicle, [route])).toBe(0);
   expect(routeHeading(vehicle, [{ ...route, ahead: [] }])).toBe(90);
   expect(routeHeading(vehicle, [{ ...route, key: "other", done: [c, b], ahead: [] }])).toBe(180);
+});
+
+it("keeps a place still while a vehicle drives past it", () => {
+  const frame = { x: 0, y: 0, width: 400, height: 400 };
+  const place = { x: 200, y: 200 };
+  for (let x = 100; x <= 300; x += 5) {
+    const [vehicle, still] = settle([{ x, y: 205 }, place], [false, true], frame);
+    expect(still).toEqual(place);
+    expect(Math.abs(vehicle.x - place.x) >= 44 || Math.abs(vehicle.y - place.y) >= 44).toBe(true);
+  }
+});
+
+it("keeps a steady map's frame when the base map arrives or fails", () => {
+  const size = { width: 390, height: 600 };
+  for (const lang of ["en", "ar"] as const) {
+    const waiting = frameFor(size, { lang, steady: "today" }, false, false);
+    expect(frameFor(size, { lang, steady: "today" }, true, false)).toEqual(waiting);
+    expect(frameFor(size, { lang, steady: "today" }, false, true)).toEqual(waiting);
+  }
 });
