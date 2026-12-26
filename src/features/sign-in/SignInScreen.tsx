@@ -87,7 +87,7 @@ function DetailsForm({ onStart }: { onStart: (identity: string) => void }) {
     const data = new FormData(event.currentTarget);
     const identity = identityFor(String(data.get("identity") ?? ""));
     if (!identity) return setError("badIdentity");
-    if (data.get("password") !== demoPassword) return setError("badPassword");
+    if (!Object.values(demoPassword).includes(String(data.get("password")))) return setError("badPassword");
     onStart(identity);
   }
 

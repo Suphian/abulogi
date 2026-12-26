@@ -1,7 +1,7 @@
 import type { Text2 } from "@/domain";
 
 // Public sample shown on the form. No personal password is stored or sent.
-export const demoPassword = "demo";
+export const demoPassword = { en: "demo", ar: "تجربة" };
 
 export const words = {
   title: { en: "Sign in to AbuLogi", ar: "الدخول إلى أبو لوجي" },
@@ -9,8 +9,8 @@ export const words = {
   identity: { en: "Email or phone number", ar: "البريد الإلكتروني أو رقم الجوال" },
   password: { en: "Password", ar: "كلمة المرور" },
   pretendPassword: {
-    en: `Use the demo password “${demoPassword}”. Keep your real one private.`,
-    ar: `استخدم كلمة المرور التجريبية «${demoPassword}». لا تكتب كلمة مرورك الحقيقية.`,
+    en: `Use the demo password “${demoPassword.en}”. Keep your real one private.`,
+    ar: `استخدم كلمة المرور التجريبية «${demoPassword.ar}». لا تكتب كلمة مرورك الحقيقية.`,
   },
   badIdentity: { en: "Enter a valid email or mobile number.", ar: "أدخل بريدًا إلكترونيًا أو رقم جوال صحيحًا." },
   badPassword: { en: "Enter the demo password shown here.", ar: "اكتب كلمة المرور التجريبية الموضّحة هنا." },
@@ -47,8 +47,8 @@ export const help = {
   password: {
     title: { en: "Forgot password?", ar: "نسيت كلمة المرور؟" },
     detail: {
-      en: `The demo password is “${demoPassword}”. No reset email will be sent.`,
-      ar: `كلمة المرور التجريبية هي «${demoPassword}». لن نرسل رسالة لإعادة تعيينها.`,
+      en: `The demo password is “${demoPassword.en}”. No reset email will be sent.`,
+      ar: `كلمة المرور التجريبية هي «${demoPassword.ar}». لن نرسل رسالة لإعادة تعيينها.`,
     },
   },
   phone: {
