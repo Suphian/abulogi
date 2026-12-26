@@ -6,6 +6,24 @@ import {
 } from "./types";
 
 const text = (en: string, ar: string): Text2 => ({ en, ar });
+const shoeMerchant = text("Sameer", "سمير");
+
+// Upgrade only the original demo labels, keeping saved activity and custom names.
+export function updateDemoMerchant(state: AppState): AppState {
+  const merchant = state.users.find(user => user.id === "u-shop-shoes");
+  const shop = state.shops.find(shop => shop.id === "shop-shoes");
+  const rename = merchant && (
+    (merchant.name.en === "Samar" && merchant.name.ar === "سمر") ||
+    (merchant.name.en === "Samir" && merchant.name.ar === shoeMerchant.ar)
+  );
+  const contact = shop?.contactName === "سمر";
+  if (!rename && !contact) return state;
+  return {
+    ...state,
+    users: rename ? state.users.map(u => u === merchant ? { ...u, name: shoeMerchant } : u) : state.users,
+    shops: contact ? state.shops.map(s => s === shop ? { ...s, contactName: shoeMerchant.ar } : s) : state.shops,
+  };
+}
 const hebron = text("Hebron", "الخليل");
 const bethlehem = text("Bethlehem", "بيت لحم");
 const dura = text("Dura", "دورا");
@@ -49,7 +67,7 @@ function shops(updatedAt: string): Shop[] {
       payoutAccount: { bank: "Demo Bank", last4: suffix, updatedAt } };
   }
   return [
-    shop("shop-shoes", text("Khutwa Shoes", "أحذية خطوة"), hebron, "سمر", "0001", { lat: 31.536, lng: 35.098 }),
+    shop("shop-shoes", text("Khutwa Shoes", "أحذية خطوة"), hebron, shoeMerchant.ar, "0001", { lat: 31.536, lng: 35.098 }),
     shop("shop-phones", text("Wasla Phone Accessories", "وصلة لإكسسوارات الجوال"), bethlehem, "عمر", "0002",
       { lat: 31.704, lng: 35.205 }),
     shop("shop-home", text("Dar Home Goods", "دار للأدوات المنزلية"), dura, "لينا", "0003",
@@ -69,7 +87,7 @@ function users(now: number): User[] {
     user("dispatch", text("Hala", "هالة"), "dispatcher"),
     user("finance", text("Yazan", "يزن"), "finance"),
     user("approver", text("Maha", "مها"), "payout_approver"),
-    user("shop-shoes", text("Samar", "سمر"), "merchant", 1, "shop-shoes"),
+    user("shop-shoes", shoeMerchant, "merchant", 1, "shop-shoes"),
     user("shop-phones", text("Omar", "عمر"), "merchant", 2, "shop-phones"),
     user("shop-home", text("Lina", "لينا"), "merchant", 3, "shop-home"),
     { ...user("driver-1", text("Karam", "كرم"), "driver", 4),

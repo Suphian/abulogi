@@ -1,4 +1,5 @@
 import type { Actor, AppState, Command, DomainApi, Env, Result, User } from "@/domain";
+import { updateDemoMerchant } from "@/domain/seed";
 import { isAppState, isTabSession, type TabSession } from "./schema";
 import { codesKey, sessionKey, stateKey, storedItem, type StorageSource } from "./storage";
 
@@ -33,7 +34,11 @@ export function createStore({ local, session, env, createSeedState, execute }: S
 
   function latest() {
     const state = app.read();
-    if (state) return state;
+    if (state) {
+      const updated = updateDemoMerchant(state);
+      if (updated !== state) app.write(updated);
+      return updated;
+    }
     const seed = createSeedState(env);
     app.write(seed);
     return seed;

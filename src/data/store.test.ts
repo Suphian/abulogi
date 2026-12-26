@@ -49,6 +49,21 @@ function browser(local = storage(), session = storage()) {
 beforeEach(() => { vi.clearAllMocks(); });
 
 describe("the shared demo", () => {
+  it.each([["Samar", "سمر"], ["Samir", "سمير"]])("updates %s without resetting saved data", (en, ar) => {
+    const { store, write, read } = browser();
+    const current = demo(env);
+    current.nextParcelNumber += 7;
+    const saved = structuredClone(current);
+    saved.users.find(u => u.id === "u-shop-shoes")!.name = { en, ar };
+    saved.shops.find(s => s.id === "shop-shoes")!.contactName = ar;
+    write(saved);
+    store.refresh();
+    expect(read()).toEqual(current);
+    expect(read().users.find(u => u.id === "u-shop-shoes")?.name).toEqual({ en: "Sameer", ar: "سمير" });
+    expect(read().shops.find(s => s.id === "shop-shoes")?.contactName).toBe("سمير");
+    expect(createSeedState).not.toHaveBeenCalled();
+  });
+
   it("restores the full demo with its latest session instead of reseeding", () => {
     const { store, local, session, write } = browser();
     const initial = demo(env);
