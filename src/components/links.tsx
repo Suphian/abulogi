@@ -31,16 +31,22 @@ export function PersonLinks({ phone }: { phone: string }) {
 
 type MapLinkProps = ({ pin: LatLng; place?: string } | { pin?: LatLng; place: string }) & {
   children?: ReactNode;
+  /** Only the icon, beside the call buttons. */
+  compact?: boolean;
 };
 
-export function MapLink({ pin, place, children }: MapLinkProps) {
+export function MapLink({ pin, place, children, compact }: MapLinkProps) {
   const { t } = useLang();
   const query = pin ? `${pin.lat},${pin.lng}` : place;
   if (!query?.trim()) return null;
+  const href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+  if (compact) return (
+    <IconButton href={href} target="_blank" rel="noopener noreferrer" label={t(words.openMap)} icon={<Icon name="map" />} />
+  );
   return (
     <Button
       variant="secondary"
-      href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`}
+      href={href}
       target="_blank"
       rel="noopener noreferrer"
       icon={<Icon name="map" />}

@@ -1,4 +1,5 @@
 import { clsx } from "clsx";
+import { useState } from "react";
 import { Icon } from "../icons";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { IconButton } from "../button";
@@ -39,26 +40,54 @@ function location({ x, y }: Pixel) {
   return { transform: `translate(${x - 22}px, ${y - 22}px)` };
 }
 
-function Caption({ point, tag, box, anchor, dir }: {
-  point: MapPoint; tag: string; box: Frame; anchor: Pixel; dir: "rtl" | "ltr";
+function Caption({ head, aside, lines = [], box, anchor, dir, solid }: {
+  head: string; aside?: string; lines?: (string | undefined)[]; box: Frame; anchor: Pixel; dir: "rtl" | "ltr";
+  /** A chip as wide as its words, readable over the town names of the base map. */
+  solid?: boolean;
 }) {
   const x = (anchor.x - box.x) / box.width;
   const position = dir === "rtl" ? 1 - x : x;
+  const side = position < .3 ? "start" : position > .7 ? "end" : "center";
+  const words = (
+    <>
+      <strong>{head}{aside && <span className={css.detail}> {aside}</span>}</strong>
+      {lines.map((line, i) => line && <bdi key={i} className={i === lines.length - 1 ? css.detail : undefined}>{line}</bdi>)}
+    </>
+  );
   return (
-    <span className={css.caption} data-compact={box.height === 22} style={{
-      width: box.width, height: box.height,
-      textAlign: position < .3 ? "start" : position > .7 ? "end" : "center",
+    <span className={css.caption} data-compact={!solid && box.height === 22} data-solid={solid} style={{
+      width: box.width, height: box.height, textAlign: side,
+      alignItems: solid ? side === "center" ? "center" : "flex-" + side : undefined,
       transform: `translate(${box.x - anchor.x + 22}px, ${box.y - anchor.y + 22}px)`,
     }}>
-      <strong>{point.tag || point.title || tag}</strong>
-      {point.tag && point.title && <bdi>{point.title}</bdi>}
-      {point.detail && <bdi className={css.detail}>{point.detail}</bdi>}
+      {solid ? <span className={css.chip}>{words}</span> : words}
+    </span>
+  );
+}
+
+/** A changed counter draws one ring, once. Nothing on the first paint. */
+function Counter({ point }: { point: MapPoint }) {
+  const signature = [point.count, point.alert, point.open].join();
+  const [seen, setSeen] = useState(signature);
+  const [beat, setBeat] = useState(0);
+  if (seen !== signature) {
+    setSeen(signature);
+    setBeat(beat + 1);
+  }
+  return (
+    <span className={css.counter} aria-hidden="true">
+      {beat > 0 && <span key={beat} className={css.pulse} />}
+      {point.icon && <Icon name={point.icon} size={13} />}
+      <span>{point.count}</span>
+      {point.alert && (
+        <span className={css.alert}><Icon name={point.alert === "bad" ? "warning" : "clock"} size={11} /></span>
+      )}
     </span>
   );
 }
 
 function MapContents(props: LiveMapProps) {
-  const { lang, routes, points, focus, label, inset, words, onPoint, onVehicle } = props;
+  const { lang, routes, points, focus, label, inset, words, note, onPoint, onVehicle } = props;
   const dir = lang === "ar" ? "rtl" : "ltr";
   const moving = useVehicles(props.vehicles, routes);
   const followed = focus === "all" ? undefined : moving.find(v => v.key === focus.vehicle);
@@ -70,12 +99,16 @@ function MapContents(props: LiveMapProps) {
     useMap(props, box ?? { west: 0, east: 0, north: 0, south: 0 }, followed?.at);
   const anchors = [...vehicles, ...points].map(marker => project(marker.at));
   const pixels = positions(anchors, frame);
+  const counted = (p: MapPoint) => p.count !== undefined;
+  // Names stay clear of the note along the top edge.
+  const room = note ? { ...frame, y: frame.y + 26, height: Math.max(0, frame.height - 26) } : frame;
   const captions = tags(pixels, [
-    ...vehicles.map(() => false),
-    ...points.map(p => p.kind === "start" || p.kind === "end" || (p.kind === "place" && !!p.tag)),
-  ], frame, [
-    ...vehicles.map(() => 0),
-    ...points.map(p => 22 + (p.tag && p.title ? 20 : 0) + (p.detail ? 20 : 0)),
+    ...vehicles.map(v => !!v.tag),
+    ...points.map(p => p.kind === "start" || p.kind === "end" || (p.kind === "place" && !!p.tag) || counted(p)),
+  ], room, [
+    ...vehicles.map(() => 22),
+    ...points.map(p => counted(p) ? 22 + (p.detail ? 20 : 0)
+      : 22 + (p.tag && p.title ? 20 : 0) + (p.detail ? 20 : 0)),
   ]);
   const edges = { insetInlineStart: inset?.start ?? 0, insetInlineEnd: inset?.end ?? 0 };
 
@@ -108,24 +141,33 @@ function MapContents(props: LiveMapProps) {
         </svg>
         {points.map((point, i) => {
           const index = vehicles.length + i, anchor = pixels[index], caption = captions[index];
+          const place = counted(point);
           const tag = point.tag || strings[point.kind][lang];
-          const name = [tag, point.title, point.detail, strings[point.state][lang]]
-            .filter(Boolean).join(" · ");
+          const name = (place ? [point.title, point.tag, point.detail]
+            : [tag, point.title, point.detail, strings[point.state][lang]]).filter(Boolean).join(" · ");
           return (
-            <button type="button" key={point.key} className={css.marker} dir={dir}
-              style={location(anchor)} data-state={point.state} aria-label={name} title={name}
-              aria-current={point.state === "current" ? "location" : undefined}
+            <button type="button" key={point.key} className={clsx(css.marker, place && css.place)} dir={dir}
+              style={location(anchor)} data-state={point.state} data-kind={point.kind} aria-label={name} title={name}
+              data-icon={point.icon} data-alert={point.alert} data-open={point.open || undefined} data-quiet={point.quiet || undefined}
+              aria-pressed={point.selected === undefined ? undefined : point.selected}
+              aria-current={!place && point.state === "current" ? "location" : undefined}
               onFocus={event => { if (event.currentTarget.matches(":focus-visible")) reveal(point.at); }}
               onClick={() => onPoint?.(point.key)}>
-              <span className={css.dot} aria-hidden="true">
-                {point.state === "done" && <Icon name="check" size={11} />}
-              </span>
-              {caption && <Caption point={point} tag={tag} box={caption} anchor={anchor} dir={dir} />}
+              {place ? <Counter point={point} /> : (
+                <span className={css.dot} aria-hidden="true">
+                  {point.state === "done" && <Icon name="check" size={11} />}
+                </span>
+              )}
+              {caption && (place
+                ? <Caption solid head={point.title ?? tag} lines={[point.detail]} box={caption} anchor={anchor} dir={dir} />
+                : <Caption head={point.tag || point.title || tag}
+                  lines={[point.tag ? point.title : undefined, point.detail]} box={caption} anchor={anchor} dir={dir} />)}
             </button>
           );
         })}
         {vehicles.map((vehicle, i) => {
-          const name = vehicle.stale ? `${vehicle.label} · ${strings.stale[lang]}` : vehicle.label;
+          const name = [vehicle.label, vehicle.tag, vehicle.stale && strings.stale[lang]].filter(Boolean).join(" · ");
+          const caption = captions[i];
           return (
             <button type="button" key={vehicle.key} className={clsx(css.marker, css.vehicle)}
               dir={dir} style={location(pixels[i])} aria-label={name} title={name}
@@ -134,6 +176,8 @@ function MapContents(props: LiveMapProps) {
               onClick={() => onVehicle?.(vehicle.key)}>
               <Vehicle kind={vehicle.kind} angle={vehicle.angle} />
               {vehicle.stale && <span className={css.clock}><Icon name="clock" size={18} /></span>}
+              {caption && <Caption solid={!!vehicle.tag} head={vehicle.label} aside={vehicle.tag} box={caption}
+                anchor={pixels[i]} dir={dir} />}
             </button>
           );
         })}
@@ -153,6 +197,11 @@ function MapContents(props: LiveMapProps) {
           <IconButton label={words.zoomIn} icon={<Icon name="zoomIn" />} onClick={() => zoom(1)} />
           <IconButton label={words.zoomOut} icon={<Icon name="zoomOut" />} onClick={() => zoom(-1)} />
         </div>
+      )}
+      {note && (
+        <span className={css.note} style={{ insetInlineStart: inset?.start ?? 0, insetBlockStart: (inset?.top ?? 0) + (failed ? 44 : 0) }}>
+          {note}
+        </span>
       )}
       <div className={css.credit} style={{ ...edges, insetBlockEnd: inset?.bottom ?? 0 }}>
         <a href="https://openfreemap.org/" dir="ltr">{strings.tiles[lang]}</a>

@@ -1,7 +1,7 @@
 import { clsx } from "clsx";
 import { Fragment, type ReactNode } from "react";
 import type {
-  AvatarProps, EmptyAvatarProps, FactsProps, ProgressProps, StateIconProps, TagProps,
+  AvatarProps, EmptyAvatarProps, FactsProps, MeterProps, ProgressProps, StateIconProps, TagProps,
 } from "./types";
 
 const marks = {
@@ -81,5 +81,15 @@ export function Progress({ value, label, start, end, status, startNote, endNote,
       </div>
       {(startNote != null || endNote != null) && <div><span>{startNote}</span><span>{endNote}</span></div>}
     </div>
+  );
+}
+
+/** A small bar inside a row. The words beside it say the same thing. */
+export function Meter({ value, label, moving }: MeterProps) {
+  const fraction = Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0;
+  return (
+    <span className="ui-meter" role="img" aria-label={label} data-moving={moving}>
+      <span style={{ width: `${fraction * 100}%` }} />
+    </span>
   );
 }

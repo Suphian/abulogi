@@ -156,6 +156,11 @@
   .ui-line-tail { flex: none; max-inline-size: 30%; align-items: baseline; }
   .ui-line-time { min-inline-size: 76px; text-align: start; }
   .ui-line-end { min-inline-size: 42px; }
+  .ui-line[data-stacked="true"] { padding-block: 9px; }
+  .ui-line[data-stacked="true"] .ui-line-info { align-items: flex-start; }
+  .ui-line[data-stacked="true"] :is(.ui-line-copy, .ui-line-title, .ui-line-note) { display: block; }
+  .ui-line[data-stacked="true"] .ui-line-note { margin-block-start: 2px; font-size: var(--text-small); }
+  .ui-line[data-stacked="true"] .ui-line-icon { margin-block-start: 2px; }
   /* Respond to the space left beside an open panel, not just viewport width. */
   @container (width < 690px) {
     .ui-line-tags, .ui-line-note { display: none; }

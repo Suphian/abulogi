@@ -194,6 +194,16 @@ export interface DayBoard {
   areas: { area: Area; planned: number; delivered: number; capacity: number }[];
 }
 
+/** One spot on the day map. A town is its centre, never a buyer's address. */
+export interface DayPlace {
+  /** "hub", "shop:<id>" or "town:<English name>". */
+  key: string;
+  kind: "hub" | "shop" | "town";
+  name: Text2;
+  at: LatLng;
+  parcels: Parcel[];
+}
+
 export interface PlanEstimate {
   distanceKm: number;
   finishAt: IsoTime;
@@ -273,6 +283,8 @@ export interface DomainApi {
   /** Null for anyone who may not see this run. Leave driverId null for the carrier. */
   runFor(state: AppState, actor: Actor, driverId: Id | null, day: Day, now: Date): RunView | null;
   dayBoard(state: AppState, actor: Actor, day: Day, now: Date): DayBoard | null;
+  /** Where the next handoff of each open parcel happens. Pass parcels from a read above. */
+  placesFor(parcels: readonly Parcel[], shops: readonly Shop[], areas: readonly Area[], hub: Settings["hub"]): DayPlace[];
   trackFor(state: AppState, actor: Actor, parcelId: Id): TrackEvent[];
   /** Dispatch, admins and owners only. Never buyers, shops or other drivers. */
   driverLocationsFor(state: AppState, actor: Actor): DriverLocation[];

@@ -10,11 +10,22 @@ export type MapRoute = {
 export type MapPoint = {
   key: string;
   at: LatLng;
-  kind: "start" | "stop" | "end" | "place";
+  /** "area" is a town or a neighbourhood: a soft disc, never a pin on a door. */
+  kind: "start" | "stop" | "end" | "place" | "area";
   state: "done" | "current" | "next";
   title?: string;
   detail?: string;
   tag?: string;
+  /** How many things wait here. Draws a counter in place of the route dot,
+   * and plays one short pulse when the counter or its marks change. */
+  count?: number;
+  icon?: "hub" | "shop";
+  /** Trouble gets a mark and a word in detail, not only a color. */
+  alert?: "warn" | "bad";
+  /** Something here has nobody assigned: a dashed edge. */
+  open?: boolean;
+  selected?: boolean;
+  quiet?: boolean;
 };
 
 export type MapVehicle = {
@@ -22,6 +33,8 @@ export type MapVehicle = {
   at: LatLng;
   kind: "car" | "van" | "motorbike";
   label: string;
+  /** Shown beside the name: how fresh the position is, in a word or two. */
+  tag?: string;
   selected?: boolean;
   stale?: boolean;
 };
@@ -35,6 +48,11 @@ export type LiveMapProps = {
   onVehicle?(key: string): void;
   onPoint?(key: string): void;
   focus: "all" | { vehicle: string };
+  /** Keep the camera where it is while markers come, go and move. It fits
+   * again when this value changes, or when someone presses recenter. */
+  steady?: string;
+  /** A quiet line beside the credits, such as "Positions are simulated". */
+  note?: string;
   /** Space covered by panels, in CSS pixels. */
   inset?: { top: number; bottom: number; start: number; end: number };
   words: { zoomIn: string; zoomOut: string; recenter: string; mapUnavailable: string };

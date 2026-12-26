@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { buyerLink, start, type Language, type Person } from "./helpers";
+import { buyerLink, offlineTiles, start, type Language, type Person } from "./helpers";
 
 // Independent permission expectations. Each account represents one role.
 const shop = ["Sameer"];
@@ -62,30 +62,14 @@ const signIn = { path: "/sign-in", en: "Sign in to AbuLogi", ar: "الدخول �
 const denied = { en: "You don’t have access to this page", ar: "لا تملك صلاحية فتح هذه الصفحة" };
 const labelPath = "/shop/shipments/ABU-1031/label";
 
-// WebKit on Windows cannot verify the public tile server's certificate.
-// Give MapLibre empty vector tiles so the app can draw its own route fallback.
-// Keep console and page errors unfiltered, including errors from the map.
-async function offlineTiles(page: Page) {
-  await page.route("https://tiles.openfreemap.org/**", route => {
-    const headers = { "Access-Control-Allow-Origin": "*" };
-    if (new URL(route.request().url()).pathname === "/planet") {
-      return route.fulfill({ headers, json: {
-        tilejson: "3.0.0", tiles: ["https://tiles.openfreemap.org/test/{z}/{x}/{y}.pbf"],
-      } });
-    }
-    return route.fulfill({ headers, contentType: "application/x-protobuf", body: Buffer.alloc(0) });
-  });
-}
-
 async function waitForMap(page: Page) {
   const { pathname, searchParams } = new URL(page.url());
   const driverMap = pathname === "/driver" && !searchParams.has("view");
-  // The hub list has no map beside it until someone picks a parcel or a driver.
-  const boardMap = pathname === "/dispatch" && searchParams.get("view") !== "hub" && ((page.viewportSize()?.width ?? 0) >= 1024 ||
-    searchParams.has("driver") || searchParams.get("view") === "map");
-  if (driverMap || boardMap) {
+  // Today is a list until someone switches it to the map. Its panel is words only.
+  const dayMap = pathname === "/dispatch" && searchParams.get("view") === "map";
+  if (driverMap || dayMap) {
     // Navigating away mid-import cancels the MapLibre worker in WebKit.
-    const map = page.getByRole("group", { name: /^(Driver routes|مسارات السائقين)$/ });
+    const map = page.getByRole("group", { name: dayMap ? /^(Day map|خريطة اليوم)$/ : /^(Driver routes|مسارات السائقين)$/ });
     await expect(map.getByText(/^(Map unavailable|الخريطة غير متاحة)$/)).toBeVisible({ timeout: 20_000 });
   }
 }

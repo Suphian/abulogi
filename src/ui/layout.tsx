@@ -1,5 +1,6 @@
 import { clsx } from "clsx";
 import { ArrowLeft } from "lucide-react";
+import type { ReactNode } from "react";
 import { Button } from "./button";
 import { Text } from "./text";
 import type {
@@ -89,4 +90,9 @@ export function Grid({ min = 240, gap, style, className, ...props }: GridProps) 
 
 export function Divider({ className, ...props }: DividerProps) {
   return <hr {...props} className={clsx("ui-divider", className)} />;
+}
+
+/** The page behind sign-in. Its color is `--color-welcome` in theme.css. */
+export function Welcome({ children }: { children: ReactNode }) {
+  return <div className="ui-welcome">{children}</div>;
 }

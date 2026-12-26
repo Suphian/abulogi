@@ -8,7 +8,7 @@ import type { GroupedListProps, LineProps, LineGroup as Group } from "./types";
 export type LineGroup = Group;
 
 export function Line({
-  icon, id, title, note, tags, meta, end, endNote, person, href, onSelect, selected, check, action,
+  icon, id, title, note, tags, meta, end, endNote, person, href, onSelect, selected, check, action, stacked,
 }: LineProps) {
   const uid = useId();
   const row = {
@@ -23,7 +23,7 @@ export function Line({
     },
   };
   return (
-    <div className="ui-line" data-selected={selected}>
+    <div className="ui-line" data-selected={selected} data-stacked={stacked}>
       {check && (
         <label className="ui-line-check">
           <input type="checkbox" checked={check.checked} aria-label={check.label}

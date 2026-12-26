@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  createSeedState, dayBoard, dayOf, exceptionsFor, execute, manifestCsv, parcelsFor, parseCarrierCsv, previewCarrierRows,
+  createSeedState, dayBoard, dayOf, exceptionsFor, execute, manifestCsv, parcelsFor, parseCarrierCsv, placesFor,
+  previewCarrierRows, shopsFor,
   type Actor, type Parcel,
 } from "@/domain";
 import { carrierText, sampleRows, validRows } from "./carrier";
@@ -10,6 +11,7 @@ import {
   assignmentTarget, boardParcels, checkInTarget, driverKey, manifestStops, move, priorityRun, runHistory, scanIds,
   shiftDay, validDay,
 } from "./model";
+import { firstTrouble, mainAction, oldAfterMinutes, placeMarks, positionAge } from "./panel";
 import { visibleActions } from "./ParcelActions";
 import { parcelUrl } from "./shared";
 import { s } from "./strings";
@@ -99,6 +101,70 @@ describe("dispatch controls", () => {
     expect(problem(items.find(i => i.kind === "failed")!).action).toBe("scheduleRetry");
     expect(problem(items.find(i => i.kind === "late" && i.parcel.id === first.id)!).action).toBe("placeHold");
     expect(problem({ kind: "return_requested", parcel: first, since: first.createdAt }).action).toBe("startReturn");
+  });
+});
+
+describe("the side panel and the day map", () => {
+  const items = exceptionsFor(state, actor, now);
+  const actions = (p: Parcel) => visibleActions(p, () => true, false);
+  const main = (p: Parcel, canResolve = true) => mainAction(p, items, actions(p), canResolve);
+
+  it("offers one next step, and none when the next move is the driver's", () => {
+    expect(main(board.toCheck[0])).toEqual({ action: "confirmParcel" });
+    expect(main(board.unassigned[0])).toEqual({ action: "assignParcels" });
+    const failed = board.problems.find(p => p.status === "attempt_failed")!;
+    expect(main(failed)?.action).toBe("scheduleRetry");
+    const spent = { ...failed, retryUsed: true };
+    const again = items.map(i => i.parcel.id === failed.id ? { ...i, parcel: spent } : i);
+    expect(mainAction(spent, again, actions(spent), true)?.action).toBe("startReturn");
+    const held = board.problems.find(p => p.hold && p.hold.reason !== "area_paused")!;
+    expect(main(held)?.action).toBe("liftHold");
+    // A parcel on time, with its driver, at the hub: nothing for dispatch to press.
+    const calm = board.atHub.map(e => e.parcel).find(p => p.assignee && !items.some(i => i.parcel.id === p.id))!;
+    expect(main(calm)).toBeNull();
+    // An action the person may not take is never the main one.
+    expect(mainAction(failed, items, [], true)).toBeNull();
+  });
+  it("puts a stop or a hold before a request, and lateness last", () => {
+    const late = items.find(i => i.kind === "late")!;
+    const p = late.parcel;
+    const issue = { ...items.find(i => i.kind === "issue")!, parcel: p };
+    const hold = { ...late, kind: "hold" as const };
+    expect(firstTrouble(p, [late, issue, hold])).toBe(hold);
+    expect(firstTrouble(p, [late, issue])).toBe(issue);
+    expect(firstTrouble(p, [late])).toBe(late);
+    expect(firstTrouble(board.toCheck[0], [late, issue])).toBeUndefined();
+    // Resolving an issue needs its own permission.
+    expect(mainAction(p, [issue], actions(p), true)).toEqual({ action: "resolveIssue", item: issue });
+    expect(mainAction(p, [issue], actions(p), false)?.action).not.toBe("resolveIssue");
+  });
+  it("marks a place by its problems, late parcels and parcels without a driver", () => {
+    const places = placesFor(boardParcels(board), shopsFor(state, actor), state.areas, state.settings.hub);
+    const marks = places.map(place => placeMarks(place, board));
+    const sum = (key: "stopped" | "late" | "free") => marks.reduce((n, m) => n + m[key], 0);
+    const open = new Set(places.flatMap(place => place.parcels.map(p => p.id)));
+    expect(sum("stopped")).toBe(board.problems.filter(p => open.has(p.id)).length);
+    expect(sum("late")).toBe(board.late.filter(p => open.has(p.id)).length);
+    expect(sum("free")).toBe(board.unassigned.filter(p => open.has(p.id)).length);
+    expect(sum("free")).toBeGreaterThan(0);
+    expect(placeMarks({ ...places[0], parcels: [] }, board)).toEqual({ stopped: 0, late: 0, free: 0 });
+  });
+  it("ages a position, except a simulated one that is still moving", () => {
+    const at = new Date(now.getTime() - 12 * 60_000).toISOString();
+    const fix = { userId: "u-driver-1", at, lat: 31.5, lng: 35.1, source: "pretend" as const };
+    const run = { position: fix, left: 3, timing: "on_time" as const };
+    expect(positionAge({ ...run, position: null }, now)).toBeNull();
+    expect(positionAge(run, now)).toEqual({ minutes: 0, old: false, simulated: true });
+    expect(positionAge({ ...run, left: 0 }, now)).toEqual({ minutes: 12, old: true, simulated: true });
+    expect(positionAge({ ...run, timing: "finished" }, now)).toMatchObject({ minutes: 12, old: true });
+    const device = { ...fix, source: "phone" as const };
+    expect(positionAge({ ...run, position: device }, now)).toEqual({ minutes: 12, old: true, simulated: false });
+    const edge = (minutes: number) => positionAge({ ...run,
+      position: { ...device, at: new Date(now.getTime() - minutes * 60_000).toISOString() } }, now)!;
+    expect(edge(oldAfterMinutes - 1).old).toBe(false);
+    expect(edge(oldAfterMinutes).old).toBe(true);
+    // A clock that runs ahead never gives a negative age.
+    expect(edge(-3).minutes).toBe(0);
   });
 });
 

@@ -11,6 +11,7 @@
 /* Keep even the tokens used only by the WebGL renderer in the compiled CSS. */
 @theme static {
   --color-canvas: #f4f4f5;
+  --color-welcome: #ffd6d6;
   --color-surface: #ffffff;
   --color-raised: #ffffff;
   --color-selected: #f3f3f5;
@@ -70,6 +71,7 @@ html:root { color-scheme: light; }
 :root[data-theme="dark"] {
   color-scheme: dark;
   --color-canvas: #08090a;
+  --color-welcome: #2b1214;
   --color-surface: #101113;
   --color-raised: #191a1d;
   --color-selected: #1a1c1f;
@@ -97,6 +99,7 @@ html:root { color-scheme: light; }
   :root:not([data-theme="light"]) {
     color-scheme: dark;
     --color-canvas: #08090a;
+    --color-welcome: #2b1214;
     --color-surface: #101113;
     --color-raised: #191a1d;
     --color-selected: #1a1c1f;

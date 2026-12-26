@@ -16,6 +16,21 @@ const people = {
 
 export type Person = keyof typeof people;
 
+// WebKit on Windows cannot verify the public tile server's certificate.
+// Give MapLibre empty vector tiles so the app can draw its own route fallback.
+// Keep console and page errors unfiltered, including errors from the map.
+export async function offlineTiles(page: Page) {
+  await page.route("https://tiles.openfreemap.org/**", route => {
+    const headers = { "Access-Control-Allow-Origin": "*" };
+    if (new URL(route.request().url()).pathname === "/planet") {
+      return route.fulfill({ headers, json: {
+        tilejson: "3.0.0", tiles: ["https://tiles.openfreemap.org/test/{z}/{x}/{y}.pbf"],
+      } });
+    }
+    return route.fulfill({ headers, contentType: "application/x-protobuf", body: Buffer.alloc(0) });
+  });
+}
+
 export function button(scope: Page | Locator, name: string | RegExp) {
   return scope.getByRole("button", { name, exact: typeof name === "string" });
 }

@@ -77,6 +77,16 @@
   padding: var(--panel-padding);
   margin-inline: auto;
 }
+/* One child, such as a map, fills what the toolbars leave. */
+.ui-work-column:has(> .ui-work-scroll > [data-width="fill"]) { display: flex; flex-direction: column; }
+.ui-work-column:has(> .ui-work-scroll > [data-width="fill"]) > .ui-work-scroll {
+  display: flex;
+  flex: 1;
+  min-block-size: 0;
+  overflow: hidden;
+}
+.ui-work-content[data-width="fill"] { --ui-map-height: auto; display: flex; flex: 1; }
+.ui-work-content[data-width="fill"] > * { flex: 1; min-inline-size: 0; }
 .ui-work-title, .ui-side-header, .ui-work-bar {
   display: flex;
   align-items: center;
@@ -124,6 +134,9 @@ dialog.ui-side .ui-row-action { scroll-margin-block-start: calc(93px + env(safe-
     padding-block: max(5px, calc(51px - env(safe-area-inset-top))) 2px;
   }
   .ui-work-bar { padding-block: 0 6px; }
+  .ui-work-column:has(> .ui-work-scroll > [data-width="fill"]) {
+    block-size: calc(100dvh - env(safe-area-inset-top) - 64px - max(29px, env(safe-area-inset-bottom)));
+  }
   .ui-work-title > .ui-icon-button:first-child { margin-inline-start: -11px; }
   .ui-phone-search { margin-inline-end: -11px; color: var(--color-ink); }
 }
@@ -194,4 +207,11 @@ dialog.ui-side .ui-row-action { scroll-margin-block-start: calc(93px + env(safe-
 }
 @media (any-pointer: coarse) {
   .ui-nav-section .ui-nav-link { min-block-size: 44px; }
+}
+
+/* The light red page behind sign-in. Quiet words are darker here, so they stay readable. */
+.ui-welcome {
+  --color-muted: var(--color-secondary);
+  min-block-size: 100dvh;
+  background: var(--color-welcome);
 }

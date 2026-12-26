@@ -20,14 +20,14 @@ Import from `@/ui`. The [exports](index.ts) and [prop types](types.ts) are the c
 
 - `AppFrame` supplies the main landmark. Pass `brand`, `sections`, `tabs`, `footer`, `skipLabel`, `moreLabel`, `closeLabel`, optional `banner`, optional `search: { label, onOpen }` and children. Desktop navigation shows all sections. The phone shows up to five tabs, reserving one for More whenever the footer or additional pages need it. The sheet omits links already visible in the tab bar. Pass `null` for an unused footer.
 - `NavSection` takes `key`, optional `title` and `items`. Each item has `href`, `label`, `icon`, `active` and optional `count`. Use the same href for a section item and its matching tab.
-- `Workspace` takes `title`, optional `back: { href, label }`, `actions`, `bar`, `side`, `width` and children. Use `width="reading"` for forms or text. Full width is the default. The list scrolls below the toolbars on a laptop. On a phone the page scrolls. Avoid another scrolling wrapper around the list.
+- `Workspace` takes `title`, optional `back: { href, label }`, `actions`, `bar`, `side`, `width` and children. Use `width="reading"` for forms or text. Full width is the default. Use `width="fill"` for one child that takes all the room left, such as a map: it stretches and does not scroll. The list scrolls below the toolbars on a laptop. On a phone the page scrolls. Avoid another scrolling wrapper around the list.
 - Supply `side: { title, closeLabel, onClose, children }` while details are open. Clear it on close. The 372px desktop panel leaves the list interactive. On phones the same contents open in a full-screen modal. Name the panel even if the content starts with a map.
 
 ## Grouped rows
 
 `GroupedList` takes `label`, `groups` and an optional `empty` view. Each `LineGroup` has a stable `key`, `title`, `count`, `lines` and optional `icon`, `action` and `startsClosed`. Every line in a group needs its own key. `LineGroup` and `NavSection` are both component names and data types.
 
-`Line` requires `icon` and `title`. Use `href` to navigate or `onSelect()` to open details, and mark the active row with `selected`. Up, Down, Home and End move among visible links and buttons. Enter activates a row. The group heading toggles with Enter or Space.
+`Line` requires `icon` and `title`. Set `stacked` for a person or a place inside a panel, to keep the note under the title on laptops too. Use `href` to navigate or `onSelect()` to open details, and mark the active row with `selected`. Up, Down, Home and End move among visible links and buttons. Enter activates a row. The group heading toggles with Enter or Space.
 
 | Optional props | Use |
 | --- | --- |
@@ -45,6 +45,7 @@ Import from `@/ui`. The [exports](index.ts) and [prop types](types.ts) are the c
 | `Tag` | Children and optional `tone`. Keep a short text label beside the dot. |
 | `Facts` | `items` of `{ key, label, value }` form a description list. |
 | `Progress` | `label`, `value` from 0 to 1, optional `start`, `end`, `startNote`, `endNote`, `status` and `moving`. Reserve moving orange for travel on the road. |
+| `Meter` | `label`, `value` from 0 to 1, optional `moving`. A thin bar for one row of a list. Say the same thing in words beside it. |
 | `VehicleArt` | `kind` is car, van or motorbike. Pass a translated `label`. The drawing faces the reading direction. |
 
 ## Menus
@@ -55,7 +56,7 @@ Import from `@/ui`. The [exports](index.ts) and [prop types](types.ts) are the c
 
 ## Theme and map
 
-Set `data-theme` on the document element to `light` or `dark`. Remove it to follow the device. The map reads resolved colors from the same stylesheet and updates when the preference changes. Import `LiveMap` and its geometry helpers from `@/ui/map`, and `Icon` from `@/ui/icons`. The [map contract](map/types.ts) lists route geometry, marker labels, focus and control text.
+Set `data-theme` on the document element to `light` or `dark`. Remove it to follow the device. The map reads resolved colors from the same stylesheet and updates when the preference changes. Import `LiveMap` and its geometry helpers from `@/ui/map`, and `Icon` from `@/ui/icons`. The [map contract](map/types.ts) lists route geometry, marker labels, focus and control text. A point with `count` draws a counter for a place that holds things: `icon` for a hub or a shop, `kind: "area"` for a town drawn as a soft disc, `alert` and `open` for trouble and for nobody assigned, each with a mark or a dashed edge and never color alone. A changed counter plays one short ring, and none under reduced motion. A vehicle `tag` shows its name and how fresh its position is. Pass `steady` to keep the camera still while markers change, and `note` for a quiet line such as "positions are simulated". The credits stay visible on every map.
 
 ## Forms and filters
 
@@ -67,6 +68,7 @@ Set `data-theme` on the document element to `light` or `dark`. Remove it to foll
 | `Select` | Native select props and `options: { value, label, disabled? }[]` |
 | `RadioCards` | `name`, `options: { value, title, detail?, disabled? }[]`, `value?` or `defaultValue?`, `onChange?(value)` |
 | `Tabs`, `Chips` | `options: { value, label, disabled?, controls? }[]`, `value`, `onChange(value)`, `label?`. Values are strings. Use `controls` for a panel ID. |
+| `Segments` | `options: { value, label, icon? }[]`, `value`, `onChange(value)`, `label`. Two or three views of the same content, such as a list and a map. |
 | `FileDrop` | `label`, `accept`, `onText(text, file)`, `onError?(error)`, `disabled?` |
 
 ## Data and feedback

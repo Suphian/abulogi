@@ -82,6 +82,21 @@
   transition: width var(--duration-ui);
 }
 .ui-progress-bar[data-moving="true"] span { background: var(--color-moving); }
+.ui-meter {
+  display: block;
+  inline-size: 100%;
+  block-size: 4px;
+  border-radius: 9px;
+  background: var(--color-line);
+}
+.ui-meter span {
+  display: block;
+  block-size: 100%;
+  border-radius: inherit;
+  background: var(--color-secondary);
+  transition: width var(--duration-ui);
+}
+.ui-meter[data-moving="true"] span { background: var(--color-moving); }
 .ui-stack > :is(.ui-facts, .ui-progress) { padding: 0; border: 0; }
 .ui-vehicle { display: block; max-inline-size: 100%; height: auto; color: var(--color-ink); }
 .ui-vehicle:dir(rtl) { transform: scaleX(-1); }

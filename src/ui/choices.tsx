@@ -1,7 +1,7 @@
 "use client";
 
 import type { KeyboardEvent } from "react";
-import type { ChipsProps, TabsProps } from "./types";
+import type { ChipsProps, SegmentsProps, TabsProps } from "./types";
 
 export function Tabs<T extends string>({ options, value, onChange, label }: TabsProps<T>) {
   const selected = options.find((item) => item.value === value && !item.disabled);
@@ -61,6 +61,21 @@ export function Chips<T extends string>({ options, value, onChange, label }: Chi
           onClick={() => onChange(item.value)}
         >
           {item.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Two or three ways to look at the same thing, such as a list and a map. */
+export function Segments<T extends string>({ options, value, onChange, label }: SegmentsProps<T>) {
+  return (
+    <div className="ui-segments" role="group" aria-label={label}>
+      {options.map((item) => (
+        <button type="button" key={item.value} aria-pressed={value === item.value}
+          onClick={() => { if (value !== item.value) onChange(item.value); }}>
+          {item.icon}
+          <span>{item.label}</span>
         </button>
       ))}
     </div>

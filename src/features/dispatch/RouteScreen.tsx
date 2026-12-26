@@ -3,19 +3,23 @@
 import { useRouter } from "next/navigation";
 import { Suspense, useState, useSyncExternalStore } from "react";
 import { parcelGroups, useParcelOptions } from "@/components";
-import { type DayBoard, type Parcel } from "@/domain";
+import { exceptionsFor, parcelFor, type DayBoard, type DayPlace, type Parcel } from "@/domain";
 import { errorText, formatDay, runTiming, useLang } from "@/i18n";
 import {
-  Button, Chips, EmptyState, GroupedList, IconButton, Menu, Notice, Row, Skeleton, StateIcon, Text, Workspace, useToast,
+  Button, Chips, EmptyState, GroupedList, IconButton, Menu, Notice, Row, Segments, Skeleton, StateIcon, Text, Workspace,
+  useToast,
 } from "@/ui";
 import { useDesktop } from "@/ui/frame";
 import { Icon } from "@/ui/icons";
 import { Assignment, HubScan } from "./Assignment";
 import { Areas, BoardFilter, EmptyAssignment, clearFilters } from "./BoardTools";
-import { ParcelDetails } from "./ParcelScreen";
+import { DayMap, useDayPlaces } from "./DayMap";
+import { ParcelPanel } from "./ParcelPanel";
 import { PlanPanel } from "./PlanPanel";
-import { AllDrivers, RunPanel } from "./RunPanel";
-import { assignmentTarget, boardParcels, checkInTarget, driverKey, priorityRun, shiftDay } from "./model";
+import { DriversPanel, PlacePanel, RunPanel } from "./RunPanel";
+import { assignmentTarget, boardParcels, checkInTarget, driverKey, shiftDay } from "./model";
+import { visibleActions } from "./ParcelActions";
+import { mainAction } from "./panel";
 import { DayPicker, dispatchLine, navigate, useDispatchBoard } from "./shared";
 import { s } from "./strings";
 
@@ -34,6 +38,13 @@ type Popup = "filter" | "scan" | { assignment: Parcel[] };
 
 // Smaller laptops can open any panel, but start with room for all the columns.
 const roomForRun = "(min-width: 75rem)";
+const nothingChosen = { parcel: null, driver: null, place: null, panel: null };
+
+// "view" holds the map, and the hub list of older links. On the map the hub is a chip.
+function viewParams(map: boolean, chip: string | null | undefined) {
+  if (map) return { view: "map", chip: !chip || chip === "all" ? null : chip };
+  return { view: chip === "hub" ? "hub" : null, chip: !chip || chip === "hub" || chip === "all" ? null : chip };
+}
 function watchWidth(update: () => void) {
   const media = window.matchMedia(roomForRun);
   media.addEventListener("change", update);
@@ -51,11 +62,10 @@ function BoardList({ board, data }: {
   const [checked, setChecked] = useState<string[]>([]);
   const [popup, setPopup] = useState<Popup>();
   const area = params.get("area"), shop = params.get("shop"), courier = params.get("courier");
+  const map = params.get("view") === "map";
   const chip = params.get("view") === "hub" ? "hub" : params.get("chip") ?? "all";
   const hidden = (params.get("hide") ?? "").split(",").filter(Boolean);
   const filterCount = [area, shop, courier, hidden.length].filter(Boolean).length;
-  const side = useBoardSide(board, wide && chip === "all" && !filterCount, data);
-  const compact = desktop && !!side.panel && !wide;
   const late = new Set(board.late.map(p => p.id));
   const free = new Set(board.unassigned.map(p => p.id));
   const groups = parcelGroups(board).filter(group => !hidden.includes(group.key))
@@ -76,23 +86,25 @@ function BoardList({ board, data }: {
     const count = groups.reduce((total, g) => total + g.parcels.filter(p => match(p, g.key)).length, 0);
     return { value, label: [t(title), count].join(" ") };
   });
+  const listed = shown.flatMap(group => group.parcels);
+  const places = useDayPlaces(listed, chip === "all" && !filterCount);
+  const side = useBoardSide(board, places, wide, data);
+  const compact = desktop && !!side.panel && !wide;
   const quickFilters = (desktop && !compact) || chip === "late" || chip === "free" ? choices
     : choices.filter(({ value }) => value !== "late" && value !== "free");
-  const selected = shown.flatMap(group => group.parcels).filter(p => checked.includes(p.id));
+  const selected = map ? [] : listed.filter(p => checked.includes(p.id));
   const assignable = selected.filter(assignmentTarget);
   const delivery = assignable.filter(p => p.holder.kind === "hub");
   const scans = selected.filter(checkInTarget);
-  const view = chip === "hub" ? "hub" : null;
   const planning = params.get("panel") === "plan" && allowed("applyPlan");
-  const selectDriver = () => navigate({ driver: "all", panel: null, parcel: null, view });
-  const areas = () => navigate({ panel: "areas", driver: null, parcel: null, view });
+  const selectDriver = () => navigate({ ...nothingChosen, driver: "all" });
+  const areas = () => navigate({ ...nothingChosen, panel: "areas" });
+  const choose = (changes: Record<string, string | null>) => navigate({ ...nothingChosen, ...changes });
   const scan = () => setPopup("scan");
   const assign = (parcels: Parcel[]) => setPopup({ assignment: parcels });
   function filter(changes: Record<string, string | null>) {
     setChecked([]);
-    const chip = changes.chip;
-    navigate({ ...changes, view: chip === "hub" ? "hub" : null, chip: chip === "hub" || chip === "all" ? null : chip,
-      driver: null, parcel: null, panel: null });
+    navigate({ ...changes, ...viewParams(map, changes.chip), ...nothingChosen });
   }
   function close() { setPopup(undefined); }
   function saved() { close(); setChecked([]); }
@@ -112,12 +124,18 @@ function BoardList({ board, data }: {
   const primaryDelivery = delivery.length > 0 && delivery.length === selected.length;
 
   return (
-    <Workspace title={!desktop ? day === today ? t(s.today) : formatDay(day, lang)
+    <Workspace width={map ? "fill" : "full"} title={!desktop ? day === today ? t(s.today) : formatDay(day, lang)
       : <DayPicker day={day} onChange={changeDay} />}
       actions={<>
+        {desktop && <Segments label={t(s.viewAs)} value={map ? "map" : "list"}
+          onChange={value => navigate(viewParams(value === "map", chip))}
+          options={[
+            { value: "list", label: t(s.list), icon: <Icon name="stops" /> },
+            { value: "map", label: t(s.map), icon: <Icon name="map" /> },
+          ]} />}
         {(desktop || !selected.length) && <Menu label={t(s.moreActions)} trigger={<Icon name="more" />} items={menu} />}
         {!selected.length ? allowed("applyPlan") &&
-          <Button disabled={planning} variant={planning ? "secondary" : "primary"} icon={<Icon name="route" />}
+          <Button disabled={planning} variant={planning || side.acting ? "secondary" : "primary"} icon={<Icon name="route" />}
             onClick={() => navigate({ panel: "plan" })}>{t(s.planDay)}</Button>
           : !!scans.length && !assignable.length ? <Button onClick={scan}>{t(s.arrived)}</Button>
           : allowed("assignParcels") && <Button onClick={() => assign(assignable)}>
@@ -140,7 +158,16 @@ function BoardList({ board, data }: {
           <IconButton className="ms-auto" label={t(s.clearSelection)} icon={<Icon name="close" />} onClick={() => setChecked([])} />
         </Row>}
       side={side.panel}>
-      <GroupedList label={t(s.today)}
+      {map ? (places.length || board.runs.some(run => run.position) ? (
+        <DayMap board={board} places={places} chosen={side.chosen}
+          runs={courier ? board.runs.filter(run => driverKey(run.who) === courier) : board.runs}
+          steady={[board.day, chip, area, shop, courier, hidden].join("|")}
+          onDriver={key => choose({ driver: key })}
+          onPlace={place => choose(place.parcels.length === 1 ? { parcel: place.parcels[0].id } : { place: place.key })} />
+      ) : (
+        <EmptyState title={t(s.noMatches)}
+          action={<Button variant="secondary" onClick={() => filter(clearFilters)}>{t(s.reset)}</Button>} />
+      )) : <GroupedList label={t(s.today)}
         empty={<EmptyState title={t(filterCount || chip !== "all" ? s.noMatches : s.noParcels)}
           action={filterCount || chip !== "all"
             ? <Button variant="secondary" onClick={() => filter(clearFilters)}>{t(s.reset)}</Button>
@@ -153,7 +180,7 @@ function BoardList({ board, data }: {
             const canCheck = allowed("arriveAtHub") && checkInTarget(p);
             const line = dispatchLine(p, {
               ...options, late: late.has(p.id), selected: side.selected === p.id,
-              onSelect: () => navigate({ parcel: p.id, driver: null, panel: null, view }),
+              onSelect: () => choose({ parcel: p.id }),
               check: canAssign || canCheck ? {
                 label: t(s.select, { id: p.id }), checked: checked.includes(p.id),
                 onChange: yes => {
@@ -180,7 +207,7 @@ function BoardList({ board, data }: {
             };
             return line;
           }),
-        }))} />
+        }))} />}
       {popup === "filter" && <BoardFilter board={board} chip={chip} options={choices} onClose={close} onApply={filter} />}
       {popup === "scan" && <HubScan ids={scans.map(p => p.id)} onClose={close} onSaved={saved} />}
       {typeof popup === "object" && <Assignment parcels={popup.assignment} onClose={close} onSaved={saved} />}
@@ -188,49 +215,56 @@ function BoardList({ board, data }: {
   );
 }
 
-function useBoardSide(board: DayBoard, showPriority: boolean, { params, allowed }: ReturnType<typeof useDispatchBoard>) {
+/** What the panel beside the list or the map shows. The address decides, so
+ * a change made in another tab never closes it. */
+function useBoardSide(board: DayBoard, places: readonly DayPlace[], wide: boolean,
+  { params, allowed, state, actor, now }: ReturnType<typeof useDispatchBoard>) {
   const { t } = useLang();
   const toast = useToast();
   const id = params.get("parcel");
   const driver = params.get("driver");
+  const spot = params.get("place");
   const mode = params.get("panel");
-  const map = params.get("view") === "map";
-  const view = params.get("view") === "hub" ? "hub" : null;
-  const close = () => navigate({ panel: "closed", driver: null, parcel: null, view }, true);
+  const chosen = { parcel: id, driver, place: spot };
+  const close = () => navigate({ ...nothingChosen, panel: "closed" }, true);
   const common = { closeLabel: t(s.close), onClose: close };
-  const show = (key: string) => navigate({ driver: key, parcel: null, view, panel: null });
+  const show = (key: string) => navigate({ ...nothingChosen, driver: key });
+  const open = (parcel: string) => navigate({ ...nothingChosen, parcel });
+  const drivers = { ...common, title: t(s.team), children: <DriversPanel runs={board.runs} onSelect={show} /> };
   if (mode === "plan" && allowed("applyPlan")) {
     const cancel = () => navigate({ panel: null }, true);
     const applied = () => {
       toast(t(s.planApplied), "good");
       cancel();
     };
-    return { panel: { ...common, title: t(s.planDay), onClose: cancel,
+    return { chosen, panel: { ...common, title: t(s.planDay), onClose: cancel,
       children: <PlanPanel day={board.day} onCancel={cancel} onApplied={applied} />,
     } };
   }
-  if (mode === "areas") return { panel: { ...common, title: t(s.areas), children: <Areas board={board} /> } };
-  if (driver === "all" || map) return {
-    panel: { ...common, title: t(s.drivers), children: <AllDrivers runs={board.runs} onSelect={show} /> },
-  };
-  const parcels = boardParcels(board);
-  const parcel = id ? parcels.find(p => p.id === id) : undefined;
-  const key = driver ?? driverKey(parcel?.assignee ?? null);
-  const run = key ? board.runs.find(r => driverKey(r.who) === key)
-    : !id && showPriority && mode !== "closed" ? priorityRun(board.runs) : undefined;
-  if (run && (!id || parcel)) {
-    const next = run.points.find(point => point.state === "current");
-    const selected = parcel ?? board.late.find(p => driverKey(p.assignee) === driverKey(run.who))
-      ?? parcels.find(p => next?.parcelIds.includes(p.id) && !p.hold && p.status !== "attempt_failed");
-    return { selected: selected?.id, panel: {
-      ...common, title: run.who.kind === "driver" ? t(run.who.user.name) : t(s.carrier),
-      children: <RunPanel key={driverKey(run.who) + board.day} run={run} board={board} selected={selected}
-        onAll={() => show("all")} onSelect={parcel => navigate({ parcel, driver: null, view, panel: null })} />,
-    } };
+  if (mode === "areas") return { chosen, panel: { ...common, title: t(s.areas), children: <Areas board={board} /> } };
+  if (id) {
+    // A parcel that has just left the board stays open until someone closes it.
+    const parcel = boardParcels(board).find(p => p.id === id) ?? parcelFor(state, actor, id);
+    if (!parcel) return { chosen, panel: { ...common, title: t(s.today), children: <EmptyState title={t(s.missing)} /> } };
+    const paused = !!state.areas.find(a => a.id === parcel.buyer.areaId)?.paused;
+    const acting = !!mainAction(parcel, exceptionsFor(state, actor, now), visibleActions(parcel, allowed, paused),
+      allowed("resolveIssue")) || (paused && parcel.hold?.reason === "area_paused");
+    return { chosen, selected: id, acting, panel: { ...common, title: parcel.id,
+      children: <ParcelPanel key={parcel.id} parcel={parcel} onDriver={show} /> } };
   }
-  if (parcel) return { selected: id, panel: { ...common, title: parcel.id,
-    children: <ParcelDetails key={parcel.id} parcel={parcel} panel /> } };
-  if (id || driver) return { panel: { ...common, title: t(s.today),
-    children: <EmptyState title={t(id ? s.missing : s.missingDriver)} /> } };
-  return {};
+  if (driver === "all") return { chosen, panel: drivers };
+  if (driver) {
+    const run = board.runs.find(r => driverKey(r.who) === driver);
+    return { chosen, panel: run ? {
+      ...common, title: run.who.kind === "driver" ? t(run.who.user.name) : t(state.settings.carrierName),
+      children: <RunPanel key={driver + board.day} run={run} board={board} onAll={() => show("all")} onSelect={open} />,
+    } : { ...common, title: t(s.today), children: <EmptyState title={t(s.missingDriver)} /> } };
+  }
+  if (spot) {
+    const place = places.find(p => p.key === spot);
+    return { chosen, panel: place?.parcels.length ? {
+      ...common, title: t(place.name), children: <PlacePanel place={place} board={board} onSelect={open} />,
+    } : { ...common, title: t(s.today), children: <EmptyState title={t(s.nothingHere)} /> } };
+  }
+  return { chosen, panel: wide && mode !== "closed" ? drivers : undefined };
 }

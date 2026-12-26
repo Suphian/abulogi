@@ -88,8 +88,11 @@ function useBasemap(lang: LiveMapProps["lang"], label: string, initial: LatLng) 
 }
 
 export function useMap(props: LiveMapProps, box: Extent, vehicle?: LatLng) {
-  const { lang, label, focus } = props;
-  const { north, south, west, east } = box;
+  const { lang, label, focus, steady } = props;
+  // A steady map frames what it first showed. Later markers do not move it.
+  const [held, setHeld] = useState({ key: steady, box });
+  if (held.key !== steady) setHeld({ key: steady, box });
+  const { north, south, west, east } = steady === undefined ? box : held.key === steady ? held.box : box;
   const { container, map, failed } = useBasemap(lang, label,
     vehicle ?? { lat: (north + south) / 2, lng: (east + west) / 2 });
   const [size, setSize] = useState({ width: 360, height: 400 });
@@ -153,6 +156,7 @@ export function useMap(props: LiveMapProps, box: Extent, vehicle?: LatLng) {
   }
   function recenter() {
     map?.getCanvas().focus({ preventScroll: true });
+    setHeld({ key: steady, box });
     setPaused(null);
   }
   function reveal(at: LatLng) {
@@ -163,9 +167,11 @@ export function useMap(props: LiveMapProps, box: Extent, vehicle?: LatLng) {
       map.easeTo({ center: at, offset, duration: 0 });
     }
   }
-  const project = map ? (at: LatLng) => map.project(at) : diagram(frame, box);
+  const project = map ? (at: LatLng) => map.project(at) : diagram(frame, { north, south, west, east });
+  // Something new is outside the held view: offer the way back to everything.
+  const drifted = steady !== undefined && (box.north > north || box.south < south || box.east > east || box.west < west);
   return {
     container, failed, project, frame, zoom, reveal,
-    live: !!map, paused: !!paused, recenter,
+    live: !!map, paused: !!paused || drifted, recenter,
   };
 }

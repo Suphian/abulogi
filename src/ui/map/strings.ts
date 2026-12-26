@@ -3,6 +3,7 @@ export const strings = {
   end: { en: "End", ar: "النهاية" },
   stop: { en: "Stop", ar: "محطة" },
   place: { en: "Place", ar: "موقع" },
+  area: { en: "Area", ar: "منطقة" },
   done: { en: "Passed", ar: "تم المرور" },
   current: { en: "Current", ar: "الحالية" },
   next: { en: "Upcoming", ar: "قادمة" },

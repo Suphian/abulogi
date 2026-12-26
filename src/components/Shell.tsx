@@ -6,7 +6,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { resetDemo, signOut, useActor, useAppState, useCurrentUser, useNow } from "@/data";
 import { parcelFor, trackFor, type Role, type User } from "@/domain";
 import { useLang } from "@/i18n";
-import { AppFrame, Avatar, Button, Dialog, EmptyState, List, Menu, Pill, Row, Stack, Text } from "@/ui";
+import { AppFrame, Avatar, Button, Dialog, EmptyState, List, Menu, Pill, Row, Stack, Text, Welcome } from "@/ui";
 import { Icon } from "@/ui/icons";
 import { Commands } from "./Commands";
 import { ConfirmDialog, LanguageToggle } from "./common";
@@ -153,21 +153,20 @@ export function Shell({ children }: { children: ReactNode }) {
     return <SignedIn key={user.id} user={user} path={path}>{children}</SignedIn>;
   }
   if (path !== "/sign-in" && path !== "/messages" && path !== "/features") redirect("/sign-in");
-  return (
-    <div className={path === "/sign-in" ? "min-h-screen bg-[#ffd6d6]" : undefined}>
-      <main className="mx-auto flex max-w-3xl flex-col gap-4 p-4">
-        <Row className="justify-between">
-          <Text strong>{t(words.app)}</Text>
-          <Pill tone="neutral">{t(words.prototype)}</Pill>
-          <LanguageToggle />
-        </Row>
-        {children}
-        <Row className="justify-center">
-          {path !== "/sign-in" && <Button variant="quiet" href="/sign-in">{t(words.signIn)}</Button>}
-          {path !== "/features" && <Button variant="quiet" href="/features">{t(screens.featureMap)}</Button>}
-          {path !== "/messages" && <Button variant="quiet" href="/messages">{t(screens.messages)}</Button>}
-        </Row>
-      </main>
-    </div>
+  const page = (
+    <main className="mx-auto flex max-w-3xl flex-col gap-4 p-4">
+      <Row className="justify-between">
+        <Text strong>{t(words.app)}</Text>
+        <Pill tone="neutral">{t(words.prototype)}</Pill>
+        <LanguageToggle />
+      </Row>
+      {children}
+      <Row className="justify-center">
+        {path !== "/sign-in" && <Button variant="quiet" href="/sign-in">{t(words.signIn)}</Button>}
+        {path !== "/features" && <Button variant="quiet" href="/features">{t(screens.featureMap)}</Button>}
+        {path !== "/messages" && <Button variant="quiet" href="/messages">{t(screens.messages)}</Button>}
+      </Row>
+    </main>
   );
+  return path === "/sign-in" ? <Welcome>{page}</Welcome> : page;
 }

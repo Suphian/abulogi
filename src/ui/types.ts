@@ -137,6 +137,12 @@ export type TabsProps<T extends string = string> = {
   label?: string;
 };
 export type ChipsProps<T extends string = string> = TabsProps<T>;
+export type SegmentsProps<T extends string = string> = {
+  options: readonly { value: T; label: string; icon?: ReactNode }[];
+  value: T;
+  onChange: (value: T) => void;
+  label: string;
+};
 export type TimelineItem = {
   title: ReactNode;
   detail?: ReactNode;
@@ -214,6 +220,8 @@ export type LineProps = {
   check?: { checked: boolean; label: string; onChange: (checked: boolean) => void };
   /** A menu or a button that does not open the row. */
   action?: ReactNode;
+  /** Keep the note under the title on laptops too: a person or a place in a panel, not a table row. */
+  stacked?: boolean;
 };
 export type LineGroup = {
   key: string;
@@ -238,8 +246,9 @@ export type WorkspaceProps = {
   children: ReactNode;
   /** Beside the content on laptops. A full page over it on phones, with a back button. */
   side?: { title: string; closeLabel: string; onClose: () => void; children: ReactNode };
-  /** Reading and form pages: a comfortable column with padding. Lists: edge to edge. */
-  width?: "full" | "reading";
+  /** Reading and form pages: a comfortable column with padding. Lists: edge to edge.
+   * fill: one child, such as a map, takes all the room that is left and does not scroll. */
+  width?: "full" | "reading" | "fill";
 };
 export type FactsProps = { items: readonly { key: string; label: ReactNode; value: ReactNode }[] };
 /** One bar from start to end. value is 0 to 1. moving uses the color for things on the road. */
@@ -247,6 +256,8 @@ export type ProgressProps = {
   label: string; value: number; moving?: boolean;
   start?: ReactNode; end?: ReactNode; startNote?: ReactNode; endNote?: ReactNode; status?: ReactNode;
 };
+/** A thin bar for a row in a list. value is 0 to 1. */
+export type MeterProps = { label: string; value: number; moving?: boolean };
 /** Side view of a vehicle, drawn. */
 export type VehicleArtProps = { kind: "car" | "van" | "motorbike"; label: string };
 

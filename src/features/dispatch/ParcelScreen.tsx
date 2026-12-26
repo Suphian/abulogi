@@ -8,12 +8,11 @@ import { updateText } from "@/components/ParcelTrack";
 import { driversFor, exceptionsFor, issuesFor, parcelFor, shopsFor, trackFor, type Parcel } from "@/domain";
 import { failureOwner, failureReason, formatDay, issueTopic, parcelSize, paymentType, runTiming, useLang } from "@/i18n";
 import {
-  Button, Divider, EmptyState, Facts, Grid, Ltr, Menu, Row, Section, Stack, Tag, Text, TextInput, Workspace, useToast,
+  Button, Divider, EmptyState, Facts, Grid, Ltr, Row, Section, Stack, Tag, Text, TextInput, Workspace, useToast,
 } from "@/ui";
-import { Icon } from "@/ui/icons";
 import { actions, useParcelAction, visibleActions } from "./ParcelActions";
 import { ParcelRecords } from "./ParcelRecords";
-import { Failure, OpenParcel, useDispatch } from "./shared";
+import { Failure, useDispatch } from "./shared";
 import { driverKey } from "./model";
 import { s } from "./strings";
 
@@ -27,7 +26,8 @@ export function ParcelScreen({ id }: { id: string }) {
   );
 }
 
-export function ParcelDetails({ parcel: p, panel = false }: { parcel: Parcel; panel?: boolean }) {
+/** Everything about one parcel, on its own page. The panel beside a list shows less. */
+export function ParcelDetails({ parcel: p }: { parcel: Parcel }) {
   const { state, actor, t, lang, now, allowed } = useDispatch();
   const { dialog, error, open } = useParcelAction();
   const shop = shopsFor(state, actor).find(shop => shop.id === p.shopId);
@@ -46,8 +46,7 @@ export function ParcelDetails({ parcel: p, panel = false }: { parcel: Parcel; pa
   const assigned = driver ? t(driver.name) : p.assignee?.kind === "carrier" ? t(state.settings.carrierName) : t(s.noDriver);
 
   return (
-    <Stack gap={5} className={panel ? "p-4" : undefined}>
-      {panel && <Row className="justify-end"><Ltr className="hidden lg:inline">{p.id}</Ltr><OpenParcel parcel={p} /></Row>}
+    <Stack gap={5}>
       <Stack gap={2}>
         <Row>
           <Text strong size="lead"><bdi>{p.contents}</bdi></Text>
@@ -76,12 +75,10 @@ export function ParcelDetails({ parcel: p, panel = false }: { parcel: Parcel; pa
           { key: "due", label: t(paymentType[p.payment]), value: <Money agorot={p.amountDueAgorot} /> },
         ]} />
         <Row gap={2} className="mt-2">
-          {main && <Button variant={panel ? "secondary" : "primary"} onClick={() => open(p, main)}>{t(actions[main])}</Button>}
-          {other.slice(0, panel ? 1 : other.length).map(action => (
+          {main && <Button variant="primary" onClick={() => open(p, main)}>{t(actions[main])}</Button>}
+          {other.map(action => (
             <Button key={action} variant="secondary" onClick={() => open(p, action)}>{t(actions[action])}</Button>
           ))}
-          {panel && other.length > 1 && <Menu label={t(s.more)} trigger={<Icon name="more" />}
-            items={other.slice(1).map(action => ({ key: action, title: t(actions[action]), onChoose: () => open(p, action) }))} />}
         </Row>
         <Failure error={error} />
       </Stack>

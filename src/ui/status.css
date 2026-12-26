@@ -124,6 +124,31 @@
   .ui-tabs > button:enabled:hover, .ui-chips > button:enabled:hover::before { background: var(--color-hover); }
 }
 :is(.ui-tabs, .ui-chips) > button:disabled { opacity: 0.6; }
+.ui-segments {
+  display: inline-flex;
+  flex: none;
+  border: var(--border-ui);
+  border-radius: var(--radius-control);
+}
+.ui-segments > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-block-size: var(--target-size);
+  min-inline-size: var(--target-size);
+  padding-inline: 10px;
+  border-radius: inherit;
+  color: var(--color-secondary);
+  font-weight: 500;
+  line-height: var(--leading-compact);
+  transition: background-color var(--duration-ui);
+}
+.ui-segments > button[aria-pressed="true"] { background: var(--color-selected); color: var(--color-ink); }
+.ui-segments > button:focus-visible { outline-offset: -2px; }
+@media (hover: hover) {
+  .ui-segments > button:not([aria-pressed="true"]):hover { background: var(--color-hover); }
+}
 @media (width >= 64rem) {
   .ui-chips { gap: 6px; }
   .ui-chips > button { padding-inline: 11px; font-size: 12px; }

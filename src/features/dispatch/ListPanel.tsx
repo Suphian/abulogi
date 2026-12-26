@@ -4,7 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { useMemo } from "react";
 import { exceptionsFor, parcelFor } from "@/domain";
 import { EmptyState } from "@/ui";
-import { ParcelDetails } from "./ParcelScreen";
+import { ParcelPanel } from "./ParcelPanel";
 import { navigate, useDispatch } from "./shared";
 import { s } from "./strings";
 
@@ -17,7 +17,7 @@ export function useListPanel() {
   const late = useMemo(() => new Set(exceptions.filter(i => i.kind === "late").map(i => i.parcel.id)), [exceptions]);
   const side = id ? {
     title: id, closeLabel: t(s.close), onClose: () => navigate({ parcel: null }, true),
-    children: parcel ? <ParcelDetails key={id} parcel={parcel} panel /> : <EmptyState title={t(s.missing)} />,
+    children: parcel ? <ParcelPanel key={id} parcel={parcel} /> : <EmptyState title={t(s.missing)} />,
   } : undefined;
   function interaction(parcelId: string) {
     return { onSelect: () => navigate({ parcel: parcelId }), selected: parcelId === id, late: late.has(parcelId) };

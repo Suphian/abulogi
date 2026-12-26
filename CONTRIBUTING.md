@@ -32,7 +32,8 @@ You could give your agent this:
 - Pull before you start and again before you push: `git pull --rebase`.
 - Make small commits that do one thing. Never force-push.
 - Run `npm run check` before every push. Run `npm run e2e` when you changed a screen or a rule. The first time, run `npx playwright install chromium webkit`.
-- If the checks on GitHub turn red after your push, fix that before anything else.
+- The site only updates when `npm run check` passes. If it fails, https://abulogi.vercel.app keeps the last working version, so fix that before anything else.
+- Colors go in `src/ui/theme.css`, never in a page. A test checks this. The sign-in color is `--color-welcome`.
 
 ## Staying out of each other's way
 

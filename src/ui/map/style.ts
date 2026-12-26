@@ -17,6 +17,9 @@ export const mapColors = {
   "--map-window": "#30343b",
   "--map-body": "#ffffff",
   "--map-stale": "var(--color-warn)",
+  "--map-warn": "var(--color-warn)",
+  "--map-bad": "var(--color-bad)",
+  "--map-soft": "color-mix(in srgb, var(--color-ink) 9%, transparent)",
   "--map-clear": "var(--color-clear)",
 } as CSSProperties;
 
