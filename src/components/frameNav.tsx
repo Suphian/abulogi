@@ -41,7 +41,7 @@ export function frameNav(menu: WorkspaceMenu, lang: Lang) {
   });
   section("office", ["reports", "money", "settings"]);
   section("driver", ["stops", "parcels", "shift"]);
-  section("shop", ["shipments", "newParcel", "payouts"]);
+  section("shop", ["shopHome", "shipments", "newParcel", "payouts"]);
 
   // The desktop map is part of Today. On phones it has its own tab.
   const today = byLabel.get("route");
@@ -54,7 +54,7 @@ export function frameNav(menu: WorkspaceMenu, lang: Lang) {
   }
   const priority: Page[] = today ? ["route", "map", "exceptions", byLabel.has("money") ? "money" : "find"]
     : byLabel.has("stops") ? ["stops", "parcels", "shift"]
-    : byLabel.has("shipments") ? ["shipments", "newParcel", "payouts"]
+    : byLabel.has("shipments") ? ["shopHome", "shipments", "newParcel", "payouts"]
     : ["reports", "money", "settings"];
   const tabs = priority.flatMap(key => byLabel.get(key) ?? []);
   return { sections, tabs };

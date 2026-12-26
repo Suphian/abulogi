@@ -1,7 +1,7 @@
 import type { Text2 } from "@/domain";
 
 export const screens = {
-  shopHome: { en: "Shop home", ar: "الرئيسية" },
+  shopHome: { en: "Overview", ar: "نظرة عامة" },
   newParcel: { en: "New parcel", ar: "طرد جديد" },
   shipments: { en: "Shipments", ar: "الشحنات" },
   shipment: { en: "Shipment details", ar: "تفاصيل الشحنة" },

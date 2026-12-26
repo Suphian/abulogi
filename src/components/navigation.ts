@@ -42,7 +42,7 @@ export const destinations: Destination[] = [
   { href: "/driver", label: "stops", icon: "route", access: driver },
   { href: "/driver?view=parcels", label: "parcels", icon: "parcel", access: driver },
   { href: "/driver/shift", label: "shift", icon: "wallet", access: driver },
-  { href: "/shop", label: "shopHome", parent: "shipments", icon: "shop", access: shop },
+  { href: "/shop", label: "shopHome", icon: "shop", access: shop },
   { href: "/shop/shipments", label: "shipments", icon: "parcel", access: shop },
   { href: "/shop/returns", label: "returns", parent: "shipments", icon: "returns", access: shop },
   { href: "/shop/new", label: "newParcel", icon: "newParcel", access: shop },

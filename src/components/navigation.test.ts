@@ -13,7 +13,7 @@ const grants = (...commands: Command["type"][]) => (name: Command["type"]) => co
 
 const dispatch = ["Today", "Parcels", "Problems", "Karam", "Dana"];
 const driver = ["My stops", "Parcels", "End shift"];
-const shop = ["Shipments", "New parcel", "Payouts"];
+const shop = ["Overview", "Shipments", "New parcel", "Payouts"];
 const money = ["/office/money", "/office/close", "/office/settlements"];
 const settings = ["/office/users", "/office/shops", "/office/rates", "/office/history"];
 
@@ -92,7 +92,7 @@ const addresses: [string, string, string[]][] = [
   ["/driver/shift", "End shift", drivers],
   ["/driver/stops/ABU-1020", "My stops", drivers],
   ["/driver/stops/ABU-1020/complete", "My stops", drivers],
-  ["/shop", "Shipments", merchants],
+  ["/shop", "Overview", merchants],
   ["/shop/shipments", "Shipments", merchants],
   ["/shop/shipments/ABU-1031", "Shipments", merchants],
   ["/shop/shipments/ABU-1031/edit", "Shipments", merchants],
