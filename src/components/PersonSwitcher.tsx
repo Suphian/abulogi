@@ -40,14 +40,14 @@ export function PersonSwitcher({ onSwitch }: { onSwitch?: () => void }) {
     if (current) router.replace(landingPath(result.value.roles));
   }
 
-  function personRow(user: User) {
+  function personRow(user: User, index: number) {
     const intro = !current && introduction(user);
     return (
       <ListRow
         key={user.id}
         className={intro ? "py-3" : undefined}
-        leading={intro ? (
-          <span aria-hidden="true"><Avatar name={t(user.name)} size="large" hue={intro.hue} /></span>
+        leading={!current ? (
+          <span aria-hidden="true"><Avatar name={t(user.name)} size="large" hue={intro ? intro.hue : ([2, 4, 5, 6] as const)[index % 4]} /></span>
         ) : undefined}
         title={
           <Row gap={2} className={intro ? undefined : "justify-between"}>

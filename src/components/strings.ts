@@ -47,7 +47,8 @@ export const previousNames: Partial<Record<keyof typeof screens, Text2>> = {
 };
 
 export const words = {
-  app: { en: "AbuLogi", ar: "AbuLogi" },
+  app: { en: "Abu Logi", ar: "أبو لوجي" },
+  slogan: { en: "We Know the Way.", ar: "إحنا بنعرف الطريق" },
   search: { en: "Search", ar: "بحث" },
   searchHint: { en: "Parcel, phone, buyer, invoice or page", ar: "طرد، جوال، مستلم، فاتورة أو صفحة" },
   noResults: { en: "No results", ar: "لا توجد نتائج" },

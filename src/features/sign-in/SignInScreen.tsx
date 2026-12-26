@@ -6,9 +6,10 @@ import { signIn, useAppState } from "@/data";
 import type { Text2 } from "@/domain";
 import { errorText, useLang } from "@/i18n";
 import {
-  Button, Dialog, Field, Ltr, Notice, PageHeader, PasswordInput,
+  Button, Card, Dialog, Field, Ltr, Notice, PageHeader, PasswordInput,
   PhoneInput, Row, Stack, Tabs, Text, TextInput,
 } from "@/ui";
+import { EntryLayout } from "@/ui/identity";
 import { CodeForm } from "./CodeForm";
 import { requestCode } from "./codes";
 import { identityFor, personFor, type Method } from "./identity";
@@ -44,54 +45,55 @@ export function SignInScreen() {
   }
 
   return (
-    <Stack className="mx-auto w-full max-w-md" gap={6}>
+    <EntryLayout shortcuts={<PersonSwitcher />}>
       <PageHeader title={t(words.title)} />
-      <PersonSwitcher />
-      <Stack>
-        <Tabs<Method>
-          label={t(words.method)}
-          options={[
-            { value: "phone", label: t(words.phoneTab), controls: panelId },
-            { value: "staff", label: t(words.staffTab), controls: panelId },
-          ]}
-          value={method}
-          onChange={(next: Method) => {
-            setMethod(next);
-            setStep({ kind: "details" });
-          }}
-        />
-        <Stack id={panelId} role="tabpanel" aria-label={t(method === "phone" ? words.phoneTab : words.staffTab)}>
-          {step.kind === "details" && (
-            <DetailsForm
-              key={method}
-              method={method}
-              onStart={identity => setStep({ kind: "code", identity, initial: requestCode(identity) })}
-            />
-          )}
-          {step.kind === "code" && (
-            <CodeForm
-              method={method}
-              identity={step.identity}
-              initial={step.initial}
-              onVerified={() => verified(step.identity)}
-            />
-          )}
-          {step.kind === "invite" && (
-            <>
-              <Text as="h2" size="lead" strong>{t(words.invitation)}</Text>
-              <Button full onClick={() => finish(step.userId)}>{t(words.accept)}</Button>
-            </>
-          )}
-          {step.kind === "problem" && <Notice tone="bad" title={t(step.message)} />}
-          {step.kind !== "details" && (
-            <Button variant="secondary" full onClick={() => setStep({ kind: "details" })}>
-              {t(words.back)}
-            </Button>
-          )}
-          <Recovery method={method} />
+      <Card>
+        <Stack>
+          <Tabs<Method>
+            label={t(words.method)}
+            options={[
+              { value: "phone", label: t(words.phoneTab), controls: panelId },
+              { value: "staff", label: t(words.staffTab), controls: panelId },
+            ]}
+            value={method}
+            onChange={(next: Method) => {
+              setMethod(next);
+              setStep({ kind: "details" });
+            }}
+          />
+          <Stack id={panelId} role="tabpanel" aria-label={t(method === "phone" ? words.phoneTab : words.staffTab)}>
+            {step.kind === "details" && (
+              <DetailsForm
+                key={method}
+                method={method}
+                onStart={identity => setStep({ kind: "code", identity, initial: requestCode(identity) })}
+              />
+            )}
+            {step.kind === "code" && (
+              <CodeForm
+                method={method}
+                identity={step.identity}
+                initial={step.initial}
+                onVerified={() => verified(step.identity)}
+              />
+            )}
+            {step.kind === "invite" && (
+              <>
+                <Text as="h2" size="lead" strong>{t(words.invitation)}</Text>
+                <Button full onClick={() => finish(step.userId)}>{t(words.accept)}</Button>
+              </>
+            )}
+            {step.kind === "problem" && <Notice tone="bad" title={t(step.message)} />}
+            {step.kind !== "details" && (
+              <Button variant="secondary" full onClick={() => setStep({ kind: "details" })}>
+                {t(words.back)}
+              </Button>
+            )}
+            <Recovery method={method} />
+          </Stack>
         </Stack>
-      </Stack>
-    </Stack>
+      </Card>
+    </EntryLayout>
   );
 }
 
@@ -130,7 +132,7 @@ function DetailsForm({ method, onStart }: { method: Method; onStart: (identity: 
             </Field>
           </>
         )}
-        <Button variant="secondary" type="submit" full>{t(phone ? words.getCode : words.next)}</Button>
+        <Button type="submit" full>{t(phone ? words.getCode : words.next)}</Button>
       </Stack>
     </form>
   );

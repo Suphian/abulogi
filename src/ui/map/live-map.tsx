@@ -23,8 +23,8 @@ function Route({ route, project }: { route: MapRoute; project(at: LatLng): Pixel
     }).join(" ");
     return (
       <g strokeDasharray={dashed ? ".1 8" : undefined}>
-        <polyline points={points} stroke="var(--map-ground)" strokeWidth="5" />
-        <polyline points={points} strokeWidth={route.quiet ? 2.5 : 3.5} />
+        <polyline points={points} stroke={route.quiet ? "var(--map-ground)" : "var(--forest)"} strokeWidth="5" />
+        <polyline points={points} stroke={route.quiet ? "var(--map-quiet)" : dashed ? "var(--turquoise)" : "var(--lime)"} strokeWidth={route.quiet ? 2.5 : 3} />
       </g>
     );
   }

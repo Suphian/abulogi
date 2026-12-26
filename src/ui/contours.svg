@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 320" fill="none" stroke="#71ecd0" stroke-width="1.5">
+  <defs>
+    <path id="line" d="M-50 40C100 155 115 -65 240 35S400 100 450 30S580 -10 660 58"/>
+    <g id="set">
+      <use href="#line"/><use href="#line" y="16"/><use href="#line" y="32"/><use href="#line" y="48"/>
+    </g>
+  </defs>
+  <use href="#set" y="-96"/><use href="#set" y="-32"/><use href="#set" y="32"/><use href="#set" y="96"/>
+  <use href="#set" y="160"/><use href="#set" y="224"/><use href="#set" y="288"/><use href="#set" y="352"/>
+</svg>

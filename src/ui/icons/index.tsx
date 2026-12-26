@@ -42,7 +42,7 @@ export function Icon({ name, size = "normal", play = false, label }: IconProps) 
 
   return (
     <LazyMotion features={domMin} strict>
-      <MotionSpan ref={host} className="ui-icon" initial="rest" animate={controls}
+      <MotionSpan ref={host} className="ui-icon" data-icon={name} initial="rest" animate={controls}
         variants={fallback ? fallbackMotion : undefined}>
         {fallback ? (
           <drawing.Icon {...props} />

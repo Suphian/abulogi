@@ -12,7 +12,7 @@ export const mapColors = {
   "--map-muted": "var(--color-muted)",
   "--map-edge": "var(--color-line)",
   "--map-route": "var(--color-moving)",
-  "--map-halo": "color-mix(in srgb, var(--color-moving) 18%, transparent)",
+  "--map-halo": "color-mix(in srgb, var(--turquoise) 25%, transparent)",
   "--map-quiet": "var(--color-control-line)",
   "--map-window": "#30343b",
   "--map-body": "#ffffff",

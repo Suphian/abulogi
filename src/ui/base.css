@@ -28,9 +28,9 @@
 
 .ui-button {
   --button-height: var(--target-size);
-  --button-bg: var(--color-accent);
+  --button-bg: var(--leaf);
   --button-hover: var(--color-accent-hover);
-  --button-fg: var(--color-on-accent);
+  --button-fg: #092607;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -42,7 +42,7 @@
   color: var(--button-fg);
   background-color: var(--button-bg);
   border: var(--border-invisible);
-  border-radius: 7px;
+  border-radius: var(--radius-control);
   font-size: var(--text-body);
   font-weight: 550;
   line-height: var(--leading-compact);
@@ -70,6 +70,7 @@
   padding-inline: 8px;
 }
 .ui-button[data-variant="danger"] {
+  --button-fg: var(--color-on-accent);
   --button-bg: var(--color-bad);
   --button-hover: var(--color-bad-hover);
 }

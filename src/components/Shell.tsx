@@ -6,7 +6,8 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { resetDemo, signOut, useActor, useAppState, useCurrentUser, useNow } from "@/data";
 import { parcelFor, trackFor, type Role, type User } from "@/domain";
 import { useLang } from "@/i18n";
-import { AppFrame, Avatar, Button, Dialog, EmptyState, List, Menu, Pill, Row, Stack, Text, Welcome } from "@/ui";
+import { AppFrame, Avatar, Button, Dialog, EmptyState, List, Menu, Row, Stack, Text, Welcome } from "@/ui";
+import { Brand, Masthead } from "@/ui/identity";
 import { Icon } from "@/ui/icons";
 import { Commands } from "./Commands";
 import { ConfirmDialog, LanguageToggle } from "./common";
@@ -107,7 +108,7 @@ function SignedIn({ user, path, children }: { user: User; path: string; children
       <AppFrame
         key={path}
         {...nav}
-        brand={<Text strong>{t(words.app)}</Text>}
+        brand={<Brand label={t(words.app)} />}
         moreLabel={t(words.more)}
         closeLabel={t(words.close)}
         skipLabel={t(words.skip)}
@@ -154,13 +155,12 @@ export function Shell({ children }: { children: ReactNode }) {
   }
   if (path !== "/sign-in" && path !== "/messages" && path !== "/features") redirect("/sign-in");
   const page = (
-    <main className="mx-auto flex max-w-3xl flex-col gap-4 p-4">
-      <Row className="justify-between">
-        <Text strong>{t(words.app)}</Text>
-        <Pill tone="neutral">{t(words.prototype)}</Pill>
-        <LanguageToggle />
-      </Row>
-      {children}
+    <main className="flex flex-col gap-4 pb-4">
+      <Masthead label={t(words.app)} slogan={words.slogan} badge={t(words.prototype)}
+        action={<LanguageToggle />} compact={path !== "/sign-in"} />
+      <div className={path === "/sign-in" ? "px-4" : "mx-auto w-full max-w-3xl px-4"}>
+        {children}
+      </div>
       <Row className="justify-center">
         {path !== "/sign-in" && <Button variant="quiet" href="/sign-in">{t(words.signIn)}</Button>}
         {path !== "/features" && <Button variant="quiet" href="/features">{t(screens.featureMap)}</Button>}
