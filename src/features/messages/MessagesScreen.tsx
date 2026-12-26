@@ -2,10 +2,11 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useMemo } from "react";
-import { useAppState } from "@/data";
+import { useAppState, useCurrentUser } from "@/data";
 import type { Message } from "@/domain";
 import { formatDay, formatTime, useLang } from "@/i18n";
 import { Button, Chips, EmptyState, GroupedList, IconButton, Skeleton, Tag, Workspace } from "@/ui";
+import { useDesktop } from "@/ui/frame";
 import { Icon } from "@/ui/icons";
 import { MessageDetail, MessageText } from "./MessageDetail";
 import { messageDays } from "./days";
@@ -13,11 +14,14 @@ import { channels, recipients, words } from "./strings";
 import { recipientName } from "./templates";
 
 export function MessagesScreen() {
-  return <Suspense fallback={<Skeleton />}><Messages /></Suspense>;
+  const user = useCurrentUser();
+  const screen = <Suspense fallback={<Skeleton />}><Messages /></Suspense>;
+  return user ? screen : <div className="min-w-0 lg:h-[calc(100dvh-8rem)]">{screen}</div>;
 }
 
 function Messages() {
   const { messages } = useAppState();
+  const desktop = useDesktop();
   const router = useRouter();
   const { lang, t } = useLang();
   const params = useSearchParams();
@@ -67,7 +71,8 @@ function Messages() {
             icon: <Icon name={message.channel === "app" ? "alerts" : "message"} />,
             title: <bdi>{recipientName(message, lang)}</bdi>,
             note: <MessageText message={message} language={lang} />,
-            end: formatTime(message.at, lang), endNote: t(channels[message.channel]),
+            meta: desktop ? [{ key: "channel", value: t(channels[message.channel]), width: 84 }] : undefined,
+            end: formatTime(message.at, lang), endNote: desktop ? undefined : t(channels[message.channel]),
             action: message.to.kind === "buyer" && message.link
               ? <IconButton label={t(words.open)} icon={<Icon name="forward" />} href={message.link} />
               : undefined,

@@ -68,6 +68,14 @@ describe("feature map", () => {
     }
   });
 
+  it("opens the signed ₪150 shoe delivery in the launch example", () => {
+    const demo = features.find(f => f.id === "launch.collect")!;
+    const parcel = parcelFor(seed, { kind: "user", userId: demo.person }, demo.route.split("/").at(-1)!);
+    expect(parcel?.shopId).toBe("shop-shoes");
+    expect(parcel?.entries[0].amountAgorot).toBe(15000);
+    expect(parcel?.proof?.signaturePath).toBeTruthy();
+  });
+
   it("does not offer a demo after access is revoked", () => {
     const row = features.find(f => f.id === "shop.home")!;
     expect(destination({ ...seed, users: seed.users.filter(u => u.id !== row.person) }, row)).toBeNull();
@@ -82,6 +90,7 @@ describe("feature map", () => {
     expect(counts.all).toBe(counts.works + counts.simulated + counts.later);
     expect(filterCatalog("الكاميرا", "all", "all").rows.some(f => f.id === "driver.camera")).toBe(true);
     expect(filterCatalog("CHECKPOINT", "all", "all").decisions.length).toBeGreaterThan(0);
+    expect(filterCatalog("payments.refund", "all", "all").rows.map(row => row.id)).toEqual(["payments.refund"]);
     expect(filterCatalog("not-a-real-feature", "all", "all").rows).toHaveLength(0);
   });
 

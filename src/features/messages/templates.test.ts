@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createSeedState, type Message, type MessageTemplate } from "@/domain";
 import { messageDays } from "./days";
-import { renderMessage, templates } from "./templates";
+import { recipientName, renderMessage, templates } from "./templates";
 
 let seq = 0;
 const now = () => new Date("2026-12-25T12:00:00Z");
@@ -43,6 +43,17 @@ describe("message wording", () => {
     expect(templates.delay_buyer({ ...values, reason: "no_money", note: "private" }, "en"))
       .not.toMatch(/private|unable to pay/i);
     expect(templates.payout_paid({ ...values, reference: "" }, "en")).not.toContain("Transfer");
+  });
+  it("names recipients and gives accurate advice about prepayment, refusals and delays", () => {
+    const shop = messages.find(m => m.to.kind === "shop")!;
+    const dispatch = messages.find(m => m.to.kind === "dispatch")!;
+    const buyer = messages.find(m => m.to.kind === "buyer")!;
+    expect(recipientName(shop, "ar")).toBe(shop.values.shopAr);
+    expect(recipientName(dispatch, "en")).toBe("Dispatch");
+    expect(recipientName(buyer, "ar")).toBe(buyer.to.name);
+    expect(templates.buyer_out_for_delivery({ ...values, amount: "0" }, "en")).toContain("Nothing to pay");
+    expect(templates.delay_buyer({ ...values, reason: "buyer_refused" }, "en")).toContain("recorded your refusal");
+    expect(templates.delay_buyer({ ...values, reason: "no_answer" }, "ar")).toContain("التواصل معك");
   });
   it("orders by event time, breaks ties by insertion and filters without mutating the log", () => {
     const make = (id: string, at: string) => ({ ...messages[0], id, at });

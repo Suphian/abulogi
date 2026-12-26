@@ -57,6 +57,7 @@ export const areas = {
 } satisfies Record<string, Text2>;
 
 export const notes = {
+  cash: { en: "The shift total includes electronic receipts as well as cash.", ar: "يجمع رصيد الوردية بين النقد والإيصالات الإلكترونية." },
   local: { en: "Only tabs in this browser share data.", ar: "تتشارك صفحات هذا المتصفح البيانات فقط." },
   owner: { en: "The first owner is already in the demo.", ar: "حساب المالك الأول جاهز في التجربة." },
   auth: { en: "The screen shows the sample code. No authenticator is linked.", ar: "الرمز ظاهر على الشاشة دون ربط بتطبيق مصادقة." },
@@ -70,7 +71,7 @@ export const notes = {
   reset: { en: "Help shows the sample password. No reset email is sent.", ar: "تظهر كلمة المرور التجريبية دون إرسال بريد." },
   lost: { en: "Help directs you to an admin.", ar: "تطلب منك المساعدة مراجعة المسؤول." },
   support: { en: "The support number is for the demo.", ar: "رقم الدعم للتجربة فقط." },
-  trusted: { en: "An admin records who verified it. There is no second check.", ar: "يسجّل المسؤول اسم من أكّد الرقم دون تحقّق آخر." },
+  trusted: { en: "An admin enters the contact. The audit log keeps only the numbers.", ar: "يدخل المسؤول اسم من أكّد الرقم، ويحفظ السجل الرقمين فقط." },
   adminOnly: { en: "Only office admins and owners manage other sessions.", ar: "يدير المسؤول والمالك فقط الجلسات الأخرى." },
   fresh: { en: "Role, phone and bank changes ask for a code shown on screen.", ar: "يتطلب تغيير الصلاحيات أو الجوال أو البنك رمزًا يظهر على الشاشة." },
   camera: { en: "Enter the parcel ID by hand.", ar: "أدخل رقم الطرد يدويًا." },
@@ -321,7 +322,7 @@ export const names = {
   "launch.isolation": { en: "Test access as another shop", ar: "اختبار الدخول بمتجر آخر" },
   "launch.shoes": { en: "Enter a ₪150 shoe order", ar: "إدخال طلب حذاء بمبلغ 150 شيكل" },
   "launch.confirm": { en: "Confirm the shop’s order", ar: "تأكيد طلب المتجر" },
-  "launch.collect": { en: "Collect ₪150 and capture a signature", ar: "تحصيل 150 شيكل وأخذ التوقيع" },
+  "launch.collect": { en: "₪150 collected with a signature", ar: "تحصيل 150 شيكل مع توقيع المستلم" },
   "launch.pending": { en: "Shop sees delivery before payment", ar: "يرى المتجر التسليم قبل التحويل" },
   "launch.transfer": { en: "Match the carrier transfer before Paid", ar: "مطابقة حوالة شركة النقل قبل الدفع" },
   "launch.once": { en: "No retyping between teams", ar: "انتقال الطلب دون إعادة إدخاله" },
@@ -441,6 +442,11 @@ export const questions = [
     id: "question.quick",
     name: { en: "Which quick messages do drivers need?", ar: "ما الرسائل السريعة التي يحتاجها السائق؟" },
     choice: { en: "On my way, on time, running late, arriving soon, held at a checkpoint, road closed.", ar: "في الطريق، في الموعد، سأتأخر، سأصل قريبًا، متوقف عند حاجز، الطريق مغلق." },
+  },
+  {
+    id: "question.electronic",
+    name: { en: "Do electronic payments belong in the driver’s cash count?", ar: "هل نحسب الدفعات الإلكترونية ضمن نقد السائق؟" },
+    choice: { en: "End shift currently totals both methods together.", ar: "عند إنهاء الوردية نجمع الطريقتين حاليًا." },
   },
   {
     id: "question.shortage",

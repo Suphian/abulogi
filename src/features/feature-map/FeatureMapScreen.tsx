@@ -2,6 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
+import { useCurrentUser } from "@/data";
 import { useLang } from "@/i18n";
 import {
   Button, Chips, EmptyState, GroupedList, SearchInput, Select, Skeleton, StateIcon,
@@ -18,16 +19,19 @@ import { areas, questions, statuses, words } from "./strings";
 const shapes: Record<Status, StateShape> = { works: "done", simulated: "empty", later: "dashed" };
 
 export function FeatureMapScreen() {
-  return <Suspense fallback={<Skeleton />}><Catalog /></Suspense>;
+  const user = useCurrentUser();
+  const screen = <Suspense fallback={<Skeleton />}><Catalog signedIn={!!user} /></Suspense>;
+  return user ? screen : <div className="min-w-0 lg:h-[calc(100dvh-8rem)]">{screen}</div>;
 }
 
-function Catalog() {
+function Catalog({ signedIn }: { signedIn: boolean }) {
   const { t } = useLang();
   const params = useSearchParams();
   const router = useRouter();
   const desktop = useDesktop();
   const [query, setQuery] = useState(params.get("q") ?? "");
   const id = params.get("feature");
+  const inlineActions = desktop && (signedIn || id === null);
   const status = params.get("status") ?? "all";
   const area = params.get("area") ?? "all";
   const { rows, decisions, counts } = filterCatalog(query, area, status);
@@ -53,13 +57,15 @@ function Catalog() {
     return {
       key: item.id, title: t(item.name), selected: item.id === id,
       onSelect: () => change({ feature: item.id }, true),
-      action: desktop || "choice" in item ? <Actions item={item} /> : undefined,
+      action: inlineActions || "choice" in item ? <Actions item={item} /> : undefined,
     };
   }
 
+  // Open questions come first. The long list stays folded until someone looks for something.
+  const browsing = !query && area === "all" && status === "all";
   const groups: LineGroup[] = [];
   if (decisions.length) groups.push({
-    key: "questions", title: t(words.questions), count: decisions.length, startsClosed: !query,
+    key: "questions", title: t(words.questions), count: decisions.length, startsClosed: false,
     lines: decisions.map(item => ({
       ...line(item), icon: <Icon name="message" />, note: t(item.choice),
     })),
@@ -67,7 +73,7 @@ function Catalog() {
   for (const [key, label] of Object.entries(areas)) {
     const group = rows.filter(row => row.area === key);
     if (group.length) groups.push({
-      key, title: t(label), count: group.length,
+      key, title: t(label), count: group.length, startsClosed: browsing,
       lines: group.map(item => ({
         ...line(item), icon: <StateIcon shape={shapes[item.status]} />,
         note: desktop ? item.note && t(item.note)
@@ -92,14 +98,14 @@ function Catalog() {
             options={Object.entries(desktop ? { all: words.all, ...statuses } : statuses).map(([key, label]) => ({
               value: key, label: <>{t(label)} {counts[key as Status | "all"]}</>,
             }))} />
-          <div className="ms-auto flex w-full gap-2 lg:w-auto">
-            <div className="min-w-0 flex-1 lg:w-44">
+          <div className="ms-auto flex w-full max-w-full gap-2 lg:w-96">
+            <div className="min-w-0 flex-1">
               <Select aria-label={t(words.area)} value={area} onChange={e => change({ area: e.target.value })}
                 options={Object.entries({ all: words.areas, ...areas }).map(([value, label]) => ({
                   value, label: t(label),
                 }))} />
             </div>
-            <div className="min-w-0 flex-1 lg:w-52">
+            <div className="min-w-0 flex-1">
               <SearchInput label={t(words.find)} placeholder={t(words.search)} value={query}
                 onChange={e => {
                   setQuery(e.target.value);
@@ -116,7 +122,7 @@ function Catalog() {
           action={<Button variant="secondary" onClick={reset}>{t(words.reset)}</Button>} />,
       }}
     >
-      <GroupedList key={query ? "search" : "browse"} label={t(words.title)} groups={groups}
+      <GroupedList key={browsing ? "browse" : ["found", area, status].join("-")} label={t(words.title)} groups={groups}
         empty={<EmptyState title={t(words.empty)}
           action={<Button variant="secondary" onClick={reset}>{t(words.reset)}</Button>} />} />
     </Workspace>

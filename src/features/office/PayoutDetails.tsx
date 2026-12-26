@@ -2,7 +2,7 @@
 
 import { Money, parcelLine, SimulatedNote, useParcelOptions, When } from "@/components";
 import {
-  isOverdue, parcelsFor, payableParcels, payoutLineFor, payoutsFor, shopTotals, statementCsv,
+  dayOf, isOverdue, parcelsFor, payableParcels, payoutLineFor, payoutsFor, shopTotals, statementCsv,
   type Parcel, type Payout, type PayoutLine, type Shop,
 } from "@/domain";
 import { errorText } from "@/i18n";
@@ -71,7 +71,11 @@ export function ShopDetails({ shop, editable }: { shop?: Shop; editable?: boolea
       ]} />
       {due.length > 0 && <GroupedList label={t(w.overdueAmount)} groups={[{
         key: "due", title: t(w.overdueAmount), count: due.length,
-        lines: due.map(p => ({ key: p.id, ...parcelLine(p, { ...options, onSelect: () => change({ parcel: p.id }) }) })),
+        lines: due.map(p => ({
+          key: p.id, ...parcelLine(p, { ...options, onSelect: () => change({ parcel: p.id }) }),
+          title: <><Ltr>{p.id}</Ltr> <bdi>{p.contents}</bdi></>,
+          endNote: null, end: p.deliveredAt && <Ltr>{dayOf(new Date(p.deliveredAt))}</Ltr>,
+        })),
       }]} />}
     </>}
     <Text strong>{t(w.ready)}</Text>
