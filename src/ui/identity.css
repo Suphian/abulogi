@@ -72,7 +72,7 @@
   font-weight: 700;
   line-height: 1.2;
 }
-.ui-motto span + span { padding-inline-end: 12px; margin-inline-end: 12px; border-inline-end: 2px solid var(--lime); }
+.ui-motto::before, .ui-motto::after { content: ""; width: 26px; height: 2px; margin-inline: 12px; background: var(--lime); }
 .ui-masthead[data-compact="true"] { padding-block: 12px 36px; }
 .ui-masthead[data-compact="true"] .ui-lockup { inline-size: 135px; }
 .ui-entry {

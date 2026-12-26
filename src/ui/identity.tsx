@@ -9,7 +9,7 @@ interface MastheadProps {
   badge: string;
   action: ReactNode;
   compact: boolean;
-  slogan: { en: string; ar: string };
+  slogan: string;
 }
 
 export function Masthead({ label, badge, action, compact, slogan }: MastheadProps) {
@@ -20,12 +20,7 @@ export function Masthead({ label, badge, action, compact, slogan }: MastheadProp
         {action}
       </div>
       <Brand label={label} />
-      {!compact && (
-        <div className="ui-motto" dir="ltr">
-          <span lang="en">{slogan.en}</span>
-          <span lang="ar" dir="rtl">{slogan.ar}</span>
-        </div>
-      )}
+      {!compact && <div className="ui-motto">{slogan}</div>}
     </header>
   );
 }

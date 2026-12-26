@@ -156,7 +156,7 @@ export function Shell({ children }: { children: ReactNode }) {
   if (path !== "/sign-in" && path !== "/messages" && path !== "/features") redirect("/sign-in");
   const page = (
     <main className="flex flex-col gap-4 pb-4">
-      <Masthead label={t(words.app)} slogan={words.slogan} badge={t(words.prototype)}
+      <Masthead label={t(words.app)} slogan={t(words.slogan)} badge={t(words.prototype)}
         action={<LanguageToggle />} compact={path !== "/sign-in"} />
       <div className={path === "/sign-in" ? "px-4" : "mx-auto w-full max-w-3xl px-4"}>
         {children}
