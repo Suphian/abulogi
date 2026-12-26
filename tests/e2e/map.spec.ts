@@ -81,10 +81,13 @@ test("a driver, a town and the hub on the map open the same panels as the list",
   await button(map, /^Taffuh · 1 parcel/).click();
   await expect(page).toHaveURL(/parcel=ABU-1020/);
   const parcel = panel(page, "ABU-1020");
-  await expect(parcel.getByText("Driver Karam is taking it to the buyer", { exact: true })).toBeVisible();
-  await expect(parcel.getByText(/^(Late\. Was due by 14:00|Running late\. Due today, 10:00–14:00)$/)).toBeVisible();
-  await expect(parcel.getByText("Khutwa Shoes asked: When will the order arrive?")).toBeVisible();
-  await expect(button(parcel, "Answer the shop")).toBeVisible();
+  await expect(parcel.getByRole("definition").filter({ hasText: /^Driver Karam$/ })).toBeVisible();
+  await expect(parcel.getByText("Late", { exact: true })).toBeVisible();
+  await expect(parcel.getByText("Today, 10:00–14:00", { exact: true })).toBeVisible();
+  await expect(parcel.getByText("Question from")).toBeVisible();
+  await expect(parcel.getByRole("definition").filter({ hasText: /^Khutwa Shoes$/ })).toBeVisible();
+  await expect(parcel.getByText("When will the order arrive?")).toBeVisible();
+  await expect(button(parcel, "Answer")).toBeVisible();
   await expect(parcel.getByText("Sample photo")).toBeVisible();
   await expect(button(parcel, /^Contact /)).toHaveCount(3);
   await expect(parcel.getByRole("link", { name: "Open parcel" })).toHaveAttribute("href", "/dispatch/parcels/ABU-1020");
@@ -95,7 +98,9 @@ test("a driver, a town and the hub on the map open the same panels as the list",
   await expect(page).toHaveURL(/place=hub/);
   const hub = panel(page, "Hebron sorting hub");
   await button(hub, /ABU-1022/).click();
-  await expect(panel(page, "ABU-1022").getByText("Driver Karam will collect it from the hub for delivery")).toBeVisible();
+  const pickup = panel(page, "ABU-1022");
+  await expect(pickup.getByRole("definition").filter({ hasText: /^Hebron sorting hub$/ })).toBeVisible();
+  await expect(pickup.getByText("Start delivery", { exact: true })).toBeVisible();
   await expect(page).toHaveURL(/view=map/);
 });
 
@@ -141,7 +146,7 @@ test("a stop a driver fails in another tab changes the open map and panel", asyn
   const map = dayMap(page);
   await button(map, /^Taffuh · 1 parcel · Late 1$/).click();
   const details = panel(page, "ABU-1020");
-  await expect(details.getByText("Driver Karam is taking it to the buyer", { exact: true })).toBeVisible();
+  await expect(details.getByText("Driver Karam", { exact: true })).toBeVisible();
   await page.evaluate(() => { (window as { kept?: boolean }).kept = true; });
 
   // Each tab keeps its own person. The parcels are shared by the browser.
@@ -166,15 +171,41 @@ test("a stop a driver fails in another tab changes the open map and panel", asyn
   // A delivery takes the parcel off the map. The open panel stays and says so.
   await button(map, /^Beit Sahour · 1 parcel/).click();
   const second = panel(page, "ABU-1021");
-  await expect(second.getByText("Driver Dana is taking it to the buyer", { exact: true })).toBeVisible();
+  await expect(second.getByText("Driver Dana", { exact: true })).toBeVisible();
   const other = await context.newPage();
   await start(other, "Dana");
   await stop(other, "ABU-1021");
   await deliver(other, 80, "LIVE-80");
-  await expect(second.getByText("The buyer received the parcel", { exact: true })).toBeVisible();
+  await expect(second.getByRole("definition").filter({ hasText: /^Buyer$/ })).toBeVisible();
   await backToMap(page, second);
   await expect(button(map, /^Beit Sahour/)).toHaveCount(0);
   expect(await page.evaluate(() => (window as { kept?: boolean }).kept)).toBe(true);
+});
+
+test("Karam delivers ABU-1020 and dispatch sees the buyer payment in the open panel", async ({ page, context }) => {
+  await start(page, "Hala");
+  await page.goto("/dispatch?parcel=ABU-1020");
+  const details = panel(page, "Parcel ABU-1020");
+  const payment = details.locator('dt:text-is("Payment") + dd');
+  const tracking = details.getByRole("list", { name: "Where the parcel is" });
+  const steps = tracking.locator(":scope > li > ol > li");
+  await expect(payment).toHaveText("Not paid ₪210");
+  await expect(steps.last()).toHaveText("Payment ₪210");
+  await expect(details.getByRole("heading", { name: "Tracking" })).toBeVisible();
+  if (wide(page)) await expect(tracking).toBeInViewport();
+
+  const phone = await context.newPage();
+  await offlineTiles(phone);
+  await start(phone, "Karam");
+  await stop(phone, "ABU-1020");
+  await deliver(phone, 210, "LIVE-210");
+
+  await expect(payment).toHaveText("Paid ₪210");
+  await expect(steps.last()).toHaveAttribute("aria-current", "step");
+  await expect(steps.last()).toHaveText(/^Paid ₪210\s*\d\d:\d\d$/);
+  await expect(steps.nth(-2)).toHaveText(/^Delivered in Taffuh\s*\d\d:\d\d$/);
+  await expect(tracking).not.toContainText("LIVE-210");
+  await expect(tracking).not.toContainText("Payment ₪210");
 });
 
 test("the map's one-second timer stops when the tab is hidden or the map is closed", async ({ page }) => {

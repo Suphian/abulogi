@@ -1,4 +1,4 @@
-import type { Balance } from "./api";
+import type { Balance, TrackEvent } from "./api";
 import type { MoneyEntry, MoneyStatus, Parcel, Payout, PayoutLine, Settings } from "./types";
 import { dayOf } from "./rules";
 
@@ -18,6 +18,42 @@ export function balanceOf(p: Parcel): Balance {
   const closed = ["cancelled", "returning", "returned"].includes(p.status);
   const balanceAgorot = closed ? 0 : Math.max(0, dueAgorot - paidAgorot - waivedAgorot);
   return { dueAgorot, paidAgorot, refundedAgorot, waivedAgorot, balanceAgorot };
+}
+
+/** What the buyer paid is independent of reconciliation and shop payouts. */
+export function buyerPayment(p: Parcel) {
+  const b = balanceOf(p);
+  if (p.payment === "prepaid") return { status: "paid_to_shop" } as const;
+  if (b.refundedAgorot) return { status: "refunded", amount: b.refundedAgorot } as const;
+  if (b.waivedAgorot) return { status: "waived", amount: b.waivedAgorot } as const;
+  if (b.paidAgorot >= b.dueAgorot && b.paidAgorot) return { status: "paid", amount: b.paidAgorot } as const;
+  if (b.paidAgorot) return { status: "part_paid", amount: b.paidAgorot, total: b.dueAgorot } as const;
+  if (b.balanceAgorot) return { status: "unpaid", amount: b.balanceAgorot } as const;
+  return { status: "nothing_due" } as const;
+}
+
+/** Only use entries visible to this reader. A refund never reopens a balance. */
+export function paymentSteps(p: Parcel, canForecast: boolean): TrackEvent[] {
+  if (p.payment === "prepaid") return [{ id: "prepaid", type: "paid_to_shop", at: p.createdAt }];
+  const steps: TrackEvent[] = [];
+  let paid = 0;
+  for (const entry of [...p.entries].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))) {
+    const { at, amountAgorot } = entry;
+    const id = "payment-" + steps.length;
+    if (entry.kind === "refund") {
+      steps.push({ id, at, type: "refunded", amountAgorot });
+    } else {
+      paid += amountAgorot;
+      steps.push(paid >= p.amountDueAgorot
+        ? { id, at, type: "paid", amountAgorot: paid }
+        : { id, at, type: "part_paid", amountAgorot });
+    }
+  }
+  const { balanceAgorot } = balanceOf(p);
+  if (canForecast && balanceAgorot) {
+    steps.push({ id: "payment-due", at: null, type: "payment_due", amountAgorot: balanceAgorot });
+  }
+  return steps;
 }
 
 export function moneyStatus(p: Parcel, payouts: Payout[]): MoneyStatus {

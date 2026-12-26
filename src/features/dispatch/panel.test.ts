@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { createSeedState, driversFor, exceptionsFor, parcelFor, type Holder, type Parcel } from "@/domain";
 import { sayText } from "@/domain/demoText";
 import { updateText } from "@/components/ParcelTrack";
-import { firstTrouble, lastDriverUpdate, parcelSentence, parcelTime, problemText } from "./panel";
+import { actionFacts, firstTrouble, holderName, lastDriverUpdate, mainAction, parcelTime } from "./panel";
+import { visibleActions } from "./ParcelActions";
 
 const now = new Date("2026-12-26T13:00:00Z");
 let id = 0;
@@ -10,100 +11,93 @@ const state = createSeedState({ now: () => now, newId: () => String(++id) });
 const actor = { kind: "user", userId: "u-dispatch" } as const;
 const drivers = driversFor(state, actor);
 const parcel = parcelFor(state, actor, "ABU-1020")!;
-const shop = { kind: "shop" } as const;
-const hub = { kind: "hub" } as const;
-const carrier = { kind: "carrier" } as const;
-const hold = { reason: "road_closed", by: "u-dispatch", at: now.toISOString() } as const;
 
-describe("the plain parcel panel", () => {
-  it("puts the named update and shop question in context, in both languages", () => {
-    const issue = firstTrouble(parcel, exceptionsFor(state, actor, now))!;
-    expect(issue.kind).toBe("issue");
-    for (const lang of ["en", "ar"] as const) {
-      const en = lang === "en";
-      const say = (text: string) => sayText(text, lang);
-      const shopName = en ? "Khutwa Shoes" : "أحذية خطوة";
-      expect(say(parcel.contents)).toBe(en ? "Winter boots" : "بوط شتوي");
-      expect(parcelSentence(parcel, drivers, lang)).toBe(en ? "Driver Karam is taking it to the buyer"
-        : "الطرد مع السائق كرم في الطريق إلى المستلم");
-      const latest = lastDriverUpdate(parcel, drivers, now, lang)!;
-      expect(latest.label).toBe(en ? "Karam’s last update" : "آخر تحديث من كرم");
-      expect(updateText(latest.update, lang)).toBe(en ? "Held at a checkpoint" : "متوقف عند حاجز");
-      const problem = problemText(issue, shopName, drivers, { state, lang, say });
-      expect(problem).toMatchObject({
-        label: en ? "Khutwa Shoes asked" : "سؤال من أحذية خطوة",
-        detail: en ? "When will the order arrive?" : "متى يصل الطلب؟",
-      });
-      expect(problem?.actionLabel?.[lang]).toBe(en ? "Answer the shop" : "الرد على المتجر");
-    }
+describe("dispatch requests", () => {
+  function request(p: Parcel, lang: "en" | "ar" = "en", data = state) {
+    const snapshot = { ...data, parcels: [p] };
+    const shop = state.shops.find(s => s.id === p.shopId)!.name[lang];
+    const items = exceptionsFor(snapshot, actor, now);
+    const main = mainAction(p, items, visibleActions(p, () => true, false), true);
+    if (!main) return null;
+    const rows = actionFacts(p, main.action, main.item, shop, drivers, {
+      state: snapshot, lang, say: text => sayText(text, lang),
+    });
+    return [main.action, ...rows.map(row => [row.label, row.value])];
+  }
+
+  it("pairs a shop question with the answer action before a delay", () => {
+    expect(request(parcel)).toEqual(["resolveIssue", ["Question from", "Khutwa Shoes"],
+      ["Message", "When will the order arrive?"]]);
+    expect(request(parcel, "ar")).toEqual(["resolveIssue", ["سؤال من", "أحذية خطوة"], ["الرسالة", "متى يصل الطلب؟"]]);
   });
 
-  it("names the shop for another employee's claim and dispatch for a staff report", () => {
+  it("identifies the shop for another employee's claim and dispatch for a staff claim", () => {
     const source = firstTrouble(parcel, exceptionsFor(state, actor, now))!;
     const employee = { ...state.users.find(u => u.id === "u-shop-shoes")!, id: "another-employee" };
-    const context = { state: { ...state, users: [...state.users, employee] }, lang: "en" as const, say: (text: string) => text };
-    const claim = { ...source, issue: { ...source.issue!, openedBy: employee.id, kind: "claim" as const } };
-    expect(problemText(claim, "Khutwa Shoes", drivers, context)?.label).toBe("Khutwa Shoes reported");
-    claim.issue.openedBy = actor.userId;
-    expect(problemText(claim, "Khutwa Shoes", drivers, context)?.label).toBe("Dispatch reported");
+    const claim = { ...source.issue!, openedBy: employee.id, kind: "claim" as const, topic: "damaged" as const };
+    const data = { ...state, users: [...state.users, employee], issues: [claim] };
+    expect(request(parcel, "en", data)).toContainEqual(["Claim from", "Khutwa Shoes"]);
+    expect(request(parcel, "en", data)).toContainEqual(["Problem", "Damaged parcel"]);
+    claim.openedBy = actor.userId;
+    expect(request(parcel, "en", data)).toContainEqual(["Claim from", "Dispatch"]);
   });
 
-  const cases: [Partial<Parcel>, string, string][] = [
-    [{ status: "submitted", holder: shop, assignee: null }, "shop is waiting", "بانتظار تأكيد الطلب"],
-    [{ status: "confirmed", holder: shop, assignee: null }, "no driver", "لم يُعيَّن سائق"],
-    [{ status: "confirmed", holder: shop }, "Driver Karam will pick", "بانتظار السائق كرم"],
-    [{ status: "confirmed", holder: shop, assignee: carrier }, "The carrier will pick", "بانتظار شركة النقل"],
-    [{ status: "picked_up" }, "Driver Karam is taking it to the hub", "إلى مركز الفرز"],
-    [{ status: "picked_up", holder: hub }, "Driver Karam will collect", "بانتظار السائق كرم لتوصيله"],
-    [{ status: "picked_up", holder: hub, assignee: null }, "no delivery driver", "لم يُعيَّن سائق"],
-    [{ status: "picked_up", retryUsed: true }, "another delivery attempt", "محاولة توصيل ثانية"],
-    [{ holder: carrier, assignee: carrier }, "The carrier is taking it to the buyer", "مع شركة النقل"],
-    [{ status: "attempt_failed" }, "with driver Karam after a failed delivery", "مع السائق كرم بعد تعذّر التسليم"],
-    [{ status: "attempt_failed", holder: hub }, "at the hub after a failed delivery", "في مركز الفرز بعد تعذّر التسليم"],
-    [{ status: "returning" }, "Driver Karam is taking it back", "في طريق العودة"],
-    [{ status: "returning", holder: hub }, "from the hub back to the shop", "لإرجاعه للمتجر"],
-    [{ status: "returning", holder: hub, assignee: null }, "no driver to take it back", "بانتظار سائق لإرجاعه"],
-    [{ status: "returning", holder: carrier, assignee: carrier }, "The carrier is taking it back", "مع شركة النقل"],
-    [{ status: "delivered", holder: { kind: "buyer" } }, "buyer received", "تسلّم المستلم"],
-    [{ status: "returned", holder: shop }, "shop got the parcel back", "عاد الطرد إلى المتجر"],
-    [{ status: "cancelled", holder: shop }, "cancelled before pickup", "أُلغي الطلب"],
-    [{ returnRequest: { reason: "Wrong size", by: "shop", at: now.toISOString() } }, "until dispatch decides", "بانتظار قرار"],
-  ];
-  it.each(cases)("describes %j", (change, en, ar) => {
-    const p = { ...parcel, ...change };
-    expect(parcelSentence(p, drivers, "en")).toContain(en);
-    expect(parcelSentence(p, drivers, "ar")).toContain(ar);
+  it("shows a failed attempt, a hold, a refusal and missing notes", () => {
+    expect(request(parcelFor(state, actor, "ABU-1018")!)).toEqual(["scheduleRetry", ["Problem", "Delivery failed"],
+      ["Reason", "No answer"], ["Reported by", "Karam"], ["Note", "None"]]);
+    expect(request(parcelFor(state, actor, "ABU-1025")!)).toEqual(["liftHold",
+      ["Problem", "Order needs checking"], ["Note", "Check the phone number"]]);
+    expect(request(parcelFor(state, actor, "ABU-1027")!)).toEqual(["liftHold",
+      ["Problem", "Buyer refused"], ["Reason", "I didn’t order it"]]);
   });
 
+  it("identifies the requester and the reason or new day", () => {
+    const at = now.toISOString();
+    expect(request({ ...parcel, returnRequest: { at, by: "u-shop-shoes", reason: "Wrong size" } }))
+      .toEqual(["startReturn", ["Problem", "Return requested"], ["Asked by", "Khutwa Shoes"], ["Reason", "Wrong size"]]);
+    expect(request({ ...parcel, buyerReply: { state: "reschedule_requested", at, preferredDay: "2026-12-28" } }))
+      .toEqual(["changeWindow", ["Asked by", "Jamal"], ["New day", expect.stringContaining("28 Dec")], ["Message", "None"]]);
+  });
+
+  it("identifies an order to check, a missing driver and a delay without a question", () => {
+    expect(request(parcelFor(state, actor, "ABU-1031")!)).toEqual(["confirmParcel", ["Order", "To check"]]);
+    expect(request(parcelFor(state, actor, "ABU-1038")!)).toEqual(["assignParcels", ["Problem", "No driver"]]);
+    expect(request(parcel, "en", { ...state, issues: [] })).toEqual(["placeHold", ["Problem", "Delivery delay"]]);
+  });
+});
+
+describe("parcel details", () => {
   it.each<[Holder, string, string]>([
-    [shop, "at the shop", "في المتجر"], [hub, "at the hub", "في مركز الفرز"],
-    [carrier, "with the carrier", "مع شركة النقل"], [parcel.holder, "with driver Karam", "مع السائق كرم"],
-  ])("keeps the actual holder during a hold %j", (holder, en, ar) => {
-    const p = { ...parcel, hold, holder };
-    expect(parcelSentence(p, drivers, "en")).toBe("It’s on hold " + en);
-    expect(parcelSentence(p, drivers, "ar")).toBe("الطرد معلّق " + ar);
+    [{ kind: "shop" }, "Shop Khutwa Shoes", "متجر أحذية خطوة"],
+    [{ kind: "hub" }, "Hebron sorting hub", "مركز الفرز في الخليل"],
+    [{ kind: "carrier" }, "Carrier South Express", "شركة النقل سريع الجنوب"],
+    [{ kind: "buyer" }, "Buyer", "المستلم"],
+    [parcel.holder, "Driver Karam", "السائق كرم"],
+  ])("uses custody even during reassignment: %j", (holder, en, ar) => {
+    const p = { ...parcel, holder, assignee: null };
+    expect(holderName(p, "Khutwa Shoes", drivers, state.settings, "en")).toBe(en);
+    expect(holderName(p, "أحذية خطوة", drivers, state.settings, "ar")).toBe(ar);
   });
 
-  it("distinguishes overdue, delayed, due today, future and unset times", () => {
-    const morning = new Date("2026-12-26T08:30:00Z");
-    expect(parcelTime(parcel, morning, false, "en")).toBe("Due today, 10:00–14:00");
-    expect(parcelTime(parcel, morning, false, "ar")).toBe("موعد التوصيل اليوم، \u206610:00–14:00\u2069");
-    expect(parcelTime(parcel, morning, true, "en")).toBe("Running late. Due today, 10:00–14:00");
-    expect(parcelTime(parcel, now, true, "en")).toBe("Late. Was due by 14:00");
-    expect(parcelTime(parcel, now, true, "ar")).toBe("متأخر. كان الموعد حتى الساعة 14:00");
-    const tomorrow = new Date("2026-12-26T22:01:00Z");
-    expect(parcelTime(parcel, tomorrow, true, "en")).toContain("26 Dec");
-    expect(parcelTime({ ...parcel, window: null }, now, false, "en")).toBe("No time set");
-    expect(parcelTime({ ...parcel, window: null }, now, false, "ar")).toBe("لم يُحدّد الموعد");
+  it("keeps the promised range when late and uses delivery time once delivered", () => {
+    expect(parcelTime(parcel, now, "en")).toBe("Today, 10:00–14:00");
+    expect(parcelTime(parcel, now, "ar")).toBe("اليوم، \u206610:00–14:00\u2069");
+    expect(parcelTime({ ...parcel, window: null }, now, "en")).toBe("Not set");
+    expect(parcelTime({ ...parcel, window: null }, now, "ar")).toBe("غير محدد");
     const later = { ...parcel, window: { ...parcel.window!, day: "2026-12-28" } };
-    expect(parcelTime(later, now, false, "en")).toContain("28 Dec");
-    expect(parcelTime(later, now, false, "ar")).toContain("28");
+    expect(parcelTime(later, now, "en")).toContain("28 Dec");
+    expect(parcelTime(later, now, "ar")).toContain("28");
+    expect(parcelTime({ ...parcel, status: "delivered", deliveredAt: now.toISOString() }, now, "en")).toBe("Today, 15:00");
+    expect(parcelTime({ ...parcel, status: "returning" }, now, "en")).toBe("None");
   });
 
-  it("attributes updates to the sender even after reassignment, and drops them at Hebron midnight", () => {
+  it("keeps the sender across reassignment and drops yesterday's update at Hebron midnight", () => {
     const p = { ...parcel, assignee: { kind: "driver", userId: "u-driver-2" } as const };
-    expect(lastDriverUpdate(p, drivers, now, "en")?.label).toBe("Karam’s last update");
-    expect(lastDriverUpdate(p, drivers, new Date("2026-12-26T22:01:00Z"), "ar")).toBeNull();
-    expect(lastDriverUpdate({ ...p, history: [] }, drivers, now, "en")).toBeNull();
+    const latest = lastDriverUpdate(p, now)!;
+    expect(latest.by).toBe("u-driver-1");
+    expect(updateText(latest.update!, "en")).toBe("Held at a checkpoint");
+    expect(updateText(latest.update!, "ar")).toBe("متوقف عند حاجز");
+    expect(lastDriverUpdate(p, new Date("2026-12-26T22:01:00Z"))).toBeUndefined();
+    expect(lastDriverUpdate({ ...p, history: [] }, now)).toBeUndefined();
   });
 });

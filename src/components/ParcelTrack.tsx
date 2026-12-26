@@ -4,7 +4,8 @@ import { useNow } from "@/data";
 import { dayOf, type DriverUpdate, type Lang, type ParcelStatus, type Text2, type TrackEvent } from "@/domain";
 import { driverUpdateKind, formatDay, formatTime, parcelEventType, translate, useLang } from "@/i18n";
 import { Track, type TrackGroup, type TrackItem } from "@/ui";
-import { screens, words } from "./strings";
+import { Money } from "./format";
+import { paymentWords, screens, words } from "./strings";
 
 export function updateText(update: DriverUpdate, lang: Lang) {
   if (update.kind === "checkpoint") return words.checkpoint[lang];
@@ -15,6 +16,8 @@ export function updateText(update: DriverUpdate, lang: Lang) {
 }
 
 function eventTitle(event: TrackEvent, lang: Lang) {
+  if (event.type === "paid_to_shop") return paymentWords.paid_to_shop[lang];
+  if ("amountAgorot" in event) return <>{paymentWords[event.type][lang]} <Money agorot={event.amountAgorot} /></>;
   if (event.update) return updateText(event.update, lang);
   const place = event.place?.[lang];
   if (place) {
@@ -40,7 +43,7 @@ const expected: Record<ParcelStatus, Text2[]> = {
   confirmed: [words.expectPickup, ...delivery],
   picked_up: delivery,
   out_for_delivery: [words.expectDelivery],
-  attempt_failed: [words.expectReview],
+  attempt_failed: [words.expectReview, words.expectDelivery],
   returning: [words.expectReturn],
   cancelled: [], returned: [], delivered: [],
 };
@@ -49,7 +52,7 @@ const expected: Record<ParcelStatus, Text2[]> = {
 export function trackGroups(events: readonly TrackEvent[], status: ParcelStatus, lang: Lang, now: Date): TrackGroup[] {
   const today = dayOf(now);
   const yesterday = new Date(Date.parse(today) - 86_400_000).toISOString().slice(0, 10);
-  const ordered = [...events].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  const ordered = events.filter(e => e.at !== null).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
   const days = new Map<string, TrackItem[]>();
   ordered.forEach((event, i) => {
     const day = dayOf(new Date(event.at));
@@ -58,17 +61,20 @@ export function trackGroups(events: readonly TrackEvent[], status: ParcelStatus,
     items.push({
       key: event.id, title: eventTitle(event, lang), time: formatTime(event.at, lang),
       state: i === ordered.length - 1 ? "current" : "done",
-      tone: event.type === "attempt_failed" ? "bad" : warning ? "warn" : event.type === "delivered" ? "good" : undefined,
+      tone: event.type === "attempt_failed" ? "bad" : warning || event.type === "part_paid" ? "warn"
+        : ["delivered", "paid", "paid_to_shop"].includes(event.type) ? "good" : undefined,
     });
     days.set(day, items);
   });
   const groups: TrackGroup[] = Array.from(days, ([key, items]) => ({
     key, items, title: key === today ? screens.route[lang] : key === yesterday ? words.yesterday[lang] : formatDay(key, lang),
   }));
-  if (expected[status].length) groups.push({
-    key: "next", title: words.expected[lang],
-    items: expected[status].map(text => ({ key: "next-" + text.en, title: text[lang], time: null, state: "next" })),
-  });
+  const next: TrackItem[] = expected[status].map(text => ({
+    key: "next-" + text.en, title: text[lang], time: null, state: "next",
+  }));
+  const due = events.find(e => e.type === "payment_due");
+  if (due) next.push({ key: due.id, title: eventTitle(due, lang), time: null, state: "next" });
+  if (next.length) groups.push({ key: "next", title: words.expected[lang], items: next });
   return groups;
 }
 

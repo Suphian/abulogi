@@ -77,7 +77,7 @@ type Heading = { title: ReactNode; detail?: ReactNode; actions?: ReactNode };
 export type PageHeaderProps = Heading & {
   back?: { href: string; label: string };
 };
-export type SectionProps = Content & Partial<Heading> & { id?: string };
+export type SectionProps = Content & Partial<Heading> & { id?: string; compact?: boolean };
 export type CardProps = ComponentPropsWithoutRef<"div">;
 /** A numeric gap follows Tailwind spacing (one unit = 0.25rem). */
 export type StackProps = CardProps & { gap?: number | string };
@@ -245,7 +245,7 @@ export type WorkspaceProps = {
   bar?: ReactNode;
   children: ReactNode;
   /** Beside the content on laptops. A full page over it on phones, with a back button. */
-  side?: { title: string; closeLabel: string; onClose: () => void; children: ReactNode };
+  side?: { title: string; inlineTitle?: boolean; closeLabel: string; onClose: () => void; children: ReactNode };
   /** Reading and form pages: a comfortable column with padding. Lists: edge to edge.
    * fill: one child, such as a map, takes all the room that is left and does not scroll. */
   width?: "full" | "reading" | "fill";

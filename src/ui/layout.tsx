@@ -40,9 +40,9 @@ export function PageHeader({ title, detail, actions, back }: PageHeaderProps) {
   );
 }
 
-export function Section({ title, detail, actions, className, id, children }: SectionProps) {
+export function Section({ title, detail, actions, className, id, children, compact }: SectionProps) {
   return (
-    <section id={id} className={clsx("ui-section", className)}>
+    <section id={id} className={clsx("ui-section", className)} data-compact={compact}>
       {(title != null || detail != null || actions != null) && (
         <Heading title={title} detail={detail} actions={actions} />
       )}

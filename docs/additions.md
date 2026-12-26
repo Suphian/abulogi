@@ -44,13 +44,15 @@ Suphian looked at the first full version and found too many side features, which
 2. **The app proposes, a person decides.** "Plan day" suggests who takes which parcel and in what order, shows what it saves, and changes nothing until dispatch accepts.
 3. **Plan estimates are estimates.** They use straight-line distance with a road factor. They do not know about checkpoints or which roads a driver can use, and the screen says so.
 4. Before adding a feature, ask whether it helps move a parcel. If not, it goes in the feature map as Later.
-5. **The side panel reads in two seconds.** Suphian found it dense and hard to understand. It now shows what was clicked, where it is, whether it is on time and one next step. The rest is on the parcel's page, in a menu or behind one fold. The rules are in `design.md`.
+5. **The side panel reads in two seconds.** Suphian found it dense and hard to understand. It now shows what was clicked, where it is, whether it is on time and one next step. Tracking stays open. Extra actions are on the parcel’s page or in the menu. The rules are in `design.md`.
 6. **One map of the whole day.** Today can be read as a list or as a map: every driver, the hub, shops with pickups waiting, deliveries still to make, parcels with no driver, and what is late or a problem. It is a switch on Today, not a new menu item.
 7. **The map is live, within one browser.** Drivers move by themselves, and a pickup, delivery, failed stop, new parcel or driver change made in another tab shows at once on the map and in the open panel. There is still no server, so nothing crosses to another device, and no real vehicle is tracked. Positions are simulated and labeled so.
 
 ## Parcel details and photos (Dec 26, 2026)
 
-- **The parcel panel** names who has the parcel, where it goes next, when it is due and who sent today's last update. A question names the person or shop asking it and sits above the action that answers it.
+- **The parcel panel** uses labeled rows in a fixed order. Needs action shows one dispatch task. Details, People and Tracking always follow. The full page shares Details.
+- **Tracking stays open** for dispatch, shops, buyers and the office. Buyer payments and refunds come from existing entries. Prepaid orders show “Paid to shop” after the order. At the door, delivery comes before payment. A remaining balance has a dotted step until it is paid or waived.
+- **Shop payouts** stay on the separate money timeline. Tracking only shows payment amounts and times the viewer can already see.
 - **Package photos** are optional at pickup, at a stop, when finishing delivery and when reporting a problem. A picture taken before pickup stays in the tab until the scan. The driver holding the parcel, its own shop, dispatch in that area, admins and owners can add and see photos. Buyers cannot.
 - **Photos stay in this browser.** IndexedDB holds the resized JPEGs. The parcel records who added each picture, when and at which stage. Other tabs pick up the change. Resetting the demo clears saved pictures. The sample for ABU-1020 is labeled separately.
 

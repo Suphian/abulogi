@@ -7,7 +7,7 @@ import {
 import { balanceOf, parseShekels, parcelFor, trackFor, type Parcel } from "@/domain";
 import { entryStage, errorText, ledgerKind, parcelStatus, paymentMethod } from "@/i18n";
 import {
-  Button, Divider, Facts, Field, Ltr, MoneyInput, Row, Select, Stack, Text, TextArea, TextInput,
+  Button, Divider, Facts, Field, Ltr, MoneyInput, Row, Section, Select, Stack, Text, TextArea, TextInput,
 } from "@/ui";
 import { change, Disclosure, Missing, Save, useAction, useOffice } from "./common";
 import { amountInput, value } from "./helpers";
@@ -58,10 +58,10 @@ export function ParcelDetails({ id, payments = false }: { id: string; payments?:
       <Disclosure title={t(w.paymentHistory)}>
         <MoneyTimeline parcel={parcel} showTitle={false} showBalance={false} />
       </Disclosure>
-      <Disclosure title={t(w.parcelHistory)}>
-        <ParcelTrack events={trackFor(state, actor, parcel.id)} parcelStatus={parcel.status} />
-      </Disclosure>
     </div>
+    <Section title={t(w.parcelHistory)}>
+      <ParcelTrack events={trackFor(state, actor, parcel.id)} parcelStatus={parcel.status} />
+    </Section>
   </>;
 }
 

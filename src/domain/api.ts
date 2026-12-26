@@ -9,17 +9,20 @@ export type ShopLabel =
   | "delivered_part_paid" | "delivered_payout_pending" | "paid" | "refunded" | "returning" | "returned" | "cancelled";
 
 /** One step on the tracking timeline that buyers and shops see. Safe words only, no staff names or notes. */
-export interface TrackEvent {
+export type TrackEvent = {
   id: Id;
-  at: IsoTime;
-  type: Extract<ParcelEventType,
-    | "submitted" | "confirmed" | "window_changed" | "picked_up" | "arrived_hub" | "out_for_delivery"
-    | "driver_update" | "delivered" | "attempt_failed" | "retry_scheduled" | "return_started" | "returned"
-    | "cancelled" | "photo_added">;
   /** Where it was, or where it left from. */
   place?: Text2;
   update?: DriverUpdate;
-}
+} & (
+  | { at: IsoTime; type: Extract<ParcelEventType,
+      | "submitted" | "confirmed" | "window_changed" | "picked_up" | "arrived_hub" | "out_for_delivery"
+      | "driver_update" | "delivered" | "attempt_failed" | "retry_scheduled" | "return_started" | "returned"
+      | "cancelled" | "photo_added"> }
+  | { at: IsoTime; type: "paid_to_shop" }
+  | { at: IsoTime; type: "paid" | "part_paid" | "refunded"; amountAgorot: Agorot }
+  | { at: null; type: "payment_due"; amountAgorot: Agorot }
+);
 
 /** The only fields a buyer may see. No fee, no shop phone, no staff names, no driver position. */
 export interface BuyerView {
@@ -36,7 +39,7 @@ export interface BuyerView {
   reply: Parcel["buyerReply"];
   supportPhone: string;
   canReply: boolean;
-  /** Oldest first. */
+  /** Oldest first, followed by any expected payment. */
   track: TrackEvent[];
   latestUpdate: { update: DriverUpdate; at: IsoTime } | null;
   /** Stops before this one while the parcel is out for delivery. */

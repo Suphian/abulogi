@@ -7,7 +7,7 @@ Agreed on Dec 25, 2026. The approved picture of it is in `docs/design/`.
 ## What makes it this app
 
 - **The list is the product.** Parcels in single-line rows, grouped by where they are: On the way, At the hub, To pick up, Problems, Delivered. Group headers stick while you scroll, show a count and fold.
-- **A panel beside the list.** Choosing a row keeps the list in place and opens that parcel or that driver next to it. It answers four things and stops: what is this, where is it, is it on time, what do I do next. On a phone the same thing opens as its own page.
+- **A panel beside the list.** Choosing a row keeps the list in place and opens that parcel or that driver next to it. It shows what was selected, where it is, whether it is on time and what to do next. On a phone the same thing opens as its own page.
 - **Today** switches between List, Map and Week. The map shows every driver and what waits at each place, with the same filters and the same panel.
 - **Orange means moving.** Orange is used only for things on the road: the status icon, the route, the progress bar. Never for buttons, links or decoration.
 - **The main button is ink on paper**: near-white on dark, near-black on light. One per screen.
@@ -56,13 +56,15 @@ One 16px circle that fills as the parcel moves, so progress reads without words.
 
 ## The side panel
 
-What was clicked comes first. Use at most one primary button. The phone page follows the same order.
+The phone and laptop show the same sections in the same order. Use plain headings, aligned labels and short values. Keep every detail and contact row in view even when a value is missing. Use “Not set” for an unset time and “None” for an absent update.
 
-- **A parcel** opens with a small photo beside the contents, or a quiet “Add photo” control. Tap a photo to see it full size and step through the others with names, times and stages.
-- **One sentence** says who has the parcel and what happens next. Follow it with the due time in words. Call out lateness in text. Show today's latest driver update under the sender's name.
-- **One next step.** Name the person or shop asking for help and put the question just above the button, such as “Answer the shop”. Leave out the primary button when the next move is the driver's.
-- **People** have labeled rows in order of driver, buyer and shop. Each shows a name, place and one contact button for calls and messages. The buyer's contact options include the map. Say what the buyer pays or that it is already paid. Tracking is the only fold. Keep other actions in “…” or on the full parcel page.
-- **A driver:** on time or late, stops done as one bar, the latest update, then the next stop by name. Each later stop is one line that opens to show its parcels. Done stops are one fold. Load, cash and position come after, then the trip history.
+1. **Parcel ABU-1020** heads the panel with “Open parcel” and “…” for other actions. Below it, show a small photo or “Add photo”, the contents, a status pill and a Late pill when needed. A photo opens the gallery with names, times and stages.
+2. **Needs action** appears only when dispatch has a job to do. Name the problem or request in labeled rows. A shop question has “Question from” and “Message”, then one “Answer” button. Give a hold, failed attempt, claim, return, new day, missing driver or order to check the same treatment. Show the most urgent one first and give it one primary button.
+3. **Details** always has five rows. “Now with” names the actual holder. “Next step” names the move. “Delivery time” gives the promised window or actual delivery time. “Driver update” gives today’s latest message and its age. “Payment” pairs the buyer’s payment status with the amount, or says “Paid to shop” for prepaid orders. The full parcel page uses these same rows.
+4. **People** lists Driver, Buyer and Shop. Show “Not assigned” for a missing driver. Include the name, place, link and one contact button where available. The buyer’s contact options include the map.
+5. **Tracking** stays open everywhere. At 1440 × 900 the first part of the timeline should be visible for ABU-1020 without scrolling. The last completed step is current. Future steps are dotted.
+
+- **A driver** shows on time or late, stops done as one bar, the latest update, then the next stop by name. Each later stop is one line that opens to show its parcels. Done stops are one fold. Load, cash and position come after, then the trip history.
 - **Nothing chosen** on a wide laptop: every driver in one line each, with a bar. Choosing a parcel always opens the parcel, never its driver.
 - **A place** from the map: its parcels, one line each.
 - The panel has no map of its own. The map is one click away on Today.

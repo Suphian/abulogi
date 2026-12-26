@@ -47,6 +47,14 @@ export const previousNames: Partial<Record<keyof typeof screens, Text2>> = {
   settlements: { en: "Settlements", ar: "التسويات" },
 };
 
+export const paymentWords = {
+  paid: { en: "Paid", ar: "تم الدفع" },
+  part_paid: { en: "Part paid", ar: "دفع جزئي" },
+  paid_to_shop: { en: "Paid to shop", ar: "مدفوع للمتجر" },
+  refunded: { en: "Refunded", ar: "تم ردّ" },
+  payment_due: { en: "Payment", ar: "دفع" },
+} satisfies Record<string, Text2>;
+
 export const words = {
   app: { en: "Abu Logi", ar: "أبو لوجي" },
   slogan: { en: "We Know the Way.", ar: "إحنا بنعرف الطريق" },

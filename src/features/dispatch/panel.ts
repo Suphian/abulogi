@@ -1,8 +1,8 @@
-import { dayOf, nextStep, type AppState, type DayBoard, type DayPlace, type ExceptionItem, type Lang, type Parcel,
-  type RunView, type User } from "@/domain";
+import { dayOf, type AppState, type DayBoard, type DayPlace, type ExceptionItem, type Lang, type Parcel,
+  type RunView, type Text2, type User } from "@/domain";
 import { openedByShop } from "@/domain/access";
-import { windowEnd } from "@/domain/rules";
-import { failureOwner, failureReason, formatDay, formatTime, formatWindow, holdReason, translate } from "@/i18n";
+import { failureOwner, failureReason, formatDay, formatTime, formatWindow, holdReason, issueTopic, parcelStatus,
+  translate } from "@/i18n";
 import { words } from "@/components/strings";
 import { problem } from "./ExceptionsScreen";
 import type { Action } from "./ParcelActions";
@@ -10,98 +10,73 @@ import { panelWords as w, s } from "./strings";
 
 type Drivers = readonly Pick<User, "id" | "name">[];
 
-/** Only the shop and hub can be waiting for the next driver. On the road,
- * the handoff tells us who actually has the parcel. */
-export function parcelSentence(p: Parcel, drivers: Drivers, lang: Lang) {
-  const step = nextStep(p);
+/** The last handoff determines custody, even if another driver has been assigned. */
+export function holderName(p: Parcel, shop: string, drivers: Drivers, settings: AppState["settings"], lang: Lang) {
   const holder = p.holder;
-  const mover = holder.kind === "driver" || holder.kind === "carrier" ? holder : p.assignee;
-  const name = mover?.kind === "driver" ? drivers.find(d => d.id === mover.userId)?.name[lang] : undefined;
-  const who = mover?.kind === "carrier" ? w.carrier[lang] :
-    name ? translate(w.driver, lang, { name }) : w.unnamed[lang];
-  switch (step) {
-    case "confirm": return w.check[lang];
-    case "assign_pickup": return w.noPickup[lang];
-    case "pick_up": return translate(w.pickup, lang, { who });
-    case "to_hub": return translate(w.toHub, lang, { who });
-    case "assign_delivery": return (p.status === "returning" ? w.noReturn : w.noDelivery)[lang];
-    case "start_delivery": {
-      const phrase = holder.kind !== "hub" ? w.retry : p.status === "returning" ? w.hubReturn : w.hub;
-      return translate(phrase, lang, { who });
+  switch (holder.kind) {
+    case "driver": {
+      const name = drivers.find(d => d.id === holder.userId)?.name[lang];
+      return name ? translate(w.driver, lang, { name }) : s.driver[lang];
     }
-    case "deliver": return translate(w.deliver, lang, { who });
-    case "hand_back": return translate(w.return, lang, { who });
-    case "decide": {
-      const where = holder.kind === "shop" ? w.atShop[lang] : holder.kind === "hub" ? w.atHub[lang]
-        : holder.kind === "carrier" ? w.withCarrier[lang]
-        : name ? translate(w.withDriver, lang, { name }) : w.withDriverUnknown[lang];
-      return translate(p.hold ? w.held : p.status === "attempt_failed" ? w.failed : w.waiting, lang, { where });
-    }
-    case "none": return (p.status === "delivered" ? w.delivered : p.status === "returned" ? w.returned : w.cancelled)[lang];
+    case "carrier": return translate(w.carrier, lang, { name: settings.carrierName[lang] });
+    case "hub": return settings.hub.name[lang];
+    case "buyer": return s.buyer[lang];
+    case "shop": return shop ? translate(w.shop, lang, { name: shop }) : s.shop[lang];
   }
 }
 
-/** A road incident can flag a delay before the promised time has passed. */
-export function parcelTime(p: Parcel, now: Date, late: boolean, lang: Lang) {
-  const finished = p.deliveredAt ?? p.returnedTo?.at ?? p.history.findLast(e => e.type === "cancelled")?.at;
-  if (finished) return [formatDay(finished, lang), formatTime(finished, lang)].join(words.listSeparator[lang]);
-  const window = p.status === "returning" ? null : p.window;
-  const today = window?.day === dayOf(now);
-  if (late && window && windowEnd(window) < now.getTime()) {
-    return translate(today ? w.overdue : w.overdueDay, lang, { day: formatDay(window.day, lang), time: window.to });
-  }
-  const due = !window ? words.windowPending[lang] : today
-    ? translate(w.dueToday, lang, { time: lang === "ar" ? `\u2066${window.from}–${window.to}\u2069` : `${window.from}–${window.to}` })
-    : translate(w.due, lang, { when: formatWindow(window, lang) });
-  return late ? translate(w.delay, lang, { due }) : due;
-}
-
-export function lastDriverUpdate(p: Parcel, drivers: Drivers, now: Date, lang: Lang) {
+export function parcelTime(p: Parcel, now: Date, lang: Lang) {
   const today = dayOf(now);
-  const event = p.history.findLast(e => e.update && dayOf(new Date(e.at)) === today);
-  const name = drivers.find(d => d.id === event?.by)?.name[lang];
-  if (!event?.update || !name) return null;
-  return { label: translate(w.update, lang, { name }), update: event.update, at: event.at };
+  if (p.deliveredAt) {
+    const day = dayOf(new Date(p.deliveredAt)) === today ? s.today[lang] : formatDay(p.deliveredAt, lang);
+    return [day, formatTime(p.deliveredAt, lang)].join(words.listSeparator[lang]);
+  }
+  if (["returning", "returned", "cancelled"].includes(p.status)) return w.none[lang];
+  if (!p.window) return w.notSet[lang];
+  if (p.window.day !== today) return formatWindow(p.window, lang);
+  const range = p.window.from + "–" + p.window.to;
+  return [s.today[lang], lang === "ar" ? `\u2066${range}\u2069` : range].join(words.listSeparator[lang]);
 }
 
-export function problemText(item: ExceptionItem, shop: string, drivers: Drivers,
+export function lastDriverUpdate(p: Parcel, now: Date) {
+  const today = dayOf(now);
+  return p.history.findLast(e => e.update && dayOf(new Date(e.at)) === today);
+}
+
+/** Keep the facts tied to the same request as the action button. */
+export function actionFacts(p: Parcel, action: Action, item: ExceptionItem | undefined, shop: string, drivers: Drivers,
   { state, lang, say }: { state: AppState; lang: Lang; say: (text: string) => string }) {
-  const { parcel: p, issue, kind } = item;
-  const reply = p.buyerReply;
+  const row = (label: Text2, value?: string) => ({ key: label.en, label: label[lang], value: value || w.none[lang] });
+  const { buyerReply: reply, hold } = p;
+  const issue = item?.issue;
   const attempt = p.attempts.at(-1);
-  const dispatch = failureOwner.dispatch[lang];
-  if (kind === "issue" && issue) {
-    const fromShop = openedByShop(state, p, issue);
-    const question = fromShop && issue.kind === "help";
-    return {
-      label: translate(question ? w.asked : w.reported, lang, { name: fromShop ? shop : dispatch }),
-      detail: say(issue.note),
-      actionLabel: question ? w.answer : w.closeClaim,
-    };
+  if (issue) {
+    const sender = openedByShop(state, p, issue) ? shop : failureOwner.dispatch[lang];
+    const message = row(w.message, say(issue.note));
+    return issue.kind === "help" ? [row(w.question, sender), message]
+      : [row(w.claim, sender), row(w.problem, issueTopic[issue.topic][lang]), message];
   }
-  if (kind === "reschedule" && reply.state === "reschedule_requested") {
-    return { label: translate(w.buyerAsks, lang, { day: formatDay(reply.preferredDay, lang) }),
-      detail: reply.note && say(reply.note) };
+  if (item?.kind === "reschedule" && reply.state === "reschedule_requested") {
+    return [row(w.requester, say(p.buyer.name)), row(w.newDay, formatDay(reply.preferredDay, lang)),
+      row(w.message, reply.note && say(reply.note))];
   }
-  if (kind === "return_requested" && p.returnRequest) {
-    return { label: translate(w.returnAsked, lang, { name: shop }), detail: say(p.returnRequest.reason) };
+  if (item?.kind === "return_requested" && p.returnRequest) {
+    return [row(w.problem, s.returnRequested[lang]), row(w.requester, shop), row(s.reason, say(p.returnRequest.reason))];
   }
-  if (kind === "failed" && attempt) {
-    const name = attempt.by === "carrier" ? w.carrier[lang] : drivers.find(d => d.id === attempt.by)?.name[lang] ?? s.driver[lang];
-    const reason = failureReason[attempt.reason][lang];
-    return { label: translate(w.reported, lang, { name }),
-      detail: attempt.note ? [reason, say(attempt.note)].join(" · ") : reason };
+  if (item?.kind === "failed" && attempt) {
+    const name = attempt.by === "carrier" ? state.settings.carrierName[lang]
+      : drivers.find(d => d.id === attempt.by)?.name[lang] ?? s.driver[lang];
+    return [row(w.problem, parcelStatus.attempt_failed[lang]), row(s.reason, failureReason[attempt.reason][lang]),
+      row(w.reporter, name), row(s.note, attempt.note && say(attempt.note))];
   }
-  if (kind === "hold" && p.hold) {
-    const reason = holdReason[p.hold.reason][lang];
-    if (p.hold.reason === "buyer_refused") {
-      return { label: reason, detail: reply.state === "refused" ? say(reply.reason) : attempt?.note && say(attempt.note) };
-    }
-    const note = p.hold.note && say(p.hold.note);
-    return { label: dispatch, detail: note && p.hold.reason !== "other" ? [reason, note].join(" · ") : note || reason };
+  if (hold && action === "liftHold") {
+    const refusal = hold.reason === "buyer_refused";
+    const note = refusal ? reply.state === "refused" ? reply.reason : attempt?.note : hold.note;
+    return [row(w.problem, holdReason[hold.reason][lang]), row(refusal ? s.reason : s.note, note && say(note))];
   }
-  // Timing and the named driver update already explain a delay.
-  return null;
+  if (action === "confirmParcel") return [row(w.order, s.submitted[lang])];
+  if (action === "assignParcels") return [row(w.problem, s.noDriver[lang])];
+  return [row(w.problem, w.delay[lang])];
 }
 
 export function panelActionLabel(action: Action) {

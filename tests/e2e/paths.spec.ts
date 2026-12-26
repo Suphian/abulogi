@@ -118,7 +118,8 @@ test("finance refunds ₪25 on a paid shipment and the shop sees it", async ({ p
   await page.goto("/shop/shipments/ABU-1001");
   await unfold(page);
   await expect(page.getByRole("definition").filter({ hasText: "TEST-REFUND-25" })).toBeVisible();
-  await expect(page.getByRole("listitem").filter({ hasText: "Refunded" })).toContainText("₪25");
+  await expect(page.getByRole("list", { name: "Where the parcel is" })).toContainText("Refunded ₪25");
+  await expect(page.locator("details").getByRole("listitem").filter({ hasText: "Refunded" })).toContainText("₪25");
 });
 
 test("a ₪10 cash shortage requires a note and reaches finance", async ({ page }) => {

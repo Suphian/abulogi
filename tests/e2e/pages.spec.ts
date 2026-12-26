@@ -28,7 +28,7 @@ const routes: Route[] = [
   { path: "/dispatch?driver=u-driver-1", en: "Today", ar: "اليوم", allow: dispatch },
   { path: "/dispatch/pickups", en: "Pickups", ar: "الاستلام", allow: dispatch },
   { path: "/dispatch/parcels", en: "Parcels", ar: "الطرود", allow: dispatch },
-  { path: "/dispatch/parcels/ABU-1020", en: "ABU-1020", ar: "ABU-1020", allow: dispatch },
+  { path: "/dispatch/parcels/ABU-1020", en: "Parcel ABU-1020", ar: "الطرد ABU-1020", allow: dispatch },
   { path: "/dispatch/exceptions", en: "Problems", ar: "المشاكل", allow: dispatch },
   { path: "/dispatch/import", en: "Carrier results", ar: "نتائج شركة النقل", allow: dispatch },
   { path: "/dispatch/manifest/u-driver-1", en: "Manifest", ar: "كشف الطرود", allow: dispatch },

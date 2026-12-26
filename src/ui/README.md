@@ -11,7 +11,7 @@ Import from `@/ui`. The [exports](index.ts) and [prop types](types.ts) are the c
 | `Button` | `variant?` (primary, secondary, quiet, danger), `size?` (normal, large), `full?`, `busy?`, `icon?`, children. Defaults to `type="button"`. Use `type="submit"` for a form or `href` for a link. Accepts native props for the selected element. |
 | `IconButton` | `label`, `icon`, Button props. Defaults to quiet. |
 | `PageHeader` | `title`, `detail?`, `back?: { href, label }`, `actions?` |
-| `Section` | `title?`, `detail?`, `actions?`, `id?`, children |
+| `Section` | `title?`, `detail?`, `actions?`, `id?`, `compact?` for aligned facts and stacked rows, children |
 | `Card`, `Divider` | Native div and hr props respectively |
 | `Stack`, `Row`, `Grid` | Native div props, `gap?` (number of Tailwind spacing units or CSS length). Grid also accepts `min?` (px or CSS length). |
 | `Kbd` | Children, such as `Ctrl K`. The hint does not register a shortcut. |
@@ -21,7 +21,7 @@ Import from `@/ui`. The [exports](index.ts) and [prop types](types.ts) are the c
 - `AppFrame` supplies the main landmark. Pass `brand`, `sections`, `tabs`, `footer`, `skipLabel`, `moreLabel`, `closeLabel`, optional `banner`, optional `search: { label, onOpen }` and children. Desktop navigation shows all sections. The phone shows up to five tabs, reserving one for More whenever the footer or additional pages need it. The sheet omits links already visible in the tab bar. Pass `null` for an unused footer.
 - `NavSection` takes `key`, optional `title` and `items`. Each item has `href`, `label`, `icon`, `active` and optional `count`. Use the same href for a section item and its matching tab.
 - `Workspace` takes `title`, optional `back: { href, label }`, `actions`, `bar`, `side`, `width` and children. Use `width="reading"` for forms or text. Full width is the default. Use `width="fill"` for one child that takes all the room left, such as a map: it stretches and does not scroll. The list scrolls below the toolbars on a laptop. On a phone the page scrolls. Avoid another scrolling wrapper around the list.
-- Supply `side: { title, closeLabel, onClose, children }` while details are open. Clear it on close. The 372px desktop panel leaves the list interactive. On phones the same contents open in a full-screen modal. Name the panel even if the content starts with a map.
+- Supply `side: { title, closeLabel, onClose, children }` while details are open. Clear it on close. The 372px desktop panel leaves the list interactive. On phones the same contents open in a full-screen modal. Set `inlineTitle` when the content supplies its own title beside the back button. Name the panel even if the content starts with a map.
 
 ## Grouped rows
 

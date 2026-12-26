@@ -124,6 +124,13 @@ dialog.ui-side {
   background: var(--color-canvas);
   font-weight: 600;
 }
+dialog.ui-side:has(> .ui-side-close) { padding-block-start: env(safe-area-inset-top); }
+dialog.ui-side > .ui-side-close {
+  position: absolute;
+  inset-inline-start: calc(var(--safe-inline) + 4px);
+  inset-block-start: calc(env(safe-area-inset-top) + 8px);
+  outline-offset: -2px;
+}
 dialog.ui-side .ui-group-head { inset-block-start: calc(49px + env(safe-area-inset-top)); }
 dialog.ui-side .ui-row-action { scroll-margin-block-start: calc(93px + env(safe-area-inset-top)); }
 @media (width < 64rem) {

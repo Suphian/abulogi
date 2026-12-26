@@ -258,7 +258,7 @@ function useBoardSide(board: DayBoard, places: readonly DayPlace[], wide: boolea
     const paused = !!state.areas.find(a => a.id === parcel.buyer.areaId)?.paused;
     const acting = !!mainAction(parcel, exceptionsFor(state, actor, now), visibleActions(parcel, allowed, paused),
       allowed("resolveIssue")) || (paused && parcel.hold?.reason === "area_paused");
-    return { chosen, selected: id, acting, panel: { ...common, title: parcel.id,
+    return { chosen, selected: id, acting, panel: { ...common, title: t(s.parcel) + " " + parcel.id, inlineTitle: true,
       children: <ParcelPanel key={parcel.id} parcel={parcel} onDriver={show} /> } };
   }
   if (driver === "all") return { chosen, panel: drivers };

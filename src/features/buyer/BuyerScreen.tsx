@@ -67,7 +67,7 @@ function Tracking({ view }: { view: BuyerView }) {
   const { latestUpdate, stopsAhead, status, track } = view;
   const moving = status === "out_for_delivery" || status === "picked_up";
   const update = moving && latestUpdate;
-  const at = update ? update.at : track.at(-1)?.at;
+  const at = update ? update.at : track.findLast(step => step.at !== null)?.at;
 
   return (
     <Stack gap={2}>

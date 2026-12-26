@@ -1,52 +1,72 @@
 "use client";
 
 import { useState } from "react";
-import { Disclosure, MapLink, Money, PhoneLink } from "@/components";
+import { MapLink, Money, NextStepText, ParcelStatusPill, PhoneLink } from "@/components";
 import { PackagePhoto, PackagePhotoTrack } from "@/components/PackagePhoto";
 import { updateText } from "@/components/ParcelTrack";
-import { words } from "@/components/strings";
-import { balanceOf, driversFor, exceptionsFor, shopsFor, type LatLng, type Parcel } from "@/domain";
+import { paymentWords, words } from "@/components/strings";
+import { driversFor, exceptionsFor, shopsFor, type LatLng, type Parcel } from "@/domain";
+import { buyerPayment } from "@/domain/money";
 import { buyerUrl, shopUrl } from "@/features/people/links";
-import { formatRelative, useLang } from "@/i18n";
-import { Button, Dialog, Divider, IconButton, Line, Ltr, Menu, Row, Stack, Text } from "@/ui";
+import { formatRelative, runTiming, useLang } from "@/i18n";
+import { Button, Dialog, Divider, Facts, IconButton, Line, Ltr, Menu, Pill, Row, Section, Stack, Text } from "@/ui";
 import { Icon } from "@/ui/icons";
 import { driverKey } from "./model";
 import { actions, useParcelAction, visibleActions } from "./ParcelActions";
-import { firstTrouble, lastDriverUpdate, mainAction, panelActionLabel, parcelSentence, parcelTime, problemText } from "./panel";
+import { actionFacts, holderName, lastDriverUpdate, mainAction, panelActionLabel, parcelTime } from "./panel";
 import { Failure, OpenParcel, useDispatch } from "./shared";
 import { panelWords as w, s } from "./strings";
 
-/** The same opening for a parcel in the side panel or on its full page. */
 export function ParcelSummary({ parcel, late }: { parcel: Parcel; late: boolean }) {
-  const { state, actor, say, lang, now } = useDispatch();
-  const drivers = driversFor(state, actor);
-  const latest = lastDriverUpdate(parcel, drivers, now, lang);
+  const { t, say } = useLang();
   return (
-    <Stack gap={3}>
-      <PackagePhoto parcel={parcel}>
-        <Text as="h3" strong size="lead"><bdi>{say(parcel.contents)}</bdi></Text>
-      </PackagePhoto>
+    <PackagePhoto parcel={parcel}>
       <Stack gap={1}>
-        <Text strong>{parcelSentence(parcel, drivers, lang)}</Text>
-        <Text tone={late ? "warn" : "muted"} strong={late}>{parcelTime(parcel, now, late, lang)}</Text>
+        <Text as="h2" strong size="lead"><bdi>{say(parcel.contents) || t(w.notSet)}</bdi></Text>
+        <Row gap={1}>
+          <ParcelStatusPill status={parcel.status} />
+          {late && <Pill tone="warn">{t(runTiming.late)}</Pill>}
+        </Row>
       </Stack>
-      {latest && <Stack gap={0}>
-        <Text size="small" tone="muted">{latest.label}</Text>
-        <Text>{updateText(latest.update, lang)} · {formatRelative(latest.at, now, lang, "short")}</Text>
-      </Stack>}
-    </Stack>
+    </PackagePhoto>
   );
 }
 
-export function BuyerPayment({ parcel }: { parcel: Parcel }) {
+const paymentLabels = { ...paymentWords, unpaid: w.unpaid, nothing_due: w.nothing_due, waived: w.waived };
+
+function BuyerPayment({ parcel }: { parcel: Parcel }) {
   const { t } = useLang();
-  const { balanceAgorot, waivedAgorot } = balanceOf(parcel);
-  if (balanceAgorot) return (
-    <Text>{t(parcel.status === "delivered" ? w.owes : w.pay)} <Text strong><Money agorot={balanceAgorot} /></Text></Text>
+  const payment = buyerPayment(parcel);
+  const status = payment.status;
+  const tone = status === "paid" || status === "paid_to_shop" ? "good" : status === "part_paid" ? "warn" : "neutral";
+  return <>
+    <Pill tone={tone}>{t(paymentLabels[status])}</Pill>
+    {payment.amount != null && <> <Money agorot={payment.amount} /></>}
+    {status === "part_paid" && <> {t(w.of)} <Money agorot={payment.total} /></>}
+  </>;
+}
+
+export function ParcelFacts({ parcel: p }: { parcel: Parcel }) {
+  const { state, actor, now, t, lang } = useDispatch();
+  const drivers = driversFor(state, actor);
+  const shop = shopsFor(state, actor).find(shop => shop.id === p.shopId);
+  const latest = lastDriverUpdate(p, now);
+  const sender = latest && latest.by !== driverKey(p.assignee) && drivers.find(d => d.id === latest.by);
+  return (
+    <Section compact title={t(w.details)}>
+      <Facts items={[
+        { key: "holder", label: t(s.holder), value: holderName(p, shop ? t(shop.name) : "", drivers, state.settings, lang) },
+        { key: "next", label: t(s.nextStep), value: <NextStepText parcel={p} /> },
+        { key: "time", label: t(w.delivery), value: parcelTime(p, now, lang) },
+        { key: "update", label: t(s.latest), value: latest?.update
+          ? <>{sender && <>{t(sender.name)} · </>}{updateText(latest.update, lang)}
+            <span className="hidden sm:inline"> · </span>
+            <time className="block sm:inline-block" dateTime={latest.at}>{formatRelative(latest.at, now, lang, "short")}</time></>
+          : t(w.none) },
+        { key: "payment", label: t(w.payment), value: <BuyerPayment parcel={p} /> },
+      ]} />
+    </Section>
   );
-  const settled = ["cancelled", "returned", "returning"].includes(parcel.status) ? w.nothing
-    : parcel.money === "refunded" ? w.refunded : waivedAgorot ? w.waived : w.paid;
-  return <Text>{t(settled)}</Text>;
 }
 
 function Person({ label, name, place, phone, map, href, onSelect }: {
@@ -59,8 +79,8 @@ function Person({ label, name, place, phone, map, href, onSelect }: {
   const number = phone?.replace(/[^+0-9]/g, "").replace(/^(?:\+|00)/, "").replace(/^0/, "970");
   return (
     <>
-      <Line stacked icon={<Text tone="muted" className="w-14">{label}</Text>}
-        title={<bdi>{name}</bdi>} note={place && <bdi className="text-wrap">{place}</bdi>}
+      <Line stacked icon={<Text tone="muted">{label}</Text>}
+        title={<bdi>{name}</bdi>} note={place && <bdi>{place}</bdi>}
         href={href} onSelect={onSelect}
         action={phone && <IconButton icon={<Icon name="message" />} label={contact}
           aria-haspopup="dialog" onClick={() => setOpen(true)} />} />
@@ -89,9 +109,10 @@ export function ParcelPanel({ parcel: p, onDriver }: { parcel: Parcel; onDriver?
   const main = mainAction(p, exceptions, available, allowed("resolveIssue"));
   const other = available.filter(action => action !== main?.action);
   const late = exceptions.some(item => item.kind === "late");
-  const trouble = firstTrouble(p, exceptions);
-  const problem = trouble && problemText(trouble, t(shop?.name ?? s.shop), drivers, { state, lang, say });
-  const resume = paused && p.hold?.reason === "area_paused";
+  const resume = paused && p.hold?.reason === "area_paused" && allowed("resumeArea");
+  const action = resume ? "liftHold" : main?.action;
+  const issue = main?.item?.issue;
+  const resolve = issue && (issue.kind === "help" ? w.answer : w.closeClaim);
   const { buyer } = p;
   const place = [t(buyer.locality), say(buyer.landmark)].filter(Boolean).join(" · ");
   const origin = p.history.findLast(event => event.place &&
@@ -99,44 +120,51 @@ export function ParcelPanel({ parcel: p, onDriver }: { parcel: Parcel; onDriver?
   const route = p.holder.kind === "shop" && shop ? t(w.pickupIn, { place: t(shop.address) })
     : origin ? t(w.from, { place: t(origin) }) : undefined;
 
+  const key = driverKey(p.assignee);
+  const assigned = driver || carrier;
   return (
-    <>
-      <Stack gap={4} className="p-4 lg:pt-2">
-        <Row gap={2} className="justify-end lg:justify-between lg:ps-9">
-          <Text strong className="hidden lg:inline"><Ltr>{p.id}</Ltr></Text>
-          <Row gap={1}>
-            <OpenParcel parcel={p} />
-            {other.length > 0 && <Menu label={t(s.moreActions)} trigger={<Icon name="more" />}
-              items={other.map(action => ({ key: action, title: t(panelActionLabel(action) ?? actions[action]),
-                onChoose: () => open(p, action) }))} />}
-          </Row>
+    <Stack gap={3} className="p-4 pt-2 pb-6">
+      <Row gap={1} className="justify-between ps-10 -me-2 lg:ps-9 lg:me-0">
+        <Text as="h2" strong>{t(s.parcel)} <Ltr>{p.id}</Ltr></Text>
+        <Row gap={1}>
+          <OpenParcel parcel={p} />
+          {other.length > 0 && <Menu label={t(s.moreActions)} trigger={<Icon name="more" />}
+            items={other.map(action => ({ key: action, title: t(panelActionLabel(action) ?? actions[action]),
+              onChoose: () => open(p, action) }))} />}
         </Row>
-        <ParcelSummary parcel={p} late={late} />
-        {(problem || main || resume) && <Stack gap={2}>
-          {problem && <Text>
-            <Text strong>{problem.label}</Text>{problem.detail && <>: <bdi>{problem.detail}</bdi></>}
-          </Text>}
+      </Row>
+      <ParcelSummary parcel={p} late={late} />
+      {action && <>
+        <Divider />
+        <Section compact title={t(w.action)}>
+          <Facts items={actionFacts(p, action, main?.item, t(shop?.name ?? s.shop), drivers, { state, lang, say })} />
           {resume ? <Button full href="/dispatch?panel=areas">{t(s.resumeFirst)}</Button>
-            : main && <Button full onClick={() => open(p, main.action, main.item?.issue)}>
-              {t((main.action === "resolveIssue" && problem?.actionLabel) || panelActionLabel(main.action) || actions[main.action])}
+            : <Button full onClick={() => open(p, action, issue)}>
+              {t(resolve ?? panelActionLabel(action) ?? actions[action])}
             </Button>}
-        </Stack>}
-        <Failure error={error} />
-      </Stack>
+        </Section>
+      </>}
+      <Failure error={error} />
       <Divider />
-      {(driver || carrier) && <Person label={t(carrier ? s.carrier : s.driver)}
-        name={t(driver?.name ?? state.settings.carrierName)} phone={driver?.phone} place={route}
-        onSelect={onDriver && (() => onDriver(driverKey(p.assignee)))} />}
-      <Person label={t(s.buyer)} name={say(buyer.name)} href={buyerUrl(p.id)} phone={buyer.phone} place={place}
-        map={{ pin: buyer.mapPin, place }} />
-      {shop && <Person label={t(s.shop)} name={t(shop.name)} href={shopUrl(shop.id)} phone={shop.phone} place={t(shop.address)} />}
-      <Stack gap={3} className="p-4">
-        <BuyerPayment parcel={p} />
-        <Disclosure title={t(s.tracking)}>
-          <PackagePhotoTrack parcel={p} />
-        </Disclosure>
-      </Stack>
+      <ParcelFacts parcel={p} />
+      <Divider />
+      <Section compact title={t(w.people)}>
+        <Stack gap={0}>
+          <Person label={t(s.driver)} name={assigned ? t(driver?.name ?? state.settings.carrierName) : t(w.unassigned)}
+            phone={driver?.phone} place={assigned ? route : undefined}
+            href={assigned && !onDriver ? "/dispatch?driver=" + encodeURIComponent(key) : undefined}
+            onSelect={assigned && onDriver ? () => onDriver(key) : undefined} />
+          <Person label={t(s.buyer)} name={say(buyer.name) || t(w.notSet)} href={buyerUrl(p.id)} phone={buyer.phone}
+            place={place} map={{ pin: buyer.mapPin, place }} />
+          <Person label={t(s.shop)} name={t(shop?.name ?? w.notSet)} href={shop && shopUrl(shop.id)}
+            phone={shop?.phone} place={shop && t(shop.address)} />
+        </Stack>
+      </Section>
+      <Divider />
+      <Section compact title={t(s.tracking)}>
+        <PackagePhotoTrack parcel={p} />
+      </Section>
       {dialog}
-    </>
+    </Stack>
   );
 }

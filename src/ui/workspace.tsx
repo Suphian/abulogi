@@ -7,7 +7,7 @@ import { PhoneSearch, useDesktop } from "./frame";
 import { Icon } from "./icons";
 import type { WorkspaceProps } from "./types";
 
-function Side({ title, closeLabel, onClose, children }: NonNullable<WorkspaceProps["side"]>) {
+function Side({ title, inlineTitle, closeLabel, onClose, children }: NonNullable<WorkspaceProps["side"]>) {
   const desktop = useDesktop();
   const dialog = useModal(!desktop);
   useEffect(() => {
@@ -32,10 +32,12 @@ function Side({ title, closeLabel, onClose, children }: NonNullable<WorkspacePro
   return (
     <dialog className="ui-side" ref={dialog} aria-label={title}
       onCancel={event => { event.preventDefault(); onClose(); }}>
-      <header className="ui-side-header">
-        <IconButton label={closeLabel} icon={<Icon name="back" />} onClick={onClose} />
-        <h2>{title}</h2>
-      </header>
+      {inlineTitle
+        ? <IconButton className="ui-side-close" label={closeLabel} icon={<Icon name="back" />} onClick={onClose} />
+        : <header className="ui-side-header">
+            <IconButton label={closeLabel} icon={<Icon name="back" />} onClick={onClose} />
+            <h2>{title}</h2>
+          </header>}
       {children}
     </dialog>
   );

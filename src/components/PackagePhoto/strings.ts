@@ -3,7 +3,7 @@ import type { ParcelPhoto, Text2 } from "@/domain";
 export const photoWords = {
   add: { en: "Add photo", ar: "إضافة صورة" },
   take: { en: "Take photo", ar: "التقاط صورة" },
-  local: { en: "Photos stay in this browser.", ar: "تبقى الصور في هذا المتصفح فقط." },
+  local: { en: "This browser only", ar: "في هذا المتصفح فقط" },
   draft: { en: "Attaches at pickup. Stays in this browser.", ar: "تُرفق عند الاستلام وتبقى في هذا المتصفح فقط." },
   sample: { en: "Sample photo", ar: "صورة توضيحية" },
   label: { en: "Package photo", ar: "صورة الطرد" },

@@ -1,7 +1,7 @@
 import { active, assigned, dispatchScope, has, inArea, seesDriver, seesParcel, seesShopMoney, shopOf } from "./access";
 import type { BuyerView, DomainApi, ExceptionItem, TrackEvent } from "./api";
 import { canReply } from "./buyer";
-import { balanceOf, payable } from "./money";
+import { balanceOf, payable, paymentSteps } from "./money";
 import { isOpen, lateSince, normalized } from "./rules";
 import type { Actor, AppState, MoneyEntry, Parcel, User } from "./types";
 
@@ -69,19 +69,32 @@ export const searchParcels: DomainApi["searchParcels"] = (s, a, query) => {
     .some(value => normalized(value).includes(q)));
 };
 
-function track(p: Parcel): TrackEvent[] {
-  const safe: TrackEvent["type"][] = ["submitted", "confirmed", "window_changed", "picked_up",
+function track(p: Parcel, canForecast = true): TrackEvent[] {
+  const safe = ["submitted", "confirmed", "window_changed", "picked_up",
     "arrived_hub", "out_for_delivery", "driver_update", "delivered", "attempt_failed",
-    "retry_scheduled", "return_started", "returned", "cancelled"];
-  return p.history.flatMap(({ id, at, type, place, update }) =>
-    safe.some(t => t === type) ? [{ id, at, type: type as TrackEvent["type"], place, update }] : [])
-    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+    "retry_scheduled", "return_started", "returned", "cancelled"] as const;
+  const events: TrackEvent[] = [];
+  for (const { id, at, type, place, update } of p.history) {
+    const step = safe.find(t => t === type);
+    if (step) events.push({ id, at, type: step, place, update });
+  }
+  // Stable ties put prepayment immediately after submission and collection after delivery.
+  const payments = paymentSteps(p, canForecast);
+  if (p.payment === "prepaid") events.splice(events.findIndex(e => e.type === "submitted") + 1, 0, ...payments);
+  else events.push(...payments);
+  return events.sort((a, b) => (a.at ? Date.parse(a.at) : Infinity) - (b.at ? Date.parse(b.at) : Infinity));
 }
 
 export const trackFor: DomainApi["trackFor"] = (s, a, id) => {
-  const p = a.kind === "buyer" ? s.parcels.find(p => a.token && p.buyerToken === a.token && p.id === id)
-    : parcelFor(s, a, id);
-  return p ? track(p) : [];
+  const original = s.parcels.find(p => p.id === id);
+  if (!original) return [];
+  if (a.kind === "buyer") return a.token && original.buyerToken === a.token ? track(original) : [];
+  const u = active(s, a);
+  if (!u || !seesParcel(s, u, original)) return [];
+  const p = visible(original, u);
+  // A driver's view omits office receipts. Never infer a balance from incomplete collections.
+  const collections = (parcel: Parcel) => parcel.entries.filter(e => e.kind === "payment").length;
+  return track(p, collections(p) === collections(original));
 };
 
 export function buyerView(s: AppState, token: string): BuyerView | null {
@@ -101,7 +114,7 @@ export function buyerView(s: AppState, token: string): BuyerView | null {
     onHold: !!p.hold, window: p.window, amountDueAgorot: p.amountDueAgorot, payment: p.payment,
     landmark: p.buyer.landmark, locality: p.buyer.locality, reply: p.buyerReply,
     supportPhone: s.settings.supportPhone, canReply: canReply(p), track: steps, stopsAhead,
-    latestUpdate: latest?.update ? { update: latest.update, at: latest.at } : null,
+    latestUpdate: latest?.update && latest.at ? { update: latest.update, at: latest.at } : null,
     paidAgorot, refundedAgorot, balanceAgorot };
 }
 

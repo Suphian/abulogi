@@ -16,7 +16,7 @@ export function useListPanel() {
   const exceptions = useMemo(() => exceptionsFor(state, actor, now), [state, actor, now]);
   const late = useMemo(() => new Set(exceptions.filter(i => i.kind === "late").map(i => i.parcel.id)), [exceptions]);
   const side = id ? {
-    title: id, closeLabel: t(s.close), onClose: () => navigate({ parcel: null }, true),
+    title: t(s.parcel) + " " + id, inlineTitle: !!parcel, closeLabel: t(s.close), onClose: () => navigate({ parcel: null }, true),
     children: parcel ? <ParcelPanel key={id} parcel={parcel} /> : <EmptyState title={t(s.missing)} />,
   } : undefined;
   function interaction(parcelId: string) {
