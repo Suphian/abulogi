@@ -126,10 +126,6 @@
 }
 .ui-entry :is(h1,h2) { font-weight: 700; font-size: 22px; }
 .ui-entry > div > .ui-card { padding: 20px 0 0; border: none; }
-.ui-entry .ui-tabs { padding: 4px; background: var(--color-canvas); border: 0; border-radius: 12px; }
-.ui-entry .ui-tabs > button { flex: 1; border: 0; border-radius: 9px; }
-.ui-entry .ui-tabs > button[aria-selected="true"] { background: var(--forest); color: var(--ivory); }
-.ui-entry .ui-tabs > button:focus-visible { outline-color: var(--leaf); }
 .ui-entry .ui-button[data-size="normal"] { font-size: 14px; }
 .ui-entry .ui-control, .ui-entry .ui-button[data-variant="primary"] { min-block-size: 48px; }
 .ui-entry .ui-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
@@ -174,7 +170,7 @@
 .ui-brand .ui-lockup { flex: 1; min-inline-size: 0; }
 @media (width >= 54rem) {
   .ui-entry > div > .ui-card { padding-block-start: 28px; }
-  .ui-entry .ui-card > .ui-stack, .ui-entry [role="tabpanel"] { gap: 24px; }
+  .ui-entry .ui-card > .ui-stack { gap: 24px; }
   .ui-entry form .ui-stack { gap: 22px; }
 }
 @media (width < 64rem) {

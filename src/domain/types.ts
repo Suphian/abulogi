@@ -642,6 +642,8 @@ export type ErrorCode =
   | "on_hold"
   | "missing_field"
   | "bad_phone"
+  | "bad_email"
+  | "contact_taken"
   | "bad_amount"
   | "amount_over_limit"
   | "amount_mismatch" // more than the amount due, or a carrier row that does not match

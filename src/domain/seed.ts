@@ -7,8 +7,18 @@ import {
   type Role, type Shop, type Text2, type User,
 } from "./types";
 
-// Upgrade only the original demo labels, keeping saved activity and custom names.
-export function updateDemoMerchant(state: AppState): AppState {
+// Add missing demo contacts without replacing edits or reassigning a contact.
+export function updateDemoAccounts(state: AppState): AppState {
+  const defaults = state.users.some(user => !user.phone || !user.email) ? users(0) : [];
+  const accounts = defaults.length ? state.users.map(user => {
+    if (user.phone && user.email) return user;
+    const demo = defaults.find(d => d.id === user.id);
+    if (!demo) return user;
+    const phone = user.phone || (state.users.some(u => u.phone === demo.phone) ? undefined : demo.phone);
+    const email = user.email || (state.users.some(u => u.email?.toLowerCase() === demo.email) ? undefined : demo.email);
+    return phone === user.phone && email === user.email ? user : { ...user, phone, email };
+  }) : state.users;
+  if (accounts.some((user, i) => user !== state.users[i])) state = { ...state, users: accounts };
   const merchant = state.users.find(user => user.id === "u-shop-shoes");
   const shop = state.shops.find(shop => shop.id === "shop-shoes");
   const rename = merchant && (
@@ -55,17 +65,17 @@ function shops(updatedAt: string): Shop[] {
 }
 
 function users(now: number): User[] {
-  function user(id: string, name: Text2, role: Role, number?: number, shopId?: string): User {
+  function user(id: string, name: Text2, role: Role, number: number, shopId?: string): User {
     return { id: "u-" + id, name, status: "active", roles: [role], sessions: [], shopId,
-      ...(number ? { phone: "059900000" + number } : { email: id + "@abulogi.example" }),
+      phone: "05990000" + String(number).padStart(2, "0"), email: id + "@abulogi.example",
       ...(role === "driver" && { maxStops: 20 }) };
   }
   return [
-    user("owner", demo.nour, "owner"),
-    user("admin", demo.rami, "admin"),
-    user("dispatch", demo.hala, "dispatcher"),
-    user("finance", demo.yazan, "finance"),
-    user("approver", demo.maha, "payout_approver"),
+    user("owner", demo.nour, "owner", 11),
+    user("admin", demo.rami, "admin", 12),
+    user("dispatch", demo.hala, "dispatcher", 13),
+    user("finance", demo.yazan, "finance", 14),
+    user("approver", demo.maha, "payout_approver", 15),
     user("shop-shoes", demo.sameer, "merchant", 1, "shop-shoes"),
     user("shop-phones", demo.omar, "merchant", 2, "shop-phones"),
     user("shop-home", demo.lina, "merchant", 3, "shop-home"),
@@ -73,11 +83,16 @@ function users(now: number): User[] {
       vehicle: { kind: "van", name: "Ford Transit", plate: "DEMO-01" } },
     { ...user("driver-2", demo.dana, "driver", 5),
       vehicle: { kind: "car", name: "Skoda Fabia", plate: "DEMO-02" } },
-    { ...user("invited", demo.reem, "dispatcher"), status: "invited",
+    { ...user("invited", demo.reem, "dispatcher", 16), status: "invited",
       invitedAt: new Date(now - 86400000).toISOString(), inviteExpiresAt: new Date(now + 6 * 86400000).toISOString() },
     { ...user("suspended", demo.ali, "driver", 6), status: "suspended",
       vehicle: { kind: "motorbike", name: "Honda PCX", plate: "DEMO-03" } },
   ];
+}
+
+// Only this seeded order is offered by the public prototype shortcut.
+export function demoBuyerToken(state: AppState) {
+  return state.parcels.find(p => p.id === "ABU-1023" && p.submitKey === "order-22")?.buyerToken;
 }
 
 export function createSeedState(env: Env): AppState {

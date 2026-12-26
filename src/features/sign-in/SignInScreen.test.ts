@@ -21,19 +21,18 @@ function signInPage(accounts: User[]) {
     createElement(ToastProvider, null, createElement(SignInScreen))));
 }
 
-it("offers the owner and dispatcher before the other views and sign-in methods", () => {
+it("presents three experiences, with staff separate from shared sign-in", () => {
   const page = signInPage(seed.users);
   const labels = page.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
-  expect(labels).toMatch(/Look around as .*Nour Owner .*Hala Dispatcher .*Other views .*Shops and drivers Staff/);
-  expect(page).toContain('aria-expanded="false"');
-  expect(page).not.toMatch(/Karam|Sameer|Maha/);
+  expect(labels).toMatch(/Merchant .*Driver .*Customer .*Internal staff .*Email or phone number Password/);
+  expect(page).toContain('/b/');
+  expect(page).not.toMatch(/Nour|Hala|Karam|Sameer|Maha/);
+  expect(page).not.toContain('role="tab"');
 });
 
-it("keeps suspended and invited accounts out of the demo shortcuts", () => {
-  const page = signInPage(seed.users.map(user => user.id === "u-dispatch" ? { ...user, status: "suspended" } : user));
-  expect(page).toContain("Nour");
-  expect(page).not.toContain("Hala");
-  const noShortcuts = signInPage(seed.users.filter(user => user.status !== "active"));
-  expect(noShortcuts).not.toMatch(/Look around as|Other views/);
-  expect(noShortcuts).toContain("Phone number");
+it("keeps tracking available without exposing suspended or invited accounts", () => {
+  const page = signInPage(seed.users.filter(user => user.status !== "active"));
+  expect(page).not.toMatch(/Internal staff|Merchant|Driver/);
+  expect(page).toContain("Customer");
+  expect(page).toContain("Email or phone number");
 });

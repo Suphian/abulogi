@@ -75,7 +75,11 @@ it("prevents self-management and loss of the last active owner", () => {
 
 it("expires, renews and consumes invitations once at verified sign-in", () => {
   const f = fixture();
-  f.run(admin, { type: "inviteUser", roles: ["driver"], name: draft.buyer.locality, phone: "0599000098" });
+  const invite = { type: "inviteUser", roles: ["driver"], name: draft.buyer.locality } as const;
+  f.blocked(admin, { ...invite, roles: ["driver"], phone: "0599000098" }, "missing_field");
+  f.blocked(admin, { ...invite, roles: ["finance"], email: "new@example.test" }, "missing_field");
+  f.run(admin, { ...invite, roles: ["driver"], phone: "0599000098", email: "new@example.test" });
+  f.blocked(admin, { ...invite, roles: ["finance"], phone: "0599000097", email: "NEW@example.test" }, "contact_taken");
   const invited = f.s.users.at(-1)!;
   const userId = invited.id;
   expect(Date.parse(invited.inviteExpiresAt!) - +f.now).toBe(7 * 86400000);

@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import type { User } from "@/domain";
 import { codesKey } from "@/data/storage";
-import { identityFor, personFor } from "./identity";
+import { identityFor, personFor } from "@/domain/identity";
 
 const mobile = "0599000001";
 const email = "staff@example.test";
@@ -13,25 +13,25 @@ afterEach(() => {
 });
 
 it("normalizes alternate phone forms and email case before counting attempts", () => {
-  expect(identityFor("phone", "+970 (599) 000 001")).toBe(mobile);
-  expect(identityFor("phone", "+972599000001")).toBe(mobile);
-  expect(identityFor("phone", "٠٥٩٩٠٠٠٠٠١")).toBe(mobile);
-  expect(identityFor("phone", "059")).toBeNull();
-  expect(identityFor("staff", " STAFF@Example.test ")).toBe(email);
-  expect(identityFor("staff", "invalid")).toBeNull();
+  expect(identityFor("+970 (599) 000 001")).toBe(mobile);
+  expect(identityFor("+972599000001")).toBe(mobile);
+  expect(identityFor("٠٥٩٩٠٠٠٠٠١")).toBe(mobile);
+  expect(identityFor("059")).toBeNull();
+  expect(identityFor(" STAFF@Example.test ")).toBe(email);
+  expect(identityFor("invalid")).toBeNull();
 });
 
-it("matches each method to the right role after verification, including invitations", () => {
+it("accepts either contact across roles after verification, including invitations", () => {
   const invited: User = {
     id: "demo", name: { en: "Demo", ar: "تجربة" }, status: "invited",
     phone: mobile, email, roles: ["merchant"], sessions: [],
   };
-  expect(personFor([invited], "phone", mobile)).toBe(invited);
-  expect(personFor([invited], "staff", email)).toBeUndefined();
+  expect(personFor([invited], mobile)).toBe(invited);
+  expect(personFor([invited], email)).toBe(invited);
   const staff: User = { ...invited, roles: ["dispatcher"] };
-  expect(personFor([staff], "phone", mobile)).toBeUndefined();
-  expect(personFor([staff], "staff", email)).toBe(staff);
-  expect(personFor([staff], "staff", "other@example.test")).toBeUndefined();
+  expect(personFor([staff], mobile)).toBe(staff);
+  expect(personFor([staff], email)).toBe(staff);
+  expect(personFor([staff], "other@example.test")).toBeUndefined();
 });
 
 it("keeps a lock across reloads without locking out a different login", async () => {

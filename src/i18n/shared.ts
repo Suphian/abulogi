@@ -229,6 +229,8 @@ export const errorText: Record<ErrorCode, Text2> = {
     en: "Fill in the missing details and try again.",
     ar: "أكمل البيانات الناقصة وحاول مرة أخرى.",
   },
+  bad_email: { en: "Enter a valid email address.", ar: "أدخل بريدًا إلكترونيًا صحيحًا." },
+  contact_taken: { en: "Another account uses this contact.", ar: "بيانات الاتصال مستخدمة في حساب آخر." },
   bad_phone: {
     en: "Enter a mobile number starting with 059 or 056, or use +970 or +972.",
     ar: "أدخل رقم جوال يبدأ بـ 059 أو 056، أو استخدم مقدمة ‎+970 أو ‎+972.",

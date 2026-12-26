@@ -33,8 +33,6 @@ export function AccessForm({ person, close }: { person?: User; close: () => void
   const [roles, setRoles] = useState<Role[]>(person?.roles ?? []);
   const driver = roles.includes("driver");
   const merchant = roles.includes("merchant");
-  const mobile = driver || merchant;
-  const staff = roles.some(r => r !== "driver" && r !== "merchant");
   const scoped = driver || roles.includes("dispatcher");
   const lastOwner = person?.status === "active" && person.roles.includes("owner") &&
     !users.some(u => u.id !== person.id && u.status === "active" && u.roles.includes("owner"));
@@ -45,8 +43,6 @@ export function AccessForm({ person, close }: { person?: User; close: () => void
     const shopId = merchant ? value(data, "shop") : undefined;
     const areaIds = scoped ? data.getAll("area").map(String) : [];
     if (person) {
-      if (mobile && !person.phone && !staff) return setError(w.needPhone);
-      if (staff && !person.email && !mobile) return setError(w.needEmail);
       submit({ type: "changeRoles", roles, userId: person.id, shopId, areaIds }, { verify: true, after: close });
     } else {
       submit({
@@ -69,8 +65,8 @@ export function AccessForm({ person, close }: { person?: User; close: () => void
         </div>
       </fieldset></Field>
       {lastOwner && <Text tone="muted">{t(errorText.last_owner)}</Text>}
-      {!person && mobile && <Field label={t(w.phone)}><PhoneInput name="phone" required /></Field>}
-      {!person && staff && <Field label={t(w.email)}><TextInput type="email" dir="ltr" name="email" required /></Field>}
+      {!person && <Field label={t(w.phone)}><PhoneInput name="phone" required /></Field>}
+      {!person && <Field label={t(w.email)}><TextInput type="email" dir="ltr" name="email" required /></Field>}
       {merchant && <Field label={t(w.shop)}>
         <Select name="shop" required defaultValue={person?.shopId ?? ""} options={[
           { value: "", label: t(w.shop), disabled: true }, ...shops.map(shop => ({ value: shop.id, label: t(shop.name) })),

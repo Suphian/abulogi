@@ -29,7 +29,8 @@ test.describe("looking around", () => {
 
   test("choosing Hala opens dispatch", async ({ page }) => {
     await page.goto("/sign-in");
-    await expect(page.getByRole("heading", { name: "Look around as" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Explore the prototype" })).toBeVisible();
+    await page.getByRole("button", { name: "Internal staff" }).click();
     await page.getByRole("button", { name: /^Hala\b/ }).click();
     await expect(page).toHaveURL(/\/dispatch$/);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();

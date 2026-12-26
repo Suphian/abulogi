@@ -1,3 +1,4 @@
+import { emailFor } from "./identity";
 import { has } from "./access";
 import { fail, required, type Context, type Handlers } from "./context";
 import { isAmount, isTime, mobile, validPoint } from "./rules";
@@ -56,12 +57,13 @@ export const admin = {
   inviteUser(ctx, c) {
     name(c.name);
     const access = grants(ctx, c.roles, c.shopId, c.areaIds);
-    const number = c.phone ? phone(c.phone) : undefined;
-    if ((c.roles.includes("merchant") || c.roles.includes("driver")) && !number) fail("bad_phone", "phone");
-    if (!number) required(c.email, "email");
+    const number = phone(required(c.phone, "phone"));
+    const email = emailFor(required(c.email, "email")) ?? fail("bad_email", "email");
+    if (ctx.state.users.some(u => u.phone && mobile(u.phone) === number)) fail("contact_taken", "phone");
+    if (ctx.state.users.some(u => u.email && emailFor(u.email) === email)) fail("contact_taken", "email");
     if (c.maxStops !== undefined && !isAmount(c.maxStops)) fail("bad_amount", "maxStops");
     const user: User = { ...access, id: ctx.env.newId(), name: c.name, status: "invited",
-      phone: number, email: c.email?.trim(), maxStops: c.maxStops, sessions: [] };
+      phone: number, email, maxStops: c.maxStops, sessions: [] };
     ctx.state.users.push(user);
     sendInvite(ctx, user);
   },
@@ -93,6 +95,7 @@ export const admin = {
     const u = target(ctx, userId);
     required(verifiedWith, "verifiedWith");
     const next = phone(value);
+    if (ctx.state.users.some(other => other !== u && other.phone && mobile(other.phone) === next)) fail("contact_taken", "phone");
     ctx.audit("user", userId, u.phone ?? "", next);
     u.phone = next;
     endSessions(ctx, u);

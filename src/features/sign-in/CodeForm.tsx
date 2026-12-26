@@ -4,17 +4,15 @@ import { useLang } from "@/i18n";
 import { Button, CodeInput, Field, Ltr, Notice, Stack, Text } from "@/ui";
 import { countdown, timing, type Challenge } from "./challenge";
 import { checkCode, requestCode, watchCode } from "./codes";
-import type { Method } from "./identity";
 import { words } from "./strings";
 
 type Props = {
-  method: Method;
   identity: string;
   initial: ReturnType<typeof requestCode>;
   onVerified: () => void;
 };
 
-export function CodeForm({ method, identity, initial, onVerified }: Props) {
+export function CodeForm({ identity, initial, onVerified }: Props) {
   const { t } = useLang();
   const [challenge, setChallenge] = useState<Challenge | null>(initial.challenge);
   const [now, setNow] = useState(initial.now);
@@ -22,7 +20,7 @@ export function CodeForm({ method, identity, initial, onVerified }: Props) {
   const [input, setInput] = useState("");
   const [error, setError] = useState<"invalidCode" | "incorrect">();
   const { expiresIn, resendIn, lockedFor } = timing(challenge, now);
-  const phone = method === "phone";
+  const phone = !identity.includes("@");
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
@@ -68,12 +66,12 @@ export function CodeForm({ method, identity, initial, onVerified }: Props) {
           </>
         ) : challenge && expiresIn > 0 ? (
           <>
-            <Notice tone="info" title={t(phone ? words.sampleCode : words.sampleAuthenticator)}>
+            <Notice tone="info" title={t(words.sampleCode)}>
               <Text size="title" strong><Ltr>{challenge.code}</Ltr></Text>
               {phone && <SimulatedNote />}
             </Notice>
             <Field
-              label={t(phone ? words.code : words.authenticator)}
+              label={t(words.code)}
               hint={t(words.expiresIn, { time: countdown(expiresIn) })}
               error={error && t(words[error])}
             >
@@ -101,7 +99,7 @@ export function CodeForm({ method, identity, initial, onVerified }: Props) {
             onClick={() => update(requestCode(identity))}
           >
             {resendIn ? t(words.resendIn, { time: countdown(resendIn) })
-              : t(phone ? words.resend : words.anotherCode)}
+              : t(words.resend)}
           </Button>
         )}
       </Stack>

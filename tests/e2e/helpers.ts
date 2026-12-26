@@ -50,12 +50,7 @@ export async function chooseLanguage(page: Page, language: Language) {
 async function choosePerson(page: Page, scope: Locator, person: Person, language: Language) {
   const [arabic, home] = people[person];
   const name = language === "en" ? person : arabic;
-  const row = button(scope, new RegExp("^" + name + "\\s"));
-  const fold = button(scope, language === "en" ? "Other views" : "أدوار أخرى");
-  // The sign-in page starts with the owner and the dispatcher. Everyone else is under the fold.
-  await expect(row.or(fold).first()).toBeVisible();
-  if (!await row.isVisible()) await fold.click();
-  await row.click();
+  await button(scope, new RegExp("^" + name + "\\s")).click();
   await expect(page).toHaveURL(home);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 }
@@ -65,7 +60,13 @@ async function choosePerson(page: Page, scope: Locator, person: Person, language
 export async function start(page: Page, person?: Person, language: Language = "en") {
   await page.goto("/sign-in");
   await chooseLanguage(page, language);
-  if (person) await choosePerson(page, page.getByRole("main"), person, language);
+  if (person) {
+    const home = people[person][1];
+    const platform = home === "/shop" ? ["Merchant", "التاجر"]
+      : home === "/driver" ? ["Driver", "السائق"] : ["Internal staff", "فريق الشركة"];
+    await button(page, platform[language === "en" ? 0 : 1]).click();
+    await choosePerson(page, page.getByRole("dialog"), person, language);
+  }
 }
 
 export async function switchPerson(page: Page, person: Person) {

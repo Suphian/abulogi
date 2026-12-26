@@ -200,8 +200,6 @@ export const w = {
   recent: { en: "Recent access changes", ar: "آخر تغييرات الصلاحيات" },
   noHistory: { en: "No changes yet", ar: "لا توجد تغييرات بعد" },
   chooseRole: { en: "Choose a role.", ar: "اختر صلاحية واحدة على الأقل." },
-  needPhone: { en: "Add a phone before switching to phone sign-in.", ar: "أضف رقم جوال أولًا لتسجيل الدخول به." },
-  needEmail: { en: "Staff sign-in needs an email. Invite a staff account first.", ar: "دخول الموظفين يتطلب بريدًا إلكترونيًا. أرسل دعوة موظف أولًا." },
   separator: { en: " · ", ar: " · " },
 } satisfies Record<string, Text2>;
 

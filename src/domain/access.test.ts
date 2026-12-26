@@ -77,7 +77,7 @@ function examples(role: Role | "buyer") {
     rejectPayout: { type: "rejectPayout", payoutId, note: "Check" },
     confirmPayoutSent: { type: "confirmPayoutSent", payoutId: s.payouts.find(b => b.status === "approved")!.id, reference: "X" },
     sendOverdueNotices: { type: "sendOverdueNotices" },
-    inviteUser: { type: "inviteUser", name: mine.buyer.locality, roles: ["finance"], email: "a@example.test" },
+    inviteUser: { type: "inviteUser", name: mine.buyer.locality, roles: ["finance"], phone: "0599000098", email: "a@example.test" },
     resendInvite: { type: "resendInvite", userId: "u-invited" }, acceptInvite: { type: "acceptInvite", userId: "u-invited" },
     changeRoles: { type: "changeRoles", userId: dispatch, roles: ["finance"] },
     changePhone: { type: "changePhone", userId: driver, phone: "0569000001", verifiedWith: "SMS" },

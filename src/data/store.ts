@@ -1,5 +1,5 @@
 import type { Actor, AppState, Command, DomainApi, Env, Result, User } from "@/domain";
-import { updateDemoMerchant } from "@/domain/seed";
+import { updateDemoAccounts } from "@/domain/seed";
 import { photosFor, scopePhotos } from "@/domain/photos";
 import { photoStorage } from "./photoStorage";
 import { isAppState, isTabSession, type TabSession } from "./schema";
@@ -44,7 +44,7 @@ export function createStore({ local, session, env, createSeedState, execute }: S
   function latest() {
     const state = app.read();
     if (state) {
-      const updated = updateDemoMerchant(state);
+      const updated = updateDemoAccounts(state);
       if (updated !== state) app.write(updated);
       return updated;
     }

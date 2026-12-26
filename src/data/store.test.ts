@@ -50,6 +50,20 @@ function browser(local = storage(), session = storage()) {
 beforeEach(() => { vi.clearAllMocks(); });
 
 describe("the shared demo", () => {
+  it("adds missing demo contact options without replacing a saved number", () => {
+    const { store, write, read } = browser();
+    const saved = demo(env);
+    const shop = saved.users.find(u => u.id === "u-shop-shoes")!;
+    delete shop.email;
+    shop.phone = "0599000096";
+    delete saved.users.find(u => u.id === "u-owner")!.phone;
+    write(saved);
+    store.refresh();
+    expect(read().users.find(u => u.id === shop.id)).toMatchObject({ phone: shop.phone, email: "shop-shoes@abulogi.example" });
+    expect(read().users.find(u => u.id === "u-owner")?.phone).toBe("0599000011");
+    expect(createSeedState).not.toHaveBeenCalled();
+  });
+
   it.each([["Samar", "سمر"], ["Samir", "سمير"]])("updates %s without resetting saved data", (en, ar) => {
     const { store, write, read } = browser();
     const current = demo(env);
