@@ -111,15 +111,22 @@ export function createSeedState(env: Env): AppState {
   const names = ["هدى", "باسل", "ياسمين", "جمال", "رنا", "آية", "كريم", "وسام"];
   const landmarks = ["مقابل المخبز", "بجانب المكتبة", "فوق الصيدلية", "المدخل الثاني قرب المدرسة"];
   const window = { day: today, from: "10:00", to: "14:00" };
-  function order(shopId: string, areaId: string, amount = 15000, age = 0) {
+  // What each shop sells, with its usual price. A sale above can agree another amount.
+  const goods: Record<string, [contents: string, amountAgorot: number][]> = {
+    [shoes]: [["حذاء رياضي", 15000], ["حذاء جلد رجالي", 24000], ["صندل أطفال", 8500], ["بوط شتوي", 21000], ["شبشب بيت", 4500]],
+    [phones]: [["شاحن سريع", 6500], ["سماعات بلوتوث", 13000], ["غطاء وحماية شاشة", 5500], ["بطارية متنقلة", 9500]],
+    [home]: [["طقم أكواب", 11000], ["طنجرة ضغط", 19000], ["بطانية شتوية", 16500], ["ميزان مطبخ", 7000]],
+  };
+  function order(shopId: string, areaId: string, price?: number, age = 0) {
     const i = s.parcels.length;
+    const [contents, usual] = goods[shopId][s.parcels.filter(p => p.shopId === shopId).length % goods[shopId].length];
+    const amount = price ?? usual;
     const area = s.areas.find(a => a.id === areaId)!;
     const locality = area.localities[i % area.localities.length];
     const center = townPins[locality.en] ?? area.center;
     const mapPin = i % 6 === 3 ? undefined : {
       lat: center.lat + (i % 9 - 4) * 0.0008, lng: center.lng + (i % 7 - 3) * 0.001,
     };
-    const contents = shopId === shoes ? "حذاء رياضي" : shopId === phones ? "شاحن وغطاء جوال" : "طقم أكواب";
     run("u-" + shopId, { type: "createParcel", submitKey: "order-" + i, draft: {
       contents, invoiceNumber: "INV-" + (201 + i), size: shopId === home ? "large" : "small",
       buyer: { name: names[i % names.length], locality, areaId, mapPin, phone: "0569000" + (101 + i),
