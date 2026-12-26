@@ -113,7 +113,13 @@ export const driver = {
     collect(ctx, p, receipt, true, has(ctx.user, "finance", "owner"));
   },
   endShift(ctx, { countedAgorot, note }) {
-    handOver(ctx, { kind: "driver", userId: ctx.by }, ctx.state.parcels, countedAgorot, note);
+    const source = { kind: "driver", userId: ctx.by } as const;
+    // Electronic payments went to the bank, not the driver's pocket. Finance matches them on their own.
+    const electronicAgorot = ctx.state.parcels.flatMap(p => p.entries)
+      .filter(e => e.stage === "held" && e.by === ctx.by && e.method === "electronic")
+      .reduce((sum, e) => sum + e.amountAgorot, 0);
+    if (electronicAgorot) handOver(ctx, source, ctx.state.parcels, electronicAgorot, undefined, undefined, "electronic");
+    handOver(ctx, source, ctx.state.parcels, countedAgorot, note, undefined, "cash");
     stopSharing(ctx);
   },
   shareLocation(ctx, { at, source }) {

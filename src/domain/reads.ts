@@ -191,7 +191,7 @@ export const cashInHand: DomainApi["cashInHand"] = (s, driverId) => {
   const entries = !has(d, "driver") ? [] : s.parcels
     .flatMap(p => p.entries.filter(e => e.by === driverId && e.stage === "held")
       .map(entry => ({ parcel: forDriver(p, driverId), entry: driverEntry(entry) })));
-  return { entries, totalAgorot: entries.reduce((sum, x) => sum + x.entry.amountAgorot, 0) };
+  return { entries, totalAgorot: entries.reduce((sum, x) => sum + (x.entry.method === "cash" ? x.entry.amountAgorot : 0), 0) };
 };
 
 export const auditFor: DomainApi["auditFor"] = (s, a) => has(active(s, a), "owner", "admin") ? s.audit : [];

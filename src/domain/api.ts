@@ -262,7 +262,7 @@ export interface DomainApi {
   payoutsFor(state: AppState, actor: Actor): Payout[];
   /** Parcels ready for a shop's next payout. */
   payableParcels(state: AppState, actor: Actor, shopId: Id): Parcel[];
-  /** Collected cash a driver still holds. */
+  /** Receipts a driver has not handed over yet. The total counts cash only. */
   cashInHand(state: AppState, driverId: Id): { entries: { parcel: Parcel; entry: MoneyEntry }[]; totalAgorot: Agorot };
   balanceOf(parcel: Parcel): Balance;
   moneyLedger(state: AppState, actor: Actor, filter?: { from?: Day; to?: Day; shopId?: Id }): LedgerRow[];

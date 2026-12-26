@@ -78,7 +78,7 @@ export const runFor: DomainApi["runFor"] = (s, actor, driverId, day, now) => {
   for (const p of [...s.parcels].sort(stopOrder)) {
     if (!own && !managesArea(viewer, p.buyer.areaId)) continue;
     for (const e of p.entries) {
-      if (e.by === id && e.stage === "held") inHandAgorot += e.amountAgorot;
+      if (e.by === id && e.stage === "held" && e.method === "cash") inHandAgorot += e.amountAgorot;
     }
     const assignedHere = driver ? assigned(p, driver.id) : p.assignee?.kind === "carrier";
     // An early pickup still needs a handoff, even if delivery is booked for tomorrow.

@@ -29,7 +29,7 @@ export function useHandoverLine() {
       place === "waitingForMatchAgorot" && !short ? item.expectedAgorot : item.receivedAgorot;
     return {
       key: item.id, icon: <StateIcon shape={short ? "stopped" : item.status === "matched" ? "done" : "empty"} />,
-      title: source(item.source), note: item.reference ? <Ltr>{item.reference}</Ltr> : <When at={item.createdAt} />,
+      title: source(item.source), note: item.method === "electronic" ? t(paymentMethod.electronic) : item.reference ? <Ltr>{item.reference}</Ltr> : <When at={item.createdAt} />,
       endNote: short ? <Text tone="bad">{t(difference > 0 ? w.shortage : w.extra)}
         {place !== "shortAgorot" && <> <Money agorot={Math.abs(difference)} /></>}</Text> :
         item.reference && <Ltr>{item.day}</Ltr>,
@@ -53,7 +53,7 @@ export function HandoverDetails({ item, editable }: { item?: Remittance; editabl
     end: <Money agorot={e.amountAgorot} />, endNote: null,
   })));
   return <>
-    <Row className="justify-between"><Text strong>{source(item.source)}</Text><When at={item.createdAt} /></Row>
+    <Row className="justify-between"><Text strong>{source(item.source)}{item.method && <> · {t(paymentMethod[item.method])}</>}</Text><When at={item.createdAt} /></Row>
     {item.reference && <SimulatedNote>{t(w.simulated)} <Ltr>{item.reference}</Ltr></SimulatedNote>}
     <Facts items={[
       { key: "expected", label: t(w.expected), value: <Money agorot={item.expectedAgorot} /> },

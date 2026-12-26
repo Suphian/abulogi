@@ -57,7 +57,7 @@ export const areas = {
 } satisfies Record<string, Text2>;
 
 export const notes = {
-  cash: { en: "The shift total includes electronic receipts as well as cash.", ar: "يجمع رصيد الوردية بين النقد والإيصالات الإلكترونية." },
+  cash: { en: "Cash only. Electronic payments go to finance separately.", ar: "النقد فقط. الدفعات الإلكترونية تصل إلى المحاسبة منفصلة." },
   local: { en: "Only tabs in this browser share data.", ar: "تتشارك صفحات هذا المتصفح البيانات فقط." },
   owner: { en: "The first owner is already in the demo.", ar: "حساب المالك الأول جاهز في التجربة." },
   auth: { en: "The screen shows the sample code. No authenticator is linked.", ar: "الرمز ظاهر على الشاشة دون ربط بتطبيق مصادقة." },
@@ -446,7 +446,7 @@ export const questions = [
   {
     id: "question.electronic",
     name: { en: "Do electronic payments belong in the driver’s cash count?", ar: "هل نحسب الدفعات الإلكترونية ضمن نقد السائق؟" },
-    choice: { en: "End shift currently totals both methods together.", ar: "عند إنهاء الوردية نجمع الطريقتين حاليًا." },
+    choice: { en: "No. Drivers count cash only, and finance matches electronic payments.", ar: "لا. يعدّ السائق النقد فقط، وتطابق المحاسبة الدفعات الإلكترونية." },
   },
   {
     id: "question.shortage",

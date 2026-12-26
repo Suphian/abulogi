@@ -38,7 +38,8 @@ export const overview: DomainApi["overview"] = (s, a, now) => {
       if (e.kind === "refund") totals.refundedAgorot += e.amountAgorot;
       if (e.stage === "held") {
         if (e.by === "carrier") totals.withCarrierAgorot += e.amountAgorot;
-        else totals.withDriversAgorot += e.amountAgorot;
+        else if (e.method === "cash") totals.withDriversAgorot += e.amountAgorot;
+        else totals.waitingForMatchAgorot += e.amountAgorot;
       }
     }
     // Recognize the fee alongside its first payable line, including fee-only returns.

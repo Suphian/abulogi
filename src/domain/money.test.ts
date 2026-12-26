@@ -222,3 +222,34 @@ it("sends at most one pair of notices per overdue shop per Hebron day", () => {
   f.run(finance, notify);
   expect(f.s.messages.length - count).toBe(2 * overview(f.s, user(finance), f.now)!.overdueShops);
 });
+
+it("keeps electronic payments out of the driver's cash count", () => {
+  const f = fixture();
+  f.out();
+  f.run(driver, { ...partial, receipt: { ...partial.receipt, method: "electronic" } });
+  f.run(driver, later);
+  expect(cashInHand(f.s, driver)).toMatchObject({ totalAgorot: 6000, entries: [{}, {}] });
+  expect(overview(f.s, user(finance), f.now)).toMatchObject({ withDriversAgorot: 6000, waitingForMatchAgorot: 9000 });
+  conserved(f.s, f.now);
+
+  // ₪10 of cash is missing. That must not hold up the money already in the bank.
+  f.run(driver, { ...close, countedAgorot: 5000, note: "₪10 missing" });
+  const [electronic, cash] = f.s.remittances.slice(-2);
+  expect(electronic).toMatchObject({ method: "electronic", expectedAgorot: 9000, receivedAgorot: 9000 });
+  expect(cash).toMatchObject({ method: "cash", expectedAgorot: 6000, receivedAgorot: 5000 });
+  for (const r of [electronic, cash]) f.run(finance, { type: "matchRemittance", remittanceId: r.id });
+  expect(f.s.remittances.slice(-2).map(r => r.status)).toEqual(["matched", "short"]);
+  expect(f.parcel().entries.map(e => e.stage)).toEqual(["reconciled", "short"]);
+  conserved(f.s, f.now);
+});
+
+it("lets a driver with only electronic payments end the shift at zero", () => {
+  const f = fixture();
+  f.out();
+  f.run(driver, { ...full, receipt: { ...receipt, method: "electronic" } });
+  f.run(driver, { ...close, countedAgorot: 0 });
+  expect(f.s.remittances).toHaveLength(1);
+  f.run(finance, { type: "matchRemittance", remittanceId: f.s.remittances[0].id });
+  expect(shopLabel(f.parcel())).toBe("delivered_payout_pending");
+  conserved(f.s, f.now);
+});

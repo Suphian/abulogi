@@ -124,7 +124,7 @@ test("finance refunds ₪25 on a paid shipment and the shop sees it", async ({ p
 test("a ₪10 cash shortage requires a note and reaches finance", async ({ page }) => {
   await start(page, "Karam");
   await page.goto("/driver/shift");
-  await expect(page.getByRole("main")).toContainText(/Expected total\s*₪100/);
+  await expect(page.getByRole("main")).toContainText(/Expected cash\s*₪100/);
   await field(page, "Cash counted").fill("90");
   await expect(page.getByRole("main").getByRole("status")).toContainText("-₪10");
   await button(page, "End shift").click();
@@ -176,6 +176,24 @@ test("the buyer refuses on the private page and dispatch sees the hold", async (
   await expect(page.getByRole("main")).toContainText("Buyer refused");
   await expect(page.getByRole("main")).toContainText("Ordered by mistake");
   await expect(button(page, "Lift hold")).toBeVisible();
+});
+
+test("a driver counts cash only and finance matches the electronic payment", async ({ page }) => {
+  await start(page, "Karam");
+  await stop(page, "ABU-1020");
+  await deliver(page, 210, "BANK-210", 210, "Electronic");
+  await page.goto("/driver/shift");
+  const main = page.getByRole("main");
+  await expect(main.getByText("BANK-210", { exact: true })).toBeVisible();
+  await expect(main.getByText("Count cash only. Electronic payments go to finance.")).toBeVisible();
+  await field(page, "Cash counted").fill("100");
+  await expect(main.getByRole("status")).toContainText("₪0");
+  await endShift(page);
+  await switchPerson(page, "Yazan");
+  await page.goto("/office/close");
+  await button(page, /^Karam .*Electronic payment.*₪210$/).click();
+  await button(page, "Match").click();
+  await expect(button(page, "Match")).toBeHidden();
 });
 
 test("a double tap on Create parcel creates just one shipment", async ({ page, hasTouch }) => {

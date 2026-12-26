@@ -174,7 +174,7 @@ export function createSeedState(env: Env): AppState {
   }
 
   function shift(driver: string, age: number, difference = 0, match = true) {
-    const held = s.parcels.flatMap(p => p.entries).filter(e => e.by === driver && e.stage === "held");
+    const held = s.parcels.flatMap(p => p.entries).filter(e => e.by === driver && e.stage === "held" && e.method === "cash");
     const countedAgorot = held.reduce((sum, e) => sum + e.amountAgorot, 0) - difference;
     run(driver, { type: "endShift", countedAgorot }, age);
     if (match) run(finance, { type: "matchRemittance", remittanceId: s.remittances.at(-1)!.id }, age - 0.5);

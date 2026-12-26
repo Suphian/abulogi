@@ -40,7 +40,8 @@ export function PlaceRows({ place, side }: { place: string; side: WorkspaceProps
     case "withDriversAgorot":
     case "withCarrierAgorot":
       lines = parcels.flatMap(p => {
-        const entries = p.entries.filter(e => e.stage === "held" && (e.by === "carrier") === (place === "withCarrierAgorot"));
+        const entries = p.entries.filter(e => e.stage === "held" &&
+          (place === "withCarrierAgorot" ? e.by === "carrier" : e.by !== "carrier" && e.method === "cash"));
         return entries.length ? [parcelAmount(p, entries.reduce((sum, e) => sum + e.amountAgorot, 0))] : [];
       });
       break;
@@ -49,6 +50,11 @@ export function PlaceRows({ place, side }: { place: string; side: WorkspaceProps
       lines = remittancesFor(state, actor).filter(r => r.status === "short" ||
         (place === "waitingForMatchAgorot" && r.status === "submitted"))
         .map(r => handoverLine(r, () => open({ handover: r.id }), place));
+      // Electronic payments wait for the bank from the moment they are made.
+      if (place === "waitingForMatchAgorot") lines = [...lines, ...parcels.flatMap(p => {
+        const entries = p.entries.filter(e => e.stage === "held" && e.by !== "carrier" && e.method === "electronic");
+        return entries.length ? [parcelAmount(p, entries.reduce((sum, e) => sum + e.amountAgorot, 0))] : [];
+      })];
       break;
     case "overdue":
     case "readyForShopsAgorot":

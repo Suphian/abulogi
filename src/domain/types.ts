@@ -400,6 +400,8 @@ export interface Remittance {
   expectedAgorot: Agorot;
   /** What was counted or transferred. */
   receivedAgorot: Agorot;
+  /** Drivers hand over cash and electronic payments separately. Missing on older and carrier handovers. */
+  method?: MoneyEntry["method"];
   /** Carrier transfers: the bank reference. Unique. */
   reference?: string;
   note?: string;

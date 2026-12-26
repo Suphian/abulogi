@@ -93,7 +93,7 @@ function Shift({ day }: { day: DriverDay }) {
               <Text size="title" strong><Money agorot={totalAgorot} /></Text>
             </Row>
             {entries.some(row => row.entry.method === "electronic") &&
-              <Text tone="muted" size="small">{t(words.includesElectronic)}</Text>}
+              <Text tone="muted" size="small">{t(words.electronicApart)}</Text>}
           </Section>
           <form noValidate onSubmit={submit}>
             <Stack>

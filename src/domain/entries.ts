@@ -49,13 +49,13 @@ export function collect(ctx: Context, p: Parcel, receipt: ReceiptInput, later: b
 }
 
 export function handOver(ctx: Context, source: Assignee, parcels: Parcel[], receivedAgorot: number,
-                         note?: string, reference?: string) {
+                         note?: string, reference?: string, method?: MoneyEntry["method"]) {
   if (!isAmount(receivedAgorot)) fail("bad_amount", "receivedAgorot");
   const id = ctx.env.newId();
   const parcelIds: string[] = [], entryIds: string[] = [];
   let expectedAgorot = 0;
   for (const p of parcels) {
-    const entries = p.entries.filter(e => e.stage === "held" &&
+    const entries = p.entries.filter(e => e.stage === "held" && (!method || e.method === method) &&
       e.by === (source.kind === "carrier" ? "carrier" : source.userId));
     if (!entries.length) {
       if (source.kind === "carrier") fail("nothing_to_hand_over", undefined, p.id);
@@ -76,6 +76,6 @@ export function handOver(ctx: Context, source: Assignee, parcels: Parcel[], rece
     return;
   }
   ctx.state.remittances.push({ id, source, parcelIds, entryIds, expectedAgorot, receivedAgorot,
-    status: "submitted", createdAt: ctx.at, day: dayOf(new Date(ctx.at)), createdBy: ctx.by, note, reference });
+    status: "submitted", createdAt: ctx.at, day: dayOf(new Date(ctx.at)), createdBy: ctx.by, note, reference, method });
   ctx.audit("remittance", id);
 }

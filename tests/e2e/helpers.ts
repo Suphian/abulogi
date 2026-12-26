@@ -131,10 +131,11 @@ async function sign(page: Page) {
   await expect(button(page, "Clear")).toBeEnabled();
 }
 
-export async function deliver(page: Page, due: number, receipt: string, paid = due) {
+export async function deliver(page: Page, due: number, receipt: string, paid = due, method: "Cash" | "Electronic" = "Cash") {
   await page.getByRole("link", { name: "Complete delivery" }).click();
   await expect(page.getByRole("main").getByText("₪" + due, { exact: true })).toBeVisible();
   await expect(page.getByRole("radio", { name: "Cash" })).toBeChecked();
+  if (method === "Electronic") await page.getByRole("radio", { name: /^Electronic/ }).check();
   await field(page, "Amount collected").fill(String(paid));
   if (paid < due) await field(page, "Why only part?").fill("Buyer will pay the balance later");
   await field(page, "Receipt number").fill(receipt);
