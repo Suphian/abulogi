@@ -15,7 +15,7 @@ const dispatch = ["Today", "Parcels", "Problems", "Karam", "Dana"];
 const driver = ["My stops", "Parcels", "End shift"];
 const shop = ["Shipments", "New parcel", "Payouts"];
 const money = ["/office/money", "/office/close", "/office/settlements"];
-const settings = ["/office/users", "/office/shops", "/office/rates"];
+const settings = ["/office/users", "/office/shops", "/office/rates", "/office/history"];
 
 const menus = [
   ["owner", "/dispatch", [...dispatch, "Reports", "Money", "Settings"], ["Today", "Map", "Problems", "Money"]],
@@ -86,6 +86,7 @@ const addresses: [string, string, string[]][] = [
   ["/office/users", "Settings", administrators],
   ["/office/shops", "Settings", administrators],
   ["/office/rates", "Settings", administrators],
+  ["/office/history", "Settings", administrators],
   ["/driver", "My stops", drivers],
   ["/driver?view=parcels", "Parcels", drivers],
   ["/driver/shift", "End shift", drivers],
@@ -102,6 +103,22 @@ const addresses: [string, string, string[]][] = [
 ];
 
 describe("bookmarks and permissions", () => {
+  it("lets dispatch and administrators open a profile without granting extra tabs", () => {
+    for (const path of ["/dispatch/buyers/ABU-1020", "/office/shops/shop-shoes"]) {
+      for (const [name] of menus) {
+        const menu = menuFor(name, path);
+        expect(menu.permitted).toBe(["owner", "admin", "dispatch"].includes(name));
+        if (name === "dispatch") {
+          expect(menu.active).toBe("find");
+          expect(menu.tabs).toEqual([]);
+        }
+        if (name === "admin") expect(menu.active).toBe("settings");
+      }
+    }
+    expect(menuFor("dispatch", "/office/shops").permitted).toBe(false);
+    expect(menuFor("admin", "/dispatch/parcels").permitted).toBe(false);
+  });
+
   it.each(addresses)("highlights the parent of %s and refuses every other role", (url, parent, permitted) => {
     const path = url + (url.includes("?") ? "&" : "?") + "q=ABU";
     for (const [name] of menus) {

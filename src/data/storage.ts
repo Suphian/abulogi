@@ -31,17 +31,26 @@ export function storedItem<T>(source: StorageSource, key: string, valid: (value:
     return value;
   }
 
-  function write(next: T | null) {
-    value = next;
-    if (memoryOnly) return;
-    raw = next === null ? null : JSON.stringify(next);
+  function persist(next: T | null) {
+    if (memoryOnly) return false;
     try {
-      if (raw === null) source().removeItem(key);
-      else source().setItem(key, raw);
+      const json = next === null ? null : JSON.stringify(next);
+      if (json === null) source().removeItem(key);
+      else source().setItem(key, json);
+      raw = json;
+      value = next;
+      return true;
     } catch {
+      return false;
+    }
+  }
+
+  function write(next: T | null) {
+    if (!persist(next)) {
+      value = next;
       memoryOnly = true;
     }
   }
 
-  return { read, write, get memoryOnly() { return memoryOnly; } };
+  return { read, write, persist, get memoryOnly() { return memoryOnly; } };
 }

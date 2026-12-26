@@ -7,6 +7,7 @@ export const updates = {
 };
 
 export const words = {
+  photoParcel: { en: "Parcel for the photo", ar: "الطرد المراد تصويره" },
   stops: { en: "My stops", ar: "محطاتي" },
   parcels: { en: "Parcels", ar: "الطرود" },
   stop: { en: "Stop details", ar: "تفاصيل المحطة" },

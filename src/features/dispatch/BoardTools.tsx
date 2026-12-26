@@ -78,7 +78,7 @@ export function BoardFilter({ board, chip, options, onClose, onApply }: {
 }
 
 export function Areas({ board }: { board: DayBoard }) {
-  const { t, allowed } = useDispatch();
+  const { t, allowed, say } = useDispatch();
   const [id, setId] = useState("");
   const { error, save, reset } = useSave(() => setId(""));
   const area = board.areas.find(row => row.area.id === id)?.area;
@@ -96,7 +96,7 @@ export function Areas({ board }: { board: DayBoard }) {
               : allowed("pauseArea") && <Button variant="secondary"
                 onClick={() => { reset(); setId(area.id); }}>{t(s.pause)}</Button>}
           </Row>
-          {area.paused && <Text tone="warn"><bdi>{area.paused.reason}</bdi></Text>}
+          {area.paused && <Text tone="warn"><bdi>{say(area.paused.reason)}</bdi></Text>}
           <Progress label={t(area.name)} value={planned / Math.max(1, capacity)}
             start={t(s.planned)} end={[planned, capacity].join(" / ")}
             endNote={[t(s.done), delivered].join(" ")} />

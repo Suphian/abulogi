@@ -16,7 +16,7 @@ type Props = { parcel: Parcel; panel?: boolean };
 
 export function ShipmentDetails({ parcel, panel }: Props) {
   const { state, actor } = useShop();
-  const { t } = useLang();
+  const { t, say } = useLang();
   const { buyer, proof, id } = parcel;
   const area = state.areas.find(item => item.id === buyer.areaId);
   const issues = issuesFor(state, actor).filter(issue => issue.parcelId === id);
@@ -26,13 +26,13 @@ export function ShipmentDetails({ parcel, panel }: Props) {
     <Stack gap={4} className={panel ? "p-4 pb-8" : undefined}>
       {panel && <Text as="h2" strong className="hidden lg:block lg:ps-9"><Ltr>{id}</Ltr></Text>}
       <Row gap={2} className="justify-between">
-        <Text strong size="lead"><bdi>{parcel.contents}</bdi></Text>
+        <Text strong size="lead"><bdi>{say(parcel.contents)}</bdi></Text>
         <ShopStatusPill parcel={parcel} />
       </Row>
       <ProgressFacts parcel={parcel} />
       <ParcelActions parcel={parcel} panel={panel} />
       <Row className="justify-between" gap={2}>
-        <Text strong><bdi>{buyer.name}</bdi></Text>
+        <Text strong><bdi>{say(buyer.name)}</bdi></Text>
         <PhoneLink phone={buyer.phone} />
       </Row>
       <Divider />
@@ -42,7 +42,7 @@ export function ShipmentDetails({ parcel, panel }: Props) {
         {proof && parcel.status === "delivered" && (
           <Disclosure title={t(words.proof)}>
             <Facts items={[
-              { key: "signed", label: t(words.signed), value: <bdi>{proof.signedBy}</bdi> },
+              { key: "signed", label: t(words.signed), value: <bdi>{say(proof.signedBy)}</bdi> },
               { key: "when", label: t(words.when), value: <When at={proof.at} /> },
             ]} />
             {proof.signaturePath ? (
@@ -56,7 +56,7 @@ export function ShipmentDetails({ parcel, panel }: Props) {
           <Facts items={[
             { key: "area", label: t(words.areaId), value: [area && t(area.name), t(buyer.locality)]
               .filter((part, i, parts) => part && parts.indexOf(part) === i).join(" · ") },
-            { key: "landmark", label: t(words.landmark), value: <bdi>{buyer.landmark}</bdi> },
+            { key: "landmark", label: t(words.landmark), value: <bdi>{say(buyer.landmark)}</bdi> },
             ...(buyer.mapPin ? [{ key: "pin", label: t(words.mapPin), value: <MapLink pin={buyer.mapPin} /> }] : []),
             { key: "size", label: t(words.size), value: t(parcelSize[parcel.size]) },
             { key: "invoice", label: t(words.invoice), value: <Ltr>{parcel.invoiceNumber}</Ltr> },
@@ -84,8 +84,8 @@ export function ShipmentDetails({ parcel, panel }: Props) {
                   <Text strong>{t(issueTopic[issue.topic])}</Text>
                   <Text tone="muted">{t(words[issue.status])}</Text>
                 </Row>
-                <Text dir="auto">{issue.note}</Text>
-                {issue.resolution && <Text dir="auto">{issue.resolution}</Text>}
+                <Text dir="auto">{say(issue.note)}</Text>
+                {issue.resolution && <Text dir="auto">{say(issue.resolution)}</Text>}
                 <Text tone="muted"><When at={issue.openedAt} /></Text>
               </Stack>
             ))}
@@ -97,7 +97,7 @@ export function ShipmentDetails({ parcel, panel }: Props) {
 }
 
 function ProgressFacts({ parcel }: Props) {
-  const { t, lang } = useLang();
+  const { t, lang, say } = useLang();
   const { hold, buyerReply, returnedTo, returnRequest } = parcel;
   const attempt = parcel.status === "attempt_failed" && parcel.attempts.at(-1);
   const active = nextStep(parcel) !== "none";
@@ -116,16 +116,16 @@ function ProgressFacts({ parcel }: Props) {
         { key: "owner", label: t(words.followUp), value: t(failureOwner[attempt.owner]) },
       ] : []),
       ...(buyerReply.state === "refused" ? [
-        { key: "refused", label: t(words.refused), value: <bdi>{buyerReply.reason}</bdi> },
+        { key: "refused", label: t(words.refused), value: <bdi>{say(buyerReply.reason)}</bdi> },
       ] : []),
       ...(buyerReply.state === "reschedule_requested" ? [
         { key: "preferred", label: t(words.preferred), value: formatDay(buyerReply.preferredDay, lang) },
       ] : []),
       ...(returnRequest ? [
-        { key: "asked", label: t(words.returnAsked), value: <bdi>{returnRequest.reason}</bdi> },
+        { key: "asked", label: t(words.returnAsked), value: <bdi>{say(returnRequest.reason)}</bdi> },
       ] : []),
       ...(returnedTo ? [
-        { key: "received", label: t(words.receivedBy), value: <bdi>{returnedTo.name}</bdi> },
+        { key: "received", label: t(words.receivedBy), value: <bdi>{say(returnedTo.name)}</bdi> },
         { key: "when", label: t(words.when), value: <When at={returnedTo.at} /> },
       ] : []),
     ]} />

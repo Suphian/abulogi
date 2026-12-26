@@ -30,6 +30,20 @@ describe("message wording", () => {
   it("renders the actual seed payloads in both languages", () => {
     expect(messages.length).toBeGreaterThan(0);
     messages.forEach(check);
+    for (const message of messages) {
+      for (const lang of ["en", "ar"] as const) {
+        const display = [recipientName(message, lang), renderMessage(message, lang)].join(" ")
+          .replace(/\b(?:TR-|RF-)?ABU-\d+\b/g, "");
+        expect(display, message.template).not.toMatch(lang === "en" ? /\p{Script=Arabic}/u : /[a-z]/i);
+      }
+    }
+  });
+  it("translates free-text samples without exposing internal reasons to buyers", () => {
+    const delay = { ...values, reason: "مراجعة الرقم" };
+    expect(templates.delay_dispatch(delay, "en")).toContain("Check the phone number");
+    expect(templates.delay_buyer(delay, "en")).not.toContain("Check the phone number");
+    expect(templates.delivered_shop({ ...values, signedBy: "Huda" }, "ar")).toContain("هدى");
+    expect(templates.returned_shop({ ...values, receivedBy: "User text" }, "ar")).toContain("User text");
   });
   it.each(Object.keys(templates) as MessageTemplate[])("renders %s", template => {
     const buyer = template.includes("buyer");

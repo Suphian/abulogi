@@ -14,7 +14,7 @@ import { amountInput, value } from "./helpers";
 import { w } from "./strings";
 
 export function ParcelDetails({ id, payments = false }: { id: string; payments?: boolean }) {
-  const { state, actor, shops, t, params } = useOffice();
+  const { state, actor, shops, t, params, say } = useOffice();
   const parcel = parcelFor(state, actor, id);
   if (!parcel) return <Missing />;
   const shop = shops.find(s => s.id === parcel.shopId);
@@ -23,7 +23,7 @@ export function ParcelDetails({ id, payments = false }: { id: string; payments?:
       <Text strong><Ltr>{parcel.id}</Ltr></Text>
       <Text tone="muted">{t(parcelStatus[parcel.status])}</Text>
     </Row>
-    <Text><bdi>{parcel.contents}</bdi></Text>
+    <Text><bdi>{say(parcel.contents)}</bdi></Text>
     <Facts items={[
       { key: "shop", label: t(w.shop), value: shop && t(shop.name) },
       { key: "invoice", label: t(w.invoice), value: <Ltr>{parcel.invoiceNumber}</Ltr> },

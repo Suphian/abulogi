@@ -3,12 +3,15 @@
 import { Suspense } from "react";
 import { Money } from "@/components";
 import { manifestCsv, type Parcel } from "@/domain";
+import { windowText } from "@/domain/context";
+import { csv } from "@/i18n/csv";
 import { formatDay, parcelStatus, shopLabelText } from "@/i18n";
 import { Button, DataTable, EmptyState, Ltr, Row, Skeleton, Text, Workspace, type Column } from "@/ui";
 import { Icon } from "@/ui/icons";
 import { CsvDownload } from "./CsvDownload";
 import { boardParcels, manifestStops, driverKey } from "./model";
 import { DayPicker, navigate, useDispatchBoard } from "./shared";
+import { fileWords } from "./import/strings";
 import { s } from "./strings";
 
 export function ManifestScreen({ driverId }: { driverId: string }) {
@@ -16,25 +19,29 @@ export function ManifestScreen({ driverId }: { driverId: string }) {
 }
 
 function Manifest({ driverId }: { driverId: string }) {
-  const { t, lang, day, state, actor, board } = useDispatchBoard();
+  const { t, lang, day, state, actor, board, say } = useDispatchBoard();
   const run = board?.runs.find(run => driverKey(run.who) === driverId);
-  const csv = manifestCsv(state, actor, driverId, day);
-  if (!csv || !board || run?.who.kind !== "driver") return (
+  if (!manifestCsv(state, actor, driverId, day) || !board || run?.who.kind !== "driver") return (
     <Workspace title={t(s.manifest)} back={{ href: "/dispatch", label: t(s.today) }}>
       <EmptyState title={t(s.missingDriver)} />
     </Workspace>
   );
   const stops = manifestStops(boardParcels(board), driverId, day);
   // The export lists the original amount due. Only active deliveries and pickups need collection.
+  const download = csv([
+    [s.stop, s.parcel, s.window, s.buyer, s.phone, s.town, s.landmark, fileWords.due].map(text => t(text)),
+    ...stops.map(p => [p.stopOrder ?? "", p.id, windowText(p.window), say(p.buyer.name), p.buyer.phone,
+      t(p.buyer.locality), say(p.buyer.landmark), (p.amountDueAgorot / 100).toFixed(2)]),
+  ]);
   const active = new Set([...run.pickups.flatMap(group => group.parcels), ...run.deliveries].map(p => p.id));
   const total = stops.reduce((sum, p) => sum + (active.has(p.id) ? p.amountDueAgorot : 0), 0);
   const columns: Column<Parcel>[] = [
     { key: "stop", header: t(s.stop), cell: p => p.stopOrder },
     { key: "parcel", header: t(s.parcel), primary: true, cell: p => <Ltr>{p.id}</Ltr> },
-    { key: "buyer", header: t(s.buyer), cell: p => <bdi>{p.buyer.name}</bdi> },
+    { key: "buyer", header: t(s.buyer), cell: p => <bdi>{say(p.buyer.name)}</bdi> },
     { key: "phone", header: t(s.phone), cell: p => <Ltr>{p.buyer.phone}</Ltr> },
     { key: "town", header: t(s.town), cell: p => t(p.buyer.locality) },
-    { key: "landmark", header: t(s.landmark), cell: p => <bdi>{p.buyer.landmark}</bdi> },
+    { key: "landmark", header: t(s.landmark), cell: p => <bdi>{say(p.buyer.landmark)}</bdi> },
     { key: "collect", header: t(s.collect), cell: p => active.has(p.id) ? <Money agorot={p.amountDueAgorot} />
       : t(p.hold ? shopLabelText.on_hold : parcelStatus[p.status]) },
     { key: "sign", header: t(s.signature), cell: () => <Ltr>{"__________"}</Ltr> },
@@ -42,7 +49,7 @@ function Manifest({ driverId }: { driverId: string }) {
   return (
     <Workspace title={t(s.manifest)} actions={stops.length > 0 && (
       <div className="flex gap-2 print:hidden">
-        <CsvDownload compact label={t(s.download)} text={csv} file={["manifest", driverId, day].join("-") + ".csv"} />
+        <CsvDownload compact label={t(fileWords.download)} text={download} file={["manifest", driverId, day].join("-") + ".csv"} />
         <Button icon={<Icon name="print" />} onClick={() => window.print()}>{t(s.print)}</Button>
       </div>
     )} bar={<Row className="w-full justify-between">

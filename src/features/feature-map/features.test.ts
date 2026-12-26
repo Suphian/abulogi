@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { navigation } from "@/components/navigation";
 import { buyerView, can, createSeedState, parcelFor, type Text2 } from "@/domain";
+import { conversationsFor } from "@/domain/conversations";
 import { destination, discussion, filterCatalog } from "./catalog";
 import { features } from "./features";
 import { areas, names, questions, statuses } from "./strings";
@@ -34,7 +35,7 @@ describe("feature map", () => {
   it("covers every requirement line in the spec and additions", () => {
     for (const [source, lines] of Object.entries({
       spec: [5, 11, 12, 13, 14, 15, 16, 22, 23, 24, 25, 27, 31, 32, 33, 34, 35, 41, 42, 43, 44, 45, 46, 50, 51, 52, 54],
-      additions: [5, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 22, 24, 25, 26, 27, 28, 29, 33, 37],
+      additions: [5, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 22, 24, 25, 26, 27, 28, 29, 33, 37, 59, 60, 61, 62, 63, 64],
     })) {
       expect([...new Set(features.filter(f => f.source === source).map(f => f.line))]).toEqual(lines);
     }
@@ -51,10 +52,13 @@ describe("feature map", () => {
         const params = new URL(url!, "http://localhost").searchParams;
         const message = seed.messages.find(m => m.id === params.get("message"));
         expect(message?.template, row.id).toBe(row.template);
+        expect(conversationsFor(seed, actor).some(t => t.entries.some(e => e.id === message?.id)), row.id).toBe(true);
         if (params.has("to")) expect(message?.to.kind, row.id).toBe(params.get("to"));
       }
       const [path] = url!.split("?");
       const page = path.replace(/^\/b\/[^/]+$/, "/b/[token]")
+        .replace(/^\/dispatch\/buyers\/[^/]+$/, "/dispatch/buyers/[parcelId]")
+        .replace(/^\/office\/shops\/[^/]+$/, "/office/shops/[id]")
         .replace(/\/ABU-\d+/, "/[id]").replace(/\/manifest\/[^/]+$/, "/manifest/[driverId]");
       const folder = page.startsWith("/b/") ? "src/app" : "src/app/(shell)";
       expect(existsSync(folder + page + "/page.tsx"), row.id + " " + page).toBe(true);

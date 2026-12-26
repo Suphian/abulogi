@@ -95,8 +95,8 @@ export function OpenParcel({ parcel }: { parcel: Parcel }) {
 export function dispatchLine(parcel: Parcel, options: ParcelLineOptions) {
   const line = parcelLine(parcel, { ...options, shop: false });
   const driver = options.drivers?.find(d => parcel.holder.kind === "driver" && d.id === parcel.holder.userId);
-  const holder = driver ? driver.name[options.lang] : parcel.holder.kind === "shop"
-    ? <><span className="hidden lg:inline">{line.note}</span><span className="lg:hidden">{holderText.shop[options.lang]}</span></>
+  const holder = driver ? [s.driver[options.lang], driver.name[options.lang]].join(" ") : parcel.holder.kind === "shop"
+    ? <><span className="hidden lg:inline">{s.shop[options.lang]} {line.note}</span><span className="lg:hidden">{holderText.shop[options.lang]}</span></>
     : holderText[parcel.holder.kind][options.lang];
   return {
     ...line, key: parcel.id,

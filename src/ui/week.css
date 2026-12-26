@@ -1,0 +1,62 @@
+.ui-week {
+  container-type: inline-size;
+  font-variant-numeric: tabular-nums;
+  background: var(--color-surface);
+  border-block-end: var(--border-ui);
+}
+.ui-week > ol { display: grid; }
+.ui-week li { min-inline-size: 0; }
+.ui-week li + li { border-block-start: var(--border-ui); }
+.ui-week li[data-quiet="true"] { background: var(--color-canvas); color: var(--color-muted); }
+.ui-week button {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  inline-size: 100%;
+  min-block-size: max(44px, var(--target-size));
+  padding: 8px var(--panel-padding);
+  gap: 4px 12px;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.ui-week button:focus-visible { outline-offset: -3px; }
+.ui-week [aria-current="date"] {
+  background: var(--color-selected);
+  color: var(--color-good);
+  box-shadow: inset 0 3px var(--leaf);
+}
+.ui-week-date, .ui-week-summary, .ui-week-row > span:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+.ui-week-date { font-weight: 600; }
+.ui-week-summary { color: var(--color-secondary); }
+.ui-week .ui-week-row {
+  border-block-start: 1px solid var(--color-row-line);
+  color: var(--color-secondary);
+}
+.ui-week-row > span:first-child { justify-content: space-between; inline-size: 100%; flex-wrap: nowrap; }
+.ui-week-row strong { font-weight: 600; color: var(--color-ink); }
+.ui-week .ui-week-row:disabled, .ui-week-row:disabled strong { color: var(--color-muted); }
+@media (hover: hover) {
+  .ui-week button:enabled:hover { background: var(--color-hover); }
+}
+@container (min-width: 48rem) {
+  .ui-week > ol { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .ui-week li + li { border-block-start: 0; border-inline-start: var(--border-ui); }
+  .ui-week button { padding-inline: 10px; }
+  .ui-week h2 button {
+    min-block-size: 108px;
+    align-content: start;
+    align-items: start;
+    flex-direction: column;
+    justify-content: start;
+    gap: 6px;
+  }
+  .ui-week-date { min-block-size: 40px; align-content: start; }
+  .ui-week-summary { inline-size: 100%; justify-content: space-between; }
+  .ui-week .ui-week-row { min-block-size: max(38px, var(--target-size)); }
+}

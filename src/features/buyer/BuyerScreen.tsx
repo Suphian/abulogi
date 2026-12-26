@@ -11,7 +11,7 @@ import { next, stops, words } from "./strings";
 
 export function BuyerScreen({ token }: { token: string }) {
   const view = buyerView(useAppState(), token);
-  const { t } = useLang();
+  const { t, say } = useLang();
 
   return (
     <main className="mx-auto flex max-w-xl flex-col gap-2 px-4 pb-6 pt-2">
@@ -22,7 +22,7 @@ export function BuyerScreen({ token }: { token: string }) {
       {view ? (
         <Stack gap={3} key={token}>
           <Stack gap={1}>
-            <Text as="h1" size="title" strong><bdi>{view.contents}</bdi></Text>
+            <Text as="h1" size="title" strong><bdi>{say(view.contents)}</bdi></Text>
             <Text tone="muted">{t(view.shopName)}</Text>
           </Stack>
           <Details view={view} />
@@ -41,13 +41,13 @@ export function BuyerScreen({ token }: { token: string }) {
 }
 
 function Details({ view }: { view: BuyerView }) {
-  const { t } = useLang();
+  const { t, say } = useLang();
   return (
     <Stack gap={2}>
       <Facts items={[
         { key: "window", label: t(words.window), value: <WindowText window={view.window} /> },
         { key: "address", label: t(words.destination), value: (
-          <Row gap={2}><span>{t(view.locality)}</span><bdi>{view.landmark}</bdi></Row>
+          <Row gap={2}><span>{t(view.locality)}</span><bdi>{say(view.landmark)}</bdi></Row>
         ) },
         { key: "paid", label: t(words.paid), value: view.payment === "prepaid"
           ? t(paymentType.prepaid) : <Money agorot={view.paidAgorot} /> },

@@ -1,5 +1,6 @@
 import { navigation } from "@/components/navigation";
 import { buyerView, can, parcelFor, type AppState, type Lang, type Text2 } from "@/domain";
+import { conversationsFor } from "@/domain/conversations";
 import { features, type Feature, type Status } from "./features";
 import { areas, questions, statuses, words } from "./strings";
 
@@ -59,7 +60,8 @@ export function destination(state: AppState, item: Feature) {
   if (item.template) {
     const query = new URLSearchParams(route.split("?")[1]);
     const recipient = query.get("to");
-    const message = state.messages.findLast(m => m.template === item.template && (!recipient || m.to.kind === recipient));
+    const message = conversationsFor(state, actor).flatMap(t => t.entries)
+      .find(e => e.type === "message" && e.message.template === item.template && (!recipient || e.message.to.kind === recipient));
     if (message) query.set("message", message.id);
     return path + "?" + query;
   }

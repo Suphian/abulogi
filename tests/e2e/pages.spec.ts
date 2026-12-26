@@ -72,6 +72,7 @@ async function waitForMap(page: Page) {
     const map = page.getByRole("group", { name: dayMap ? /^(Day map|خريطة اليوم)$/ : /^(Driver routes|مسارات السائقين)$/ });
     await expect(map.getByText(/^(Map unavailable|الخريطة غير متاحة)$/)).toBeVisible({ timeout: 20_000 });
   }
+  return driverMap || dayMap;
 }
 
 async function openWorkspace(page: Page, person: Person, lang: Language) {
@@ -82,19 +83,12 @@ async function openWorkspace(page: Page, person: Person, lang: Language) {
   return errors;
 }
 
-function untranslated(text: string, path: string) {
-  // Keep exceptions specific to sample names, units and identifiers. Carrier
-  // column names and enum codes must match the machine-readable CSV format.
-  let copy = text
-    .replace(/\b(?:AbuLogi|English|Karam|Dana|Demo Bank|Ford Transit|Skoda Fabia|Khutwa Shoes|Hebron|Ras al-Jura)\b/g, "")
-    .replace(/\b(?:OpenFreeMap|OpenMapTiles|OpenStreetMap|MapLibre|CSV|km|kg|m)\b/g, "")
-    .replace(/\b(?:[a-z]+@abulogi\.example|(?:R-|RF-|TR-)?ABU-\d+|(?:INV|OFF|DEMO)-\d+)\b/g, "")
-    .replace(/\bu-(?:shop-(?:shoes|phones|home)|driver-[12]|finance|dispatch|approver|owner|admin)\b/g, "");
-  if (path === "/dispatch/import") {
-    copy = copy.replace(/\b(?:parcelId|outcome|amount|receiptNumber|method|at|signedBy|reason|delivered|failed|returned|cash|electronic|no_answer)\b/g, "")
-      .replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ/g, "");
-  }
-  return [...new Set(copy.match(/[A-Za-z]+/g) ?? [])];
+function untranslated(text: string, onMap: boolean) {
+  const copy = text
+    .replace(/\b(?:English|Ford Transit|Skoda Fabia|Honda PCX)\b/g, "")
+    .replace(/\b(?:[a-z]+@abulogi\.example|(?:R-|RF-|TR-)?ABU-\d+|(?:INV|OFF|DEMO)-\d+)\b/g, "");
+  const visible = onMap ? copy.replace(/\b(?:OpenFreeMap|OpenMapTiles|OpenStreetMap)\b/g, "") : copy;
+  return [...new Set(visible.match(/[A-Za-z]+/g) ?? [])];
 }
 
 function watchErrors(page: Page) {
@@ -118,7 +112,7 @@ async function checkPage(page: Page, lang: Language, path: string, title: string
     await expect(heading).toHaveCount(1);
     await expect(heading).toBeVisible();
     await expect(heading).toHaveText(title);
-    if (!blocked) await waitForMap(page);
+    const onMap = !blocked && await waitForMap(page);
     const layout = await page.evaluate(async () => {
       await document.fonts.ready;
       const root = document.documentElement;
@@ -141,10 +135,7 @@ async function checkPage(page: Page, lang: Language, path: string, title: string
     expect.soft(layout.dir, path).toBe(lang === "ar" ? "rtl" : "ltr");
     expect.soft(layout.overflow, path).toBeLessThanOrEqual(0);
     if (lang === "ar") {
-      const words = untranslated(layout.words, path);
-      // The known words are tested separately. Additional leaks still fail here.
-      const known = path === labelPath ? ["Buyer", "Landmark", "Size", "Small", "Collect"] : [];
-      expect.soft(words.filter(word => !known.includes(word)), path).toEqual([]);
+      expect.soft(untranslated(layout.words, onMap), path).toEqual([]);
     }
   });
 }
@@ -163,7 +154,7 @@ for (const lang of ["en", "ar"] as const) {
       const dispatchTab = await context.newPage();
       await start(dispatchTab, "Hala", lang);
       const path = await buyerLink(dispatchTab);
-      await checkPage(page, lang, path, "بطارية متنقلة");
+      await checkPage(page, lang, path, lang === "en" ? "Power bank" : "بطارية متنقلة");
       await expect(page.getByText("ABU-1023", { exact: true })).toBeVisible();
       expect(errors).toEqual([]);
     });
@@ -187,7 +178,7 @@ for (const lang of ["en", "ar"] as const) {
         }
         const dispatchTab = await context.newPage();
         await start(dispatchTab, "Hala", lang);
-        await checkPage(page, lang, await buyerLink(dispatchTab), "بطارية متنقلة");
+        await checkPage(page, lang, await buyerLink(dispatchTab), lang === "en" ? "Power bank" : "بطارية متنقلة");
         expect(errors).toEqual([]);
       });
 
@@ -202,13 +193,14 @@ for (const lang of ["en", "ar"] as const) {
   });
 }
 
-// A label is read by people who may know only one of the two languages.
 for (const lang of ["en", "ar"] as const) {
-  test(lang + " · the parcel label prints in both languages", async ({ page }) => {
+  test(lang + " · the parcel label prints in the selected language", async ({ page }) => {
     await start(page, "Sameer", lang);
     await page.goto(labelPath);
     await expect(page.getByText("ABU-1031", { exact: true })).toBeVisible();
     const label = page.getByRole("main");
-    for (const word of ["Buyer", "المستلم", "Landmark", "Size"]) await expect(label).toContainText(word);
+    const headings = lang === "en" ? ["Buyer", "Landmark", "Size"] : ["المستلم", "أقرب معلم", "الحجم"];
+    for (const word of headings) await expect(label).toContainText(word);
+    await expect(label).not.toContainText(lang === "en" ? "المستلم" : "Buyer");
   });
 }

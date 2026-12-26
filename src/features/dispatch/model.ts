@@ -5,9 +5,7 @@ export function validDay(value: string | null, fallback: string) {
   return new Date(value).toISOString().slice(0, 10) === value ? value : fallback;
 }
 
-export function shiftDay(day: string, delta: number) {
-  return new Date(Date.parse(day) + delta * 86400000).toISOString().slice(0, 10);
-}
+export { shiftDay } from "@/domain/week";
 
 export function driverKey(who: Assignee | RunView["who"] | null) {
   if (!who) return "";

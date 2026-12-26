@@ -22,7 +22,7 @@ interface Props {
 
 export function StopsList({ day, selected, parcelsView, map, open }: Props) {
   const { run, sections } = day;
-  const { t } = useLang();
+  const { t, say } = useLang();
   const options = useParcelOptions();
   const allowed = usePermission();
   const [choice, setChoice] = useState<{ key: string; ids: string[] }>({ key: "", ids: [] });
@@ -73,9 +73,9 @@ export function StopsList({ day, selected, parcelsView, map, open }: Props) {
           ...line, key: id, person: undefined,
           title: <>{route && <span className="me-1"><Ltr>{t(words.number, { n: number })}</Ltr></span>}
             {reference && <span className="me-2 lg:hidden"><Ltr>{id}</Ltr></span>}
-            {buyer.name ? <bdi>{buyer.name}</bdi> : line.title}</>,
+            {buyer.name ? <bdi>{say(buyer.name)}</bdi> : line.title}</>,
           note: buyer.landmark
-            ? <><span className="me-1 lg:hidden">{t(buyer.locality)}</span><bdi>{buyer.landmark}</bdi></>
+            ? <><span className="me-1 lg:hidden">{t(buyer.locality)}</span><bdi>{say(buyer.landmark)}</bdi></>
             : line.note,
           meta: line.meta?.map(column => ({ ...column, phone: !buyer.landmark })),
           end: paid ? t(words.paid) : line.end,

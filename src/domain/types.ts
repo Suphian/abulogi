@@ -265,6 +265,14 @@ export type Holder =
 /** Which of the two timelines an event belongs to. */
 export type Track = "parcel" | "money";
 
+/** Metadata only. The browser keeps the JPEG separately, keyed by id. */
+export interface ParcelPhoto {
+  id: Id;
+  at: IsoTime;
+  by: Id;
+  stage: "pickup" | "hub" | "delivery" | "problem" | "other";
+}
+
 export type ParcelEventType =
   | "submitted"
   | "edited"
@@ -277,6 +285,7 @@ export type ParcelEventType =
   | "arrived_hub"
   | "out_for_delivery"
   | "driver_update"
+  | "photo_added"
   | "delivered"
   | "attempt_failed"
   | "retry_scheduled"
@@ -362,6 +371,7 @@ export interface Parcel {
   pickedUpAt?: IsoTime;
   deliveredAt?: IsoTime;
   proof?: Proof;
+  photos?: ParcelPhoto[];
   entries: MoneyEntry[];
   /** Finance gave up collecting the rest. */
   balanceWaived: { amountAgorot: Agorot; reason: string; by: Id; at: IsoTime } | null;
@@ -542,6 +552,7 @@ export interface ReceiptInput {
 }
 
 export type Command =
+  | { type: "addParcelPhoto"; parcelId: Id; photoId: Id; stage: ParcelPhoto["stage"] }
   // Shop
   | { type: "createParcel"; submitKey: string; draft: ParcelDraft }
   | { type: "editParcel"; parcelId: Id; draft: ParcelDraft }

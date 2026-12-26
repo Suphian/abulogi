@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import type { Shop } from "@/domain";
-import { userStatus } from "@/i18n";
+import { sayText } from "@/domain/demoText";
+import { shopUrl } from "@/features/people/links";
+import { userStatus, useStoredField } from "@/i18n";
 import { Button, Chips, EmptyState, Field, GroupedList, Ltr, PhoneInput, SearchInput, Select, Stack, StateIcon, TextInput } from "@/ui";
 import { Icon } from "@/ui/icons";
 import { change, Disclosure, Missing, Names, NumericInput, Office, Save, useAction, useOffice } from "./common";
@@ -15,7 +17,7 @@ export function ShopsScreen() {
 }
 
 function Shops() {
-  const { t, shops, params, panel, allowed } = useOffice();
+  const { t, shops, params, panel, allowed, say } = useOffice();
   const [query, setQuery] = useState("");
   const status = params.get("status") ?? "";
   const id = params.get("shop");
@@ -26,14 +28,15 @@ function Shops() {
   const filtered = !!(query || status);
   const groups = (["active", "suspended"] as const).flatMap(key => {
     if (status && status !== key) return [];
-    const lines = shops.filter(s => s.status === key && matches(query, s.name.ar, s.name.en, s.contactName, s.phone,
-      s.address.ar, s.address.en, s.payoutAccount.bank, s.payoutAccount.last4)).map(s => ({
-      key: s.id, title: t(s.name), note: <bdi>{s.contactName}</bdi>,
+    const lines = shops.filter(s => s.status === key && matches(query, s.name.ar, s.name.en, s.phone, s.address.ar, s.address.en,
+      sayText(s.contactName, "en"), sayText(s.contactName, "ar"), s.payoutAccount.last4,
+      sayText(s.payoutAccount.bank, "en"), sayText(s.payoutAccount.bank, "ar"))).map(s => ({
+      key: s.id, title: t(s.name), note: <bdi>{say(s.contactName)}</bdi>,
       icon: <StateIcon shape={key === "active" ? "done" : "closed"} />,
       meta: [{ key: "phone", value: <Ltr>{s.phone}</Ltr>, width: 120, phone: true },
         { key: "address", value: t(s.address), width: 165 }],
-      endNote: <bdi>{s.payoutAccount.bank}</bdi>, end: <Ltr>{s.payoutAccount.last4}</Ltr>,
-      selected: s.id === id, onSelect: () => change({ shop: s.id }),
+      endNote: <bdi>{say(s.payoutAccount.bank)}</bdi>, end: <Ltr>{s.payoutAccount.last4}</Ltr>,
+      selected: s.id === id, href: shopUrl(s.id),
     }));
     return lines.length ? [{
       key, title: t(userStatus[key]), count: lines.length, lines,
@@ -54,17 +57,18 @@ function Shops() {
   </Workspace>;
 }
 
-function ShopForm({ shop, close }: { shop?: Shop; close: () => void }) {
+export function ShopForm({ shop, close }: { shop?: Shop; close: () => void }) {
   const { t } = useOffice();
+  const { input: bankInput, raw: bank } = useStoredField(shop?.payoutAccount.bank);
+  const { input: contactInput, raw: contactName } = useStoredField(shop?.contactName);
   const { submit, feedback, pending } = useAction();
   return <><form onSubmit={event => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    const bank = value(data, "bank");
     const last4 = value(data, "last4");
     const phone = value(data, "phone");
     submit({ type: "saveShop", shop: {
-      id: shop?.id, name: names(data), address: names(data, "address"), contactName: value(data, "contact"), phone,
+      id: shop?.id, name: names(data), address: names(data, "address"), contactName, phone,
       at: shop?.at, status: value(data, "status") === "active" ? "active" : "suspended", payoutAccount: { bank, last4 },
     } }, {
       verify: bank !== shop?.payoutAccount.bank || last4 !== shop?.payoutAccount.last4 || phone !== shop?.phone,
@@ -73,13 +77,13 @@ function ShopForm({ shop, close }: { shop?: Shop; close: () => void }) {
   }}>
     <Stack>
       <Names value={shop?.name} />
-      <Field label={t(w.contact)}><TextInput required name="contact" dir="auto" defaultValue={shop?.contactName} /></Field>
+      <Field label={t(w.contact)}><TextInput required name="contact" dir="auto" {...contactInput} /></Field>
       <Field label={t(w.phone)}><PhoneInput required name="phone" defaultValue={shop?.phone} /></Field>
       <Names value={shop?.address} field="address" en={w.addressEn} ar={w.addressAr} />
       <Field label={t(w.status)}><Select name="status" defaultValue={shop?.status}
         options={["active", "suspended"].map(value => ({ value, label: t(value === "active" ? w.active : userStatus.suspended) }))} /></Field>
       <Disclosure title={t(w.account)} open={!shop}>
-        <Field label={t(w.bank)}><TextInput required name="bank" dir="auto" defaultValue={shop?.payoutAccount.bank} /></Field>
+        <Field label={t(w.bank)}><TextInput required name="bank" dir="auto" {...bankInput} /></Field>
         <Field label={t(w.last4)}><NumericInput required name="last4" minLength={4} maxLength={4} defaultValue={shop?.payoutAccount.last4} /></Field>
       </Disclosure>
       <Save secondary={pending} />

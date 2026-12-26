@@ -21,7 +21,6 @@ export const metadata: Metadata = {
   title: "AbuLogi",
   authors: [{ name: MADE_BY, url: MADE_BY_URL }],
   robots: { index: false, follow: false },
-  icons: { icon: "/mark.svg", apple: "/mark-192.png" },
 };
 
 // Browser chrome needs literal colors. Read the two canvas tokens at build

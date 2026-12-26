@@ -1,3 +1,4 @@
+import { demoText as demo } from "./demoText";
 import { townPins } from "./places";
 import { applyCommand } from "./execute";
 import { dayOf, timeOf } from "./rules";
@@ -6,30 +7,24 @@ import {
   type Role, type Shop, type Text2, type User,
 } from "./types";
 
-const text = (en: string, ar: string): Text2 => ({ en, ar });
-const shoeMerchant = text("Sameer", "سمير");
-
 // Upgrade only the original demo labels, keeping saved activity and custom names.
 export function updateDemoMerchant(state: AppState): AppState {
   const merchant = state.users.find(user => user.id === "u-shop-shoes");
   const shop = state.shops.find(shop => shop.id === "shop-shoes");
   const rename = merchant && (
-    (merchant.name.en === "Samar" && merchant.name.ar === "سمر") ||
-    (merchant.name.en === "Samir" && merchant.name.ar === shoeMerchant.ar)
+    (merchant.name.en === demo.samar.en && merchant.name.ar === demo.samar.ar) ||
+    (merchant.name.en === "Samir" && merchant.name.ar === demo.sameer.ar)
   );
-  const contact = shop?.contactName === "سمر";
+  const contact = shop?.contactName === demo.samar.ar;
   if (!rename && !contact) return state;
   return {
     ...state,
-    users: rename ? state.users.map(u => u === merchant ? { ...u, name: shoeMerchant } : u) : state.users,
-    shops: contact ? state.shops.map(s => s === shop ? { ...s, contactName: shoeMerchant.ar } : s) : state.shops,
+    users: rename ? state.users.map(u => u === merchant ? { ...u, name: demo.sameer } : u) : state.users,
+    shops: contact ? state.shops.map(s => s === shop ? { ...s, contactName: demo.sameer.ar } : s) : state.shops,
   };
 }
-const hebron = text("Hebron", "الخليل");
-const bethlehem = text("Bethlehem", "بيت لحم");
-const dura = text("Dura", "دورا");
-const halhul = text("Halhul", "حلحول");
-const yatta = text("Yatta", "يطا");
+
+const { hebron, bethlehem, dura, halhul, yatta } = demo;
 
 function areas(): Area[] {
   function area(id: string, name: Text2, localities: Text2[], lat: number, lng: number, feeAgorot: number): Area {
@@ -37,26 +32,24 @@ function areas(): Area[] {
       costAgorot: feeAgorot - 750, active: true, paused: null, dailyCapacity: 45, cutoff: "14:00" };
   }
   return [
-    area("hebron", hebron, [text("Ein Sara", "عين سارة"), text("Ras al-Jura", "رأس الجورة"),
-      text("Taffuh", "تفوح")], 31.5326, 35.0998, 2000),
-    area("bethlehem", bethlehem, [text("Beit Jala", "بيت جالا"), text("Beit Sahour", "بيت ساحور")],
-      31.7054, 35.2024, 2500),
-    area("dura", dura, [text("Deir Samit", "دير سامت"), text("Beit Awwa", "بيت عوا")], 31.507, 35.027, 2200),
-    area("halhul", halhul, [text("Beit Ummar", "بيت أمر"), text("Sa'ir", "سعير")], 31.58, 35.102, 2300),
-    area("yatta", yatta, [text("Al-Karmil", "الكرمل"), text("As-Samu", "السموع")], 31.445, 35.093, 2500),
+    area("hebron", hebron, [demo.einSara, demo.rasAlJura, demo.taffuh], 31.5326, 35.0998, 2000),
+    area("bethlehem", bethlehem, [demo.beitJala, demo.beitSahour], 31.7054, 35.2024, 2500),
+    area("dura", dura, [demo.deirSamit, demo.beitAwwa], 31.507, 35.027, 2200),
+    area("halhul", halhul, [demo.beitUmmar, demo.sair], 31.58, 35.102, 2300),
+    area("yatta", yatta, [demo.alKarmil, demo.asSamu], 31.445, 35.093, 2500),
   ];
 }
 
 function shops(updatedAt: string): Shop[] {
   function shop(id: string, name: Text2, address: Text2, contactName: string, suffix: string, at: LatLng): Shop {
     return { id, name, address, at, contactName, status: "active", phone: "059900" + suffix,
-      payoutAccount: { bank: "Demo Bank", last4: suffix, updatedAt } };
+      payoutAccount: { bank: demo.bank.en, last4: suffix, updatedAt } };
   }
   return [
-    shop("shop-shoes", text("Khutwa Shoes", "أحذية خطوة"), hebron, shoeMerchant.ar, "0001", { lat: 31.536, lng: 35.098 }),
-    shop("shop-phones", text("Wasla Phone Accessories", "وصلة لإكسسوارات الجوال"), bethlehem, "عمر", "0002",
+    shop("shop-shoes", demo.shoes, hebron, demo.sameer.ar, "0001", { lat: 31.536, lng: 35.098 }),
+    shop("shop-phones", demo.phones, bethlehem, demo.omar.ar, "0002",
       { lat: 31.704, lng: 35.205 }),
-    shop("shop-home", text("Dar Home Goods", "دار للأدوات المنزلية"), dura, "لينا", "0003",
+    shop("shop-home", demo.home, dura, demo.lina.ar, "0003",
       { lat: 31.508, lng: 35.028 }),
   ];
 }
@@ -68,21 +61,21 @@ function users(now: number): User[] {
       ...(role === "driver" && { maxStops: 20 }) };
   }
   return [
-    user("owner", text("Nour", "نور"), "owner"),
-    user("admin", text("Rami", "رامي"), "admin"),
-    user("dispatch", text("Hala", "هالة"), "dispatcher"),
-    user("finance", text("Yazan", "يزن"), "finance"),
-    user("approver", text("Maha", "مها"), "payout_approver"),
-    user("shop-shoes", shoeMerchant, "merchant", 1, "shop-shoes"),
-    user("shop-phones", text("Omar", "عمر"), "merchant", 2, "shop-phones"),
-    user("shop-home", text("Lina", "لينا"), "merchant", 3, "shop-home"),
-    { ...user("driver-1", text("Karam", "كرم"), "driver", 4),
+    user("owner", demo.nour, "owner"),
+    user("admin", demo.rami, "admin"),
+    user("dispatch", demo.hala, "dispatcher"),
+    user("finance", demo.yazan, "finance"),
+    user("approver", demo.maha, "payout_approver"),
+    user("shop-shoes", demo.sameer, "merchant", 1, "shop-shoes"),
+    user("shop-phones", demo.omar, "merchant", 2, "shop-phones"),
+    user("shop-home", demo.lina, "merchant", 3, "shop-home"),
+    { ...user("driver-1", demo.karam, "driver", 4),
       vehicle: { kind: "van", name: "Ford Transit", plate: "DEMO-01" } },
-    { ...user("driver-2", text("Dana", "دانا"), "driver", 5),
+    { ...user("driver-2", demo.dana, "driver", 5),
       vehicle: { kind: "car", name: "Skoda Fabia", plate: "DEMO-02" } },
-    { ...user("invited", text("Reem", "ريم"), "dispatcher"), status: "invited",
+    { ...user("invited", demo.reem, "dispatcher"), status: "invited",
       invitedAt: new Date(now - 86400000).toISOString(), inviteExpiresAt: new Date(now + 6 * 86400000).toISOString() },
-    { ...user("suspended", text("Ali", "علي"), "driver", 6), status: "suspended",
+    { ...user("suspended", demo.ali, "driver", 6), status: "suspended",
       vehicle: { kind: "motorbike", name: "Honda PCX", plate: "DEMO-03" } },
   ];
 }
@@ -96,12 +89,12 @@ export function createSeedState(env: Env): AppState {
     shops: shops(new Date(now - 30 * 24 * hour).toISOString()), parcels: [], remittances: [],
     driverLocations: [], payouts: [], audit: [], issues: [], messages: [],
     settings: {
-      companyName: text("AbuLogi", "أبو لوجي"), supportPhone: "0599000000",
+      companyName: demo.company, supportPhone: "0599000000",
       openFrom: "08:00", openTo: "18:00", workDays: [0, 1, 2, 3, 4, 6],
-      carrierName: text("South Express", "سريع الجنوب"),
+      carrierName: demo.carrier,
       sizeSurchargeAgorot: { small: 0, medium: 0, large: 500 }, returnFeeAgorot: 0,
       maxAmountDueAgorot: 500000, payoutDueDays: 3, allowPartPayment: true,
-      hub: { name: text("Hebron sorting hub", "مركز الفرز في الخليل"), at: { lat: 31.549, lng: 35.093 } },
+      hub: { name: demo.hub, at: { lat: 31.549, lng: 35.093 } },
     },
   };
 
@@ -112,14 +105,16 @@ export function createSeedState(env: Env): AppState {
   function run(userId: string, command: Command, hours = 0) {
     applyCommand(s, { kind: "user", userId }, command, { newId: () => env.newId(), now: () => clock(hours) });
   }
-  const names = ["هدى", "باسل", "ياسمين", "جمال", "رنا", "آية", "كريم", "وسام"];
-  const landmarks = ["مقابل المخبز", "بجانب المكتبة", "فوق الصيدلية", "المدخل الثاني قرب المدرسة"];
+  const names = [demo.huda.ar, demo.basel.ar, demo.yasmin.ar, demo.jamal.ar,
+    demo.rana.ar, demo.aya.ar, demo.kareem.ar, demo.wisam.ar];
+  const landmarks = [demo.bakery.ar, demo.bookshop.ar, demo.pharmacy.ar, demo.school.ar];
   const window = { day: today, from: "10:00", to: "14:00" };
   // What each shop sells, with its usual price. A sale above can agree another amount.
   const goods: Record<string, [contents: string, amountAgorot: number][]> = {
-    [shoes]: [["حذاء رياضي", 15000], ["حذاء جلد رجالي", 24000], ["صندل أطفال", 8500], ["بوط شتوي", 21000], ["شبشب بيت", 4500]],
-    [phones]: [["شاحن سريع", 6500], ["سماعات بلوتوث", 13000], ["غطاء وحماية شاشة", 5500], ["بطارية متنقلة", 9500]],
-    [home]: [["طقم أكواب", 11000], ["طنجرة ضغط", 19000], ["بطانية شتوية", 16500], ["ميزان مطبخ", 7000]],
+    [shoes]: [[demo.trainers.ar, 15000], [demo.leatherShoes.ar, 24000], [demo.sandals.ar, 8500],
+      [demo.boots.ar, 21000], [demo.slippers.ar, 4500]],
+    [phones]: [[demo.charger.ar, 6500], [demo.headphones.ar, 13000], [demo.phoneCase.ar, 5500], [demo.powerBank.ar, 9500]],
+    [home]: [[demo.cups.ar, 11000], [demo.cooker.ar, 19000], [demo.blanket.ar, 16500], [demo.scale.ar, 7000]],
   };
   function order(shopId: string, areaId: string, price?: number, age = 0) {
     const i = s.parcels.length;
@@ -169,7 +164,7 @@ export function createSeedState(env: Env): AppState {
     run(driver, { type: "completeDelivery", parcelId: p.id, signedBy: p.buyer.name,
       signaturePath: "M12 90 Q64 12 92 68 T170 66 L246 47",
       receipt: paid ? { amountAgorot: paid, method: "cash", number: "R-" + p.id, paper: false } : undefined,
-      partReason: paid < amount ? "الباقي في المكتب" : undefined }, age);
+      partReason: paid < amount ? demo.balance.ar : undefined }, age);
     return p;
   }
 
@@ -185,7 +180,7 @@ export function createSeedState(env: Env): AppState {
     const payoutId = s.payouts.at(-1)!.id;
     if (stage === "prepared") return;
     if (stage === "rejected") {
-      run(approver, { type: "rejectPayout", payoutId, note: "مراجعة الفاتورة" }, age - 1);
+      run(approver, { type: "rejectPayout", payoutId, note: demo.invoice.ar }, age - 1);
       return;
     }
     run(approver, { type: "approvePayout", payoutId }, age - 1);
@@ -193,7 +188,7 @@ export function createSeedState(env: Env): AppState {
   }
   function refund(p: Parcel, amountAgorot: number, age: number) {
     run(finance, { type: "issueRefund", parcelId: p.id, amountAgorot, number: "RF-" + p.id,
-      method: "cash", reason: "خصم من المحل" }, age);
+      method: "cash", reason: demo.discount.ar }, age);
   }
 
   const paid = sale(shoes, "hebron", 15000, 190);
@@ -214,7 +209,7 @@ export function createSeedState(env: Env): AppState {
   shift(d1, 49);
   run(finance, { type: "recordPayment", parcelId: later.id,
     receipt: { number: "OFF-01", amountAgorot: 3000, method: "electronic", paper: false } }, 45);
-  run(finance, { type: "waiveBalance", parcelId: waived.id, reason: "موافقة المحل" }, 44);
+  run(finance, { type: "waiveBalance", parcelId: waived.id, reason: demo.approval.ar }, 44);
   refund(before, 2000, 43);
   refund(full, 7800, 42);
   batch(prepared, "prepared", 38);
@@ -229,12 +224,12 @@ export function createSeedState(env: Env): AppState {
   sale(home, "halhul", 11800, 1, 11800, dispatch);
 
   const back = route(order(phones, "hebron"), d2, "picked_up", 0, d2, 25);
-  run(dispatch, { type: "startReturn", parcelId: back.id, reason: "تغيير الطلب" }, 8);
+  run(dispatch, { type: "startReturn", parcelId: back.id, reason: demo.changeOrder.ar }, 8);
   run(d2, { type: "startDelivery", parcelIds: [back.id] }, 7);
-  run(d2, { type: "handBackReturn", parcelId: back.id, receivedBy: "عمر" }, 4);
+  run(d2, { type: "handBackReturn", parcelId: back.id, receivedBy: demo.omar.ar }, 4);
   const returning = route(order(shoes, "bethlehem"), d1, "picked_up");
-  run("u-shop-shoes", { type: "requestReturn", parcelId: returning.id, reason: "تغيير المقاس" }, 5);
-  run(dispatch, { type: "startReturn", parcelId: returning.id, reason: "طلب المحل" }, 4);
+  run("u-shop-shoes", { type: "requestReturn", parcelId: returning.id, reason: demo.changeSize.ar }, 5);
+  run(dispatch, { type: "startReturn", parcelId: returning.id, reason: demo.shopRequest.ar }, 4);
   run(d1, { type: "startDelivery", parcelIds: [returning.id] }, 3);
   const failed = route(order(shoes, "dura"), d1, "out");
   run(d1, { type: "reportFailure", parcelId: failed.id, reason: "no_answer", owner: "dispatch" }, 2);
@@ -252,18 +247,18 @@ export function createSeedState(env: Env): AppState {
   route(order(phones, "bethlehem"), d2, "confirmed");
   route(order(home, "dura"), dispatch, "confirmed");
   const check = route(order(shoes, "halhul"), d1, "confirmed");
-  run(dispatch, { type: "placeHold", parcelId: check.id, reason: "check_order", note: "مراجعة الرقم" }, 4);
+  run(dispatch, { type: "placeHold", parcelId: check.id, reason: "check_order", note: demo.checkNumber.ar }, 4);
   const road = route(order(phones, "dura"), d2, "picked_up", 0, d2, 25);
   run(dispatch, { type: "placeHold", parcelId: road.id, reason: "road_closed" }, 3);
   const refused = route(order(home, "hebron"), d1, "confirmed");
-  applyCommand(s, { kind: "buyer", token: refused.buyerToken }, { type: "buyerRefuse", reason: "لم أطلبه" },
+  applyCommand(s, { kind: "buyer", token: refused.buyerToken }, { type: "buyerRefuse", reason: demo.refusal.ar },
     { newId: () => env.newId(), now: () => clock(2) });
   const other = order(home, "halhul");
   run(dispatch, { type: "placeHold", parcelId: other.id, reason: "other" }, 2);
   order(phones, "yatta");
-  run(dispatch, { type: "pauseArea", areaId: "yatta", reason: "إغلاق مؤقت" }, 1);
+  run(dispatch, { type: "pauseArea", areaId: "yatta", reason: demo.closure.ar }, 1);
   const cancelled = order(home, "dura");
-  run("u-shop-home", { type: "cancelParcel", parcelId: cancelled.id, reason: "طلب مكرر" }, 2);
+  run("u-shop-home", { type: "cancelParcel", parcelId: cancelled.id, reason: demo.duplicate.ar }, 2);
   const submitted = order(shoes, "hebron");
   run("u-shop-shoes", { type: "requestPickup", parcelIds: [submitted.id] }, 1);
   order(phones, "bethlehem", 7500);
@@ -274,9 +269,9 @@ export function createSeedState(env: Env): AppState {
   const awaiting = order(home, "halhul");
   run(dispatch, { type: "confirmParcel", parcelId: awaiting.id, window }, 25);
   run("u-shop-shoes", { type: "openIssue", parcelId: first.id, kind: "help", topic: "where_is_it",
-    note: "متى يصل الطلب؟" }, 0.1);
+    note: demo.arrival.ar }, 0.1);
   run("u-shop-phones", { type: "openIssue", parcelId: back.id, kind: "claim", topic: "damaged",
-    note: "العلبة مكسورة" }, 0.2);
+    note: demo.damage.ar }, 0.2);
   run(d1, { type: "shareLocation", at: { lat: 31.53741, lng: 35.09217 }, source: "pretend" });
   run(d2, { type: "shareLocation", at: { lat: 31.70213, lng: 35.19622 }, source: "pretend" });
 

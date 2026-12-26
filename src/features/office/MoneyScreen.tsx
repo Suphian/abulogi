@@ -4,7 +4,7 @@ import { startTransition, useOptimistic, useState } from "react";
 import { Money, When } from "@/components";
 import { useWorkspaceMenu } from "@/components/Shell";
 import {
-  ledgerCsv, moneyLedger, overview, payoutsFor, remittancesFor, type LedgerRow, type Overview,
+  driversFor, moneyLedger, overview, payoutsFor, remittancesFor, type LedgerRow, type Overview,
 } from "@/domain";
 import { entryStage, formatDay, formatMoney, ledgerKind, paymentMethod } from "@/i18n";
 import {
@@ -47,7 +47,7 @@ function useMoneySide() {
 }
 
 function MoneyBook() {
-  const { t, state, actor, params, now, shops, lang } = useOffice();
+  const { t, state, actor, params, now, shops, lang, say, users } = useOffice();
   const side = useMoneySide();
   const place = params.get("place");
   const from = params.get("from") || "";
@@ -67,18 +67,21 @@ function MoneyBook() {
   const book = moneyLedger(state, actor, filter);
   const shopName = (row: LedgerRow) => shops.find(s => s.id === row.shopId)?.name;
   const title = (row: LedgerRow) => t(row.part ? w.part : ledgerKind[row.kind]);
+  const people = new Map([...users, ...driversFor(state, actor)].map(user => [user.id, t(user.name)]));
+  people.set("carrier", t(state.settings.carrierName));
+  const recordedBy = (id: string) => people.get(id) ?? id;
   const rows = book.filter(row => {
     if (kind && (kind === "part" ? !row.part : row.kind !== kind)) return false;
     const name = shopName(row);
-    return matches(query, name?.en, name?.ar, row.parcelId, row.number, row.by, row.note, row.payoutId,
+    return matches(query, name?.en, name?.ar, row.parcelId, row.number, row.by, recordedBy(row.by), row.payoutId,
+      row.note, row.note && say(row.note),
       row.remittanceId, title(row), row.method && t(paymentMethod[row.method]), formatMoney(row.amountAgorot, lang));
   });
   function exportRows() {
-    if (!query && !kind) return download("money", ledgerCsv(state, actor, filter));
     download("money", csv([
       [w.date, w.kind, w.shop, w.parcel, w.amount, w.status, w.how, w.number, w.by, w.note].map(text => t(text)),
       ...rows.map(r => [r.at, title(r), shopName(r)?.[lang], r.parcelId, r.amountAgorot / 100,
-        r.stage && t(entryStage[r.stage]), r.method && t(paymentMethod[r.method]), r.number, r.by, r.note]),
+        r.stage && t(entryStage[r.stage]), r.method && t(paymentMethod[r.method]), r.number, recordedBy(r.by), r.note && say(r.note)]),
     ]));
   }
   const handovers = new Map(remittancesFor(state, actor).map(r => [r.id, r.status]));

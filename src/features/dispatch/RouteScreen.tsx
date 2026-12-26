@@ -1,12 +1,12 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState, useSyncExternalStore } from "react";
 import { parcelGroups, useParcelOptions } from "@/components";
 import { exceptionsFor, parcelFor, type DayBoard, type DayPlace, type Parcel } from "@/domain";
 import { errorText, formatDay, runTiming, useLang } from "@/i18n";
 import {
-  Button, Chips, EmptyState, GroupedList, IconButton, Menu, Notice, Row, Segments, Skeleton, StateIcon, Text, Workspace,
+  Button, Chips, EmptyState, GroupedList, IconButton, Menu, Notice, Row, Skeleton, StateIcon, Text, Workspace,
   useToast,
 } from "@/ui";
 import { useDesktop } from "@/ui/frame";
@@ -22,9 +22,15 @@ import { visibleActions } from "./ParcelActions";
 import { mainAction } from "./panel";
 import { DayPicker, dispatchLine, navigate, useDispatchBoard } from "./shared";
 import { s } from "./strings";
+import { ViewSwitch } from "./week/ViewSwitch";
+import { WeekScreen } from "./week/WeekScreen";
 
 export function RouteScreen() {
-  return <Suspense fallback={<Skeleton />}><Board /></Suspense>;
+  return <Suspense fallback={<Skeleton />}><Today /></Suspense>;
+}
+
+function Today() {
+  return useSearchParams().get("view") === "week" ? <WeekScreen /> : <Board />;
 }
 
 function Board() {
@@ -122,17 +128,16 @@ function BoardList({ board, data }: {
     ] : []),
   ];
   const primaryDelivery = delivery.length > 0 && delivery.length === selected.length;
+  const switcher = <ViewSwitch value={map ? "map" : "list"} compact={!desktop || compact}
+    onChange={value => value === "week"
+      ? choose({ ...clearFilters, view: "week", week: day === today ? null : day, day: null })
+      : navigate(viewParams(value === "map", chip))} />;
 
   return (
     <Workspace width={map ? "fill" : "full"} title={!desktop ? day === today ? t(s.today) : formatDay(day, lang)
       : <DayPicker day={day} onChange={changeDay} />}
       actions={<>
-        {desktop && <Segments label={t(s.viewAs)} value={map ? "map" : "list"}
-          onChange={value => navigate(viewParams(value === "map", chip))}
-          options={[
-            { value: "list", label: t(s.list), icon: <Icon name="stops" /> },
-            { value: "map", label: t(s.map), icon: <Icon name="map" /> },
-          ]} />}
+        {desktop && !compact && switcher}
         {(desktop || !selected.length) && <Menu label={t(s.moreActions)} trigger={<Icon name="more" />} items={menu} />}
         {!selected.length ? allowed("applyPlan") &&
           <Button disabled={planning} variant={planning || side.acting ? "secondary" : "primary"} icon={<Icon name="route" />}
@@ -142,15 +147,18 @@ function BoardList({ board, data }: {
             {t(primaryDelivery ? s.assignDelivery : s.assign)}{assignable.length > 0 && <span aria-hidden>{assignable.length}</span>}
           </Button>}
       </>}
-      bar={!selected.length ? <div className="flex w-full items-start justify-between gap-2">
-        <Chips label={t(s.parcels)} value={chip} onChange={value => filter({ chip: value })} options={quickFilters} />
-        <div className="-me-3 shrink-0 lg:me-0">
-          {desktop ? <Button variant="secondary" onClick={() => setPopup("filter")}>
-            {t(s.filter)}{filterCount || null}
-          </Button> : <Button variant="quiet" icon={<Icon name="settings" />} aria-label={t(s.filter)}
-            onClick={() => setPopup("filter")}>{filterCount || null}</Button>}
+      bar={!selected.length ? <>
+        {(!desktop || compact) && <div className="flex w-full justify-center">{switcher}</div>}
+        <div className="flex w-full items-start justify-between gap-2">
+          <Chips label={t(s.parcels)} value={chip} onChange={value => filter({ chip: value })} options={quickFilters} />
+          <div className="-me-3 shrink-0 lg:me-0">
+            {desktop ? <Button variant="secondary" onClick={() => setPopup("filter")}>
+              {t(s.filter)}{filterCount || null}
+            </Button> : <Button variant="quiet" icon={<Icon name="settings" />} aria-label={t(s.filter)}
+              onClick={() => setPopup("filter")}>{filterCount || null}</Button>}
+          </div>
         </div>
-      </div> : <Row gap={1} className="w-full">
+      </> : <Row gap={1} className="w-full">
           <Text strong>{t(s.selected)} {selected.length}</Text>
           {delivery.length > 0 && !primaryDelivery &&
             <Button variant="secondary" onClick={() => assign(delivery)}>{t(s.assignDelivery)}</Button>}
@@ -191,11 +199,12 @@ function BoardList({ board, data }: {
             });
             if (compact) line.end = undefined;
             if (!desktop && (group.key === "toPickUp" || group.key === "atHub" || group.key === "toCheck")) {
-              const name = group.key === "toCheck" ? options.shops?.find(shop => shop.id === p.shopId)?.name ?? s.shop
-                : !p.assignee ? s.noDriver
-                : p.assignee.kind === "carrier" ? s.carrier
-                : options.drivers?.find(driver => driver.id === driverKey(p.assignee))?.name ?? s.driver;
-              line.note = <>{late.has(p.id) && <Text tone="warn">{t(runTiming.late)} · </Text>}{t(name)}</>;
+              const shop = group.key === "toCheck";
+              const name = shop ? options.shops?.find(item => item.id === p.shopId)?.name
+                : options.drivers?.find(driver => driver.id === driverKey(p.assignee))?.name;
+              const role = shop ? s.shop : !p.assignee ? s.noDriver : p.assignee.kind === "carrier" ? s.carrier : s.driver;
+              line.note = <>{late.has(p.id) && <Text tone="warn">{t(runTiming.late)} · </Text>}
+                {t(role)}{name && <> <bdi>{t(name)}</bdi></>}</>;
             }
             if (desktop && !line.check) line.icon = <span className="ps-[26px]">{line.icon}</span>;
             // Reserve the same column as a driver's avatar, even before assignment.

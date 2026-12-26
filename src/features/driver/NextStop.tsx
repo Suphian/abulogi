@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import { MapLink, Money, PhoneLink, RunMap, WindowText } from "@/components";
+import { PackagePhoto } from "@/components/PackagePhoto";
 import { useActor, useAppState } from "@/data";
 import { shopsFor } from "@/domain";
 import { useLang } from "@/i18n";
-import { Divider, Facts, Ltr, Row, Stack, Text } from "@/ui";
+import { Divider, Facts, Field, Ltr, Row, Select, Stack, Text } from "@/ui";
 import type { DriverDay } from "./driver";
 import { Move, StopAction } from "./Move";
 import { nextVisit, outstanding } from "./route";
@@ -16,14 +17,16 @@ export function NextStop({ day, map, secondary, selecting }: {
   day: DriverDay; map: boolean; secondary: boolean; selecting: boolean;
 }) {
   const { run, sections } = day;
-  const { t } = useLang();
+  const { t, say } = useLang();
   const state = useAppState();
   const actor = useActor();
   const [follow, setFollow] = useState(false);
+  const [photoId, setPhotoId] = useState("");
   const visit = nextVisit(run, sections);
   if (!visit) return null;
   const { parcels, kind } = visit;
   const parcel = parcels[0];
+  const forPhoto = parcels.find(p => p.id === photoId) ?? parcel;
   const { buyer, window } = parcel;
   const shop = shopsFor(state, actor).find(s => s.id === parcel.shopId);
   const pickup = kind === "shop" && sections.pickups[0];
@@ -36,7 +39,7 @@ export function NextStop({ day, map, secondary, selecting }: {
   const contents = [
     { key: "parcel", label: t(parcels.length > 1 ? words.parcels : words.parcel),
       value: parcels.length > 1 ? parcels.length : <Row gap={2}>
-        <bdi>{parcel.contents}</bdi><Text size="small" tone="muted"><Ltr>{parcel.id}</Ltr></Text>
+        <bdi>{say(parcel.contents)}</bdi><Text size="small" tone="muted"><Ltr>{parcel.id}</Ltr></Text>
       </Row> },
   ];
   const due = outstanding(parcel);
@@ -45,7 +48,7 @@ export function NextStop({ day, map, secondary, selecting }: {
     : [
       { key: "collect", label: t(words.collect), value: due
         ? <Text strong><Money agorot={due} /></Text> : t(words.paid) },
-      { key: "landmark", label: t(words.landmark), value: <bdi>{buyer.landmark}</bdi> },
+      { key: "landmark", label: t(words.landmark), value: <bdi>{say(buyer.landmark)}</bdi> },
     ];
   return (
     <div className={map ? "grid lg:grid-cols-2" : "mx-auto max-w-2xl"}>
@@ -58,7 +61,7 @@ export function NextStop({ day, map, secondary, selecting }: {
             <div className="min-w-0">
               <Row gap={2}>
                 <Text as="h2" size="title" strong>{title}</Text>
-                {!toShop && !hub && <Text><bdi>{buyer.name}</bdi></Text>}
+                {!toShop && !hub && <Text><bdi>{say(buyer.name)}</bdi></Text>}
               </Row>
               <Text size="small" tone="muted">
                 {pickup ? t(words.progress, { n: pickup.collected, total: pickup.total })
@@ -69,12 +72,19 @@ export function NextStop({ day, map, secondary, selecting }: {
             <div className="flex shrink-0 gap-2">
               {phone && <PhoneLink phone={phone}><span className="sr-only">{t(words.call)}</span></PhoneLink>}
               <MapLink pin={place.at} place={toShop && shop ? t(shop.address)
-                : hub ? t(place.name) : t(buyer.locality) + " " + buyer.landmark}>
+                : hub ? t(place.name) : t(buyer.locality) + " " + say(buyer.landmark)}>
                 <span className={phone ? "sr-only" : undefined}>{t(words.maps)}</span>
               </MapLink>
             </div>
           </div>
           <Facts items={pickup ? details : [...contents, ...details]} />
+          {!secondary && !selecting && kind !== "depart" && <>
+            {parcels.length > 1 && <Field label={t(words.photoParcel)}>
+              <Select value={forPhoto.id} onChange={event => setPhotoId(event.currentTarget.value)}
+                options={parcels.map(p => ({ value: p.id, label: `\u2066${p.id}\u2069 · ${say(p.contents)}` }))} />
+            </Field>}
+            <PackagePhoto key={forPhoto.id} parcel={forPhoto} driver stage={hub ? "hub" : undefined} />
+          </>}
         </Stack>
         <Divider />
         <Stack gap={2} className="px-4 py-2">

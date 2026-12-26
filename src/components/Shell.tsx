@@ -7,7 +7,7 @@ import { resetDemo, signOut, useActor, useAppState, useCurrentUser, useNow } fro
 import { parcelFor, trackFor, type Role, type User } from "@/domain";
 import { useLang } from "@/i18n";
 import { AppFrame, Avatar, Button, Dialog, EmptyState, List, Menu, Row, Stack, Text, Welcome } from "@/ui";
-import { Brand, Masthead } from "@/ui/identity";
+import { Brand, Masthead, PhoneBrand } from "@/ui/identity";
 import { Icon } from "@/ui/icons";
 import { Commands } from "./Commands";
 import { ConfirmDialog, LanguageToggle } from "./common";
@@ -50,7 +50,7 @@ export function NeedsRole({ roles, children }: { roles: readonly Role[]; childre
 function AccountMenu({ user, onSwitch, onReset }: {
   user: User; onSwitch: () => void; onReset: () => void;
 }) {
-  const { lang, setLang, theme, setTheme, t } = useLang();
+  const { theme, setTheme, t } = useLang();
   const router = useRouter();
   return (
     <Menu label={t(user.name)} trigger={
@@ -63,7 +63,6 @@ function AccountMenu({ user, onSwitch, onReset }: {
       { key: "switch", title: t(words.switch), icon: <Icon name="switchUser" />, onChoose: onSwitch },
       { key: "messages", title: t(screens.messages), icon: <Icon name="messages" />, onChoose: () => router.push("/messages") },
       { key: "features", title: t(screens.featureMap), icon: <Icon name="featureMap" />, onChoose: () => router.push("/features") },
-      { key: "language", title: t(words.language), icon: <Icon name="language" />, onChoose: () => setLang(lang === "en" ? "ar" : "en") },
       ...(["light", "dark", "system"] as const).map(key => ({
         key, title: t(words[key]), checked: theme === key, onChoose: () => setTheme(key),
       })),
@@ -109,11 +108,17 @@ function SignedIn({ user, path, children }: { user: User; path: string; children
         key={path}
         {...nav}
         brand={<Brand label={t(words.app)} />}
+        banner={<PhoneBrand label={t(words.app)} action={<LanguageToggle />} />}
         moreLabel={t(words.more)}
         closeLabel={t(words.close)}
         skipLabel={t(words.skip)}
         search={{ label: t(words.search), onOpen: () => setOverlay("search") }}
-        footer={<AccountMenu user={user} onSwitch={switchPerson} onReset={() => setOverlay("reset")} />}
+        footer={
+          <Row gap={1} className="justify-between">
+            <AccountMenu user={user} onSwitch={switchPerson} onReset={() => setOverlay("reset")} />
+            <div className="hidden lg:block"><LanguageToggle /></div>
+          </Row>
+        }
       >
         <MotionConfig isStatic={false}>
           <MenuContext value={menu}>

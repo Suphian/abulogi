@@ -1,5 +1,6 @@
 "use client";
 
+import { sayText } from "@/domain/demoText";
 import { useActor, useAppState, useCurrentUser, useNow } from "@/data";
 import {
   balanceOf, dayOf, driversFor, shopsFor, type DayBoard, type Lang,
@@ -103,7 +104,7 @@ export function parcelLine(parcel: Parcel, options: ParcelLineOptions): LineProp
     ...interaction,
     icon: stateIcon(parcel, lang),
     id: <Ltr>{parcel.id}</Ltr>,
-    title: <bdi>{parcel.contents}</bdi>,
+    title: <bdi>{sayText(parcel.contents, lang)}</bdi>,
     note: shops?.find(s => s.id === parcel.shopId)?.name[lang],
     tags: tags.length ? tags : undefined,
     meta: [{ key: "town", value: parcel.buyer.locality[lang], width: 78, phone: true }],

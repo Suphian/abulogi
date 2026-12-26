@@ -12,6 +12,7 @@ export { Pill, Stat, BarList, Timeline, Notice, EmptyState, Skeleton } from "./s
 export { Track } from "./track";
 export { Tabs, Chips, Segments } from "./choices";
 export { Dialog } from "./dialog";
+export { Photo, PhotoPicker } from "./photo";
 export { ToastProvider, useToast } from "./toast";
 export { SignaturePad } from "./signature";
 export { SignatureView, QrCode, LabelSheet } from "./print";

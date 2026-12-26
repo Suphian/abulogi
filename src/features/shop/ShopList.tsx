@@ -4,8 +4,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { startTransition, Suspense, useEffect, useOptimistic, useState } from "react";
 import { HolderText, parcelLine, useParcelOptions, When } from "@/components";
 import { useRun } from "@/data";
-import { isEditable, parcelsFor, searchParcels, type ErrorCode, type Parcel } from "@/domain";
-import { driverUpdateKind, errorText, holdReason, useLang } from "@/i18n";
+import { isEditable, parcelsFor, type ErrorCode, type Parcel } from "@/domain";
+import { driverUpdateKind, errorText, holdReason, searchLocalizedParcels, useLang } from "@/i18n";
 import {
   Button, Chips, EmptyState, GroupedList, Notice, SearchInput, Skeleton,
   StateIcon, Workspace, type LineGroup, type StateShape,
@@ -28,7 +28,7 @@ export function ShopList() {
 }
 
 function ListView() {
-  const { t } = useLang();
+  const { t, say } = useLang();
   const router = useRouter();
   const { state, actor, shopId, allowed } = useShop();
   const { side, params, select } = useParcelPanel();
@@ -48,7 +48,7 @@ function ListView() {
     window.addEventListener("popstate", restore);
     return () => window.removeEventListener("popstate", restore);
   }, []);
-  const parcels = (query ? searchParcels(state, actor, query) : parcelsFor(state, actor))
+  const parcels = (query ? searchLocalizedParcels(state, actor, query) : parcelsFor(state, actor))
     .filter(p => p.shopId === shopId)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const choices: readonly Filter[] = filter === "returned" ? [...filters, "returned"] :
@@ -88,11 +88,11 @@ function ListView() {
     const received = p.returnedTo;
     return {
       ...row, key: p.id,
-      note: received ? <bdi>{p.buyer.name}</bdi> : reason || (delay ? t(driverUpdateKind[update.kind]) :
-        pickup || (travelling ? <HolderText parcel={p} shop /> : <bdi>{p.buyer.name}</bdi>)),
+      note: received ? <bdi>{say(p.buyer.name)}</bdi> : reason || (delay ? t(driverUpdateKind[update.kind]) :
+        pickup || (travelling ? <HolderText parcel={p} shop /> : <bdi>{say(p.buyer.name)}</bdi>)),
       tags: p.hold ? undefined : row.tags,
       ...(received && {
-        end: <bdi>{t(words.received, { name: received.name })}</bdi>, endNote: <When at={received.at} />,
+        end: <bdi>{t(words.received, { name: say(received.name) })}</bdi>, endNote: <When at={received.at} />,
       }),
     };
   }

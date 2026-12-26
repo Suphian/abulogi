@@ -1,0 +1,17 @@
+@layer components {
+  .ui-profile-link {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--target-size);
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+    color: var(--color-focus);
+    text-decoration: underline;
+    text-underline-offset: .2em;
+    text-decoration-color: var(--color-control-line);
+  }
+  .ui-profile-link:hover, .ui-profile-link:focus-visible { text-decoration-color: currentColor; }
+  @media (any-pointer: coarse) {
+    .ui-profile-link { min-block-size: 44px; }
+  }
+}

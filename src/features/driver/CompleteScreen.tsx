@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Money } from "@/components";
+import { PackagePhoto } from "@/components/PackagePhoto";
 import { useAppState, useCurrentUser, useRun } from "@/data";
 import { storedItem } from "@/data/storage";
 import { nextStep, type DomainError, type Parcel, type PaymentMethod } from "@/domain";
@@ -62,7 +63,7 @@ export function CompleteScreen({ id }: { id: string }) {
 function Collection({ draftKey, parcel, due, rest, onSaved }: {
   draftKey: string; parcel: Parcel; due: number; rest: boolean; onSaved: () => void;
 }) {
-  const { t } = useLang();
+  const { t, say } = useLang();
   const run = useRun();
   const router = useRouter();
   const { settings } = useAppState();
@@ -110,7 +111,7 @@ function Collection({ draftKey, parcel, due, rest, onSaved }: {
       <Stack gap={3}>
         <Row>
           <Ltr>{parcel.id}</Ltr>
-          <Text tone="muted"><bdi>{parcel.buyer.name || parcel.contents}</bdi></Text>
+          <Text tone="muted"><bdi>{say(parcel.buyer.name || parcel.contents)}</bdi></Text>
         </Row>
         {storage.memoryOnly && <Notice tone="warn" title={t(words.draftWarning)} />}
         {prepaid ? <Notice tone="good" title={t(words.prepaid)} /> : (
@@ -159,6 +160,7 @@ function Collection({ draftKey, parcel, due, rest, onSaved }: {
         )}
         {!rest && (
           <>
+            <PackagePhoto parcel={parcel} driver stage="delivery" />
             <Field label={t(words.signer)} error={attempted && !draft.signedBy.trim() && t(words.nameRequired)}>
               <TextInput required dir="auto" value={draft.signedBy}
                 onChange={e => change({ signedBy: e.currentTarget.value })} />

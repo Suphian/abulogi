@@ -4,6 +4,10 @@ export function Brand({ label }: { label: string }) {
   return <span className="ui-lockup" role="img" aria-label={label} />;
 }
 
+export function PhoneBrand({ label, action }: { label: string; action: ReactNode }) {
+  return <div className="ui-phone-brand"><Brand label={label} />{action}</div>;
+}
+
 interface MastheadProps {
   label: string;
   badge: string;

@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   createSeedState, dayBoard, dayOf, driversFor, shopsFor, type Actor, type Parcel, type ParcelStatus,
 } from "@/domain";
+import { sayText } from "@/domain/demoText";
 import { LanguageProvider } from "@/i18n";
 import { Line } from "@/ui";
 import { parcelGroups, parcelLine } from "./parcelLine";
@@ -43,7 +44,7 @@ describe.each(["en", "ar"] as const)("parcel list in %s", lang => {
     };
     const line = parcelLine(sample, { ...options, late: true, href: "/parcel" });
     const markup = html(createElement(Line, line));
-    for (const part of [parcel.id, parcel.contents, shops[0].name[lang], driver.name[lang],
+    for (const part of [parcel.id, sayText(parcel.contents, lang), shops[0].name[lang], driver.name[lang],
       parcel.buyer.locality[lang], "₪150", "10–13", lang === "ar" ? "متأخر" : "Late"]) {
       expect(markup).toContain(part);
     }

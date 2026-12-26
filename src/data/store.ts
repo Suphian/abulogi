@@ -1,5 +1,7 @@
 import type { Actor, AppState, Command, DomainApi, Env, Result, User } from "@/domain";
 import { updateDemoMerchant } from "@/domain/seed";
+import { photosFor, scopePhotos } from "@/domain/photos";
+import { photoStorage } from "./photoStorage";
 import { isAppState, isTabSession, type TabSession } from "./schema";
 import { codesKey, sessionKey, stateKey, storedItem, type StorageSource } from "./storage";
 
@@ -7,7 +9,11 @@ export interface Snapshot {
   state: AppState;
   user: User | null;
   memoryOnly: boolean;
+  pickupDrafts: readonly PickupDraft[];
+  photoResetFailed: boolean;
 }
+
+export type PickupDraft = { id: string; parcelId: string; blob: Blob };
 
 // A user id alone would sign the person back in after a suspension was lifted.
 export function sessionUser(state: AppState, tab: TabSession | null): User | null {
@@ -31,6 +37,9 @@ export function createStore({ local, session, env, createSeedState, execute }: S
   const tab = storedItem(session, sessionKey, isTabSession);
   const listeners = new Set<() => void>();
   let snapshot: Snapshot | null = null;
+  let published: AppState | null = null;
+  let pickupDrafts: PickupDraft[] = [];
+  let photoResetFailed = false;
 
   function latest() {
     const state = app.read();
@@ -49,13 +58,31 @@ export function createStore({ local, session, env, createSeedState, execute }: S
     const user = sessionUser(state, current);
     if (current && !user) tab.write(null);
     const memoryOnly = app.memoryOnly || tab.memoryOnly;
-    if (snapshot?.state === state && snapshot.user === user && snapshot.memoryOnly === memoryOnly) return;
-    snapshot = { state, user, memoryOnly };
+    if (snapshot && published === state && snapshot.user === user && snapshot.memoryOnly === memoryOnly &&
+        snapshot.pickupDrafts === pickupDrafts && snapshot.photoResetFailed === photoResetFailed) return;
+    const actor = user && { kind: "user" as const, userId: user.id };
+    if (pickupDrafts.length) {
+      pickupDrafts = actor && actor.userId === snapshot?.user?.id
+        ? pickupDrafts.filter(draft => photosFor(state, actor, draft.parcelId)?.pickup) : [];
+    }
+    // Keep the full state for commands. Only expose the scoped copy to screens.
+    published = state;
+    snapshot = { state: scopePhotos(state, actor), user, memoryOnly, pickupDrafts, photoResetFailed };
     listeners.forEach((listener) => listener());
   }
 
   function refresh() {
     publish(latest());
+  }
+
+  // Until the scan, previews are private to this tab and never serialized.
+  function preparePickup(actor: Actor, draft: PickupDraft) {
+    const state = latest();
+    if (actor.kind !== "user" || sessionUser(state, tab.read())?.id !== actor.userId ||
+        !photosFor(state, actor, draft.parcelId)?.pickup) return false;
+    pickupDrafts = [...pickupDrafts, draft];
+    publish(state);
+    return true;
   }
 
   function subscribe(listener: () => void) {
@@ -70,9 +97,16 @@ export function createStore({ local, session, env, createSeedState, execute }: S
     const result = actor && (actor.kind === "buyer" || sessionUser(state, tab.read())?.id === actor.userId)
       ? execute(state, actor, command, env)
       : denied;
-    if (result.ok && result.value !== state) app.write(result.value);
+    if (result.ok && result.value !== state) {
+      if (command.type === "addParcelPhoto") {
+        if (!app.persist(result.value)) {
+          publish(state);
+          return { ok: false, error: { code: "not_allowed", field: "photoStorage" } };
+        }
+      } else app.write(result.value);
+    }
     publish(result.ok ? result.value : state);
-    return result;
+    return result.ok ? { ok: true, value: scopePhotos(result.value, actor) } : result;
   }
 
   function endSession(state: AppState) {
@@ -122,6 +156,12 @@ export function createStore({ local, session, env, createSeedState, execute }: S
   }
 
   function resetDemo() {
+    photoResetFailed = false;
+    pickupDrafts = [];
+    const cleared = photoStorage.clear().catch(() => {
+      photoResetFailed = true;
+      refresh();
+    });
     const seed = createSeedState(env);
     app.write(seed);
     tab.write(null);
@@ -131,7 +171,8 @@ export function createStore({ local, session, env, createSeedState, execute }: S
       // The sign-in page also works with storage turned off.
     }
     publish(seed);
+    return cleared;
   }
 
-  return { getSnapshot: () => snapshot, subscribe, refresh, run, signIn, signOut, resetDemo };
+  return { getSnapshot: () => snapshot, subscribe, refresh, run, preparePickup, signIn, signOut, resetDemo };
 }

@@ -6,6 +6,8 @@ import {
 } from "@/components";
 import { updateText } from "@/components/ParcelTrack";
 import { driversFor, exceptionsFor, issuesFor, parcelFor, shopsFor, trackFor, type Parcel } from "@/domain";
+import { buyerUrl, shopUrl } from "@/features/people/links";
+import { ProfileLink } from "@/ui/profile";
 import { failureOwner, failureReason, formatDay, issueTopic, parcelSize, paymentType, runTiming, useLang } from "@/i18n";
 import {
   Button, Divider, EmptyState, Facts, Grid, Ltr, Row, Section, Stack, Tag, Text, TextInput, Workspace, useToast,
@@ -28,7 +30,7 @@ export function ParcelScreen({ id }: { id: string }) {
 
 /** Everything about one parcel, on its own page. The panel beside a list shows less. */
 export function ParcelDetails({ parcel: p }: { parcel: Parcel }) {
-  const { state, actor, t, lang, now, allowed } = useDispatch();
+  const { state, actor, t, lang, now, allowed, say } = useDispatch();
   const { dialog, error, open } = useParcelAction();
   const shop = shopsFor(state, actor).find(shop => shop.id === p.shopId);
   const driver = driversFor(state, actor).find(d => d.id === driverKey(p.assignee));
@@ -49,19 +51,19 @@ export function ParcelDetails({ parcel: p }: { parcel: Parcel }) {
     <Stack gap={5}>
       <Stack gap={2}>
         <Row>
-          <Text strong size="lead"><bdi>{p.contents}</bdi></Text>
+          <Text strong size="lead"><bdi>{say(p.contents)}</bdi></Text>
           <ParcelStatusPill status={p.status} />
           <HoldPill hold={p.hold} />
           {late && <Tag tone="warn">{t(runTiming.late)}</Tag>}
         </Row>
-        {p.hold?.note && <bdi>{p.hold.note}</bdi>}
+        {p.hold?.note && <bdi>{say(p.hold.note)}</bdi>}
         {p.hold?.reason === "area_paused" && paused &&
           <Button variant="quiet" href="/dispatch?panel=areas">{t(s.resumeFirst)}</Button>}
-        {p.returnRequest && <Text>{t(s.returnRequested)} · <bdi>{p.returnRequest.reason}</bdi></Text>}
+        {p.returnRequest && <Text>{t(s.returnRequested)} · <bdi>{say(p.returnRequest.reason)}</bdi></Text>}
         {p.attempts.map(attempt => (
           <Row gap={2} key={attempt.at}>
             <Text tone="bad">{t(failureReason[attempt.reason])}</Text>
-            <Text>{t(failureOwner[attempt.owner])}</Text><bdi>{attempt.note}</bdi>
+            <Text>{t(failureOwner[attempt.owner])}</Text><bdi>{attempt.note && say(attempt.note)}</bdi>
             <When at={attempt.at} />
           </Row>
         ))}
@@ -85,25 +87,25 @@ export function ParcelDetails({ parcel: p }: { parcel: Parcel }) {
       <Divider />
       <Grid gap={5} min={270}>
         <Stack gap={2}>
-          <Text strong>{t(s.buyer)} · <bdi>{buyer.name}</bdi></Text>
-          <Text>{t(buyer.locality)} · <bdi>{buyer.landmark}</bdi></Text>
+          <Text strong>{t(s.buyer)} · <ProfileLink href={buyerUrl(p.id)}><bdi>{say(buyer.name)}</bdi></ProfileLink></Text>
+          <Text>{t(buyer.locality)} · <bdi>{say(buyer.landmark)}</bdi></Text>
           <Row gap={2}>
             <PhoneLink phone={buyer.phone} />
-            <MapLink pin={buyer.mapPin} place={[t(buyer.locality), buyer.landmark].join(", ")} />
+            <MapLink pin={buyer.mapPin} place={[t(buyer.locality), say(buyer.landmark)].join(", ")} />
           </Row>
           <Text tone="muted">{t(s.reply)}</Text>
           <Row gap={2}>
             {reply.state === "waiting" ? t(s.waiting) : reply.state === "confirmed" ? t(s.confirmed)
-              : reply.state === "refused" ? <>{t(failureReason.buyer_refused)} · <bdi>{reply.reason}</bdi></>
-              : <>{t(s.reschedule)} · {formatDay(reply.preferredDay, lang)} <bdi>{reply.note}</bdi></>}
+              : reply.state === "refused" ? <>{t(failureReason.buyer_refused)} · <bdi>{say(reply.reason)}</bdi></>
+              : <>{t(s.reschedule)} · {formatDay(reply.preferredDay, lang)} <bdi>{reply.note && say(reply.note)}</bdi></>}
             {reply.state !== "waiting" && <When at={reply.at} />}
           </Row>
           {p.buyerToken && <BuyerLink token={p.buyerToken} />}
         </Stack>
         {shop && (
           <Stack gap={2}>
-            <Text strong>{t(s.shop)} · {t(shop.name)}</Text>
-            <Text><bdi>{shop.contactName}</bdi> · {t(shop.address)}</Text>
+            <Text strong>{t(s.shop)} · <ProfileLink href={shopUrl(shop.id)}>{t(shop.name)}</ProfileLink></Text>
+            <Text><bdi>{say(shop.contactName)}</bdi> · {t(shop.address)}</Text>
             <Row gap={2}><PhoneLink phone={shop.phone} /><MapLink pin={shop.at} place={t(shop.address)} /></Row>
             <Facts items={[
               { key: "invoice", label: t(s.invoice), value: <Ltr>{p.invoiceNumber}</Ltr> },
@@ -123,8 +125,8 @@ export function ParcelDetails({ parcel: p }: { parcel: Parcel }) {
               {issue.status === "open" && allowed("resolveIssue") &&
                 <Button variant="secondary" onClick={() => open(p, "resolveIssue", issue)}>{t(s.resolve)}</Button>}
             </Row>
-            <bdi>{issue.note}</bdi>
-            {issue.resolution && <Text tone="good">{t(s.resolution)} · <bdi>{issue.resolution}</bdi></Text>}
+            <bdi>{say(issue.note)}</bdi>
+            {issue.resolution && <Text tone="good">{t(s.resolution)} · <bdi>{say(issue.resolution)}</bdi></Text>}
           </Stack>
         ))}
       </Section>}
@@ -153,12 +155,14 @@ function BuyerLink({ token }: { token: string }) {
   return (
     <Stack gap={1}>
       <Text tone="muted">{t(s.privateLink)}</Text>
-      <TextInput value={url} readOnly dir="ltr" aria-label={t(s.privateLink)} onFocus={e => e.target.select()} />
       <Row gap={1}>
         <Button href={href} target="_blank" rel="noopener noreferrer" variant="secondary">{t(s.buyerPage)}</Button>
         <Button variant="quiet" onClick={copy}>{t(s.copy)}</Button>
       </Row>
-      {manual && <Text role="status" tone="muted">{t(s.manualCopy)}</Text>}
+      {manual && <>
+        <Text role="status" tone="muted">{t(s.manualCopy)}</Text>
+        <TextInput value={url} readOnly dir="ltr" aria-label={t(s.privateLink)} onFocus={e => e.target.select()} />
+      </>}
     </Stack>
   );
 }

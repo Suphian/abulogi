@@ -9,19 +9,11 @@ import { Icon } from "@/ui/icons";
 import { shipmentPath, useShop } from "./shop";
 import { words } from "./strings";
 
-function Both({ value }: { value: Text2 }) {
-  return (
-    <Row gap={1} className="justify-between">
-      <bdi lang="en">{value.en}</bdi>
-      <bdi lang="ar">{value.ar}</bdi>
-    </Row>
-  );
-}
-
 function LabelField({ title, children }: { title: Text2; children: ReactNode }) {
+  const { t } = useLang();
   return (
     <Stack gap={1}>
-      <Text as="div" tone="muted" size="small"><Both value={title} /></Text>
+      <Text as="div" tone="muted" size="small">{t(title)}</Text>
       {children}
     </Stack>
   );
@@ -29,7 +21,7 @@ function LabelField({ title, children }: { title: Text2; children: ReactNode }) 
 
 export function LabelScreen({ id }: { id: string }) {
   const { state, actor, find } = useShop();
-  const { t } = useLang();
+  const { t, say } = useLang();
   const parcel = find(id);
   const shop = shopsFor(state, actor).find(item => item.id === parcel?.shopId);
   const area = state.areas.find(item => item.id === parcel?.buyer.areaId);
@@ -42,11 +34,10 @@ export function LabelScreen({ id }: { id: string }) {
       actions={ready && <Button icon={<Icon name="print" />} onClick={() => window.print()}>{t(words.print)}</Button>}>
       {!ready ? <EmptyState title={t(unavailable)} /> : (
         <LabelSheet className="mx-auto">
-          <Stack dir="ltr" gap={3}>
+          <Stack gap={3}>
             <div className="flex items-center gap-2">
               <Stack gap={1} className="flex-1">
-                <Text strong lang="en">{shop.name.en}</Text>
-                <Text lang="ar"><bdi>{shop.name.ar}</bdi></Text>
+                <Text strong><bdi>{t(shop.name)}</bdi></Text>
                 <Text size="display" strong><Ltr>{id}</Ltr></Text>
               </Stack>
               <div className="w-1/3"><QrCode value={id} label={t(words.code)} /></div>
@@ -54,21 +45,21 @@ export function LabelScreen({ id }: { id: string }) {
             <Divider />
             <LabelField title={words.buyer}>
               <Row className="justify-between" gap={1}>
-                <Text strong size="lead"><bdi>{parcel.buyer.name}</bdi></Text>
+                <Text strong size="lead"><bdi>{say(parcel.buyer.name)}</bdi></Text>
                 <Text size="lead"><Ltr>{parcel.buyer.phone}</Ltr></Text>
               </Row>
             </LabelField>
             <Stack gap={1}>
-              {area && <Both value={area.name} />}
-              <Text strong as="div" size="lead"><Both value={parcel.buyer.locality} /></Text>
+              {area && t(area.name)}
+              <Text strong as="div" size="lead">{t(parcel.buyer.locality)}</Text>
             </Stack>
             <LabelField title={words.landmark}>
-              <Text dir="auto">{parcel.buyer.landmark}</Text>
+              <Text dir="auto">{say(parcel.buyer.landmark)}</Text>
             </LabelField>
-            <LabelField title={words.size}><Both value={parcelSize[parcel.size]} /></LabelField>
+            <LabelField title={words.size}>{t(parcelSize[parcel.size])}</LabelField>
             <Divider />
             {parcel.payment === "prepaid" ? (
-              <Text as="div" size="lead" strong><Both value={words.prepaid} /></Text>
+              <Text as="div" size="lead" strong>{t(words.prepaid)}</Text>
             ) : (
               <LabelField title={words.collect}>
                 <Text strong size="display"><Money agorot={parcel.amountDueAgorot} /></Text>

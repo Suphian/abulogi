@@ -1,3 +1,4 @@
+import { sayText } from "@/domain/demoText";
 import type { Lang, Message, MessageTemplate, Text2 } from "@/domain";
 import {
   driverUpdateKind, failureOwner, failureReason, formatDay, formatMoney, formatTime,
@@ -11,12 +12,12 @@ type Template = (values: Raw, lang: Lang) => string;
 // Isolates also keep the plain text readable when copied into a messaging app.
 const ltr = (value: string) => `\u2066${value}\u2069`;
 const money = (value: string, lang: Lang) => ltr(formatMoney(Number(value), lang));
-const shop = (v: Raw, lang: Lang) => lang === "ar" ? v.shopAr || v.shop : v.shop;
+const shop = (v: Raw, lang: Lang) => lang === "ar" && v.shopAr ? v.shopAr : sayText(v.shop, lang);
 
 export function recipientName({ to, values }: Message, lang: Lang) {
   if (to.kind === "finance" || to.kind === "dispatch") return recipients[to.kind][lang];
   if (to.kind === "shop" && lang === "ar" && values.shopAr) return values.shopAr;
-  return to.name;
+  return sayText(to.name, lang);
 }
 
 function windowText(value: string, lang: Lang) {
@@ -94,7 +95,7 @@ export const templates: Record<MessageTemplate, Template> = {
   buyer_confirm_request: buyer("buyer_confirm_request", delivery),
   buyer_out_for_delivery: buyer("buyer_out_for_delivery", delivery),
   delay_dispatch: message("delay_dispatch", (v, lang) => ({
-    reason: (reasons[v.reason] ?? words.review)[lang],
+    reason: reasons[v.reason]?.[lang] ?? (v.reason ? sayText(v.reason, lang) : words.review[lang]),
     owner: failureOwner[v.next as keyof typeof failureOwner][lang], window: windowText(v.window, lang),
   })),
   delay_shop: message("delay_shop", (v, lang) => delay(v, lang, "shop")),
@@ -104,12 +105,12 @@ export const templates: Record<MessageTemplate, Template> = {
   driver_update_dispatch: message("driver_update_dispatch", (v, lang) => ({
     update: update(v, lang), window: windowText(v.window, lang),
   })),
-  delivered_shop: message("delivered_shop", (v, lang) => ({ when: time(v.day, v.time, lang), name: v.signedBy })),
+  delivered_shop: message("delivered_shop", (v, lang) => ({ when: time(v.day, v.time, lang), name: sayText(v.signedBy, lang) })),
   part_paid_shop: message("part_paid_shop", payment),
   balance_paid_shop: message("balance_paid_shop", payment),
   refund_buyer: buyer("refund_buyer", refund),
   refund_shop: message("refund_shop", refund),
-  returned_shop: message("returned_shop", (v, lang) => ({ when: time(v.day, v.time, lang), name: v.receivedBy })),
+  returned_shop: message("returned_shop", (v, lang) => ({ when: time(v.day, v.time, lang), name: sayText(v.receivedBy, lang) })),
   payout_paid: message("payout_paid", payout),
   payout_overdue_shop: message("payout_overdue_shop", payout),
   payout_overdue_finance: message("payout_overdue_finance", payout),

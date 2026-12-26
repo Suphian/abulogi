@@ -40,6 +40,7 @@ interface ParcelRowProps extends ParcelProps {
 }
 
 export function ParcelRow({ parcel, shop, trailing, ...action }: ParcelRowProps) {
+  const { say } = useLang();
   const options = useParcelOptions();
   const merchant = shop || options.shop;
   const line = parcelLine(parcel, { ...options, shop: merchant });
@@ -51,7 +52,7 @@ export function ParcelRow({ parcel, shop, trailing, ...action }: ParcelRowProps)
       detail={
         <Stack gap={1}>
           <Row gap={2}>
-            <bdi>{parcel.buyer.name}</bdi>
+            <bdi>{say(parcel.buyer.name)}</bdi>
             <span>{line.meta?.[0].value}</span>
             <Ltr>{parcel.invoiceNumber}</Ltr>
           </Row>
@@ -84,7 +85,7 @@ export function BalanceLine({ parcel }: ParcelProps) {
 export function MoneyTimeline({ parcel, showTitle = true, showBalance = true }: ParcelProps & {
   showTitle?: boolean; showBalance?: boolean;
 }) {
-  const { t } = useLang();
+  const { t, say } = useLang();
   const items = parcel.history
     .filter(event => event.track === "money")
     .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
@@ -93,7 +94,7 @@ export function MoneyTimeline({ parcel, showTitle = true, showBalance = true }: 
       detail: event.amountAgorot != null || event.note ? (
         <Row gap={2}>
           {event.amountAgorot != null && <Money agorot={event.amountAgorot} />}
-          {event.note && <bdi>{event.note}</bdi>}
+          {event.note && <bdi>{say(event.note)}</bdi>}
         </Row>
       ) : undefined,
       time: <When at={event.at} />,

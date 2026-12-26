@@ -4,12 +4,20 @@ import {
   createContext, useCallback, useContext, useEffect, useMemo, useState,
   useSyncExternalStore, type ReactNode,
 } from "react";
-import { createSeedState, execute, type Actor, type Command, type Text2 } from "@/domain";
+import { createSeedState, execute, type Actor, type Command, type ParcelPhoto, type Text2 } from "@/domain";
+import { photosFor, scopePhotos } from "@/domain/photos";
 import { errorText, useLang } from "@/i18n";
 import { Notice, Skeleton, useToast } from "@/ui";
 import { stateKey } from "./storage";
 import { createStore, type Snapshot } from "./store";
 import { dataStrings } from "./strings";
+import { photoJpeg, storePhoto } from "./photoStorage";
+
+function newId() {
+  // getRandomValues also works on a phone visiting a local HTTP preview.
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
 
 const store = createStore({
   local: () => window.localStorage,
@@ -18,11 +26,7 @@ const store = createStore({
   execute,
   env: {
     now: () => new Date(),
-    newId: () => {
-      // getRandomValues also works on a phone visiting a local HTTP preview.
-      const bytes = crypto.getRandomValues(new Uint8Array(16));
-      return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
-    },
+    newId,
   },
 });
 
@@ -75,6 +79,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   return (
     <DataContext.Provider value={data}>
       {(data.memoryOnly || !langStored) && <Notice tone="warn" title={t(dataStrings.memoryOnly)} />}
+      {data.photoResetFailed && <Notice tone="bad" title={t(dataStrings.photoResetFailed)} />}
       <Clock>{children}</Clock>
     </DataContext.Provider>
   );
@@ -91,7 +96,10 @@ function useData() {
 }
 
 export function useAppState() {
-  return useData().state;
+  const { state } = useData();
+  const token = useContext(BuyerContext);
+  // A buyer link stays private even in a tab signed in as dispatch.
+  return useMemo(() => token === null ? state : scopePhotos(state, null), [state, token]);
 }
 
 export function useCurrentUser() {
@@ -119,12 +127,49 @@ export function useRun() {
   const { t } = useLang();
   const toast = useToast();
   return useCallback((command: Command, options?: { success?: Text2 | string }) => {
+    const drafts = command.type === "markPickedUp"
+      ? store.getSnapshot()?.pickupDrafts.filter(d => d.parcelId === command.parcelId) : undefined;
     const result = store.run(actor, command);
     const success = options?.success;
-    if (!result.ok) toast(t(errorText[result.error.code]), "bad");
+    if (!result.ok) toast(t(result.error.field === "photoStorage" ? dataStrings.photoStorage : errorText[result.error.code]), "bad");
     else if (success) toast(typeof success === "string" ? success : t(success), "good");
+    if (result.ok && drafts) for (const draft of drafts) {
+      // The pickup succeeds independently, even if a photo cannot be stored.
+      void storePhoto(draft.id, draft.blob, () => store.run(actor, {
+        type: "addParcelPhoto", parcelId: draft.parcelId, photoId: draft.id, stage: "pickup",
+      }).ok).then(saved => {
+        if (!saved) toast(t(dataStrings.photoStorage), "bad");
+      }).catch(() => toast(t(dataStrings.photoStorage), "bad"));
+    }
     return result;
   }, [actor, t, toast]);
+}
+
+export function usePackagePhotos(parcelId: string) {
+  const actor = useActor();
+  const { state, pickupDrafts } = useData();
+  const run = useRun();
+  const view = photosFor(state, actor, parcelId);
+  if (!view) return null;
+  const drafts = view.pickup ? pickupDrafts.filter(d => d.parcelId === parcelId) : [];
+  async function add(file: File, stage: ParcelPhoto["stage"]) {
+    const blob = await photoJpeg(file).catch(() => null);
+    if (!blob) return dataStrings.unreadable;
+    const photoId = newId();
+    if (view?.pickup && store.preparePickup(actor, { parcelId, id: photoId, blob })) return;
+    try {
+      let error: Text2 | undefined;
+      await storePhoto(photoId, blob, () => {
+        const result = run({ type: "addParcelPhoto", parcelId, photoId, stage });
+        if (!result.ok) error = result.error.field === "photoStorage" ? dataStrings.photoStorage : errorText[result.error.code];
+        return result.ok;
+      });
+      return error;
+    } catch {
+      return dataStrings.photoStorage;
+    }
+  }
+  return { ...view, drafts, add };
 }
 
 export function useNow(): Date {

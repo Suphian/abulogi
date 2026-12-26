@@ -72,7 +72,7 @@ export const w = {
   from: { en: "From", ar: "من" },
   to: { en: "To", ar: "إلى" },
   badDates: { en: "End date must be on or after the start date.", ar: "اختر تاريخ نهاية لا يسبق البداية." },
-  csv: { en: "Download CSV", ar: "تنزيل CSV" },
+  csv: { en: "Download CSV", ar: "تنزيل جدول البيانات" },
   date: { en: "Date", ar: "التاريخ" },
   by: { en: "Recorded by", ar: "سجّلها" },
   number: { en: "Number", ar: "الرقم" },

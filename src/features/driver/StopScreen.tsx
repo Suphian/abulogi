@@ -3,6 +3,7 @@
 import {
   HolderText, MapLink, Money, ParcelStateIcon, PhoneLink, WindowText,
 } from "@/components";
+import { PackagePhoto } from "@/components/PackagePhoto";
 import { useActor, useAppState, useCurrentUser } from "@/data";
 import { shopsFor, type Parcel } from "@/domain";
 import { failureOwner, failureReason, holdReason, parcelStatus, useLang } from "@/i18n";
@@ -25,7 +26,7 @@ export function StopScreen({ id }: { id: string }) {
 }
 
 export function StopDetail({ parcel }: { parcel: Parcel }) {
-  const { t } = useLang();
+  const { t, say } = useLang();
   const { buyer, status, hold, returnedTo } = parcel;
   const assigned = ownParcel(parcel, useCurrentUser()!.id);
   const shop = shopsFor(useAppState(), useActor()).find(s => s.id === parcel.shopId);
@@ -33,19 +34,19 @@ export function StopDetail({ parcel }: { parcel: Parcel }) {
   const amount = outstanding(parcel);
   const failed = status === "attempt_failed" && parcel.attempts.at(-1);
   const facts = [
-    { key: "parcel", label: t(words.parcel), value: <bdi>{parcel.contents}</bdi> },
+    { key: "parcel", label: t(words.parcel), value: <bdi>{say(parcel.contents)}</bdi> },
     ...(assigned && !["returning", "returned", "cancelled"].includes(status) ? [{
       key: "collect", label: t(status === "delivered" ? words.still : words.collect),
       value: amount ? <Text strong><Money agorot={amount} /></Text> : t(words.paid),
     }] : []),
-    ...(buyer.landmark ? [{ key: "landmark", label: t(words.landmark), value: <bdi>{buyer.landmark}</bdi> }] : []),
+    ...(buyer.landmark ? [{ key: "landmark", label: t(words.landmark), value: <bdi>{say(buyer.landmark)}</bdi> }] : []),
     ...(parcel.window && !returnedTo ? [{
       key: "window", label: t(words.window), value: <WindowText window={parcel.window} />,
     }] : []),
     ...(shop ? [{ key: "shop", label: t(words.shop), value: t(shop.name) }] : []),
     ...(shop && toShop ? [{ key: "address", label: t(words.address), value: t(shop.address) }] : []),
     { key: "holder", label: t(words.holder), value: <HolderText parcel={parcel} /> },
-    ...(returnedTo ? [{ key: "received", label: t(words.receivedBy), value: <bdi>{returnedTo.name}</bdi> }] : []),
+    ...(returnedTo ? [{ key: "received", label: t(words.receivedBy), value: <bdi>{say(returnedTo.name)}</bdi> }] : []),
     ...(failed ? [
       { key: "reason", label: t(words.reason), value: t(failureReason[failed.reason]) },
       { key: "owner", label: t(words.owner), value: t(failureOwner[failed.owner]) },
@@ -58,16 +59,16 @@ export function StopDetail({ parcel }: { parcel: Parcel }) {
         <Ltr>{parcel.id}</Ltr>
         <Text tone="muted">{t(parcelStatus[status])}</Text>
       </Row>
-      {hold && <Notice tone="warn" title={t(holdReason[hold.reason])}>{hold.note}</Notice>}
+      {hold && <Notice tone="warn" title={t(holdReason[hold.reason])}>{hold.note && say(hold.note)}</Notice>}
       {buyer.name ? (
         <Stack gap={2}>
           <Row>
-            <Text as="h2" size="title" strong><bdi>{buyer.name}</bdi></Text>
+            <Text as="h2" size="title" strong><bdi>{say(buyer.name)}</bdi></Text>
             <Text tone="muted">{t(buyer.locality)}</Text>
           </Row>
           <Row>
             <PhoneLink phone={buyer.phone}>{t(words.call)}</PhoneLink>
-            <MapLink pin={buyer.mapPin} place={t(buyer.locality) + " " + buyer.landmark}>
+            <MapLink pin={buyer.mapPin} place={t(buyer.locality) + " " + say(buyer.landmark)}>
               {t(words.openMap)}
             </MapLink>
           </Row>
@@ -81,6 +82,7 @@ export function StopDetail({ parcel }: { parcel: Parcel }) {
       <Facts items={facts} />
       {assigned && (
         <>
+          <PackagePhoto parcel={parcel} driver stage={status === "picked_up" && !parcel.retryUsed ? "pickup" : undefined} />
           <Updates parcels={[parcel]} />
           <Stack gap={2}>
             <StopAction parcel={parcel} />

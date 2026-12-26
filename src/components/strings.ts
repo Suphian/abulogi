@@ -30,6 +30,7 @@ export const screens = {
   users: { en: "People", ar: "المستخدمون" },
   shops: { en: "Shops", ar: "المتاجر" },
   rates: { en: "Rates", ar: "الأسعار" },
+  history: { en: "History", ar: "سجل النشاط" },
   dailyClose: { en: "Daily close", ar: "الإقفال اليومي" },
   settlements: { en: "Payouts", ar: "الدفعات" },
   reports: { en: "Reports", ar: "التقارير" },

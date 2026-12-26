@@ -34,6 +34,9 @@ const demos = {
   prices: { person: "u-admin", route: "/office/rates?view=prices" },
   service: { person: "u-admin", route: "/office/rates?view=service" },
   shops: { person: "u-admin", route: "/office/shops" },
+  history: { person: "u-admin", route: "/office/history" },
+  shopProfile: { person: "u-owner", route: "/office/shops/shop-shoes" },
+  buyerProfile: { person: "u-dispatch", route: "/dispatch/buyers/ABU-1020" },
   money: { person: "u-finance", route: "/office/money" },
   outstanding: { person: "u-finance", route: "/office/money?parcel=ABU-1013" },
   refunded: { person: "u-finance", route: "/office/money?parcel=ABU-1002" },
@@ -64,6 +67,8 @@ const demos = {
   failed: { person: "u-dispatch", route: "/dispatch/parcels/ABU-1018" },
   returning: { person: "u-dispatch", route: "/dispatch/parcels/ABU-1017" },
   map: { person: "u-dispatch", route: "/dispatch?view=map" },
+  week: { person: "u-dispatch", route: "/dispatch?view=week" },
+  parcelViews: { person: "u-dispatch", route: "/dispatch/parcels?view=collect&sort=due" },
   run: { person: "u-dispatch", route: "/dispatch?driver=u-driver-1" },
   hub: { person: "u-dispatch", route: "/dispatch?view=hub" },
   manifest: { person: "u-dispatch", route: "/dispatch/manifest/u-driver-1" },
@@ -83,6 +88,8 @@ const demos = {
   refund: { person: "u-dispatch", route: "/b/[token]", parcelId: "ABU-1002" },
   messages: { person: "u-owner", route: "/messages" },
   shopMessage: { person: "u-shop-shoes", route: "/messages?to=shop" },
+  shopReturn: { person: "u-shop-phones", route: "/messages?to=shop" },
+  questions: { person: "u-dispatch", route: "/messages?to=pending" },
   buyerMessage: { person: "u-dispatch", route: "/messages?to=buyer" },
   dispatchMessage: { person: "u-dispatch", route: "/messages?to=dispatch" },
   driverMessage: { person: "u-driver-1", route: "/messages?to=driver" },
@@ -93,7 +100,7 @@ const additions = new Set<Area>([
   "logistics", "track", "payments", "phones", "updates", "language", "map", "icons", "deploy",
 ]);
 
-// Link to the corresponding example in the outbox, even after a demo reset.
+// Link to a visible example in the conversation, even after a demo reset.
 const examples: Partial<Record<Feature["id"], MessageTemplate>> = {
   "buyer.private": "buyer_confirm_request",
   "notifications.pickup": "pickup_accepted",
@@ -179,7 +186,7 @@ export const features: Feature[] = [
   feature("login.restore", 16, "suspended"),
   feature("login.recheck", 16, "employee", "simulated", "fresh"),
   feature("login.role-log", 16, "employee"),
-  feature("login.bank-log", 16, "shops", "simulated", "audit"),
+  feature("login.bank-log", 16, "history"),
   feature("login.money-log", 16, "money"),
 
   // Merchant
@@ -331,7 +338,7 @@ export const features: Feature[] = [
   feature("shared.alerts", 35, "exceptions"),
   feature("shared.timestamps", 35, "parcel"),
   feature("shared.proof", 35, "proof"),
-  feature("shared.audit", 35, "users", "simulated", "partialAudit"),
+  feature("shared.audit", 35, "history"),
   feature("shared.exports", 35, "money"),
 
   // Notifications
@@ -345,7 +352,7 @@ export const features: Feature[] = [
   feature("notifications.retry", 44, "buyerMessage", "simulated", "messages"),
   feature("notifications.revised", 44, "dispatchMessage", "later", "revised"),
   feature("notifications.delivered", 45, "shopMessage", "simulated", "messages"),
-  feature("notifications.returned", 45, "shopMessage", "simulated", "messages"),
+  feature("notifications.returned", 45, "shopReturn", "simulated", "messages"),
   feature("notifications.paid-shop", 46, "shopMessage", "simulated", "messages"),
   feature("notifications.paid-finance", 46, "financeMessage", "simulated", "messages"),
   feature("notifications.overdue-shop", 46, "overdue", "simulated", "overdue"),
@@ -457,4 +464,12 @@ export const features: Feature[] = [
   // Deployment
   feature("deploy.secrets", 37, "office", "later", "secrets"),
   feature("deploy.staging", 37, "office", "later", "staging"),
+
+  // Planning and follow-up
+  feature("logistics.week", 59, "week"),
+  feature("logistics.views", 60, "parcelViews"),
+  feature("logistics.shop-profile", 61, "shopProfile"),
+  feature("logistics.buyer-profile", 62, "buyerProfile"),
+  feature("logistics.questions", 63, "questions"),
+  feature("logistics.history", 64, "history"),
 ];

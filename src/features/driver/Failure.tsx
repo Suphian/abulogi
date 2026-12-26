@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
+import { PackagePhoto } from "@/components/PackagePhoto";
 import { useRun } from "@/data";
 import type { FailureOwner, FailureReason, Parcel } from "@/domain";
 import { errorText, failureOwner, failureReason, useLang } from "@/i18n";
@@ -50,6 +51,7 @@ export function Failure({ parcel, onSaved }: { parcel: Parcel; onSaved?: () => v
                 ]} />
               </Field>
               <Field label={t(words.note)}><TextArea name="note" dir="auto" /></Field>
+              <PackagePhoto parcel={parcel} driver stage="problem" />
               {error && <Notice tone="bad" title={error} />}
               <Button type="submit" size="large" full>{t(words.save)}</Button>
             </Stack>

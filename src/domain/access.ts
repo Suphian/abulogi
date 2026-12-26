@@ -1,4 +1,4 @@
-import type { Actor, AppState, Command, Parcel, Role, User } from "./types";
+import type { Actor, AppState, Command, Issue, Parcel, Role, User } from "./types";
 import { isOpen } from "./rules";
 
 type Grant = Role | "buyer";
@@ -11,6 +11,7 @@ const admin: Grant[] = ["admin", "owner"];
 const accounts: Grant[] = ["owner", "admin", "dispatcher", "finance", "payout_approver", "merchant", "driver"];
 
 export const permissions: Record<Command["type"], Grant[]> = {
+  addParcelPhoto: [...transport, "admin", "merchant"],
   createParcel: shop, editParcel: shop, cancelParcel: shop, requestReturn: shop,
   requestPickup: shop, openIssue: [...shop, ...dispatch],
   confirmParcel: dispatch, changeWindow: dispatch, assignParcels: dispatch,
@@ -80,6 +81,17 @@ export function seesParcel(state: AppState, user: User, p: Parcel) {
     (has(user, "driver") && assigned(p, user.id)) || shopOf(state, user)?.id === p.shopId;
 }
 
+// A driver may still have a stop on the run after the hub or buyer takes custody.
+export function canUsePhotos(state: AppState, user: User, p: Parcel) {
+  return managesArea(user, p.buyer.areaId) || shopOf(state, user)?.id === p.shopId ||
+    (has(user, "driver") && assigned(p, user.id) && p.holder.kind === "driver" && p.holder.userId === user.id);
+}
+
+/** An issue may be filed by a different shop employee from the one who placed the order. */
+export function openedByShop(state: AppState, p: Parcel, issue: Issue) {
+  return p.id === issue.parcelId && state.users.some(user => user.id === issue.openedBy && user.shopId === p.shopId);
+}
+
 export function seesShopMoney(state: AppState, user: User | undefined, id: string) {
   return !!user && (has(user, "owner", "admin", "finance", "payout_approver") || shopOf(state, user)?.id === id)
     && state.shops.some(s => s.id === id);
@@ -96,6 +108,7 @@ export function can(state: AppState, actor: Actor, type: Command["type"]) {
 
 // Check the grant used for this command. A second role must never widen its scope.
 export function mayActOn(state: AppState, user: User, type: Command["type"], p: Parcel) {
+  if (type === "addParcelPhoto") return canUsePhotos(state, user, p);
   const grants = permissions[type];
   if (grants.includes("merchant") && shopOf(state, user)?.id === p.shopId) return true;
   if (grants.includes("driver") && has(user, "driver") && assigned(p, user.id)) return true;

@@ -37,6 +37,7 @@ export const destinations: Destination[] = [
   { href: "/office/users", label: "users", parent: "settings", icon: "users", access: ["inviteUser"] },
   { href: "/office/shops", label: "shops", parent: "settings", icon: "shop", access: ["saveShop"] },
   { href: "/office/rates", label: "rates", parent: "settings", icon: "rates", access: ["saveArea"] },
+  { href: "/office/history", label: "history", parent: "settings", icon: "clock", access: ["inviteUser"] },
 
   { href: "/driver", label: "stops", icon: "route", access: driver },
   { href: "/driver?view=parcels", label: "parcels", icon: "parcel", access: driver },
@@ -63,7 +64,11 @@ export function navigation(path: string, roles: Role[], allowed: (command: Comma
   const [pathname, query] = path.split("?");
   const params = new URLSearchParams(query);
   const view = params.get("view");
-  const current = destinations.findLast(({ href }) =>
+  // Profiles belong to an existing workspace. Reading one shop must not
+  // make the Settings list or its edit form available to dispatch.
+  const profile = /^\/office\/shops\/[^/]+$/.test(pathname) ? (allowed("saveShop") ? "shops" : "find")
+    : /^\/dispatch\/buyers\/[^/]+$/.test(pathname) ? (allowed("assignParcels") ? "find" : "shops") : null;
+  const current = profile ? destinations.find(item => item.label === profile) : destinations.findLast(({ href }) =>
     pathname === href || pathname.startsWith(href + "/") || (view && href === pathname + "?view=" + view));
   const visible = destinations.filter(({ access }) =>
     access === "owner" ? roles.includes(access) : access.some(allowed),

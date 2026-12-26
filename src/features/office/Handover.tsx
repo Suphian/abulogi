@@ -40,7 +40,7 @@ export function useHandoverLine() {
 }
 
 export function HandoverDetails({ item, editable }: { item?: Remittance; editable?: boolean }) {
-  const { t, state, actor, allowed } = useOffice();
+  const { t, state, actor, allowed, say } = useOffice();
   const { submit, feedback, pending, done } = useAction();
   const options = useParcelOptions();
   const source = useSource();
@@ -61,10 +61,10 @@ export function HandoverDetails({ item, editable }: { item?: Remittance; editabl
       ...(difference ? [{ key: "difference", label: t(difference > 0 ? w.shortage : w.extra),
         value: <Text tone={item.status === "matched" ? "muted" : "bad"}><Money agorot={Math.abs(difference)} /></Text> }] : []),
     ]} />
-    {item.note && <Text><bdi>{item.note}</bdi></Text>}
+    {item.note && <Text><bdi>{say(item.note)}</bdi></Text>}
     {item.status === "matched" && <Row><Icon name="verified" play={done} /><Text tone="good">{t(w.matched)}</Text>
       {item.matchedAt && <When at={item.matchedAt} />}</Row>}
-    {item.resolution && <Text><bdi>{item.resolution.note}</bdi></Text>}
+    {item.resolution && <Text><bdi>{say(item.resolution.note)}</bdi></Text>}
     {editable && allowed("matchRemittance") && item.status === "submitted" &&
       <Button onClick={() => submit({ type: "matchRemittance", remittanceId })}>{t(difference ? w.flag : w.match)}</Button>}
     {editable && allowed("resolveShortage") && item.status === "short" &&

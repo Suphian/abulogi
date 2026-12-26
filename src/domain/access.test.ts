@@ -34,6 +34,7 @@ function examples(role: Role | "buyer") {
   const userId = role === "merchant" ? shop : role === "driver" ? driver :
     role === "buyer" ? "" : "u-" + (role === "payout_approver" ? "approver" : role === "dispatcher" ? "dispatch" : role);
   return {
+    addParcelPhoto: { type: "addParcelPhoto", parcelId, photoId: "picture-1", stage: "delivery" },
     createParcel: create, editParcel: { type: "editParcel", parcelId: submitted.id, draft },
     cancelParcel: { type: "cancelParcel", parcelId: submitted.id, reason: "Exchange" },
     requestReturn: { type: "requestReturn", parcelId, reason: "Wrong size" },

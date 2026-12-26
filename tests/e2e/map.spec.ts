@@ -81,8 +81,12 @@ test("a driver, a town and the hub on the map open the same panels as the list",
   await button(map, /^Taffuh · 1 parcel/).click();
   await expect(page).toHaveURL(/parcel=ABU-1020/);
   const parcel = panel(page, "ABU-1020");
-  await expect(parcel.getByText("With Karam", { exact: true })).toBeVisible();
-  await expect(parcel.getByText("Late", { exact: true })).toBeVisible();
+  await expect(parcel.getByText("Driver Karam is taking it to the buyer", { exact: true })).toBeVisible();
+  await expect(parcel.getByText(/^(Late\. Was due by 14:00|Running late\. Due today, 10:00–14:00)$/)).toBeVisible();
+  await expect(parcel.getByText("Khutwa Shoes asked: When will the order arrive?")).toBeVisible();
+  await expect(button(parcel, "Answer the shop")).toBeVisible();
+  await expect(parcel.getByText("Sample photo")).toBeVisible();
+  await expect(button(parcel, /^Contact /)).toHaveCount(3);
   await expect(parcel.getByRole("link", { name: "Open parcel" })).toHaveAttribute("href", "/dispatch/parcels/ABU-1020");
   if (wide(page)) await expect(button(map, /^Taffuh · 1 parcel/)).toHaveAttribute("aria-pressed", "true");
   await button(parcel, "Close").click();
@@ -91,7 +95,7 @@ test("a driver, a town and the hub on the map open the same panels as the list",
   await expect(page).toHaveURL(/place=hub/);
   const hub = panel(page, "Hebron sorting hub");
   await button(hub, /ABU-1022/).click();
-  await expect(panel(page, "ABU-1022").getByText("At the hub", { exact: true })).toBeVisible();
+  await expect(panel(page, "ABU-1022").getByText("Driver Karam will collect it from the hub for delivery")).toBeVisible();
   await expect(page).toHaveURL(/view=map/);
 });
 
@@ -137,7 +141,7 @@ test("a stop a driver fails in another tab changes the open map and panel", asyn
   const map = dayMap(page);
   await button(map, /^Taffuh · 1 parcel · Late 1$/).click();
   const details = panel(page, "ABU-1020");
-  await expect(details.getByText("With Karam", { exact: true })).toBeVisible();
+  await expect(details.getByText("Driver Karam is taking it to the buyer", { exact: true })).toBeVisible();
   await page.evaluate(() => { (window as { kept?: boolean }).kept = true; });
 
   // Each tab keeps its own person. The parcels are shared by the browser.
@@ -162,12 +166,12 @@ test("a stop a driver fails in another tab changes the open map and panel", asyn
   // A delivery takes the parcel off the map. The open panel stays and says so.
   await button(map, /^Beit Sahour · 1 parcel/).click();
   const second = panel(page, "ABU-1021");
-  await expect(second.getByText("With Dana", { exact: true })).toBeVisible();
+  await expect(second.getByText("Driver Dana is taking it to the buyer", { exact: true })).toBeVisible();
   const other = await context.newPage();
   await start(other, "Dana");
   await stop(other, "ABU-1021");
   await deliver(other, 80, "LIVE-80");
-  await expect(second.getByText("With the buyer", { exact: true })).toBeVisible();
+  await expect(second.getByText("The buyer received the parcel", { exact: true })).toBeVisible();
   await backToMap(page, second);
   await expect(button(map, /^Beit Sahour/)).toHaveCount(0);
   expect(await page.evaluate(() => (window as { kept?: boolean }).kept)).toBe(true);

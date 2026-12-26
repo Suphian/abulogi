@@ -30,14 +30,7 @@ export function matches(search: string, ...parts: (string | undefined)[]) {
   return search.toLowerCase().trim().split(/\s+/).every(word => haystack.includes(word));
 }
 
-export function csv(rows: (string | number | undefined)[][]) {
-  return "\uFEFF" + rows.map(row => row.map(cell => {
-    if (typeof cell === "number") return String(cell);
-    const text = cell ?? "";
-    const safe = /^[\t\r\n]|^\s*[=+@-]/.test(text) ? "'" + text : text;
-    return '"' + safe.replaceAll('"', '""') + '"';
-  }).join(",")).join("\r\n");
-}
+export { csv } from "@/i18n/csv";
 
 // Only include entries in this batch. A later refund belongs to a different statement.
 export function lineAmounts(parcel: Parcel, line: PayoutLine) {

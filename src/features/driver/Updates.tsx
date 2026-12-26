@@ -13,7 +13,7 @@ import { updates, words } from "./strings";
 const quick = ["on_my_way", "running_late", "checkpoint", "road_closed"] as const;
 
 export function Updates({ parcels, route = false }: { parcels: Parcel[]; route?: boolean }) {
-  const { t } = useLang();
+  const { t, say } = useLang();
   const allowed = usePermission();
   const actor = useActor();
   const run = useRun();
@@ -39,7 +39,7 @@ export function Updates({ parcels, route = false }: { parcels: Parcel[]; route?:
       return after && after.history.at(-1)?.id !== p.history.at(-1)?.id;
     });
     setFeedback(!sent.length ? t(words.sentAlready) : sent.length === 1
-      ? t(words.sentOne, { name: sent[0].buyer.name }) : t(words.sentMany, { n: sent.length }));
+      ? t(words.sentOne, { name: say(sent[0].buyer.name) }) : t(words.sentMany, { n: sent.length }));
     close();
   }
 
@@ -72,7 +72,7 @@ export function Updates({ parcels, route = false }: { parcels: Parcel[]; route?:
       <Dialog open={open} onClose={close} closeLabel={t(words.close)}
         title={t(late ? updates.running_late : words.send)}>
         <Stack gap={3}>
-          <Text>{route ? t(words.everyone) : t(words.recipient, { name: stops[0].buyer.name })}</Text>
+          <Text>{route ? t(words.everyone) : t(words.recipient, { name: say(stops[0].buyer.name) })}</Text>
           {late ? (
             <div className="grid grid-cols-3 gap-2">
               {[15, 30, 60].map(minutesLate => (

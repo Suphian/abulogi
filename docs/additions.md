@@ -47,3 +47,18 @@ Suphian looked at the first full version and found too many side features, which
 5. **The side panel reads in two seconds.** Suphian found it dense and hard to understand. It now shows what was clicked, where it is, whether it is on time and one next step. The rest is on the parcel's page, in a menu or behind one fold. The rules are in `design.md`.
 6. **One map of the whole day.** Today can be read as a list or as a map: every driver, the hub, shops with pickups waiting, deliveries still to make, parcels with no driver, and what is late or a problem. It is a switch on Today, not a new menu item.
 7. **The map is live, within one browser.** Drivers move by themselves, and a pickup, delivery, failed stop, new parcel or driver change made in another tab shows at once on the map and in the open panel. There is still no server, so nothing crosses to another device, and no real vehicle is tracked. Positions are simulated and labeled so.
+
+## Parcel details and photos (Dec 26, 2026)
+
+- **The parcel panel** names who has the parcel, where it goes next, when it is due and who sent today's last update. A question names the person or shop asking it and sits above the action that answers it.
+- **Package photos** are optional at pickup, at a stop, when finishing delivery and when reporting a problem. A picture taken before pickup stays in the tab until the scan. The driver holding the parcel, its own shop, dispatch in that area, admins and owners can add and see photos. Buyers cannot.
+- **Photos stay in this browser.** IndexedDB holds the resized JPEGs. The parcel records who added each picture, when and at which stage. Other tabs pick up the change. Resetting the demo clears saved pictures. The sample for ABU-1020 is labeled separately.
+
+## Planning and follow-up (Dec 26, 2026)
+
+- **Week** on Today shows seven days starting Saturday. Choose a day or a driver to see parcels by delivery window. Late work, missing drivers, capacity problems and parcels without a time are visible.
+- **Parcels** has counted views for open, late, unassigned, money to collect and delivered this week. Sort and filter the list, remove one filter or clear them all. The URL keeps the view.
+- **Shop pages** open from a parcel or Settings → Shops. Dispatch, admins and owners see open parcels, requests and past parcels. The balance and Edit follow existing permissions.
+- **Buyer pages** open from a parcel for the same staff. A parcel ID stays in the URL. Matching uses the normalized phone number within the viewer’s area. Staff see first-try deliveries and landmarks.
+- **Messages** groups simulated notices by person. A shop’s questions and dispatch’s answers stay together with links to their parcels. Needs an answer shows open requests.
+- **History** in Settings lets admins and owners search by person and kind, inspect recorded changes and download the filtered rows.

@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { type Command, type HoldReason, type Issue, type Parcel } from "@/domain";
-import { holdReason, issueTopic, useLang } from "@/i18n";
+import { holdReason, issueTopic, useLang, useStoredField } from "@/i18n";
 import {
   Button, Checkbox, DayInput, Dialog, Field, Ltr, Row, Select, Stack, Text, TextArea, TimeInput,
 } from "@/ui";
@@ -73,7 +73,8 @@ const reasons: HoldReason[] = ["check_order", "road_closed", "buyer_refused", "o
 function ParcelForm({ parcel, action, issue, onClose }: {
   parcel: Parcel; action: Action; issue?: Issue; onClose(): void;
 }) {
-  const { t } = useLang();
+  const { t, say } = useLang();
+  const { input: noteInput, raw: note } = useStoredField(action === "startReturn" ? parcel.returnRequest?.reason : undefined);
   const { save, error, reset } = useSave(onClose);
   const parcelId = parcel.id;
   if (action === "assignParcels") return <Assignment parcels={[parcel]} onClose={onClose} />;
@@ -86,7 +87,6 @@ function ParcelForm({ parcel, action, issue, onClose }: {
     const data = new FormData(event.currentTarget);
     const value = (key: string) => String(data.get(key) ?? "").trim();
     const window = { day: value("day"), from: value("from"), to: value("to") };
-    const note = value("note");
     switch (action) {
       case "confirmParcel": case "changeWindow": return save({ type: action, parcelId, window });
       case "scheduleRetry": return save({ type: action, parcelId, window, buyerAgreed: data.has("agreed") });
@@ -101,8 +101,8 @@ function ParcelForm({ parcel, action, issue, onClose }: {
     <Dialog open title={t(actions[action])} closeLabel={t(s.close)} onClose={onClose}>
       <form onSubmit={submit} onChange={reset}>
         <Stack>
-          <Row><Ltr>{parcelId}</Ltr><bdi>{parcel.contents}</bdi></Row>
-          {issue && <Text><bdi>{issue.note}</bdi></Text>}
+          <Row><Ltr>{parcelId}</Ltr><bdi>{say(parcel.contents)}</bdi></Row>
+          {issue && <Text><bdi>{say(issue.note)}</bdi></Text>}
           {hasWindow && <WindowFields parcel={parcel} retry={action === "scheduleRetry"} />}
           {action === "logContact" && (
             <Field label={t(s.who)}>
@@ -121,8 +121,7 @@ function ParcelForm({ parcel, action, issue, onClose }: {
           )}
           {!hasWindow && (
             <Field label={t(noteLabel)} optional={action === "placeHold" ? t(s.optional) : undefined}>
-              <TextArea name="note" required={action !== "placeHold"} dir="auto"
-                defaultValue={action === "startReturn" ? parcel.returnRequest?.reason : undefined} />
+              <TextArea name="note" required={action !== "placeHold"} dir="auto" {...noteInput} />
             </Field>
           )}
           {(action === "startReturn" || action === "resolveIssue") && <Text tone="muted">{t(s.irreversible)}</Text>}

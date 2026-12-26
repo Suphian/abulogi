@@ -15,7 +15,7 @@ export interface TrackEvent {
   type: Extract<ParcelEventType,
     | "submitted" | "confirmed" | "window_changed" | "picked_up" | "arrived_hub" | "out_for_delivery"
     | "driver_update" | "delivered" | "attempt_failed" | "retry_scheduled" | "return_started" | "returned"
-    | "cancelled">;
+    | "cancelled" | "photo_added">;
   /** Where it was, or where it left from. */
   place?: Text2;
   update?: DriverUpdate;

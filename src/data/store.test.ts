@@ -4,6 +4,7 @@ import {
   type Actor, type AppState, type Env, type User,
 } from "@/domain";
 import { codesKey, sessionKey, stateKey } from "./storage";
+import { photoStorage, storePhoto } from "./photoStorage";
 import { createStore } from "./store";
 
 function storage() {
@@ -149,6 +150,70 @@ describe("the shared demo", () => {
     expect(store.getSnapshot()).toMatchObject({ user: { id: "owner" }, memoryOnly: true });
     store.signOut();
     expect(store.getSnapshot()?.user).toBeNull();
+  });
+});
+
+describe("package photos across tabs", () => {
+  const actor = { kind: "user", userId: "u-driver-1" } as const;
+  const command = { type: "addParcelPhoto", parcelId: "ABU-1020", photoId: "test-photo", stage: "delivery" } as const;
+
+  it("refreshes metadata in the dispatch tab, stores no bytes and clears IndexedDB on reset", async () => {
+    const { store, local, write } = browser();
+    write(demo(env));
+    const dispatch = browser(local).store;
+    dispatch.signIn("u-dispatch");
+    store.signIn(actor.userId);
+    const jpeg = new Blob(["image-bytes"], { type: "image/jpeg" });
+    const add = vi.spyOn(photoStorage, "add").mockResolvedValueOnce(command.photoId);
+    const clear = vi.spyOn(photoStorage, "clear").mockResolvedValueOnce(undefined);
+    try {
+      expect(await storePhoto(command.photoId, jpeg, () => store.run(actor, command).ok)).toBe(true);
+      expect(add).toHaveBeenCalledWith(command.photoId, jpeg);
+      expect(local.getItem(stateKey)).not.toContain("image-bytes");
+      const read = () => dispatch.getSnapshot()!.state.parcels.find(p => p.id === command.parcelId)!;
+      expect(read().photos).toBeUndefined();
+      dispatch.refresh();
+      expect(read().photos).toEqual([{ id: command.photoId, by: actor.userId, stage: "delivery", at: env.now().toISOString() }]);
+      dispatch.signIn("u-finance");
+      expect(read().photos).toBeUndefined();
+      expect(read().history.some(e => e.type === "photo_added")).toBe(false);
+      dispatch.signIn("u-shop-shoes");
+      expect(read().photos?.[0].id).toBe(command.photoId);
+      await store.resetDemo();
+      expect(clear).toHaveBeenCalledOnce();
+    } finally {
+      add.mockRestore();
+      clear.mockRestore();
+    }
+  });
+
+  it("leaves no photo or event in memory when metadata cannot be saved", () => {
+    const { store, local, write, read } = browser();
+    write(demo(env));
+    store.signIn(actor.userId);
+    const before = read();
+    local.setItem.mockImplementation(() => { throw new Error("quota"); });
+    expect(store.run(actor, command)).toMatchObject({ ok: false, error: { field: "photoStorage" } });
+    expect(store.getSnapshot()!.state).toEqual(before);
+    expect(read()).toEqual(before);
+  });
+
+  it("keeps previews private until pickup and drops them when a different driver takes over", () => {
+    const { store, write, local } = browser();
+    write(demo(env));
+    const other = browser(local).store;
+    store.signIn("u-driver-2");
+    const id = "ABU-1023";
+    const draft = { parcelId: id, id: "pending-local", blob: new Blob(["only here"]) };
+    expect(store.preparePickup({ kind: "user", userId: "u-driver-2" }, draft)).toBe(true);
+    expect(store.getSnapshot()!.pickupDrafts).toEqual([draft]);
+    other.signIn("u-dispatch");
+    expect(other.getSnapshot()!.pickupDrafts).toEqual([]);
+    expect(local.getItem(stateKey)).not.toContain(draft.id);
+    expect(other.run({ kind: "user", userId: "u-dispatch" }, { type: "assignParcels", parcelIds: [id],
+      assignee: { kind: "driver", userId: actor.userId } }).ok).toBe(true);
+    store.refresh();
+    expect(store.getSnapshot()!.pickupDrafts).toEqual([]);
   });
 });
 

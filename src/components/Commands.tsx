@@ -3,8 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useActor, useAppState } from "@/data";
-import { isEditable, searchParcels, type User } from "@/domain";
-import { useLang } from "@/i18n";
+import { isEditable, type User } from "@/domain";
+import { searchLocalizedParcels, useLang } from "@/i18n";
 import { CommandMenu, type CommandItem } from "@/ui";
 import { Icon, type IconName } from "@/ui/icons";
 import { parcelHref, type WorkspaceMenu } from "./navigation";
@@ -20,7 +20,7 @@ type Props = {
 };
 
 export function Commands({ menu, user, onClose, onSwitch, onParcel }: Props) {
-  const { lang, t } = useLang();
+  const { lang, t, say } = useLang();
   const state = useAppState();
   const actor = useActor();
   const router = useRouter();
@@ -52,18 +52,18 @@ export function Commands({ menu, user, onClose, onSwitch, onParcel }: Props) {
     pages.push({ ...page("/dispatch/manifest/" + encodeURIComponent(user.id), "manifest", "document"), note: name });
   }
   pages.push(page("/messages", "messages", "messages"), page("/features", "featureMap", "featureMap"));
-  const matches = search ? searchParcels(state, actor, search) : [];
+  const matches = search ? searchLocalizedParcels(state, actor, search) : [];
   // Try a formatted phone only after an exact invoice or ID lookup.
   if (!matches.length && /^\+?[\d٠-٩۰-۹ ()-]+$/.test(search)) {
     const phone = search.replace(/[٠-٩۰-۹]/g, d => String(d.charCodeAt(0) % 16))
       .replace(/[() -]/g, "").replace(/^0097/, "+97");
-    if (phone && phone !== search) matches.push(...searchParcels(state, actor, phone));
+    if (phone && phone !== search) matches.push(...searchLocalizedParcels(state, actor, phone));
   }
   const parcels = matches.flatMap<CommandItem>(parcel => {
     const href = parcelHref(parcel, user, menu);
     const ref = "\u2066" + parcel.id + "\u2069";
     const result: CommandItem = {
-      key: parcel.id, title: ref, note: [parcel.buyer.name, parcel.contents].filter(Boolean).join(" · "),
+      key: parcel.id, title: ref, note: [say(parcel.buyer.name), say(parcel.contents)].filter(Boolean).join(" · "),
       // Keep matches from the domain even when the menu filters formatted numbers again.
       find: query, icon: <ParcelStateIcon parcel={parcel} />,
       onChoose: href ? jump(href) : () => onParcel(parcel.id),

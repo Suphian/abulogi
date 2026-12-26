@@ -34,7 +34,7 @@ export function useOffice() {
   const self = useCurrentUser()!;
   const now = useNow();
   const params = useSearchParams();
-  const { t, lang } = useLang();
+  const { t, lang, say } = useLang();
   const shops = shopsFor(state, actor);
   const users = usersFor(state, actor);
   const allowed = (type: Command["type"]) => can(state, actor, type);
@@ -49,7 +49,7 @@ export function useOffice() {
       </div>,
     };
   }
-  return { t, lang, state, actor, self, now, allowed, params, panel, shops, users };
+  return { t, lang, say, state, actor, self, now, allowed, params, panel, shops, users };
 }
 
 export function Missing() {
@@ -138,10 +138,16 @@ export function NumericInput({ decimal = false, ...props }: React.ComponentProps
 export function Names({ value, field = "name", en = w.nameEn, ar = w.nameAr }: {
   value?: Text2; field?: string; en?: Text2; ar?: Text2;
 }) {
-  const { t } = useLang();
+  const { t, lang } = useLang();
+  // Existing translations stay in the form when switching language. A new
+  // record still needs both names from the person creating it.
   return <>
-    <Field label={t(en)}><TextInput dir="ltr" required name={field + "En"} defaultValue={value?.en} /></Field>
-    <Field label={t(ar)}><TextInput dir="rtl" required name={field + "Ar"} defaultValue={value?.ar} /></Field>
+    <div hidden={!!value && lang !== "en"}>
+      <Field label={t(en)}><TextInput dir="ltr" required={!value || lang === "en"} name={field + "En"} defaultValue={value?.en} /></Field>
+    </div>
+    <div hidden={!!value && lang !== "ar"}>
+      <Field label={t(ar)}><TextInput dir="rtl" required={!value || lang === "ar"} name={field + "Ar"} defaultValue={value?.ar} /></Field>
+    </div>
   </>;
 }
 

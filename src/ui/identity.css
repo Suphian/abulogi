@@ -1,11 +1,37 @@
-/* Inverse bilingual lockup in the supplied 1536 × 1024 brand sheet. */
+/* Three crops of the inverse artwork on the supplied 1536 × 1024 sheet.
+   Position percentages are relative to the space outside each crop. */
 .ui-lockup {
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  direction: ltr;
   inline-size: 136px;
   aspect-ratio: 600 / 240;
-  background: url("/identity.png") 9.83% 84.18% / 256% auto no-repeat;
   mix-blend-mode: lighten;
 }
+.ui-lockup::before, .ui-lockup::after {
+  content: "";
+  flex: none;
+  background: url("/identity.png") no-repeat;
+}
+.ui-lockup::before {
+  /* Donkey at (90, 660), facing the same way in both languages. */
+  inline-size: 45%;
+  aspect-ratio: 270 / 240;
+  background-size: calc(100% * 1536 / 270) auto;
+  background-position: calc(100% * 90 / 1266) calc(100% * 660 / 784);
+}
+.ui-lockup::after {
+  inline-size: 53%;
+  aspect-ratio: 318 / 58;
+  background-size: calc(100% * 1536 / 318) auto;
+  background-position: calc(100% * 372 / 1218) calc(100% * 798 / 966);
+}
+.ui-lockup:lang(ar)::after {
+  aspect-ratio: 318 / 106;
+  background-position-y: calc(100% * 692 / 918);
+}
+.ui-phone-brand { display: none; }
 .ui-masthead {
   position: relative;
   isolation: isolate;
@@ -153,13 +179,26 @@
 }
 @media (width < 64rem) {
   .ui-work-title { padding-block: 12px 6px; }
-  .ui-work-title:has(> h1:first-child)::before {
-    content: "";
-    flex: none;
-    inline-size: 34px;
-    block-size: 34px;
-    background: url("/mark.svg") center / contain no-repeat;
+  .ui-frame-body { --brand-height: 56px; }
+  .ui-phone-brand {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-inline: var(--panel-padding);
+    block-size: var(--brand-height);
+    background: var(--forest);
+    isolation: isolate;
+    --color-focus: var(--lime);
   }
+  .ui-phone-brand .ui-lockup { inline-size: 118px; }
+  .ui-phone-brand .ui-button { color: var(--ivory); }
+  .ui-phone-brand .ui-button:hover { background: #ffffff24; }
+  .ui-phone-brand + .ui-main .ui-work-column:has(> .ui-work-scroll > [data-width="fill"]) {
+    block-size: calc(100dvh - env(safe-area-inset-top) - var(--brand-height) - 64px - max(29px, env(safe-area-inset-bottom)));
+  }
+}
+@media print {
+  .ui-phone-brand { display: none; }
 }
 @media (width < 54rem) {
   .ui-entry { max-inline-size: 520px; grid-template-columns: minmax(0, 1fr); gap: 16px; }
@@ -177,6 +216,5 @@
 @media (width < 26rem) {
   .ui-work-title { gap: 6px; }
   .ui-work-title h1 { font-size: 18px; }
-  .ui-work-title:has(> h1:first-child)::before { inline-size: 28px; block-size: 28px; }
   .ui-work-title .ui-button:not(.ui-icon-button) { font-size: 14px; padding-inline: 7px; }
 }

@@ -88,7 +88,7 @@ function People() {
 }
 
 function Profile({ person }: { person: User }) {
-  const { t, self, users, allowed, state, actor, now } = useOffice();
+  const { t, self, users, allowed, state, actor, now, say } = useOffice();
   const { submit, feedback, done } = useAction();
   const scope = useScope();
   const userId = person.id;
@@ -126,7 +126,7 @@ function Profile({ person }: { person: User }) {
     <Disclosure title={t(w.devices)}>
       {person.sessions.length === 0 && <Text tone="muted">{t(w.noDevices)}</Text>}
       {person.sessions.map(session => <Row key={session.id} className="justify-between">
-        <Stack gap={1}><Text>{session.device}</Text><Text tone="muted"><When at={session.lastSeenAt} /></Text></Stack>
+        <Stack gap={1}><Text>{say(session.device)}</Text><Text tone="muted"><When at={session.lastSeenAt} /></Text></Stack>
         {allowed("signOutDevice") && <Button variant="secondary"
           onClick={() => submit({ type: "signOutDevice", userId, sessionId: session.id })}>{t(w.signOut)}</Button>}
       </Row>)}

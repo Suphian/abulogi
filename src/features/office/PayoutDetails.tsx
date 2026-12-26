@@ -27,12 +27,12 @@ function Amounts({ amounts }: { amounts: ReturnType<typeof totals> }) {
 
 function Lines({ lines, batch }: { lines: { parcel: Parcel; line: PayoutLine }[]; batch?: Payout }) {
   const options = useParcelOptions();
-  const { t, params } = useOffice();
+  const { t, params, say } = useOffice();
   const rows = lines.map(({ parcel, line }) => ({ parcel, amounts: lineAmounts(parcel, line) }));
   const chosen = rows.find(r => r.parcel.id === params.get("line"));
   const items = rows.map(({ parcel, amounts }) => ({
     ...parcelLine(parcel, { ...options, selected: chosen?.parcel === parcel, onSelect: () => change({ line: parcel.id }) }),
-    key: parcel.id, title: <><Ltr>{parcel.id}</Ltr> <bdi>{parcel.contents}</bdi></>,
+    key: parcel.id, title: <><Ltr>{parcel.id}</Ltr> <bdi>{say(parcel.contents)}</bdi></>,
     note: <>{t(w.fee)} <Money agorot={amounts.fee} /></>, endNote: null, end: <Money agorot={amounts.net} />,
   }));
   return <>
@@ -51,7 +51,7 @@ function Lines({ lines, batch }: { lines: { parcel: Parcel; line: PayoutLine }[]
 }
 
 export function ShopDetails({ shop, editable }: { shop?: Shop; editable?: boolean }) {
-  const { t, state, actor, now, allowed, params } = useOffice();
+  const { t, state, actor, now, allowed, params, say } = useOffice();
   const { submit, feedback } = useAction();
   const options = useParcelOptions();
   if (!shop) return <Missing />;
@@ -63,7 +63,7 @@ export function ShopDetails({ shop, editable }: { shop?: Shop; editable?: boolea
   const due = overdue ? parcelsFor(state, actor).filter(p => p.shopId === shop.id && isOverdue(p, state.settings, now)) : [];
   return <>
     <Row className="justify-between"><Text strong>{t(shop.name)}</Text>
-      <Text tone="muted"><bdi>{shop.payoutAccount.bank}</bdi> <Ltr>{shop.payoutAccount.last4}</Ltr></Text>
+      <Text tone="muted"><bdi>{say(shop.payoutAccount.bank)}</bdi> <Ltr>{shop.payoutAccount.last4}</Ltr></Text>
     </Row>
     {overdue && summary && <>
       <Facts items={[
@@ -75,7 +75,7 @@ export function ShopDetails({ shop, editable }: { shop?: Shop; editable?: boolea
         key: "due", title: t(w.overdueAmount), count: due.length, startsClosed: true,
         lines: due.map(p => ({
           key: p.id, ...parcelLine(p, { ...options, onSelect: () => change({ parcel: p.id }) }),
-          title: <><Ltr>{p.id}</Ltr> <bdi>{p.contents}</bdi></>,
+          title: <><Ltr>{p.id}</Ltr> <bdi>{say(p.contents)}</bdi></>,
           endNote: null, end: p.deliveredAt && <Ltr>{dayOf(new Date(p.deliveredAt))}</Ltr>,
         })),
       }]} />}
@@ -96,7 +96,7 @@ export function ShopDetails({ shop, editable }: { shop?: Shop; editable?: boolea
 }
 
 export function PayoutDetails({ batch, editable }: { batch?: Payout; editable?: boolean }) {
-  const { state, actor, t, users, shops, allowed } = useOffice();
+  const { state, actor, t, users, shops, allowed, say } = useOffice();
   const shop = shops.find(s => s.id === batch?.shopId);
   if (!batch || !shop) return <Missing />;
   const name = (id: string) => {
@@ -116,7 +116,7 @@ export function PayoutDetails({ batch, editable }: { batch?: Payout; editable?: 
       ...(batch.approvedBy ? [{ key: "approved", label: t(w.approvedBy), value: name(batch.approvedBy) }] : []),
       ...(batch.reference ? [{ key: "ref", label: t(w.reference), value: <Ltr>{batch.reference}</Ltr> }] : []),
     ]} />
-    {batch.rejection && <Text><bdi>{batch.rejection.note}</bdi></Text>}
+    {batch.rejection && <Text><bdi>{say(batch.rejection.note)}</bdi></Text>}
     {batch.paidAt && <SimulatedNote>{t(w.simulated)} <When at={batch.paidAt} /></SimulatedNote>}
     <Lines lines={lines} batch={batch} />
     {editable ? <BatchActions batch={batch} /> : (allowed("preparePayout") || allowed("approvePayout")) &&

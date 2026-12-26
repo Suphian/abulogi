@@ -57,7 +57,7 @@ function Rates() {
 }
 
 function AreaForm({ area, close }: { area?: Area; close: () => void }) {
-  const { t } = useOffice();
+  const { t, say } = useOffice();
   const { submit, feedback, setError } = useAction();
   const [towns, setTowns] = useState(() => area?.localities.map((_, i) => i) ?? [0]);
   return <form onSubmit={event => {
@@ -73,7 +73,7 @@ function AreaForm({ area, close }: { area?: Area; close: () => void }) {
     } }, { after: close });
   }}>
     <Stack>
-      {area?.paused && <Text tone="warn">{t(w.paused)} <bdi>{area.paused.reason}</bdi></Text>}
+      {area?.paused && <Text tone="warn">{t(w.paused)} <bdi>{say(area.paused.reason)}</bdi></Text>}
       <Names value={area?.name} />
       <div className="grid grid-cols-2 gap-3">
         <Field label={t(w.fee)}><MoneyInput name="fee" required defaultValue={area && amountInput(area.feeAgorot)} /></Field>
@@ -86,7 +86,7 @@ function AreaForm({ area, close }: { area?: Area; close: () => void }) {
       <Checkbox name="active" defaultChecked={area?.active ?? true} label={t(w.active)} />
       <Disclosure title={t(w.towns)} open={!area}>
         {towns.map(i => <div className="flex items-end gap-1" key={i}>
-          <div className="grid min-w-0 flex-1 grid-cols-2 gap-2">
+          <div className="grid min-w-0 flex-1 gap-2">
             <Names field={"town" + i} value={area?.localities[i]} />
           </div>
           {towns.length > 1 && <IconButton label={t(w.removeTown)} icon={<Icon name="close" />} onClick={() => setTowns(towns.filter(n => n !== i))} />}

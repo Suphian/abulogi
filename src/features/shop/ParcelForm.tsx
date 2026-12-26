@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Money } from "@/components";
 import { useRun } from "@/data";
 import { feeFor, parcelsFor, type Parcel, type ParcelSize, type Text2 } from "@/domain";
+import { storedText } from "@/domain/demoText";
 import { errorText, parcelSize, useLang } from "@/i18n";
 import {
   Button, Divider, EmptyState, Field, Grid, MoneyInput, Notice, PhoneInput,
@@ -36,7 +37,7 @@ function loadDraft(key: string, parcel?: Parcel) {
 
 export function ParcelForm({ parcel }: { parcel?: Parcel }) {
   const { state, actor, allowed, user, shopId } = useShop();
-  const { t } = useLang();
+  const { t, say } = useLang();
   const router = useRouter();
   const run = useRun();
   const storageKey = `abulogi.draft.${shopId}.${user?.id}.${parcel?.id ?? "new"}`;
@@ -71,10 +72,13 @@ export function ParcelForm({ parcel }: { parcel?: Parcel }) {
   }
 
   function input(key: keyof DraftFields) {
+    // Keep raw draft values in session storage, even across language switches.
+    const original = key === "contents" || key === "name" || key === "landmark" ? initial.fields[key] : undefined;
+    const value = fields[key] === original ? say(original) : fields[key];
     return {
-      name: key, value: fields[key], required: key !== "mapPin",
+      name: key, value, required: key !== "mapPin",
       onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
-        change({ [key]: westernDigits(event.currentTarget.value) }),
+        change({ [key]: storedText(westernDigits(event.currentTarget.value), original) }),
     };
   }
 

@@ -169,6 +169,7 @@ export const parcelEventType: Record<ParcelEventType, Text2> = {
   arrived_hub: { en: "Arrived at sorting hub", ar: "وصل الطرد إلى مركز الفرز" },
   out_for_delivery: parcelStatus.out_for_delivery,
   driver_update: { en: "Driver update", ar: "تحديث من السائق" },
+  photo_added: { en: "Photo added", ar: "أُضيفت صورة" },
   delivered: parcelStatus.delivered,
   attempt_failed: parcelStatus.attempt_failed,
   retry_scheduled: { en: "Retry scheduled", ar: "تحدّد موعد جديد للتوصيل" },

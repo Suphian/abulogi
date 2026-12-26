@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useActor, useAppState, useRun } from "@/data";
 import { can, type BuyerView, type DomainError } from "@/domain";
-import { errorText, formatDay, useLang } from "@/i18n";
+import { errorText, formatDay, useLang, useStoredField } from "@/i18n";
 import { Button, DayInput, Dialog, Field, Notice, Row, Stack, Text, TextArea } from "@/ui";
 import { Icon } from "@/ui/icons";
 import { words } from "./strings";
@@ -9,7 +9,7 @@ import { words } from "./strings";
 type Form = "directions" | "reschedule" | "refuse";
 
 export function Replies({ view }: { view: BuyerView }) {
-  const { t, lang } = useLang();
+  const { t, lang, say } = useLang();
   const state = useAppState();
   const actor = useActor();
   const run = useRun();
@@ -38,13 +38,13 @@ export function Replies({ view }: { view: BuyerView }) {
       {requested && (
         <Stack gap={1} role="status">
           <Text strong>{t(words.requested, { day: formatDay(reply.preferredDay, lang) })}</Text>
-          {reply.note && <Text tone="muted"><bdi>{reply.note}</bdi></Text>}
+          {reply.note && <Text tone="muted"><bdi>{say(reply.note)}</bdi></Text>}
         </Stack>
       )}
       {refused && (
         <Stack gap={1} role="status">
           <Text strong>{t(words.refused)}</Text>
-          <Text tone="muted"><bdi>{reply.reason}</bdi></Text>
+          <Text tone="muted"><bdi>{say(reply.reason)}</bdi></Text>
         </Stack>
       )}
       {error && <Notice tone="bad" title={t(errorText[error.code])} />}
@@ -80,6 +80,8 @@ function ReplyForm({ form, view, close }: { form: Form; view: BuyerView; close: 
   const run = useRun();
   const [error, setError] = useState<DomainError>();
   const prior = view.reply.state === "reschedule_requested" ? view.reply : null;
+  const landmark = useStoredField(view.landmark);
+  const note = useStoredField(prior?.note);
   const directions = form === "directions";
   const refuse = form === "refuse";
 
@@ -88,9 +90,9 @@ function ReplyForm({ form, view, close }: { form: Form; view: BuyerView; close: 
     const data = new FormData(event.currentTarget);
     const field = (name: string) => String(data.get(name) ?? "").trim();
     const result = directions
-      ? run({ type: "buyerDirections", landmark: field("landmark") }, { success: words.changed })
+      ? run({ type: "buyerDirections", landmark: landmark.raw }, { success: words.changed })
       : refuse ? run({ type: "buyerRefuse", reason: field("reason") })
-      : run({ type: "buyerReschedule", preferredDay: field("day"), note: field("note") || undefined });
+      : run({ type: "buyerReschedule", preferredDay: field("day"), note: note.raw || undefined });
     if (result.ok) close();
     else setError(result.error);
   }
@@ -102,7 +104,7 @@ function ReplyForm({ form, view, close }: { form: Form; view: BuyerView; close: 
           {error && !error.field && <Notice tone="bad" title={t(errorText[error.code])} />}
           {directions ? (
             <Field label={t(words.landmark)} error={error?.field === "landmark" && t(words.needLandmark)}>
-              <TextArea name="landmark" dir="auto" rows={2} required defaultValue={view.landmark} />
+              <TextArea name="landmark" dir="auto" rows={2} required {...landmark.input} />
             </Field>
           ) : refuse ? (
             <>
@@ -117,7 +119,7 @@ function ReplyForm({ form, view, close }: { form: Form; view: BuyerView; close: 
                 <DayInput name="day" defaultValue={prior?.preferredDay} required />
               </Field>
               <Field label={t(words.note)} optional={t(words.optional)}>
-                <TextArea name="note" dir="auto" rows={2} defaultValue={prior?.note} />
+                <TextArea name="note" dir="auto" rows={2} {...note.input} />
               </Field>
             </>
           )}
