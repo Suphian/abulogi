@@ -45,6 +45,13 @@ function phone(value: string) {
   return mobile(value) ?? fail("bad_phone", "phone");
 }
 
+/** A phone's position must not outlive the sign-in that shared it. The screen
+ * can't clean up after itself: by then its session is gone. */
+function endSessions(ctx: Context, u: User, sessionId?: string) {
+  u.sessions = sessionId ? u.sessions.filter(s => s.id !== sessionId) : [];
+  ctx.state.driverLocations = ctx.state.driverLocations.filter(l => l.userId !== u.id || l.source !== "phone");
+}
+
 export const admin = {
   inviteUser(ctx, c) {
     name(c.name);
@@ -79,7 +86,7 @@ export const admin = {
       [...a.roles, a.shopId, ...(a.areaIds ?? [])].filter(Boolean).join(", ");
     ctx.audit("user", userId, description(u), description(access));
     Object.assign(u, access);
-    u.sessions = [];
+    endSessions(ctx, u);
     if (!has(u, "driver")) ctx.state.driverLocations = ctx.state.driverLocations.filter(l => l.userId !== u.id);
   },
   changePhone(ctx, { userId, phone: value, verifiedWith }) {
@@ -88,7 +95,7 @@ export const admin = {
     const next = phone(value);
     ctx.audit("user", userId, u.phone ?? "", next);
     u.phone = next;
-    u.sessions = [];
+    endSessions(ctx, u);
   },
   suspendUser(ctx, { userId }) {
     if (userId === ctx.by) fail("own_access");
@@ -108,9 +115,9 @@ export const admin = {
   signOutDevice(ctx, { userId, sessionId }) {
     const u = sessionOwner(ctx, userId);
     if (!u.sessions.some(s => s.id === sessionId)) fail("not_found");
-    u.sessions = u.sessions.filter(s => s.id !== sessionId);
+    endSessions(ctx, u, sessionId);
   },
-  signOutEverywhere(ctx, { userId }) { sessionOwner(ctx, userId).sessions = []; },
+  signOutEverywhere(ctx, { userId }) { endSessions(ctx, sessionOwner(ctx, userId)); },
   saveShop(ctx, { shop }) {
     const current = ctx.state.shops.find(s => s.id === shop.id);
     if (shop.id && !current) fail("not_found");
