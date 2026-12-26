@@ -54,13 +54,13 @@ export function Updates({ parcels, route = false }: { parcels: Parcel[]; route?:
 
   const latest = stops[0].history.findLast(event => event.update)?.update;
   return (
-    <Stack gap={1}>
+    <Stack gap={0}>
       <Row gap={2} className="justify-between">
         <Button variant={route ? "quiet" : "secondary"} icon={<Icon name="message" />}
           onClick={() => { setFeedback(""); setOpen(true); }}>
           {t(words.send)}
         </Button>
-        {route && <Text tone="muted" size="small">{t(words.simulated)}</Text>}
+        {route && <Text tone="muted" size="small">{t(words.routeMessages)}</Text>}
       </Row>
       {route && (
         <Chips<DriverUpdateKind | ""> label={t(words.everyone)}

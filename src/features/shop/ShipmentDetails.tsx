@@ -5,7 +5,7 @@ import {
   ShopStatusPill, When, WindowText,
 } from "@/components";
 import { issuesFor, nextStep, trackFor, type Parcel } from "@/domain";
-import { failureOwner, failureReason, formatDay, holdReason, issueTopic, parcelSize, useLang } from "@/i18n";
+import { failureOwner, failureReason, formatDay, holdReason, issueTopic, parcelSize, paymentMethod, useLang } from "@/i18n";
 import { Divider, Facts, Ltr, Row, SignatureView, Stack, Text } from "@/ui";
 import { ParcelActions } from "./ParcelActions";
 import { parcelAmounts } from "./presentation";
@@ -41,9 +41,11 @@ export function ShipmentDetails({ parcel, panel }: Props) {
             { key: "signed", label: t(words.signed), value: <bdi>{proof.signedBy}</bdi> },
             { key: "when", label: t(words.when), value: <When at={proof.at} /> },
           ]} />
-          <div className="max-w-48">
-            <SignatureView path={proof.signaturePath} label={t(words.signature)} />
-          </div>
+          {proof.signaturePath ? (
+            <div className="max-w-48">
+              <SignatureView path={proof.signaturePath} label={t(words.signature)} />
+            </div>
+          ) : <Text tone="muted">{t(words.noSignature)}</Text>}
           <Divider />
         </>
       )}
@@ -57,7 +59,7 @@ export function ShipmentDetails({ parcel, panel }: Props) {
         { key: "landmark", label: t(words.landmark), value: <bdi>{buyer.landmark}</bdi> },
         ...(buyer.mapPin ? [{ key: "pin", label: t(words.mapPin), value: <MapLink pin={buyer.mapPin} /> }] : []),
         { key: "size", label: t(words.size), value: t(parcelSize[parcel.size]) },
-        { key: "invoice", label: t(words.invoiceNumber), value: <Ltr>{parcel.invoiceNumber}</Ltr> },
+        { key: "invoice", label: t(words.invoice), value: <Ltr>{parcel.invoiceNumber}</Ltr> },
       ]} />
       <Divider />
       <Facts items={[
@@ -68,6 +70,10 @@ export function ShipmentDetails({ parcel, panel }: Props) {
           value: <Text strong><Money agorot={Math.abs(net)} /></Text> },
       ]} />
       <MoneyTimeline parcel={parcel} />
+      {parcel.entries.length > 0 && <Facts items={parcel.entries.map(entry => ({
+        key: entry.id, label: t(entry.kind === "refund" ? words.refund : paymentMethod[entry.method]),
+        value: <Ltr>{entry.number}</Ltr>,
+      }))} />}
       {issues.length > 0 && <>
         <Divider />
         <Text as="h2" strong>{t(words.requests)}</Text>

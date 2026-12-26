@@ -11,8 +11,8 @@ import { words } from "./strings";
 
 type MoveType = "markPickedUp" | "arriveAtHub" | "startDelivery";
 
-export function Move({ action, parcels, secondary, onDone }: {
-  action: MoveType; parcels: Parcel[]; secondary?: boolean; onDone?: () => void;
+export function Move({ action, parcels, secondary, onDone, compact }: {
+  action: MoveType; parcels: Parcel[]; secondary?: boolean; onDone?: () => void; compact?: boolean;
 }) {
   const { t } = useLang();
   const run = useRun();
@@ -38,7 +38,7 @@ export function Move({ action, parcels, secondary, onDone }: {
 
   const label = action === "markPickedUp" ? words.pickup : action === "arriveAtHub" ? words.hub : words.start;
   return (
-    <Button variant={secondary ? "secondary" : "primary"} full size="large" onClick={move}>
+    <Button variant={secondary ? "secondary" : "primary"} full={!compact} size={compact ? "normal" : "large"} onClick={move}>
       {t(label)}
     </Button>
   );

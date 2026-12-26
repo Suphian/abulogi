@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { createPortal } from "react-dom";
 import { useRun } from "@/data";
 import type { FailureOwner, FailureReason, Parcel } from "@/domain";
 import { errorText, failureOwner, failureReason, useLang } from "@/i18n";
@@ -18,6 +19,7 @@ export function Failure({ parcel, onSaved }: { parcel: Parcel; onSaved?: () => v
 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    event.stopPropagation();
     const data = new FormData(event.currentTarget);
     const result = run({
       type: "reportFailure", parcelId: parcel.id, reason: data.get("reason") as FailureReason,
@@ -32,7 +34,7 @@ export function Failure({ parcel, onSaved }: { parcel: Parcel; onSaved?: () => v
   return (
     <>
       <Button variant="secondary" full size="large" onClick={() => setOpen(true)}>{t(words.fail)}</Button>
-      {open && (
+      {open && createPortal(
         <Dialog open title={t(words.fail)} closeLabel={t(words.close)}
           onClose={() => { setOpen(false); setError(""); }}>
           <form onSubmit={save}>
@@ -52,7 +54,7 @@ export function Failure({ parcel, onSaved }: { parcel: Parcel; onSaved?: () => v
               <Button type="submit" size="large" full>{t(words.save)}</Button>
             </Stack>
           </form>
-        </Dialog>
+        </Dialog>, document.body
       )}
     </>
   );

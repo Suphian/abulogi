@@ -17,6 +17,7 @@ export function ParcelActions({ parcel, panel }: { parcel: Parcel; panel?: boole
   const { allowed } = useShop();
   const run = useRun();
   const [action, setAction] = useState<Action>();
+  const [justRequested, setJustRequested] = useState(false);
   const [error, setError] = useState<ErrorCode>();
   const editable = isEditable(parcel);
   const pickup = allowed("requestPickup") && pickupAvailable(parcel);
@@ -26,6 +27,7 @@ export function ParcelActions({ parcel, panel }: { parcel: Parcel; panel?: boole
 
   function request() {
     const result = run({ type: "requestPickup", parcelIds: [parcel.id] }, { success: words.requested });
+    setJustRequested(result.ok);
     setError(result.ok ? undefined : result.error.code);
   }
 
@@ -33,7 +35,7 @@ export function ParcelActions({ parcel, panel }: { parcel: Parcel; panel?: boole
     <Stack gap={2}>
       {error && <Notice tone="bad" title={t(errorText[error])} />}
       <Row gap={2}>
-        {parcel.status !== "cancelled" && (
+        {editable && (
           <Button href={path + "/label"} icon={<Icon name="print" />}
             variant={panel || pickup ? "secondary" : "primary"}>{t(words.printLabel)}</Button>
         )}
@@ -41,7 +43,7 @@ export function ParcelActions({ parcel, panel }: { parcel: Parcel; panel?: boole
           <Button variant={panel ? "secondary" : "primary"} onClick={request}>{t(words.requestPickup)}</Button>
         )}
         {editable && parcel.pickupRequested && (
-          <Row gap={1}><Icon name="confirmed" play /><Text tone="muted">{t(words.requested)}</Text></Row>
+          <Row gap={1}><Icon name="confirmed" play={justRequested} /><Text tone="muted">{t(words.requested)}</Text></Row>
         )}
         {editable && allowed("editParcel") && <Button href={path + "/edit"} variant="quiet">{t(words.edit)}</Button>}
         {editable && allowed("cancelParcel") &&

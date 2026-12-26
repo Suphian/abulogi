@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { Money } from "@/components";
-import { shopsFor, type Text2 } from "@/domain";
+import { isEditable, shopsFor, type Text2 } from "@/domain";
 import { parcelSize, useLang } from "@/i18n";
 import { Button, Divider, EmptyState, LabelSheet, Ltr, QrCode, Row, Stack, Text, Workspace } from "@/ui";
 import { Icon } from "@/ui/icons";
@@ -33,12 +33,14 @@ export function LabelScreen({ id }: { id: string }) {
   const parcel = find(id);
   const shop = shopsFor(state, actor).find(item => item.id === parcel?.shopId);
   const area = state.areas.find(item => item.id === parcel?.buyer.areaId);
-  const ready = parcel && shop && parcel.status !== "cancelled";
+  const ready = parcel && shop && isEditable(parcel);
+  const unavailable = !parcel || !shop ? words.missing :
+    parcel.status === "cancelled" ? words.cancelled : words.labelClosed;
   return (
     <Workspace title={t(words.label)} width="reading"
       back={{ label: t(words.back), href: parcel ? shipmentPath(id) : "/shop/shipments" }}
       actions={ready && <Button icon={<Icon name="print" />} onClick={() => window.print()}>{t(words.print)}</Button>}>
-      {!ready ? <EmptyState title={t(parcel?.status === "cancelled" ? words.cancelled : words.missing)} /> : (
+      {!ready ? <EmptyState title={t(unavailable)} /> : (
         <LabelSheet className="mx-auto">
           <Stack dir="ltr" gap={3}>
             <div className="flex items-center gap-2">

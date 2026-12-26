@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useAppState, useRun } from "@/data";
 import { roadBetween } from "@/data/roads";
 import { watchRouteTimer } from "@/data/ticker";
@@ -20,24 +20,30 @@ export function Location({ route }: { route: RunView }) {
   const [open, setOpen] = useState(false);
   const [phone, setPhone] = useState(false);
   const [failed, setFailed] = useState(false);
-  const cleanup = useRef<() => void>(() => {});
+  const [driving, setDriving] = useState(false);
+  const cleanup = useRef<(() => void) | null>(null);
   const target = route.points.find(p => p.state !== "done" && p.at)?.at;
 
   useEffect(() => {
-    function stop() {
-      cleanup.current();
+    function leave() {
+      cleanup.current?.();
+      cleanup.current = null;
       setPhone(false);
+      setDriving(false);
     }
-    window.addEventListener("pagehide", stop);
+    window.addEventListener("pagehide", leave);
     return () => {
-      window.removeEventListener("pagehide", stop);
-      cleanup.current();
+      window.removeEventListener("pagehide", leave);
+      cleanup.current?.();
+      cleanup.current = null;
     };
   }, []);
 
   function stop() {
-    cleanup.current();
+    cleanup.current?.();
+    cleanup.current = null;
     setPhone(false);
+    setDriving(false);
     setFailed(false);
   }
 
@@ -62,13 +68,12 @@ export function Location({ route }: { route: RunView }) {
       watching = false;
       geo.clearWatch(id);
       run({ type: "stopSharingLocation" });
-      cleanup.current = () => {};
     };
   }
 
-  function drive() {
+  // Rebuild the path only at a handoff, not every time a fix is published.
+  const beginLeg = useEffectEvent(() => {
     if (!target) return;
-    stop();
     const visited = route.points.filter(p => p.doneAt && p.at).sort((a, b) => b.doneAt!.localeCompare(a.doneAt!));
     const start = route.position?.source === "pretend" ? route.position : visited[0]?.at ?? hub;
     const path = roadBetween(start, target);
@@ -77,18 +82,25 @@ export function Location({ route }: { route: RunView }) {
     let elapsed = 0;
     function update() {
       const at = pointAt(path, Math.min(0.98, elapsed / 60));
-      if (at) run({ type: "shareLocation", source: "pretend", at });
+      if (at && cleanup.current) run({ type: "shareLocation", source: "pretend", at });
     }
     update();
     const cancel = watchRouteTimer(() => {
       if (++elapsed % 3 === 0) update();
       if (elapsed >= 60) cancel();
     });
-    cleanup.current = () => {
-      cancel();
-      run({ type: "stopSharingLocation" });
-      cleanup.current = () => {};
-    };
+    return cancel;
+  });
+
+  useEffect(() => {
+    if (driving) return beginLeg();
+  }, [driving, target?.lat, target?.lng]);
+
+  function drive() {
+    if (driving) return setOpen(false);
+    stop();
+    cleanup.current = () => run({ type: "stopSharingLocation" });
+    setDriving(true);
     setOpen(false);
   }
 
@@ -103,11 +115,11 @@ export function Location({ route }: { route: RunView }) {
           <Text tone="muted">{t(words.local)}</Text>
           {phone && route.position?.source !== "phone" && <Text role="status">{t(words.locating)}</Text>}
           {failed && <Notice tone="bad" title={t(words.noLocation)} />}
-          {target && <Button variant="secondary" size="large" icon={<Icon name="route" />}
+          {target && !driving && <Button variant="secondary" size="large" icon={<Icon name="route" />}
             onClick={drive}>{t(words.pretend)}</Button>}
-          {(route.position || phone) && <Button variant="quiet" onClick={() => {
+          {(route.position || phone || driving) && <Button variant="quiet" onClick={() => {
+            if (!cleanup.current && route.position) run({ type: "stopSharingLocation" });
             stop();
-            if (route.position) run({ type: "stopSharingLocation" });
           }}>{t(words.stopSharing)}</Button>}
         </Stack>
       </Dialog>

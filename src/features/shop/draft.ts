@@ -3,6 +3,10 @@ import { parseShekels, type Area, type LatLng, type Parcel, type ParcelDraft, ty
 const number = "([+-]?\\d{1,3}(?:\\.\\d+)?)";
 const pair = new RegExp("^" + number + "\\s*,\\s*" + number + "$");
 
+export function westernDigits(text: string) {
+  return text.replace(/[٠-٩۰-۹]/g, digit => String(digit.charCodeAt(0) % 16)).replaceAll("٫", ".");
+}
+
 function coordinates(match: RegExpMatchArray | null): LatLng | null {
   if (!match) return null;
   const lat = Number(match[1]);
@@ -11,7 +15,7 @@ function coordinates(match: RegExpMatchArray | null): LatLng | null {
 }
 
 export function parseMapPin(input: string): LatLng | null {
-  const text = input.trim();
+  const text = westernDigits(input.trim()).replace("،", ",");
   const direct = text.match(pair);
   if (direct) return coordinates(direct);
   try {

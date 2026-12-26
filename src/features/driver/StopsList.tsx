@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import { parcelLine, useParcelOptions } from "@/components";
-import { type Parcel } from "@/domain";
+import type { Parcel } from "@/domain";
 import { useLang } from "@/i18n";
-import { Button, EmptyState, GroupedList, Ltr, Row, Stack, StateIcon, Text, type LineGroup, type StateShape } from "@/ui";
+import { Button, EmptyState, GroupedList, IconButton, Ltr, Row, StateIcon, type LineGroup, type StateShape } from "@/ui";
+import { Icon } from "@/ui/icons";
 import { usePermission, type DriverDay } from "./driver";
 import { Move } from "./Move";
 import { NextStop } from "./NextStop";
@@ -38,15 +39,21 @@ export function StopsList({ day, selected, parcelsView, map, open }: Props) {
     const action = pickup ? "markPickedUp" : hub ? "arriveAtHub" : "startDelivery";
     const eligible = allowed(action) && route ? parcels.filter(p => pickup || hub || startable(p)) : [];
     const checked = key === choice.key ? eligible.filter(p => choice.ids.includes(p.id)) : [];
-    const all = checked.length === eligible.length;
     if (checked.length) selecting = true;
     if (pickup || hub) number++;
     groups.push({
-      key, title, count: parcels.length, icon: <StateIcon shape={shape} />,
+      key, title: checked.length ? t(words.selected) : title,
+      count: checked.length || parcels.length, icon: <StateIcon shape={shape} />,
       startsClosed: key === "done" || key === "other",
-      action: eligible.length > 0 && (
-        <Button variant="quiet" onClick={() => setChoice({ key, ids: all ? [] : eligible.map(p => p.id) })}>
-          {t(all ? words.clear : words.selectAll)}
+      action: checked.length ? (
+        <Row gap={1}>
+          <IconButton label={t(words.clear)} icon={<Icon name="close" />} onClick={() => setChoice({ key, ids: [] })} />
+          <Move action={action} compact parcels={checked} secondary={!!selected}
+            onDone={() => setChoice({ key, ids: [] })} />
+        </Row>
+      ) : eligible.length > 0 && (
+        <Button variant="quiet" onClick={() => setChoice({ key, ids: eligible.map(p => p.id) })}>
+          {t(words.selectAll)}
         </Button>
       ),
       lines: parcels.map(parcel => {
@@ -64,11 +71,11 @@ export function StopsList({ day, selected, parcelsView, map, open }: Props) {
         const paid = parcel.payment === "prepaid" || (parcel.status === "delivered" && !outstanding(parcel));
         return {
           ...line, key: id, person: undefined,
-          title: <>{route && <Ltr>{t(words.number, { n: number })} </Ltr>}
-            {reference && <Ltr className="lg:hidden">{id} </Ltr>}
+          title: <>{route && <span className="me-1"><Ltr>{t(words.number, { n: number })}</Ltr></span>}
+            {reference && <span className="me-2 lg:hidden"><Ltr>{id}</Ltr></span>}
             {buyer.name ? <bdi>{buyer.name}</bdi> : line.title}</>,
           note: buyer.landmark
-            ? <><span className="lg:hidden">{t(buyer.locality)} </span><bdi>{buyer.landmark}</bdi></>
+            ? <><span className="me-1 lg:hidden">{t(buyer.locality)}</span><bdi>{buyer.landmark}</bdi></>
             : line.note,
           meta: line.meta?.map(column => ({ ...column, phone: !buyer.landmark })),
           end: paid ? t(words.paid) : line.end,
@@ -79,35 +86,20 @@ export function StopsList({ day, selected, parcelsView, map, open }: Props) {
 
   for (const { shop, parcels } of sections.pickups) group("shop-" + shop.id, t(shop.name), "empty", parcels);
   group("hub", t(words.toHub), "third", sections.toHub);
-  group("deliveries", t(visit?.kind === "stop" && !parcelsView ? words.after : words.deliveries),
-    "moving", sections.deliveries);
+  group("deliveries", t(words.deliveries), sections.deliveries.some(p => p.status === "out_for_delivery")
+    ? "moving" : "third", sections.deliveries);
   group("returns", t(words.returns), "back", sections.returns);
   group("holds", t(words.onHold), "stopped", sections.holds);
   group("done", t(words.done), "done", sections.done);
   if (parcelsView) group("other", t(words.other), "closed", sections.other);
 
-  const picked = sections.pickups.find(g => choice.key === "shop-" + g.shop.id);
-  const hub = choice.key === "hub";
-  const selection = (picked?.parcels ?? (hub ? sections.toHub : choice.key === "returns"
-    ? sections.returns : sections.deliveries)).filter(p => choice.ids.includes(p.id) && (picked || hub || startable(p)));
-
   return (
     <>
-      {!parcelsView && visit && <NextStop day={day} map={map} secondary={!!selected || selecting} />}
+      {!parcelsView && visit && <NextStop day={day} map={map} secondary={!!selected} selecting={selecting} />}
       {!visit && !parcelsView && <EmptyState title={t(words.empty)}
         action={<Button href="/driver/shift" variant="secondary">{t(words.shift)}</Button>} />}
       <GroupedList label={t(parcelsView ? words.parcels : words.stops)} groups={groups}
         empty={parcelsView && <EmptyState title={t(words.noParcels)} />} />
-      {selecting && (
-        <Stack gap={2} className="mx-auto max-w-xl p-4">
-          <Row className="justify-between">
-            <Text strong>{t(words.selected, { n: selection.length })}</Text>
-            <Button variant="quiet" onClick={() => setChoice({ key: "", ids: [] })}>{t(words.clear)}</Button>
-          </Row>
-          <Move action={picked ? "markPickedUp" : hub ? "arriveAtHub" : "startDelivery"}
-            parcels={selection} secondary={!!selected} onDone={() => setChoice({ key: "", ids: [] })} />
-        </Stack>
-      )}
     </>
   );
 }

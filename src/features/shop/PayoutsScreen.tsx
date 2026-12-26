@@ -2,7 +2,7 @@
 
 import { Suspense } from "react";
 import { Money, parcelLine, useParcelOptions } from "@/components";
-import { isOverdue, parcelsFor, payableParcels, payoutLineFor, payoutsFor, statementCsv, type Payout } from "@/domain";
+import { isOverdue, parcelsFor, payableParcels, payoutsFor, statementCsv, type Payout } from "@/domain";
 import { formatDay, useLang } from "@/i18n";
 import {
   Button, EmptyState, GroupedList, Ltr, Skeleton, StateIcon, Tag, Workspace,
@@ -10,8 +10,8 @@ import {
 } from "@/ui";
 import { Icon } from "@/ui/icons";
 import { changeParams, useParcelPanel } from "./panels";
-import { parcelAmounts } from "./presentation";
-import { PayoutDetails, RefundLine } from "./PayoutDetails";
+import { pendingAmount } from "./presentation";
+import { PayoutDetails, refundLine } from "./PayoutDetails";
 import { useShop } from "./shop";
 import { words } from "./strings";
 import { Totals } from "./Totals";
@@ -53,7 +53,8 @@ function PayoutList() {
     return {
       key: payout.id, title: formatDay(payout.paidAt ?? payout.preparedAt, lang),
       note: payout.reference ? <Ltr>{payout.reference}</Ltr> : t(words[payout.status]),
-      icon: <StateIcon shape={paid ? "done" : payout.status === "rejected" ? "stopped" : "empty"} />,
+      icon: <StateIcon label={t(words[payout.status])}
+        shape={paid ? "done" : payout.status === "rejected" ? "stopped" : "empty"} />,
       end: <Money agorot={payout.netAgorot} />, selected: payout.id === payoutId,
       onSelect: () => changeParams({ parcel: null, payout: payout.id }, true),
     };
@@ -74,25 +75,27 @@ function PayoutList() {
         return {
           ...parcelLine(p, { ...options, ...select(p.id), shop: true }),
           key: p.id, note: <Ltr>{p.invoiceNumber}</Ltr>,
-          end: <Money agorot={payable.has(p.id) ? payoutLineFor(p).netAgorot : parcelAmounts(p).net} />,
-          endNote: overdue ? <TextOverdue /> : undefined,
+          end: <Money agorot={pendingAmount(p)} />,
+          endNote: overdue ? <Tag tone="bad">{t(words.overdue)}</Tag> : undefined,
         };
       }),
     });
   }
+  const refunds = pending.flatMap(p => p.entries
+    .filter(e => e.kind === "refund" && e.stage === "reconciled")
+    .map(entry => refundLine(t(words.refund), entry, p.id, select(p.id))));
+  if (refunds.length) {
+    groups.push({ key: "refunds", title: t(words.includedRefunds), count: refunds.length, lines: refunds });
+  }
   return (
     <Workspace title={t(words.payouts)} side={side ?? payoutSide} actions={shopId && parcels.length > 0 && (
-      <Button icon={<Icon name="download" />} onClick={download}>{t(words.statement)}</Button>
+      <Button icon={<Icon name="download" />} onClick={download} aria-label={t(words.statement)}>
+        <span className="sm:hidden">{t(words.shortStatement)}</span>
+        <span className="hidden sm:inline">{t(words.statement)}</span>
+      </Button>
     )}>
       <Totals />
       <GroupedList label={t(words.payouts)} groups={groups} empty={<EmptyState title={t(words.noPayouts)} />} />
-      {pending.flatMap(p => p.entries.filter(e => e.kind === "refund" && e.stage === "reconciled")
-        .map(entry => <RefundLine key={entry.id} parcelId={p.id} entry={entry} {...select(p.id)} />))}
     </Workspace>
   );
-}
-
-function TextOverdue() {
-  const { t } = useLang();
-  return <Tag tone="bad">{t(words.overdue)}</Tag>;
 }

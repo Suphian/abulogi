@@ -62,7 +62,8 @@ function Stops() {
               onChange={event => {
                 const value = event.currentTarget.value;
                 setQuery(value);
-                const found = day.assigned.find(p => p.id === scanId(value));
+                const key = scanId(value);
+                const found = day.assigned.find(p => p.id === key);
                 if (found) open(found.id);
               }} />
           </form>

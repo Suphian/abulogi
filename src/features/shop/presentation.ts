@@ -1,4 +1,4 @@
-import { balanceOf, isEditable, type Parcel, type PayoutLine } from "@/domain";
+import { balanceOf, isEditable, payoutLineFor, type Parcel, type PayoutLine } from "@/domain";
 
 export const filters = ["all", "waiting", "moving", "problem", "delivered", "returned"] as const;
 export type Filter = typeof filters[number];
@@ -14,7 +14,7 @@ export function bucket(p: Parcel) {
   return p.holder.kind === "hub" ? "hub" : "moving";
 }
 
-export const attention = ["problems", "refused", "returnAsked", "returning"] as const;
+const attention = ["problems", "refused", "returnAsked", "returning"] as const;
 export const active = [...attention, "moving", "hub", "pickup", "check"] as const;
 export const groups = {
   all: [...active, "delivered", "returned", "cancelled"],
@@ -36,6 +36,15 @@ export function parcelAmounts(parcel: Parcel) {
   const amount = parcel.status === "delivered" ? paidAgorot - refundedAgorot :
     back || parcel.status === "cancelled" ? 0 : dueAgorot;
   return { back, fee, net: amount - fee };
+}
+
+// A payment can still be with the driver when a second payment or a refund
+// reaches finance. Show both on the pending line, excluding earlier batches.
+export function pendingAmount(parcel: Parcel) {
+  const ready = payoutLineFor(parcel);
+  const inTransit = parcel.entries.filter(entry =>
+    entry.stage === "held" || entry.stage === "handed_over" || entry.stage === "short");
+  return inTransit.reduce((net, entry) => net + entry.amountAgorot, ready.netAgorot);
 }
 
 // Only entries included in this batch count. A later refund belongs on a different statement.

@@ -1,17 +1,17 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Money } from "@/components";
 import { useRun } from "@/data";
 import { feeFor, parcelsFor, type Parcel, type ParcelSize, type Text2 } from "@/domain";
 import { errorText, parcelSize, useLang } from "@/i18n";
 import {
   Button, Divider, EmptyState, Field, Grid, MoneyInput, Notice, PhoneInput,
-  RadioCards, Row, Select, Stack, Text, TextInput,
+  RadioCards, Row, Select, Stack, Text, TextInput, useToast,
 } from "@/ui";
 import { Icon } from "@/ui/icons";
-import { amountFor, fieldsFor, parseMapPin, toDraft, type DraftFields } from "./draft";
+import { amountFor, fieldsFor, parseMapPin, toDraft, westernDigits, type DraftFields } from "./draft";
 import { shipmentPath, useShop } from "./shop";
 import { words } from "./strings";
 
@@ -42,9 +42,9 @@ export function ParcelForm({ parcel }: { parcel?: Parcel }) {
   const storageKey = `abulogi.draft.${shopId}.${user?.id}.${parcel?.id ?? "new"}`;
   const [initial] = useState(() => loadDraft(storageKey, parcel));
   const [fields, setFields] = useState(initial.fields);
-  const latest = useRef(fields);
   const [error, setError] = useState<Problem>();
-  const [memoryOnly, setMemoryOnly] = useState(false);
+  const toast = useToast();
+  const warned = useRef(false);
   const [locating, setLocating] = useState(false);
   const [saving, setSaving] = useState(false);
   const sent = useRef(false);
@@ -52,28 +52,29 @@ export function ParcelForm({ parcel }: { parcel?: Parcel }) {
   const areas = state.areas.filter(item => item.active);
   const sizes: ParcelSize[] = ["small", "medium", "large"];
 
+  useEffect(() => {
+    if (sent.current || fields === initial.fields) return;
+    try {
+      sessionStorage.setItem(storageKey, JSON.stringify({ fields, submitKey: initial.submitKey }));
+    } catch {
+      if (!warned.current) toast(t(words.notSaved), "warn");
+      warned.current = true;
+    }
+  }, [storageKey, fields, initial, t, toast]);
+
   if (!allowed(parcel ? "editParcel" : "createParcel")) return <EmptyState title={t(errorText.not_allowed)} />;
   if (!areas.some(item => !item.paused && item.localities.length)) return <EmptyState title={t(words.noAreas)} />;
 
   function change(values: Partial<DraftFields>) {
-    if (sent.current) return;
-    const next = { ...latest.current, ...values };
-    latest.current = next;
-    setFields(next);
+    setFields(previous => ({ ...previous, ...values }));
     setError(undefined);
-    try {
-      sessionStorage.setItem(storageKey, JSON.stringify({ fields: next, submitKey: initial.submitKey }));
-    } catch {
-      setMemoryOnly(true);
-    }
   }
 
   function input(key: keyof DraftFields) {
     return {
       name: key, value: fields[key], required: key !== "mapPin",
       onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
-        // eslint-disable-next-line react-hooks/refs -- the ref is only read when the field changes
-        change({ [key]: event.currentTarget.value }),
+        change({ [key]: westernDigits(event.currentTarget.value) }),
     };
   }
 
@@ -135,7 +136,6 @@ export function ParcelForm({ parcel }: { parcel?: Parcel }) {
   return (
     <form onSubmit={submit} noValidate autoComplete="off">
       <Stack gap={4}>
-        {memoryOnly && <Notice title={t(words.notSaved)} tone="warn" />}
         <Grid gap={3}>
           <Field {...label("name")}><TextInput {...input("name")} dir="auto" /></Field>
           <Field {...label("phone")}><PhoneInput {...input("phone")} autoComplete="off" /></Field>
@@ -143,9 +143,11 @@ export function ParcelForm({ parcel }: { parcel?: Parcel }) {
         <Grid gap={3}>
           <Field {...label("areaId")}>
             <Select {...input("areaId")} onChange={e => change({ areaId: e.currentTarget.value, locality: "" })}
-              options={[{ value: "", label: t(words.choose), disabled: true }, ...areas.map(item => ({
-                value: item.id, label: t(item.name), disabled: !!item.paused || !item.localities.length,
-              }))]} />
+              options={[{ value: "", label: t(words.choose), disabled: true }, ...areas.map(item => {
+                const disabled = !!item.paused || !item.localities.length;
+                const name = t(item.name);
+                return { value: item.id, label: disabled ? t(words.unavailableArea, { area: name }) : name, disabled };
+              })]} />
           </Field>
           <Field {...label("locality")}>
             <Select {...input("locality")} disabled={!area}
@@ -156,7 +158,8 @@ export function ParcelForm({ parcel }: { parcel?: Parcel }) {
         <Field {...label("landmark")}><TextInput {...input("landmark")} dir="auto" /></Field>
         <div className="flex flex-wrap items-end gap-x-2">
           <Field {...label("mapPin")} optional={t(words.optional)} className="min-w-0 grow basis-56">
-            <TextInput {...input("mapPin")} dir="auto" placeholder={t(words.paste)} readOnly={locating} />
+            <TextInput {...input("mapPin")} dir={fields.mapPin ? "ltr" : undefined}
+              placeholder={t(words.paste)} readOnly={locating} />
           </Field>
           <Button variant="quiet" icon={<Icon name="locate" />} busy={locating} onClick={locate}>
             {t(words.locate)}
@@ -170,7 +173,7 @@ export function ParcelForm({ parcel }: { parcel?: Parcel }) {
           </Field>
           <Field {...label("invoiceNumber")}><TextInput {...input("invoiceNumber")} dir="ltr" /></Field>
         </Grid>
-        <Grid gap={3}>
+        <Grid gap={3} className="items-start">
           <Field {...label("payment")}>
             <RadioCards name="payment" value={fields.payment} onChange={payment => change({ payment })}
               options={[
@@ -200,15 +203,15 @@ function Summary({ due, fee }: { due: number | null; fee?: number }) {
     <Stack gap={2} aria-live="polite">
       <Row className="justify-between">
         <Text tone="muted">{t(words.door)}</Text>
-        {due != null && <Money agorot={due} />}
+        {due != null ? <Money agorot={due} /> : t(words.unknown)}
       </Row>
       <Row className="justify-between">
         <Text tone="muted">{t(words.deduction)}</Text>
-        {fee != null && <Money agorot={fee} />}
+        {fee != null ? <Money agorot={fee} /> : t(words.unknown)}
       </Row>
       <Row className="justify-between">
         <Text strong>{t(net != null && net < 0 ? words.netDeduction : words.receive)}</Text>
-        {net != null && <Text strong><Money agorot={Math.abs(net)} /></Text>}
+        {net != null ? <Text strong><Money agorot={Math.abs(net)} /></Text> : t(words.unknown)}
       </Row>
     </Stack>
   );

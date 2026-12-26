@@ -30,7 +30,7 @@ export function CompleteScreen({ id }: { id: string }) {
     : nextStep(parcel) === "deliver" && allowed("completeDelivery"));
   const key = ["abulogi.driver", user.id, id, parcel?.holderSince, rest, due].join(".");
   return (
-    <Workspace width="reading" title={t(rest && !saved ? words.rest : words.complete)}
+    <Workspace width="reading" title={t(rest && due > 0 && !saved ? words.rest : words.complete)}
       back={{ href: parcel ? stopPath(id) : "/driver", label: t(parcel ? words.stop : words.stops) }}>
       {!parcel ? <MissingStop /> : saved ? (
         <Stack gap={4} role="status">
@@ -99,7 +99,7 @@ function Collection({ draftKey, parcel, due, rest, onSaved }: {
     const result = run(rest && receipt ? { type: "recordPayment", parcelId, receipt } : {
       type: "completeDelivery", parcelId, signedBy: draft.signedBy, signaturePath: draft.signaturePath,
       receipt: prepaid ? undefined : receipt, partReason: partial ? draft.partReason.trim() : undefined,
-    });
+    }, { success: rest ? words.paymentSaved : words.delivered });
     if (!result.ok) return setError(result.error);
     storage.write(null);
     onSaved();

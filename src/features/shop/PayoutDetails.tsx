@@ -7,15 +7,12 @@ import { words } from "./strings";
 
 type Interaction = { selected: boolean; onSelect: () => void };
 
-export function RefundLine({ entry, parcelId, ...interaction }: {
-  entry: MoneyEntry; parcelId: string;
-} & Interaction) {
-  const { t } = useLang();
-  return (
-    <Line {...interaction} title={<>{t(words.refund)} <Ltr>{parcelId}</Ltr></>}
-      note={<Ltr>{entry.number}</Ltr>} icon={<StateIcon shape="back" />}
-      end={<Money agorot={-entry.amountAgorot} />} />
-  );
+export function refundLine(label: string, entry: MoneyEntry, parcelId: string, interaction: Interaction) {
+  return {
+    ...interaction, key: entry.id, title: <>{label} <Ltr>{parcelId}</Ltr></>,
+    note: <Ltr>{entry.number}</Ltr>, icon: <StateIcon shape="back" />,
+    end: <Money agorot={-entry.amountAgorot} />,
+  };
 }
 
 export function PayoutDetails({ payout, parcels, select }: {
@@ -46,9 +43,10 @@ export function PayoutDetails({ payout, parcels, select }: {
         </>}
       </Stack>
       <Line icon={null} title={t(words.collected)} end={<Money agorot={collected} />} />
-      {refunds.map(({ entry, parcelId }) => (
-        <RefundLine key={entry.id} parcelId={parcelId} entry={entry} {...select(parcelId)} />
-      ))}
+      {refunds.map(({ entry, parcelId }) => {
+        const { key, ...line } = refundLine(t(words.refund), entry, parcelId, select(parcelId));
+        return <Line key={key} {...line} />;
+      })}
       <Line icon={null} title={t(words.fees)} end={<Money agorot={-payout.feesAgorot} />} />
       <Line icon={null} title={t(words.net)} end={<Text strong><Money agorot={payout.netAgorot} /></Text>} />
       <GroupedList label={t(words.parcels)}

@@ -114,10 +114,10 @@ function Shift({ day }: { day: DriverDay }) {
                   <TextArea required dir="auto" value={note} onChange={e => setNote(e.currentTarget.value)} />
                 </Field>
               )}
-              <Facts items={[
-                { key: "open", label: t(words.open), value: day.run.left },
-                { key: "held", label: t(words.held), value: held.length },
-              ]} />
+              <Stack gap={2}>
+                <Row className="justify-between"><Text tone="muted">{t(words.open)}</Text>{day.run.left}</Row>
+                <Row className="justify-between"><Text tone="muted">{t(words.held)}</Text>{held.length}</Row>
+              </Stack>
               {error && <Notice tone="bad" title={error} />}
               {allowed("endShift") && <Button full type="submit" size="large">{t(words.shift)}</Button>}
             </Stack>
