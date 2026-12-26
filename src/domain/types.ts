@@ -552,6 +552,7 @@ export type Command =
   | { type: "changeWindow"; parcelId: Id; window: DeliveryWindow }
   | { type: "assignParcels"; parcelIds: Id[]; assignee: Assignee }
   | { type: "reorderStops"; driverId: Id; parcelIds: Id[] }
+  | { type: "applyPlan"; day: Day; runs: { driverId: Id; parcelIds: Id[]; revision?: string }[] }
   | { type: "placeHold"; parcelId: Id; reason: HoldReason; note?: string }
   | { type: "liftHold"; parcelId: Id }
   | { type: "logContact"; parcelId: Id; who: "buyer" | "shop"; note: string }

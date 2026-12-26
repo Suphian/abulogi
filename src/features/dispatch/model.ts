@@ -31,11 +31,7 @@ export function boardParcels(board: DayBoard) {
     ...board.onTheWay, ...board.problems, ...board.delivered];
 }
 
-// Display controls at the handoff where they apply. The command validates the whole batch.
-export function assignmentTarget(p: Parcel) {
-  return (p.holder.kind === "shop" && p.status === "confirmed") ||
-    (p.holder.kind === "hub" && ["picked_up", "returning", "attempt_failed"].includes(p.status));
-}
+export { assignmentAllowed as assignmentTarget } from "@/domain";
 
 export function checkInTarget(p: Parcel) {
   return (p.holder.kind === "driver" || p.holder.kind === "carrier") &&

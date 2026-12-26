@@ -194,6 +194,52 @@ export interface DayBoard {
   areas: { area: Area; planned: number; delivered: number; capacity: number }[];
 }
 
+export interface PlanEstimate {
+  distanceKm: number;
+  finishAt: IsoTime;
+  late: number;
+}
+
+export interface PlanStop {
+  kind: RunPoint["kind"];
+  name: Text2;
+  parcelIds: Id[];
+  /** Estimated arrival, after waiting for the window to open. */
+  at: IsoTime;
+  late: boolean;
+}
+
+export interface PlanRun {
+  driverId: Id;
+  name: Text2;
+  /** Delivery order. The itinerary also shows grouped pickups and the hub first. */
+  parcelIds: Id[];
+  newParcelIds: Id[];
+  stops: PlanStop[];
+  before: PlanEstimate;
+  after: PlanEstimate;
+  load: number;
+  limit: number | null;
+  changed: boolean;
+  /** Pass this back with the order to catch edits even when the IDs still match. */
+  revision: string;
+}
+
+export type PlanReason = "on_hold" | "area_unavailable" | "driver_full" | "no_driver"
+  | "needs_review" | "missing_window" | "attempt_failed" | "return_requested" | "reschedule_requested"
+  | "buyer_refused" | "road_closed" | "check_order" | "unconfirmed";
+
+export interface DayPlan {
+  day: Day;
+  revision: string;
+  runs: PlanRun[];
+  unassigned: { parcelId: Id; reason: PlanReason }[];
+  changed: boolean;
+  newlyAssigned: number;
+  savedKm: number;
+  fewerLate: number;
+}
+
 /** Everything `src/domain/index.ts` exports. Screens import from "@/domain" and nowhere deeper. */
 export interface DomainApi {
   /** Checks permission and rules, then returns a new state. Never changes the one passed in. */
@@ -222,6 +268,8 @@ export interface DomainApi {
   moneyLedger(state: AppState, actor: Actor, filter?: { from?: Day; to?: Day; shopId?: Id }): LedgerRow[];
   overview(state: AppState, actor: Actor, now: Date): Overview | null;
   nextStep(parcel: Parcel): NextStep;
+  assignmentAllowed(parcel: Parcel): boolean;
+  suggestPlan(state: AppState, actor: Actor, day: Day, now: Date, excludedDrivers?: Id[]): DayPlan | null;
   /** Null for anyone who may not see this run. Leave driverId null for the carrier. */
   runFor(state: AppState, actor: Actor, driverId: Id | null, day: Day, now: Date): RunView | null;
   dayBoard(state: AppState, actor: Actor, day: Day, now: Date): DayBoard | null;

@@ -51,7 +51,7 @@ export function windowText(w: DeliveryWindow | null) {
   return w ? `${w.day} ${w.from}-${w.to}` : "";
 }
 
-// All writers share a private draft, a single timestamp and one audit subject.
+// All writers share a private draft and a single timestamp.
 export class Context {
   readonly at: string;
   readonly changed = new Set<Parcel>();
@@ -77,6 +77,12 @@ export class Context {
     this.subject = { kind, id };
     this.before = before;
     this.after = after;
+  }
+
+  writeAudit(action = this.action, subject = this.subject) {
+    if (!subject) throw new Error("Missing audit subject for " + action);
+    this.state.audit.push({ id: this.env.newId(), at: this.at, by: this.by, action,
+      subject, before: this.before, after: this.after });
   }
 
   parcel(id: string) {

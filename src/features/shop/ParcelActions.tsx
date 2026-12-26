@@ -35,12 +35,12 @@ export function ParcelActions({ parcel, panel }: { parcel: Parcel; panel?: boole
     <Stack gap={2}>
       {error && <Notice tone="bad" title={t(errorText[error])} />}
       <Row gap={2}>
+        {pickup && (
+          <Button variant={panel ? "secondary" : "primary"} onClick={request}>{t(words.requestPickup)}</Button>
+        )}
         {editable && (
           <Button href={path + "/label"} icon={<Icon name="print" />}
             variant={panel || pickup ? "secondary" : "primary"}>{t(words.printLabel)}</Button>
-        )}
-        {pickup && (
-          <Button variant={panel ? "secondary" : "primary"} onClick={request}>{t(words.requestPickup)}</Button>
         )}
         {editable && parcel.pickupRequested && (
           <Row gap={1}><Icon name="confirmed" play={justRequested} /><Text tone="muted">{t(words.requested)}</Text></Row>

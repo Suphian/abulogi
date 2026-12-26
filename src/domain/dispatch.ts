@@ -1,16 +1,41 @@
-import { assigned, has, inArea } from "./access";
+import { assigned, canAssignDriver, inArea } from "./access";
 import { hold } from "./buyer";
-import { checkWindow, fail, movable, required, status, windowText, type Context, type Handlers } from "./context";
-import { isOpen } from "./rules";
+import { checkWindow, fail, movable, required, status, uniqueIds, windowText, type Context, type Handlers } from "./context";
+import { isCurrentPlan } from "./planner";
+import { assignmentAllowed, isOpen } from "./rules";
 import { shopTown } from "./shop";
-import type { Parcel } from "./types";
+import type { Parcel, User } from "./types";
 
 function driver(ctx: Context, id: string) {
-  const u = ctx.state.users.find(u => u.id === id && has(u, "driver") && u.status === "active");
-  if (!u || (u.areaIds?.length && !u.areaIds.some(a => has(ctx.user, "owner") || inArea(ctx.user, a)))) {
-    fail("not_found");
+  return ctx.state.users.find(u => u.id === id && canAssignDriver(ctx.user, u)) ?? fail("not_found");
+}
+
+function assign(ctx: Context, parcels: Parcel[], to: User | null, moving = new Set(parcels)) {
+  const stops = to ? ctx.state.parcels.filter(p => assigned(p, to.id) && isOpen(p) && !moving.has(p)) : [];
+  if (to && stops.length + parcels.length > (to.maxStops ?? Infinity)) fail("driver_full");
+  let order = Math.max(0, ...stops.map(p => p.stopOrder ?? 0));
+  for (const p of parcels) {
+    if (!assignmentAllowed(p)) fail("wrong_status", undefined, p.id);
+    if (to && !inArea(to, p.buyer.areaId)) fail("area_unavailable");
+    p.assignee = to ? { kind: "driver", userId: to.id } : { kind: "carrier" };
+    p.stopOrder = to ? ++order : null;
   }
-  return u;
+}
+
+function reorder(driverId: string, parcels: Parcel[]) {
+  // Keep slots belonging to another area or an omitted stop in place.
+  const slots = parcels.map(p => p.stopOrder ?? 0).sort((a, b) => a - b);
+  parcels.forEach((p, i) => {
+    if (!assigned(p, driverId)) fail("not_found");
+    if (!isOpen(p)) fail("wrong_status");
+    p.stopOrder = slots[i];
+  });
+}
+
+function notifyDriver(ctx: Context, u: User, parcels: Parcel[]) {
+  ctx.send("driver_assigned", { kind: "driver", name: u.name.en, address: u.phone ?? u.id },
+    { parcelIds: parcels.map(p => p.id).join(", "), count: String(parcels.length),
+      windows: parcels.map(p => windowText(p.window)).join(", ") });
 }
 
 function lift(ctx: Context, p: Parcel) {
@@ -43,33 +68,55 @@ export const dispatch = {
   assignParcels(ctx, { parcelIds, assignee }) {
     const parcels = ctx.parcels(parcelIds);
     const u = assignee.kind === "driver" ? driver(ctx, assignee.userId) : null;
-    const stops = ctx.state.parcels.filter(p => u && assigned(p, u.id) && isOpen(p) && !parcels.includes(p));
-    if (u && stops.length + parcels.length > (u.maxStops ?? Infinity)) fail("driver_full");
-    let order = Math.max(0, ...stops.map(p => p.stopOrder ?? 0));
-    for (const p of parcels) {
-      if (p.holder.kind === "shop") status(p, "confirmed");
-      else if (p.holder.kind === "hub") status(p, "picked_up", "attempt_failed", "returning");
-      else fail("wrong_status", undefined, p.id);
-      if (u && !inArea(u, p.buyer.areaId)) fail("area_unavailable");
-      p.assignee = assignee;
-      p.stopOrder = u ? ++order : null;
-      ctx.event(p, "assigned");
-    }
-    if (u) ctx.send("driver_assigned", { kind: "driver", name: u.name.en, address: u.phone ?? u.id },
-      { parcelIds: parcelIds.join(", "), count: String(parcels.length),
-        windows: parcels.map(p => windowText(p.window)).join(", ") });
+    assign(ctx, parcels, u);
+    for (const p of parcels) ctx.event(p, "assigned");
+    if (u) notifyDriver(ctx, u, parcels);
   },
   reorderStops(ctx, { driverId, parcelIds }) {
     driver(ctx, driverId);
     const parcels = ctx.parcels(parcelIds);
-    // Keep slots belonging to another area or an omitted stop in place.
-    const slots = parcels.map(p => p.stopOrder ?? 0).sort((a, b) => a - b);
-    parcels.forEach((p, i) => {
-      if (!assigned(p, driverId)) fail("not_found");
-      if (!isOpen(p)) fail("wrong_status");
-      p.stopOrder = slots[i];
-      ctx.event(p, "assigned");
+    reorder(driverId, parcels);
+    for (const p of parcels) ctx.event(p, "assigned");
+  },
+  applyPlan(ctx, command) {
+    const { runs } = command;
+    const ids = runs.flatMap(r => r.parcelIds);
+    if (ids.length) uniqueIds(ids);
+    if (!isCurrentPlan(ctx.state, { kind: "user", userId: ctx.by }, command, new Date(ctx.at))) {
+      fail("wrong_status", "plan");
+    }
+
+    // Count capacity after all transfers, even when both drivers started full.
+    const routes = runs.map(({ driverId, parcelIds }) => {
+      const user = driver(ctx, driverId);
+      const parcels = parcelIds.map(id => ctx.parcel(id));
+      return { user, parcels, incoming: parcels.filter(p => !assigned(p, driverId)) };
     });
+    const moving = new Set(routes.flatMap(r => r.incoming));
+    const outgoing = new Map<string, Parcel>();
+    for (const p of moving) {
+      if (p.assignee?.kind === "driver") outgoing.set(p.assignee.userId, p);
+    }
+    // Both ends of a transfer must be accepted, unless the former driver
+    // can no longer be assigned a run by this dispatcher.
+    for (const user of ctx.state.users) {
+      if (outgoing.has(user.id) && canAssignDriver(ctx.user, user) && !routes.some(r => r.user.id === user.id)) {
+        fail("wrong_status", "plan");
+      }
+    }
+    for (const { user, parcels, incoming } of routes) {
+      const before = parcels.map(p => p.stopOrder);
+      if (incoming.length) assign(ctx, incoming, user, moving);
+      reorder(user.id, parcels);
+      const changed = parcels.filter((p, i) => moving.has(p) || p.stopOrder !== before[i]);
+      // A run can lose its last stop. Only the receiving run logs the parcel event.
+      const subject = changed[0] ?? outgoing.get(user.id);
+      if (!subject) continue;
+      for (const p of changed) ctx.event(p, "assigned");
+      notifyDriver(ctx, user, parcels);
+      ctx.writeAudit("assignParcels", { kind: "parcel", id: subject.id });
+    }
+    if (!ctx.changed.size) ctx.ignored = true;
   },
   placeHold(ctx, { parcelId, reason, note }) {
     const p = ctx.parcel(parcelId);

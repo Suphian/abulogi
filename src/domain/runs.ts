@@ -1,5 +1,6 @@
 import { active, assigned, has, managesArea, managesRuns, seesDriver } from "./access";
 import type { DayBoard, DomainApi, RunPoint, RunView } from "./api";
+import { townPins } from "./places";
 import { forDriver, visible } from "./reads";
 import { areaLoad, dayOf, isOpen, lateSince, windowEnd } from "./rules";
 import type { AppState, Day, Holder, Parcel, ParcelEvent, Shop } from "./types";
@@ -52,7 +53,7 @@ function stopPoint(s: AppState, p: Parcel, kind: "delivery" | "return", doneAt: 
   const shop = routeShop(s, p.shopId);
   const area = s.areas.find(a => a.id === p.buyer.areaId);
   return { key: kind + "-" + p.id, kind, state: doneAt ? "done" : "next", doneAt,
-    at: kind === "return" ? shop.at ?? null : p.buyer.mapPin ?? area?.center ?? null,
+    at: kind === "return" ? shop.at ?? null : p.buyer.mapPin ?? townPins[p.buyer.locality.en] ?? area?.center ?? null,
     name: kind === "return" ? shop.name : p.buyer.locality, window: p.window, parcelIds: [p.id] };
 }
 

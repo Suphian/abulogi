@@ -3,17 +3,17 @@ import type { Text2 } from "@/domain";
 export const screens = {
   shopHome: { en: "Shop home", ar: "الرئيسية" },
   newParcel: { en: "New parcel", ar: "طرد جديد" },
-  shipments: { en: "My shipments", ar: "شحناتي" },
+  shipments: { en: "Shipments", ar: "الشحنات" },
   shipment: { en: "Shipment details", ar: "تفاصيل الشحنة" },
   editParcel: { en: "Edit parcel", ar: "تعديل الطرد" },
   label: { en: "Parcel label", ar: "ملصق الطرد" },
   returns: { en: "Returns", ar: "المرتجعات" },
-  payouts: { en: "My payouts", ar: "مستحقاتي" },
+  payouts: { en: "Payouts", ar: "مستحقاتي" },
   route: { en: "Today", ar: "اليوم" },
   pickups: { en: "Pickups", ar: "الاستلام" },
   hub: { en: "At the hub", ar: "في مركز الفرز" },
   map: { en: "Map", ar: "الخريطة" },
-  find: { en: "Find a parcel", ar: "البحث عن طرد" },
+  find: { en: "Parcels", ar: "الطرود" },
   parcels: { en: "Parcels", ar: "الطرود" },
   parcel: { en: "Parcel details", ar: "تفاصيل الطرد" },
   exceptions: { en: "Problems", ar: "مشاكل" },
@@ -25,16 +25,26 @@ export const screens = {
   shift: { en: "End shift", ar: "إنهاء الوردية" },
   officeHome: { en: "Office", ar: "المكتب" },
   money: { en: "Money", ar: "المال" },
+  overview: { en: "Overview", ar: "نظرة عامة" },
+  settings: { en: "Settings", ar: "الإعدادات" },
   users: { en: "People", ar: "المستخدمون" },
   shops: { en: "Shops", ar: "المتاجر" },
   rates: { en: "Rates", ar: "الأسعار" },
   dailyClose: { en: "Daily close", ar: "الإقفال اليومي" },
-  settlements: { en: "Settlements", ar: "التسويات" },
+  settlements: { en: "Payouts", ar: "الدفعات" },
   reports: { en: "Reports", ar: "التقارير" },
   buyer: { en: "Your delivery", ar: "توصيل طلبك" },
   messages: { en: "Messages", ar: "الرسائل" },
   featureMap: { en: "Feature map", ar: "خريطة المزايا" },
 } satisfies Record<string, Text2>;
+
+// Keep the old page names searchable without adding duplicate results.
+export const previousNames: Partial<Record<keyof typeof screens, Text2>> = {
+  find: { en: "Find a parcel", ar: "البحث عن طرد" },
+  shipments: { en: "My shipments", ar: "شحناتي" },
+  payouts: { en: "My payouts", ar: "مستحقاتي" },
+  settlements: { en: "Settlements", ar: "التسويات" },
+};
 
 export const words = {
   app: { en: "AbuLogi", ar: "AbuLogi" },
@@ -108,6 +118,9 @@ export const words = {
   skip: { en: "Skip to content", ar: "انتقل إلى المحتوى" },
   switch: { en: "Switch person", ar: "تبديل المستخدم" },
   demo: { en: "Look around as", ar: "جرّب التطبيق بصفة" },
+  otherViews: { en: "Other views", ar: "أدوار أخرى" },
+  ownerWork: { en: "Oversees deliveries and payouts", ar: "متابعة التوصيل ودفعات المتاجر" },
+  dispatchWork: { en: "Plans routes and assigns drivers", ar: "تخطيط المسارات وتوزيع الطرود" },
   signIn: { en: "Sign in", ar: "تسجيل الدخول" },
   signOut: { en: "Sign out", ar: "تسجيل الخروج" },
   language: { en: "العربية", ar: "English" },

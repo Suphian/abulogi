@@ -2,29 +2,32 @@
 
 import { redirect, usePathname, useRouter, useSearchParams } from "next/navigation";
 import { MotionConfig } from "motion/react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { resetDemo, signOut, useActor, useAppState, useCurrentUser, useNow } from "@/data";
-import { homePathFor, parcelFor, trackFor, type Role, type User } from "@/domain";
+import { parcelFor, trackFor, type Role, type User } from "@/domain";
 import { useLang } from "@/i18n";
 import { AppFrame, Avatar, Button, Dialog, EmptyState, List, Menu, Pill, Row, Stack, Text } from "@/ui";
 import { Icon } from "@/ui/icons";
 import { Commands } from "./Commands";
 import { ConfirmDialog, LanguageToggle } from "./common";
 import { frameNav } from "./frameNav";
-import { workspaceFor } from "./navigation";
+import { landingPath, workspaceFor, type WorkspaceMenu } from "./navigation";
 import { MoneyTimeline, ParcelRow } from "./parcels";
 import { ParcelTrack } from "./ParcelTrack";
 import { PersonSwitcher } from "./PersonSwitcher";
 import { screens, words } from "./strings";
 
-function home(user: User) {
-  const path = homePathFor(user.roles);
-  return path === "/" ? "/features" : path;
+const MenuContext = createContext<WorkspaceMenu | null>(null);
+
+export function useWorkspaceMenu() {
+  const menu = useContext(MenuContext);
+  if (!menu) throw new Error("Expected a signed-in workspace");
+  return menu;
 }
 
 export function HomeRedirect() {
   const user = useCurrentUser();
-  return redirect(user ? home(user) : "/sign-in");
+  return redirect(user ? landingPath(user.roles) : "/sign-in");
 }
 
 function Denied({ user }: { user: User }) {
@@ -32,7 +35,7 @@ function Denied({ user }: { user: User }) {
   return (
     <EmptyState
       title={t(words.wrongRole)}
-      action={<Button href={home(user)}>{t(words.home)}</Button>}
+      action={<Button href={landingPath(user.roles)}>{t(words.home)}</Button>}
     />
   );
 }
@@ -77,12 +80,9 @@ function SignedIn({ user, path, children }: { user: User; path: string; children
   const actor = useActor();
   const now = useNow();
   const params = useSearchParams();
-  const view = path === "/dispatch" ? params.get("view") : null;
-  const driver = path === "/dispatch" ? params.get("driver") : null;
-  const destination = view === "hub" ? "/dispatch?view=hub"
-    : path === "/driver" && params.get("view") === "parcels" ? "/driver?view=parcels" : path;
+  const destination = path === "/dispatch" || path === "/driver" ? path + "?" + params : path;
   const menu = useMemo(() => workspaceFor(state, user, destination, now), [state, user, destination, now]);
-  const nav = frameNav(menu, lang, driver, view === "map");
+  const nav = frameNav(menu, lang);
   const shared = path === "/messages" || path === "/features";
   const [overlay, setOverlay] = useState<Overlay>(null);
   const close = () => setOverlay(null);
@@ -115,7 +115,9 @@ function SignedIn({ user, path, children }: { user: User; path: string; children
         footer={<AccountMenu user={user} onSwitch={switchPerson} onReset={() => setOverlay("reset")} />}
       >
         <MotionConfig isStatic={false}>
-          {shared || menu.permitted ? children : <Denied user={user} />}
+          <MenuContext value={menu}>
+            {shared || menu.permitted ? children : <Denied user={user} />}
+          </MenuContext>
         </MotionConfig>
       </AppFrame>
       {overlay === "search" && (
@@ -147,7 +149,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const { t } = useLang();
   if (user) {
-    if (path === "/sign-in") redirect(home(user));
+    if (path === "/sign-in") redirect(landingPath(user.roles));
     return <SignedIn key={user.id} user={user} path={path}>{children}</SignedIn>;
   }
   if (path !== "/sign-in" && path !== "/messages" && path !== "/features") redirect("/sign-in");
@@ -161,8 +163,8 @@ export function Shell({ children }: { children: ReactNode }) {
       {children}
       <Row className="justify-center">
         {path !== "/sign-in" && <Button variant="quiet" href="/sign-in">{t(words.signIn)}</Button>}
-        <Button variant="quiet" href="/features">{t(screens.featureMap)}</Button>
-        <Button variant="quiet" href="/messages">{t(screens.messages)}</Button>
+        {path !== "/features" && <Button variant="quiet" href="/features">{t(screens.featureMap)}</Button>}
+        {path !== "/messages" && <Button variant="quiet" href="/messages">{t(screens.messages)}</Button>}
       </Row>
     </main>
   );

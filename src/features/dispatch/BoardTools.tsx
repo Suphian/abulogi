@@ -2,10 +2,11 @@
 
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { parcelGroups } from "@/components";
 import { shopsFor, type DayBoard, type Parcel } from "@/domain";
 import { useLang } from "@/i18n";
 import {
-  Button, Dialog, EmptyAvatar, EmptyState, Field, IconButton, Progress, Row, Select, Stack, Text, TextArea,
+  Button, Checkbox, Dialog, EmptyAvatar, EmptyState, Field, IconButton, Progress, Row, Select, Stack, Text, TextArea,
 } from "@/ui";
 import { driverKey } from "./model";
 import { Failure, useDispatch, useSave } from "./shared";
@@ -17,11 +18,16 @@ export function EmptyAssignment({ parcel, onClick }: { parcel: Parcel; onClick()
     icon={<EmptyAvatar label={t(s.noDriver)} />} />;
 }
 
-export function BoardFilter({ board, onClose, onApply }: {
+export const clearFilters = { area: null, shop: null, courier: null, chip: null, hide: null };
+
+export function BoardFilter({ board, chip, options, onClose, onApply }: {
+  chip: string; options: { value: string; label: string }[];
   board: DayBoard; onClose(): void; onApply(filters: Record<string, string | null>): void;
 }) {
   const { t, state, actor } = useDispatch();
   const params = useSearchParams();
+  const groups = parcelGroups(board);
+  const hidden = params.get("hide")?.split(",") ?? [];
   const all = { value: "", label: t(s.all) };
   const filters = [
     { key: "area", label: s.area, options: board.areas.map(({ area }) => ({ value: area.id, label: t(area.name) })) },
@@ -35,18 +41,32 @@ export function BoardFilter({ board, onClose, onApply }: {
       <form onSubmit={e => {
         e.preventDefault();
         const data = new FormData(e.currentTarget);
-        onApply(Object.fromEntries(filters.map(({ key }) => [key, String(data.get(key) ?? "")])));
+        const visible = data.getAll("group");
+        onApply({
+          ...Object.fromEntries(filters.map(({ key }) => [key, String(data.get(key) ?? "")])),
+          chip: String(data.get("chip")),
+          hide: groups.map(g => g.key).filter(key => !visible.includes(key)).join(","),
+        });
         onClose();
       }}>
         <Stack>
+          <Field label={t(s.parcels)}>
+            <Select name="chip" defaultValue={chip} options={options} />
+          </Field>
           {filters.map(({ key, label, options }) => (
             <Field key={key} label={t(label)}>
               <Select name={key} defaultValue={params.get(key) ?? ""} options={[all, ...options]} />
             </Field>
           ))}
+          <Field label={t(s.display)}>
+            <fieldset className="grid grid-cols-2 gap-x-2">
+              {groups.map(group => <Checkbox key={group.key} label={t(group.title)}
+                name="group" value={group.key} defaultChecked={!hidden.includes(group.key)} />)}
+            </fieldset>
+          </Field>
           <Row className="justify-between">
             <Button variant="quiet" onClick={() => {
-              onApply({ area: null, shop: null, courier: null });
+              onApply(clearFilters);
               onClose();
             }}>{t(s.reset)}</Button>
             <Button type="submit">{t(s.apply)}</Button>

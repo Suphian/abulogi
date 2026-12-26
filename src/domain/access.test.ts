@@ -6,7 +6,7 @@ import {
   auditFor, buyerView, can, cashInHand, driverLocationsFor, driversFor, exceptionsFor, execute,
   issuesFor, ledgerCsv, manifestCsv, moneyLedger, overview, ownerReport, parcelFor, parcelsFor,
   payableParcels, payoutsFor, previewCarrierRows, remittancesFor, searchParcels, shopsFor, shopTotals,
-  statementCsv, trackFor, usersFor, type Actor, type Command, type Parcel, type Role,
+  statementCsv, suggestPlan, trackFor, usersFor, type Actor, type Command, type Parcel, type Role,
 } from "./index";
 
 const base = fixture(true);
@@ -43,6 +43,7 @@ function examples(role: Role | "buyer") {
     changeWindow: { type: "changeWindow", parcelId, window },
     assignParcels: { type: "assignParcels", parcelIds: [confirmed.id], assignee: { kind: "driver", userId: driver } },
     reorderStops: { type: "reorderStops", driverId: driver, parcelIds },
+    applyPlan: { type: "applyPlan", day: window.day, runs: suggestPlan(s, user(dispatch), window.day, base.now)!.runs },
     placeHold: { type: "placeHold", parcelId, reason: "other" },
     liftHold: { type: "liftHold", parcelId: held.id },
     logContact: { type: "logContact", parcelId, who: "buyer", note: "Called" },
@@ -106,7 +107,7 @@ describe.each(Object.keys(roleActors) as (Role | "buyer")[])("%s grants", role =
     if (allowed) {
       expect(result.ok ? "ok" : result.error.code).toBe("ok");
       if (result.ok && !["shareLocation", "stopSharingLocation"].includes(type)) {
-        expect(result.value.audit.at(-1)?.action).toBe(type);
+        expect(result.value.audit.at(-1)?.action).toBe(type === "applyPlan" ? "assignParcels" : type);
       }
     } else {
       const expected = type === "approvePayout" && role === "finance" ? "own_payout" : "not_allowed";

@@ -9,7 +9,7 @@ import { CommandMenu, type CommandItem } from "@/ui";
 import { Icon, type IconName } from "@/ui/icons";
 import { parcelHref, type WorkspaceMenu } from "./navigation";
 import { driverAvatar, ParcelStateIcon } from "./parcelLine";
-import { screens, words } from "./strings";
+import { previousNames, screens, words } from "./strings";
 
 type Props = {
   menu: WorkspaceMenu;
@@ -31,22 +31,27 @@ export function Commands({ menu, user, onClose, onSwitch, onParcel }: Props) {
       router.push(href);
     };
   }
-  function page(href: string, label: keyof typeof screens, icon: IconName): CommandItem {
+  function page(href: string, label: keyof typeof screens, icon: IconName, parent?: keyof typeof screens): CommandItem {
     const text = screens[label];
+    const previous = previousNames[label];
+    const group = parent === "money" || parent === "settings" ? screens[parent] : undefined;
     return {
-      key: href, title: t(text), find: [text.en, text.ar, href].join(" "),
+      key: href, title: t(text), note: group && t(group),
+      find: [text.en, text.ar, previous?.en, previous?.ar, group?.en, group?.ar, href].join(" "),
       icon: <Icon name={icon} />, onChoose: jump(href),
     };
   }
-  const pages: CommandItem[] = menu.visible.map(item => page(item.href, item.label, item.icon));
-  if (menu.visible.some(item => item.label === "route")) pages.push(page("/dispatch?view=map", "map", "map"));
+  const search = query.trim();
+  const pages = menu.visible
+    .filter(item => item.label !== "shopHome" || search)
+    .map(item => page(item.href, item.label, item.icon, item.parent));
   for (const { user, href } of menu.drivers) {
     const name = t(user.name);
-    pages.push({ key: href, title: name, icon: driverAvatar(user, lang), onChoose: jump(href) });
+    pages.push({ key: href, title: name, find: [user.name.en, user.name.ar].join(" "),
+      icon: driverAvatar(user, lang), onChoose: jump(href) });
     pages.push({ ...page("/dispatch/manifest/" + encodeURIComponent(user.id), "manifest", "document"), note: name });
   }
   pages.push(page("/messages", "messages", "messages"), page("/features", "featureMap", "featureMap"));
-  const search = query.trim();
   const matches = search ? searchParcels(state, actor, search) : [];
   // Try a formatted phone only after an exact invoice or ID lookup.
   if (!matches.length && /^\+?[\d٠-٩۰-۹ ()-]+$/.test(search)) {

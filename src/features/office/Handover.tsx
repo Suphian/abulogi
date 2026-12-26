@@ -22,15 +22,18 @@ function useSource() {
 export function useHandoverLine() {
   const { t, params } = useOffice();
   const source = useSource();
-  return (item: Remittance, onSelect: () => void, amount = item.receivedAgorot): LineProps & { key: string } => {
+  return (item: Remittance, onSelect: () => void, place?: "shortAgorot" | "waitingForMatchAgorot"): LineProps & { key: string } => {
     const short = item.status === "short";
     const difference = item.expectedAgorot - item.receivedAgorot;
+    const amount = place === "shortAgorot" ? difference :
+      place === "waitingForMatchAgorot" && !short ? item.expectedAgorot : item.receivedAgorot;
     return {
       key: item.id, icon: <StateIcon shape={short ? "stopped" : item.status === "matched" ? "done" : "empty"} />,
       title: source(item.source), note: item.reference ? <Ltr>{item.reference}</Ltr> : <When at={item.createdAt} />,
-      endNote: short ? <Text tone="bad">{t(difference > 0 ? w.shortage : w.extra)} <Money agorot={Math.abs(difference)} /></Text> :
+      endNote: short ? <Text tone="bad">{t(difference > 0 ? w.shortage : w.extra)}
+        {place !== "shortAgorot" && <> <Money agorot={Math.abs(difference)} /></>}</Text> :
         item.reference && <Ltr>{item.day}</Ltr>,
-      meta: [{ key: "expected", value: <>{t(w.expected)} <Money agorot={item.expectedAgorot} /></>, width: 148 }],
+      meta: amount !== item.expectedAgorot ? [{ key: "expected", value: <>{t(w.expected)} <Money agorot={item.expectedAgorot} /></>, width: 148 }] : [],
       end: <Money agorot={amount} />, onSelect, selected: params.get("handover") === item.id,
     };
   };
@@ -59,7 +62,6 @@ export function HandoverDetails({ item, editable }: { item?: Remittance; editabl
         value: <Text tone={item.status === "matched" ? "muted" : "bad"}><Money agorot={Math.abs(difference)} /></Text> }] : []),
     ]} />
     {item.note && <Text><bdi>{item.note}</bdi></Text>}
-    <GroupedList label={t(w.receipt)} groups={[{ key: "receipts", title: t(w.receipt), count: lines.length, lines }]} />
     {item.status === "matched" && <Row><Icon name="verified" play={done} /><Text tone="good">{t(w.matched)}</Text>
       {item.matchedAt && <When at={item.matchedAt} />}</Row>}
     {item.resolution && <Text><bdi>{item.resolution.note}</bdi></Text>}
@@ -79,5 +81,8 @@ export function HandoverDetails({ item, editable }: { item?: Remittance; editabl
     {!editable && allowed("matchRemittance") && item.status !== "matched" &&
       <Button variant="secondary" href={"/office/close?handover=" + encodeURIComponent(item.id)}>{t(w.closeDay)}</Button>}
     {feedback}
+    <GroupedList label={t(w.receipt)} groups={[{
+      key: "receipts", title: t(w.receipt), count: lines.length, lines, startsClosed: item.status === "matched",
+    }]} />
   </>;
 }

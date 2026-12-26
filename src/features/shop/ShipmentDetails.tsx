@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  HolderText, MapLink, Money, MoneyTimeline, NextStepText, ParcelTrack, PhoneLink,
+  Disclosure, HolderText, MapLink, Money, MoneyTimeline, NextStepText, ParcelTrack, PhoneLink,
   ShopStatusPill, When, WindowText,
 } from "@/components";
 import { issuesFor, nextStep, trackFor, type Parcel } from "@/domain";
@@ -31,64 +31,67 @@ export function ShipmentDetails({ parcel, panel }: Props) {
       </Row>
       <ProgressFacts parcel={parcel} />
       <ParcelActions parcel={parcel} panel={panel} />
+      <Row className="justify-between" gap={2}>
+        <Text strong><bdi>{buyer.name}</bdi></Text>
+        <PhoneLink phone={buyer.phone} />
+      </Row>
       <Divider />
       <ParcelTrack events={trackFor(state, actor, id)} parcelStatus={parcel.status} />
       <Divider />
-      {proof && parcel.status === "delivered" && (
-        <>
-          <Text as="h2" strong>{t(words.proof)}</Text>
+      <Stack gap={1}>
+        {proof && parcel.status === "delivered" && (
+          <Disclosure title={t(words.proof)}>
+            <Facts items={[
+              { key: "signed", label: t(words.signed), value: <bdi>{proof.signedBy}</bdi> },
+              { key: "when", label: t(words.when), value: <When at={proof.at} /> },
+            ]} />
+            {proof.signaturePath ? (
+              <div className="max-w-48">
+                <SignatureView path={proof.signaturePath} label={t(words.signature)} />
+              </div>
+            ) : <Text tone="muted">{t(words.noSignature)}</Text>}
+          </Disclosure>
+        )}
+        <Disclosure title={t(words.details)}>
           <Facts items={[
-            { key: "signed", label: t(words.signed), value: <bdi>{proof.signedBy}</bdi> },
-            { key: "when", label: t(words.when), value: <When at={proof.at} /> },
+            { key: "area", label: t(words.areaId), value: [area && t(area.name), t(buyer.locality)]
+              .filter((part, i, parts) => part && parts.indexOf(part) === i).join(" · ") },
+            { key: "landmark", label: t(words.landmark), value: <bdi>{buyer.landmark}</bdi> },
+            ...(buyer.mapPin ? [{ key: "pin", label: t(words.mapPin), value: <MapLink pin={buyer.mapPin} /> }] : []),
+            { key: "size", label: t(words.size), value: t(parcelSize[parcel.size]) },
+            { key: "invoice", label: t(words.invoice), value: <Ltr>{parcel.invoiceNumber}</Ltr> },
           ]} />
-          {proof.signaturePath ? (
-            <div className="max-w-48">
-              <SignatureView path={proof.signaturePath} label={t(words.signature)} />
-            </div>
-          ) : <Text tone="muted">{t(words.noSignature)}</Text>}
-          <Divider />
-        </>
-      )}
-      <Row className="justify-between" gap={2}>
-        <Text strong size="lead"><bdi>{buyer.name}</bdi></Text>
-        <PhoneLink phone={buyer.phone} />
-      </Row>
-      <Facts items={[
-        { key: "area", label: t(words.areaId), value: [area && t(area.name), t(buyer.locality)]
-          .filter((part, i, parts) => part && parts.indexOf(part) === i).join(" · ") },
-        { key: "landmark", label: t(words.landmark), value: <bdi>{buyer.landmark}</bdi> },
-        ...(buyer.mapPin ? [{ key: "pin", label: t(words.mapPin), value: <MapLink pin={buyer.mapPin} /> }] : []),
-        { key: "size", label: t(words.size), value: t(parcelSize[parcel.size]) },
-        { key: "invoice", label: t(words.invoice), value: <Ltr>{parcel.invoiceNumber}</Ltr> },
-      ]} />
-      <Divider />
-      <Facts items={[
-        { key: "amount", label: t(words.amountDueAgorot), value: parcel.payment === "prepaid"
-          ? t(words.prepaid) : <Money agorot={parcel.amountDueAgorot} /> },
-        { key: "fee", label: t(back ? words.returnFee : words.fee), value: <Money agorot={fee} /> },
-        { key: "net", label: t(net < 0 ? words.netDeduction : words.receive),
-          value: <Text strong><Money agorot={Math.abs(net)} /></Text> },
-      ]} />
-      <MoneyTimeline parcel={parcel} />
-      {parcel.entries.length > 0 && <Facts items={parcel.entries.map(entry => ({
-        key: entry.id, label: t(entry.kind === "refund" ? words.refund : paymentMethod[entry.method]),
-        value: <Ltr>{entry.number}</Ltr>,
-      }))} />}
-      {issues.length > 0 && <>
-        <Divider />
-        <Text as="h2" strong>{t(words.requests)}</Text>
-        {issues.map(issue => (
-          <Stack gap={1} key={issue.id}>
-            <Row gap={2} className="justify-between">
-              <Text strong>{t(issueTopic[issue.topic])}</Text>
-              <Text tone="muted">{t(words[issue.status])}</Text>
-            </Row>
-            <Text dir="auto">{issue.note}</Text>
-            {issue.resolution && <Text dir="auto">{issue.resolution}</Text>}
-            <Text tone="muted"><When at={issue.openedAt} /></Text>
-          </Stack>
-        ))}
-      </>}
+        </Disclosure>
+        <Disclosure title={t(words.payments)}>
+          <Facts items={[
+            { key: "amount", label: t(words.amountDueAgorot), value: parcel.payment === "prepaid"
+              ? t(words.prepaid) : <Money agorot={parcel.amountDueAgorot} /> },
+            { key: "fee", label: t(back ? words.returnFee : words.fee), value: <Money agorot={fee} /> },
+            { key: "net", label: t(net < 0 ? words.netDeduction : words.receive),
+              value: <Text strong><Money agorot={Math.abs(net)} /></Text> },
+          ]} />
+          <MoneyTimeline parcel={parcel} showTitle={false} />
+          {parcel.entries.length > 0 && <Facts items={parcel.entries.map(entry => ({
+            key: entry.id, label: t(entry.kind === "refund" ? words.refund : paymentMethod[entry.method]),
+            value: <Ltr>{entry.number}</Ltr>,
+          }))} />}
+        </Disclosure>
+        {issues.length > 0 && (
+          <Disclosure title={t(words.requests)}>
+            {issues.map(issue => (
+              <Stack gap={1} key={issue.id}>
+                <Row gap={2} className="justify-between">
+                  <Text strong>{t(issueTopic[issue.topic])}</Text>
+                  <Text tone="muted">{t(words[issue.status])}</Text>
+                </Row>
+                <Text dir="auto">{issue.note}</Text>
+                {issue.resolution && <Text dir="auto">{issue.resolution}</Text>}
+                <Text tone="muted"><When at={issue.openedAt} /></Text>
+              </Stack>
+            ))}
+          </Disclosure>
+        )}
+      </Stack>
     </Stack>
   );
 }

@@ -68,6 +68,12 @@ export function isOpen(p: Parcel) {
   return !["delivered", "returned", "cancelled"].includes(p.status);
 }
 
+// Only the shop and hub can hand a parcel to another driver.
+export function assignmentAllowed(p: Parcel) {
+  return (p.holder.kind === "shop" && p.status === "confirmed") ||
+    (p.holder.kind === "hub" && ["picked_up", "attempt_failed", "returning"].includes(p.status));
+}
+
 export function nextStep(p: Parcel): NextStep {
   if (!isOpen(p)) return "none";
   if (p.hold || p.status === "attempt_failed" || (p.returnRequest && p.status !== "returning")) return "decide";

@@ -81,7 +81,9 @@ export function BalanceLine({ parcel }: ParcelProps) {
 }
 
 /** The domain removes money events the current actor may not see. */
-export function MoneyTimeline({ parcel }: ParcelProps) {
+export function MoneyTimeline({ parcel, showTitle = true, showBalance = true }: ParcelProps & {
+  showTitle?: boolean; showBalance?: boolean;
+}) {
   const { t } = useLang();
   const items = parcel.history
     .filter(event => event.track === "money")
@@ -98,9 +100,9 @@ export function MoneyTimeline({ parcel }: ParcelProps) {
       done: true,
     }));
   return (
-    <Section title={t(words.moneyTrack)}>
+    <Section title={showTitle ? t(words.moneyTrack) : undefined}>
       <div><MoneyStatusPill status={parcel.money} /></div>
-      <BalanceLine parcel={parcel} />
+      {showBalance && <BalanceLine parcel={parcel} />}
       {items.length > 0 && <Timeline items={items} />}
     </Section>
   );

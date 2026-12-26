@@ -15,6 +15,9 @@ export const shortStep = {
 
 export const s = {
   today: { en: "Today", ar: "اليوم" },
+  planDay: { en: "Plan day", ar: "تخطيط اليوم" },
+  planApplied: { en: "Plan applied", ar: "تم اعتماد الخطة" },
+  pickupQueue: { en: "Pickup requests", ar: "طلبات الاستلام" },
   prev: { en: "Previous day", ar: "اليوم السابق" },
   next: { en: "Next day", ar: "اليوم التالي" },
   day: { en: "Day", ar: "اليوم" },
@@ -25,6 +28,7 @@ export const s = {
   saved: { en: "Saved", ar: "تم الحفظ" },
   optional: { en: "Optional", ar: "اختياري" },
   more: { en: "More", ar: "المزيد" },
+  moreActions: { en: "More actions", ar: "إجراءات أخرى" },
   all: { en: "All", ar: "الكل" },
   noDriver: { en: "No driver", ar: "بلا سائق" },
   filter: { en: "Filter", ar: "تصفية" },
@@ -47,7 +51,7 @@ export const s = {
   noAreas: { en: "No areas available", ar: "لا توجد مناطق متاحة" },
   select: { en: "Select {id}", ar: "تحديد {id}" },
   selected: { en: "Selected", ar: "المحدّد" },
-  selectFirst: { en: "Select parcels at a shop or the hub.", ar: "حدّد طرودًا في المتجر أو مركز الفرز." },
+  clearSelection: { en: "Clear selection", ar: "إلغاء التحديد" },
   assign: { en: "Assign", ar: "تعيين سائق" },
   assignOne: { en: "Assign {id}", ar: "تعيين سائق للطرد {id}" },
   assignDelivery: { en: "Assign for delivery", ar: "تعيين سائق للتوصيل" },

@@ -3,7 +3,10 @@ import {
   createSeedState, parcelFor, parcelsFor, payoutLineFor, payoutsFor, type Actor, type Parcel,
 } from "@/domain";
 import { amountFor, fieldsFor, parseMapPin, toDraft, westernDigits } from "./draft";
-import { active, bucket, groups, parcelAmounts, payoutBreakdown, pendingAmount, pickupAvailable } from "./presentation";
+import {
+  bucket, filterHref, filters, parcelAmounts, payoutBreakdown, pendingAmount, pickupAvailable,
+  shipmentFilter, shipmentSections,
+} from "./presentation";
 import { shipmentPath } from "./shop";
 
 let next = 0;
@@ -66,12 +69,47 @@ describe("form data", () => {
 });
 
 describe("parcel lists", () => {
-  it("groups each visible parcel once and keeps closed parcels off home", () => {
-    for (const p of parcels) {
-      expect(groups.all.filter(key => key === bucket(p))).toHaveLength(1);
-      expect(active.some(key => key === bucket(p))).toBe(!["delivered", "returned", "cancelled"].includes(p.status));
-    }
+  it.each([
+    ["/shop", null, "all"],
+    ["/shop/shipments", null, "all"],
+    ["/shop/returns", null, "returns"],
+    ["/shop", "problem", "problem"],
+    ["/shop/shipments", "returned", "returned"],
+    ["/shop/shipments", "unknown", "all"],
+  ])("keeps the existing filter for %s with %s", (path, value, expected) => {
+    expect(shipmentFilter(path, value)).toBe(expected);
+  });
+
+  it.each(filters)("retains %s and the search across a reload", filter => {
+    const url = new URL(filterHref(filter, "فاتورة #2"), "https://example.test");
+    expect(shipmentFilter(url.pathname, url.searchParams.get("filter"))).toBe(filter);
+    expect(url.searchParams.get("q")).toBe("فاتورة #2");
+  });
+
+  it("shows each parcel once, starting with problems and folding completed work", () => {
+    const all = shipmentSections(parcels, "all", "", null);
+    expect(all[0]).toMatchObject({ key: "problems", startsClosed: false });
+    expect(all.flatMap(section => section.items.map(p => p.id)).sort()).toEqual(parcels.map(p => p.id).sort());
+    expect(all.find(section => section.key === "delivered")?.startsClosed).toBe(true);
     expect(parcelFor(state, actor, "ABU-1002")).toBeNull();
+  });
+
+  it("keeps a lone shipment, a search result and a selected shipment visible", () => {
+    const parcel = parcels.find(p => p.status === "delivered")!;
+    expect(shipmentSections([], "all", "", null)).toEqual([]);
+    expect(shipmentSections([parcel], "all", "", null)).toMatchObject([{ startsClosed: false }]);
+    expect(shipmentSections(parcels, "all", "ABU", null).every(group => !group.startsClosed)).toBe(true);
+    expect(shipmentSections(parcels, "all", "", parcel.id).find(g => g.key === "delivered")?.startsClosed).toBe(false);
+  });
+
+  it("includes requested, incoming and completed returns together", () => {
+    const returning = parcels.find(p => p.status === "returning")!;
+    const sample: Parcel[] = [
+      submitted, { ...returning, status: "picked_up" }, returning, { ...returning, status: "returned" },
+    ];
+    expect(shipmentSections(sample, "returns", "", null).map(s => s.key))
+      .toEqual(["returnAsked", "returning", "returned"]);
+    expect(shipmentSections(sample, "returned", "", null).map(s => s.key)).toEqual(["returned"]);
   });
 
   it("shows a refusal, hold or return ahead of ordinary waiting and movement", () => {

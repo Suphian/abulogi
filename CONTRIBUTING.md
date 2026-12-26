@@ -4,7 +4,9 @@
 
 The foundation is in: the delivery rules, the look, the app shell, the map, and English and Arabic.
 
-All the screens are in, and you can click through every one of them. We are now testing whole orders from start to finish and fixing what breaks. **Until this note is gone, please do not edit `src/features`.**
+Every screen is in, and you can edit any of them. AbuLogi is a logistics company's own admin tool first: dispatch and the owner. Shops, drivers and buyers have simple pages that feed it. Before adding a feature, ask whether it helps move a parcel. See the last section of `docs/additions.md`.
+
+Both of us push to `main`, so run `git pull --rebase origin main` before you start and again before you push.
 
 Good ways to start today:
 

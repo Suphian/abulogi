@@ -56,6 +56,8 @@ export function Missing() {
   return <EmptyState title={useLang().t(errorText.not_found)} />;
 }
 
+export { Disclosure } from "@/components";
+
 type ActionOptions = {
   verify?: boolean;
   confirm?: { title: Text2; detail: ReactNode };

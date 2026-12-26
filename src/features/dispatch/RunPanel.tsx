@@ -12,6 +12,7 @@ import { formatTime, parcelEventType, runTiming, useLang } from "@/i18n";
 import {
   Avatar, Button, Divider, EmptyState, Facts, GroupedList, Line, Ltr, Row, Stack, Text, Timeline,
 } from "@/ui";
+import { Icon } from "@/ui/icons";
 import { Assignment } from "./Assignment";
 import { EditRoute } from "./EditRoute";
 import { assignmentTarget, boardParcels, driverKey, runHistory } from "./model";
@@ -55,6 +56,7 @@ type PanelProps = {
 export function RunPanel({ run, selected, board, onAll, onSelect }: PanelProps) {
   const { t, state, actor, lang, allowed } = useDispatch();
   const [dialog, setDialog] = useState<"change" | "edit">();
+  const [showHistory, setShowHistory] = useState(false);
   const { who, day } = run;
   const key = driverKey(who);
   const name = t(who.kind === "driver" ? who.user.name : state.settings.carrierName);
@@ -95,12 +97,15 @@ export function RunPanel({ run, selected, board, onAll, onSelect }: PanelProps) 
         </>}
         {history.length > 0 && <>
           <Divider />
-          <Text as="h2" strong>{t(s.trip)}</Text>
-          <Timeline items={history.map(event => ({
+          <Row>
+            <Button variant="quiet" aria-expanded={showHistory} icon={<Icon name={showHistory ? "close" : "expand"} />}
+              onClick={() => setShowHistory(!showHistory)}>{t(s.trip)}</Button>
+          </Row>
+          {showHistory && <Timeline items={history.map(event => ({
             title: event.update ? updateText(event.update, lang) : t(parcelEventType[event.type]),
             detail: <><Ltr>{event.parcelId}</Ltr> {event.place && t(event.place)}</>,
             time: formatTime(event.at, lang), done: true,
-          }))} />
+          }))} />}
         </>}
       </Stack>
       <RunStops run={run} selected={selected} board={board} onSelect={onSelect} />
@@ -136,7 +141,7 @@ function RunStops({ run, selected, board, onSelect }: Omit<PanelProps, "onAll">)
     });
     const title = [index + 1, t(labels[point.kind]), point.kind === "hub" ? null : t(point.name),
       point.doneAt ? t(s.done) : null].filter(Boolean).join(" · ");
-    return { key: point.key, title, count: lines.length, lines };
+    return { key: point.key, title, count: lines.length, lines, startsClosed: !!point.doneAt && point !== focus };
   });
   return <GroupedList groups={groups} label={t(s.run)} empty={<EmptyState title={t(s.noStops)} />} />;
 }

@@ -2,7 +2,7 @@
 
 import { Suspense } from "react";
 import { Money, parcelLine, useParcelOptions } from "@/components";
-import { isOverdue, parcelsFor, payableParcels, payoutsFor, statementCsv, type Payout } from "@/domain";
+import { isOverdue, parcelsFor, payableParcels, payoutsFor, shopTotals, statementCsv, type Payout } from "@/domain";
 import { formatDay, useLang } from "@/i18n";
 import {
   Button, EmptyState, GroupedList, Ltr, Skeleton, StateIcon, Tag, Workspace,
@@ -28,6 +28,9 @@ function PayoutList() {
   const parcels = parcelsFor(state, actor).filter(p => p.shopId === shopId);
   const payouts = payoutsFor(state, actor).filter(p => p.shopId === shopId)
     .sort((a, b) => b.preparedAt.localeCompare(a.preparedAt));
+  const totals = shopId && shopTotals(state, actor, shopId, options.now);
+  const transfers = payouts.filter(item => item.status !== "paid");
+  const history = payouts.filter(item => item.status === "paid");
   const payoutId = params.get("payout");
   const selected = payouts.find(p => p.id === payoutId);
   const payoutSide: WorkspaceProps["side"] = payoutId === null ? undefined : {
@@ -55,37 +58,44 @@ function PayoutList() {
       note: payout.reference ? <Ltr>{payout.reference}</Ltr> : t(words[payout.status]),
       icon: <StateIcon label={t(words[payout.status])}
         shape={paid ? "done" : payout.status === "rejected" ? "stopped" : "empty"} />,
-      end: <Money agorot={payout.netAgorot} />, selected: payout.id === payoutId,
+      end: paid && totals && history.length === 1 ? undefined : <Money agorot={payout.netAgorot} />,
+      selected: payout.id === payoutId,
       onSelect: () => changeParams({ parcel: null, payout: payout.id }, true),
     };
   }
 
   const groups: LineGroup[] = [];
-  if (payouts.length) {
-    groups.push({ key: "payouts", title: t(words.payouts), count: payouts.length, lines: payouts.map(payoutRow) });
-  }
   const payable = new Set(shopId ? payableParcels(state, actor, shopId).map(p => p.id) : []);
   const pending = parcels.filter(p => payable.has(p.id) || p.entries.some(entry =>
     entry.stage !== "settled" && entry.stage !== "in_payout"));
   if (pending.length) {
+    const overdue = new Set(pending.filter(p => isOverdue(p, state.settings, options.now)));
+    pending.sort((a, b) => Number(overdue.has(b)) - Number(overdue.has(a)));
     groups.push({
       key: "pending", title: t(words.pending), count: pending.length,
-      lines: pending.map(p => {
-        const overdue = isOverdue(p, state.settings, options.now);
-        return {
-          ...parcelLine(p, { ...options, ...select(p.id), shop: true }),
-          key: p.id, note: <Ltr>{p.invoiceNumber}</Ltr>,
-          end: <Money agorot={pendingAmount(p)} />,
-          endNote: overdue ? <Tag tone="bad">{t(words.overdue)}</Tag> : undefined,
-        };
-      }),
+      lines: pending.map(p => ({
+        ...parcelLine(p, { ...options, ...select(p.id), shop: true }),
+        key: p.id, note: <Ltr>{p.invoiceNumber}</Ltr>,
+        end: <Money agorot={pendingAmount(p)} />,
+        endNote: overdue.has(p) ? <Tag tone="bad">{t(words.overdue)}</Tag> : undefined,
+      })),
     });
+  }
+  if (transfers.length) {
+    groups.push({ key: "transfers", title: t(words.transfers), count: transfers.length,
+      lines: transfers.map(payoutRow) });
   }
   const refunds = pending.flatMap(p => p.entries
     .filter(e => e.kind === "refund" && e.stage === "reconciled")
     .map(entry => refundLine(t(words.refund), entry, p.id, select(p.id))));
   if (refunds.length) {
-    groups.push({ key: "refunds", title: t(words.includedRefunds), count: refunds.length, lines: refunds });
+    groups.push({ key: "refunds", title: t(words.includedRefunds), count: refunds.length,
+      startsClosed: true, lines: refunds });
+  }
+  if (history.length) {
+    groups.push({ key: "paid", title: t(words.paid), count: history.length,
+      startsClosed: groups.length > 0 && selected?.status !== "paid",
+      action: totals && <Money agorot={totals.paidAgorot} />, lines: history.map(payoutRow) });
   }
   return (
     <Workspace title={t(words.payouts)} side={side ?? payoutSide} actions={shopId && parcels.length > 0 && (
@@ -94,7 +104,7 @@ function PayoutList() {
         <span className="hidden sm:inline">{t(words.statement)}</span>
       </Button>
     )}>
-      <Totals />
+      {totals && (groups.length > 0 || totals.owedAgorot !== 0) && <Totals totals={totals} />}
       <GroupedList label={t(words.payouts)} groups={groups} empty={<EmptyState title={t(words.noPayouts)} />} />
     </Workspace>
   );

@@ -34,10 +34,9 @@ export function applyCommand(state: AppState, actor: Actor, command: Command, en
   handle(ctx, command);
   if (ctx.ignored) return false;
   for (const p of ctx.changed) p.money = moneyStatus(p, state.payouts);
-  if (command.type !== "shareLocation" && command.type !== "stopSharingLocation") {
-    if (!ctx.subject) throw new Error("Missing audit subject for " + command.type);
-    state.audit.push({ id: env.newId(), at: ctx.at, by: ctx.by, action: command.type,
-      subject: ctx.subject, before: ctx.before, after: ctx.after });
+  // A plan records each changed assignment separately.
+  if (command.type !== "shareLocation" && command.type !== "stopSharingLocation" && command.type !== "applyPlan") {
+    ctx.writeAudit();
   }
   return true;
 }

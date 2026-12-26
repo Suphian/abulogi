@@ -6,12 +6,13 @@ import { auditFor, type User } from "@/domain";
 import { errorText, role, userStatus } from "@/i18n";
 import {
   Avatar, Button, Chips, Divider, EmptyState, Facts, GroupedList, Ltr, Row, SearchInput,
-  Section, Select, Stack, Text, Timeline, Workspace,
+  Select, Stack, Text, Timeline,
 } from "@/ui";
 import { Icon } from "@/ui/icons";
 import { AccessForm, PhoneForm } from "./AccessForm";
-import { change, Missing, Office, useAction, useOffice } from "./common";
+import { change, Disclosure, Missing, Office, useAction, useOffice } from "./common";
 import { expiring, matches } from "./helpers";
+import { OfficeWorkspace as Workspace } from "./OfficeWorkspace";
 import { accessEvents, w } from "./strings";
 
 export function UsersScreen() {
@@ -44,7 +45,11 @@ function People() {
     : edit === "roles" && allowed("changeRoles") && person.id !== self.id ? panel(id + edit, t(w.changeRoles), <AccessForm person={person} close={back} />, back)
     : edit === "phone" && allowed("changePhone") ? panel(id + edit, t(w.changePhone), <PhoneForm person={person} close={back} />, back)
     : panel(id, t(person.name), <Profile person={person} />, close);
-  const groups = (["active", "invited", "suspended"] as const).flatMap(key => {
+  const filtered = !!(status || query || grant);
+  const expired = (user: User) => !!user.inviteExpiresAt && Date.parse(user.inviteExpiresAt) <= now.getTime();
+  const urgent = users.some(u => u.status === "invited" && (expiring(u, now) || expired(u)));
+  const order: User["status"][] = urgent ? ["invited", "active", "suspended"] : ["active", "invited", "suspended"];
+  const groups = order.flatMap(key => {
     if (status && status !== key && status !== "expiring") return [];
     const lines = users.filter(u => u.status === key && (status !== "expiring" || expiring(u, now)) &&
       (!grant || u.roles.some(r => r === grant)) && matches(query, u.name.en, u.name.ar, u.email, u.phone, scope(u),
@@ -53,10 +58,13 @@ function People() {
       note: u.roles.map(r => t(role[r])).join(t(w.separator)),
       meta: scope(u) ? [{ key: "scope", value: scope(u), width: 205, phone: true }] : [],
       end: u.phone ? <Ltr>{u.phone}</Ltr> : <Ltr className="hidden lg:inline">{u.email}</Ltr>,
-      endNote: u.inviteExpiresAt && Date.parse(u.inviteExpiresAt) <= now.getTime() ? t(w.expired) : null,
+      endNote: expired(u) ? t(w.expired) : expiring(u, now) ? t(w.expiresSoon) : null,
       selected: id === u.id, onSelect: () => change({ user: u.id, edit: null }),
     }));
-    return lines.length ? [{ key, title: t(userStatus[key]), count: lines.length, lines }] : [];
+    return lines.length ? [{
+      key, title: t(userStatus[key]), count: lines.length, lines,
+      startsClosed: !filtered && key !== order[0] && person?.status !== key,
+    }] : [];
   });
   return <Workspace title={t(w.people)} side={side}
     actions={!side && allowed("inviteUser") && <Button icon={<Icon name="add" />} onClick={() => change({ user: "new" })}>{t(w.invite)}</Button>}
@@ -72,7 +80,7 @@ function People() {
           value={query} onChange={e => setQuery(e.currentTarget.value)} /></div>
       </div>
     </>}>
-    <GroupedList label={t(w.people)} groups={groups}
+    <GroupedList key={filtered ? "results" : order[0]} label={t(w.people)} groups={groups}
       empty={<EmptyState title={t(w.none)} action={<Button variant="secondary" onClick={() => {
         change({ role: null, status: null }); setQuery("");
       }}>{t(w.clear)}</Button>} />} />
@@ -108,14 +116,14 @@ function Profile({ person }: { person: User }) {
       <Button onClick={() => submit({ type: "resendInvite", userId }, { success: accessEvents.resendInvite })}>{t(w.resend)}</Button>
       <SimulatedNote>{t(w.simulatedMessages)}</SimulatedNote>
     </>}
+    {!own && person.status === "suspended" && allowed("reactivateUser") &&
+      <Button onClick={() => submit({ type: "reactivateUser", userId })}>{t(w.reactivate)}</Button>}
     {!own && allowed("changeRoles") && <Button variant="secondary" onClick={() => change({ edit: "roles" })}>{t(w.changeRoles)}</Button>}
     {allowed("changePhone") && <Button variant="secondary" onClick={() => change({ edit: "phone" })}>{t(w.changePhone)}</Button>}
     {!own && !lastOwner && person.status === "active" && allowed("suspendUser") &&
       <Button variant="quiet" onClick={() => submit({ type: "suspendUser", userId })}>{t(w.suspend)}</Button>}
-    {!own && person.status === "suspended" && allowed("reactivateUser") &&
-      <Button onClick={() => submit({ type: "reactivateUser", userId })}>{t(w.reactivate)}</Button>}
     <Divider />
-    <Section title={t(w.devices)}>
+    <Disclosure title={t(w.devices)}>
       {person.sessions.length === 0 && <Text tone="muted">{t(w.noDevices)}</Text>}
       {person.sessions.map(session => <Row key={session.id} className="justify-between">
         <Stack gap={1}><Text>{session.device}</Text><Text tone="muted"><When at={session.lastSeenAt} /></Text></Stack>
@@ -124,9 +132,8 @@ function Profile({ person }: { person: User }) {
       </Row>)}
       {!!person.sessions.length && allowed("signOutEverywhere") && <Button variant="secondary"
         onClick={() => submit({ type: "signOutEverywhere", userId })}>{t(w.signOutAll)}</Button>}
-    </Section>
-    <Divider />
-    <Section title={t(w.recent)}>
+    </Disclosure>
+    <Disclosure title={t(w.recent)}>
       {history.length ? <Timeline items={history.map(entry => {
         const by = users.find(u => u.id === entry.by);
         return { title: t(accessEvents[entry.action as keyof typeof accessEvents]), time: <When at={entry.at} />,
@@ -134,6 +141,6 @@ function Profile({ person }: { person: User }) {
             {entry.action === "changePhone" && <><Ltr>{entry.before}</Ltr><Icon name="forward" /><Ltr>{entry.after}</Ltr></>}
           </Row> };
       })} /> : <Text tone="muted">{t(w.noHistory)}</Text>}
-    </Section>
+    </Disclosure>
   </>;
 }

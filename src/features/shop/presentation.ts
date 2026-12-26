@@ -1,7 +1,20 @@
 import { balanceOf, isEditable, payoutLineFor, type Parcel, type PayoutLine } from "@/domain";
 
-export const filters = ["all", "waiting", "moving", "problem", "delivered", "returned"] as const;
-export type Filter = typeof filters[number];
+export const filters = ["all", "problem", "returns", "waiting", "moving", "delivered"] as const;
+export type Filter = typeof filters[number] | "returned";
+
+export function shipmentFilter(path: string, value: string | null): Filter {
+  if (path === "/shop/returns") return "returns";
+  if (value === "returned") return value; // Old bookmarks for completed returns only.
+  return filters.find(key => key === value) ?? "all";
+}
+
+export function filterHref(filter: Filter, query: string) {
+  const params = new URLSearchParams();
+  if (filter !== "all" && filter !== "returns") params.set("filter", filter);
+  if (query) params.set("q", query);
+  return (filter === "returns" ? "/shop/returns" : "/shop/shipments") + (params.size ? "?" + params : "");
+}
 
 export function bucket(p: Parcel) {
   if (p.status === "returned" || p.status === "cancelled" || p.status === "delivered") return p.status;
@@ -15,15 +28,34 @@ export function bucket(p: Parcel) {
 }
 
 const attention = ["problems", "refused", "returnAsked", "returning"] as const;
-export const active = [...attention, "moving", "hub", "pickup", "check"] as const;
-export const groups = {
-  all: [...active, "delivered", "returned", "cancelled"],
+const active = [...attention, "pickup", "check", "moving", "hub"] as const;
+const finished = ["delivered", "returned", "cancelled"] as const;
+const groups = {
+  all: [...active, ...finished],
   waiting: ["pickup", "check"],
   moving: ["moving", "hub"],
   problem: attention,
   delivered: ["delivered"],
+  returns: ["returnAsked", "returning", "returned"],
   returned: ["returned"],
 } as const;
+
+export function shipmentSections(parcels: Parcel[], filter: Filter, query: string, selected: string | null) {
+  const byStatus = new Map<ReturnType<typeof bucket>, Parcel[]>();
+  for (const parcel of parcels) {
+    const key = bucket(parcel);
+    const items = byStatus.get(key);
+    if (items) items.push(parcel);
+    else byStatus.set(key, [parcel]);
+  }
+  const foldHistory = filter === "all" && !query && active.some(key => byStatus.has(key));
+  return groups[filter].flatMap(key => {
+    const items = byStatus.get(key);
+    if (!items) return [];
+    const startsClosed = foldHistory && finished.some(item => item === key) && !items.some(p => p.id === selected);
+    return [{ key, items, startsClosed }];
+  });
+}
 
 export function pickupAvailable(parcel: Parcel) {
   return isEditable(parcel) && !parcel.pickupRequested;

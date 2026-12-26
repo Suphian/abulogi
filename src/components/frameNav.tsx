@@ -1,51 +1,61 @@
 import type { Lang } from "@/domain";
-import { translate } from "@/i18n";
 import type { NavItem, NavSection } from "@/ui";
 import { Icon } from "@/ui/icons";
 import type { WorkspaceMenu } from "./navigation";
 import { driverAvatar } from "./parcelLine";
 import { screens, words } from "./strings";
 
-export function frameNav(menu: WorkspaceMenu, lang: Lang, selectedDriver: string | null, map: boolean) {
-  const sections: NavSection[] = [];
-  const byLabel = new Map<string, NavItem>();
-  const pages = menu.visible.map(destination => {
-    const { href, icon, label } = destination;
-    const item = {
-      href, icon: <Icon name={icon} play={false} />, label: screens[label][lang],
-      active: menu.current === destination && !(label === "route" && (selectedDriver || map)),
-      count: menu.counts[label],
-    };
-    byLabel.set(label, item);
-    return item;
-  });
+type Page = keyof typeof screens;
 
-  for (const key of ["dispatch", "drivers", "tools", "office", "admin", "driver", "shop"] as const) {
-    if (key === "drivers") {
-      if (menu.drivers.length) sections.push({
-        key, title: words.drivers[lang],
-        items: menu.drivers.map(({ user, href, left }) => ({
-          href, label: user.name[lang], active: selectedDriver === user.id,
-          count: translate(words.left, lang, { count: left }),
-          icon: driverAvatar(user, lang),
-        })),
-      });
-      continue;
+export function frameNav(menu: WorkspaceMenu, lang: Lang) {
+  const sections: NavSection[] = [];
+  const byLabel = new Map<Page, NavItem>();
+  const driver = menu.drivers.find(d => d.user.id === menu.driverId);
+
+  function section(key: "dispatch" | "office" | "driver" | "shop", labels: Page[]) {
+    const items: NavItem[] = [];
+    for (const label of labels) {
+      // A group opens its first permitted tab, e.g. Payouts for an approver.
+      const tab = label === "money" || label === "settings";
+      const page = menu.visible.find(item => tab ? item.parent === label : item.label === label);
+      if (!page) continue;
+      const icon = label === "money" ? "cash" : label === "settings" ? "settings" : page.icon;
+      const item = {
+        href: page.href, label: screens[label][lang], icon: <Icon name={icon} play={false} />,
+        active: menu.active === label && !driver, count: menu.counts[label],
+      };
+      items.push(item);
+      byLabel.set(label, item);
     }
-    const items = pages.filter((_, i) => menu.visible[i].section === key && menu.visible[i].label !== "officeHome");
-    if (!items.length) continue;
-    const title = sections.length && key !== "tools"
-      ? (key === "office" ? screens.officeHome : words[key])[lang] : undefined;
-    sections.push({ key, title, items });
+    if (!items.length) return;
+    const title = key === "office" ? screens.officeHome : words[key];
+    sections.push({ key, title: sections.length ? title[lang] : undefined, items });
   }
-  // Leave a slot for More, including the account menu even with few destinations.
-  if (byLabel.has("route")) byLabel.set("map", {
-    label: screens.map[lang], href: "/dispatch?view=map", active: map, icon: <Icon name="route" play={false} />,
+
+  section("dispatch", ["route", "find", "exceptions"]);
+  if (menu.drivers.length) sections.push({
+    key: "drivers", title: words.drivers[lang],
+    items: menu.drivers.map(({ user, href }) => ({
+      href, label: user.name[lang], active: driver?.user.id === user.id, icon: driverAvatar(user, lang),
+    })),
   });
-  const priority = byLabel.has("route") ? ["route", "map", "exceptions", "money", "pickups"]
+  section("office", ["reports", "money", "settings"]);
+  section("driver", ["stops", "parcels", "shift"]);
+  section("shop", ["shipments", "newParcel", "payouts"]);
+
+  // The desktop map is part of Today. On phones it has its own tab.
+  const today = byLabel.get("route");
+  if (today) {
+    const map = menu.current?.label === "map" && !driver;
+    byLabel.set("route", { ...today, active: today.active && !map });
+    byLabel.set("map", {
+      href: "/dispatch?view=map", label: screens.map[lang], active: map, icon: <Icon name="map" play={false} />,
+    });
+  }
+  const priority: Page[] = today ? ["route", "map", "exceptions", byLabel.has("money") ? "money" : "find"]
     : byLabel.has("stops") ? ["stops", "parcels", "shift"]
-    : byLabel.has("shopHome") ? ["shipments", "newParcel", "returns", "payouts"]
-    : ["money", "dailyClose", "settlements", "reports", "users", "shops", "rates"];
-  const tabs = priority.flatMap(key => byLabel.get(key) ?? []).slice(0, 4);
+    : byLabel.has("shipments") ? ["shipments", "newParcel", "payouts"]
+    : ["reports", "money", "settings"];
+  const tabs = priority.flatMap(key => byLabel.get(key) ?? []);
   return { sections, tabs };
 }

@@ -3,10 +3,11 @@
 import { useState } from "react";
 import type { Shop } from "@/domain";
 import { userStatus } from "@/i18n";
-import { Button, Chips, EmptyState, Field, GroupedList, Ltr, PhoneInput, SearchInput, Select, Stack, StateIcon, Text, TextInput, Workspace } from "@/ui";
+import { Button, Chips, EmptyState, Field, GroupedList, Ltr, PhoneInput, SearchInput, Select, Stack, StateIcon, TextInput } from "@/ui";
 import { Icon } from "@/ui/icons";
-import { change, Missing, Names, NumericInput, Office, Save, useAction, useOffice } from "./common";
+import { change, Disclosure, Missing, Names, NumericInput, Office, Save, useAction, useOffice } from "./common";
 import { matches, names, value } from "./helpers";
+import { OfficeWorkspace as Workspace } from "./OfficeWorkspace";
 import { w } from "./strings";
 
 export function ShopsScreen() {
@@ -22,6 +23,7 @@ function Shops() {
   const close = () => change({ shop: null }, true);
   const side = id !== null && allowed("saveShop") ? panel(id, shop ? t(shop.name) : t(id === "new" ? w.addShop : w.shop),
     shop || id === "new" ? <ShopForm shop={shop} close={close} /> : <Missing />, close) : undefined;
+  const filtered = !!(query || status);
   const groups = (["active", "suspended"] as const).flatMap(key => {
     if (status && status !== key) return [];
     const lines = shops.filter(s => s.status === key && matches(query, s.name.ar, s.name.en, s.contactName, s.phone,
@@ -33,7 +35,10 @@ function Shops() {
       endNote: <bdi>{s.payoutAccount.bank}</bdi>, end: <Ltr>{s.payoutAccount.last4}</Ltr>,
       selected: s.id === id, onSelect: () => change({ shop: s.id }),
     }));
-    return lines.length ? [{ key, title: t(userStatus[key]), count: lines.length, lines }] : [];
+    return lines.length ? [{
+      key, title: t(userStatus[key]), count: lines.length, lines,
+      startsClosed: !filtered && key === "suspended" && shop?.status !== key && shops.some(s => s.status === "active"),
+    }] : [];
   });
   return <Workspace title={t(w.shops)} side={side}
     actions={!side && allowed("saveShop") && <Button icon={<Icon name="add" />} onClick={() => change({ shop: "new" })}>{t(w.addShop)}</Button>}
@@ -44,7 +49,7 @@ function Shops() {
         <SearchInput label={t(w.search)} placeholder={t(w.search)} value={query} onChange={e => setQuery(e.currentTarget.value)} />
       </div>
     </>}>
-    <GroupedList label={t(w.shops)} groups={groups} empty={<EmptyState title={t(shops.length ? w.none : w.noShops)}
+    <GroupedList key={filtered ? "results" : "all"} label={t(w.shops)} groups={groups} empty={<EmptyState title={t(shops.length ? w.none : w.noShops)}
       action={!!shops.length && <Button variant="secondary" onClick={() => { setQuery(""); change({ status: null }); }}>{t(w.clear)}</Button>} />} />
   </Workspace>;
 }
@@ -73,9 +78,10 @@ function ShopForm({ shop, close }: { shop?: Shop; close: () => void }) {
       <Names value={shop?.address} field="address" en={w.addressEn} ar={w.addressAr} />
       <Field label={t(w.status)}><Select name="status" defaultValue={shop?.status}
         options={["active", "suspended"].map(value => ({ value, label: t(value === "active" ? w.active : userStatus.suspended) }))} /></Field>
-      <Text as="h3" strong>{t(w.account)}</Text>
-      <Field label={t(w.bank)}><TextInput required name="bank" dir="auto" defaultValue={shop?.payoutAccount.bank} /></Field>
-      <Field label={t(w.last4)}><NumericInput required name="last4" minLength={4} maxLength={4} defaultValue={shop?.payoutAccount.last4} /></Field>
+      <Disclosure title={t(w.account)} open={!shop}>
+        <Field label={t(w.bank)}><TextInput required name="bank" dir="auto" defaultValue={shop?.payoutAccount.bank} /></Field>
+        <Field label={t(w.last4)}><NumericInput required name="last4" minLength={4} maxLength={4} defaultValue={shop?.payoutAccount.last4} /></Field>
+      </Disclosure>
       <Save secondary={pending} />
     </Stack>
   </form>{feedback}</>;

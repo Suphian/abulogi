@@ -1,83 +1,161 @@
 import { describe, expect, it } from "vitest";
-import { createSeedState, dayBoard, dayOf, searchParcels, type Command } from "@/domain";
+import { can, createSeedState, exceptionsFor, searchParcels, type Command } from "@/domain";
+import { orderedProblems } from "@/features/dispatch/ExceptionsScreen";
 import { frameNav } from "./frameNav";
-import { navigation, parcelHref, workspaceFor } from "./navigation";
+import { destinations, landingPath, navigation, parcelHref, workspaceFor } from "./navigation";
 
-function grants(...commands: Command["type"][]) {
-  return (name: Command["type"]) => commands.includes(name);
-}
+const now = new Date("2026-12-26T09:00:00Z");
+let id = 0;
+const state = createSeedState({ now: () => now, newId: () => String(++id) });
+const user = (name: string) => state.users.find(person => person.id === "u-" + name)!;
+const menuFor = (name: string, path: string) => workspaceFor(state, user(name), path, now);
+const grants = (...commands: Command["type"][]) => (name: Command["type"]) => commands.includes(name);
 
-describe("workspace links and direct navigation", () => {
-  it("keeps a finance page hidden even when the office home is available", () => {
-    const menu = navigation("/office/close", ["payout_approver"], grants("approvePayout"));
-    expect(menu.visible.map(item => item.href)).toEqual(["/office", "/office/settlements"]);
-    expect(menu.permitted).toBe(false);
+const dispatch = ["Today", "Parcels", "Problems", "Karam", "Dana"];
+const driver = ["My stops", "Parcels", "End shift"];
+const shop = ["Shipments", "New parcel", "Payouts"];
+const money = ["/office/money", "/office/close", "/office/settlements"];
+const settings = ["/office/users", "/office/shops", "/office/rates"];
+
+const menus = [
+  ["owner", "/dispatch", [...dispatch, "Reports", "Money", "Settings"], ["Today", "Map", "Problems", "Money"]],
+  ["dispatch", "/dispatch", dispatch, ["Today", "Map", "Problems", "Parcels"]],
+  ["finance", "/office/money", ["Money"], ["Money"]],
+  ["approver", "/office/settlements", ["Money"], ["Money"]],
+  ["admin", "/office/users", ["Money", "Settings"], ["Money", "Settings"]],
+  ["driver-1", "/driver", driver, driver],
+  ["shop-shoes", "/shop", shop, shop],
+] as const;
+
+describe("role menus", () => {
+  it.each(menus)("%s starts on an allowed page with the right sidebar and phone tabs", (name, home, sidebar, phone) => {
+    expect(landingPath(user(name).roles)).toBe(home);
+    const menu = menuFor(name, home);
+    expect(menu.permitted).toBe(true);
+    const { tabs, sections } = frameNav(menu, "en");
+    const links = sections.flatMap(s => s.items);
+    expect(links.map(i => i.label)).toEqual(sidebar);
+    expect(tabs.map(i => i.label)).toEqual(phone);
+    for (const { href } of [...links, ...tabs]) expect(menuFor(name, href).permitted, href).toBe(true);
+    expect(links.filter(item => item.active)).toHaveLength(1);
   });
 
-  it("limits reports to owners", () => {
-    expect(navigation("/office/reports", ["admin"], grants("inviteUser")).permitted).toBe(false);
-    expect(navigation("/office/reports", ["owner"], grants()).permitted).toBe(true);
-  });
-
-  it("includes both of a person's workspaces and selects the deepest link", () => {
-    const menu = navigation("/shop/shipments/ABU-001/edit", ["merchant", "driver"],
-      grants("createParcel", "endShift"));
-    expect(menu.visible.map(item => item.href)).toEqual([
-      "/driver", "/driver?view=parcels", "/driver/shift", "/shop", "/shop/new", "/shop/shipments", "/shop/returns", "/shop/payouts",
-    ]);
+  it("preserves both workspaces and keeps each driver scoped", () => {
+    const menu = navigation("/shop/shipments/ABU-001/edit", ["merchant", "driver"], grants("createParcel", "endShift"));
     expect(menu.current?.href).toBe("/shop/shipments");
+    expect(menu.visible.map(item => item.href)).toEqual([
+      "/driver", "/driver?view=parcels", "/driver/shift", "/shop", "/shop/shipments", "/shop/returns", "/shop/new", "/shop/payouts",
+    ]);
     expect(menu.permitted).toBe(true);
+    expect(menuFor("driver-1", "/driver").drivers).toEqual([]);
   });
 
-  it.each([
-    ["/dispatch/manifest/driver", "/dispatch", "assignParcels"],
-    ["/dispatch/parcels/ABU-001", "/dispatch/parcels", "assignParcels"],
-    ["/driver/stops/ABU-001/complete", "/driver", "endShift"],
-    ["/shop/shipments/ABU-001/label", "/shop/shipments", "createParcel"],
-  ] as const)("protects %s with its own workspace grant", (path, href, command) => {
-    expect(navigation(path, [], grants()).permitted).toBe(false);
-    const menu = navigation(path, [], grants(command));
-    expect(menu.current?.href).toBe(href);
-    expect(menu.permitted).toBe(true);
-  });
-
-  it("does not treat a similar prefix as a workspace", () => {
-    expect(navigation("/shops", ["merchant"], grants("createParcel")).permitted).toBe(false);
+  it("only offers a tab bar when there is a choice", () => {
+    for (const href of money) {
+      for (const name of ["owner", "finance"]) expect(menuFor(name, href).tabs.map(t => t.href)).toEqual(money);
+      for (const name of ["approver", "admin"]) expect(menuFor(name, href).tabs).toEqual([]);
+    }
+    for (const href of settings) {
+      for (const name of ["owner", "admin"]) expect(menuFor(name, href).tabs.map(t => t.href)).toEqual(settings);
+    }
+    expect(frameNav(menuFor("approver", "/office"), "ar").tabs[0].href).toBe("/office/settlements");
+    expect(frameNav(menuFor("admin", "/office"), "ar").tabs[0].href).toBe("/office/money");
   });
 });
 
-describe("live navigation", () => {
-  const now = new Date("2026-12-26T09:00:00Z");
-  let id = 0;
-  const state = createSeedState({ now: () => now, newId: () => String(++id) });
-  const user = (name: string) => state.users.find(person => person.id === "u-" + name)!;
+const operators = ["owner", "dispatch"];
+const administrators = ["owner", "admin"];
+const merchants = ["shop-shoes"];
+const drivers = ["driver-1"];
+const addresses: [string, string, string[]][] = [
+  ["/dispatch", "Today", operators],
+  ["/dispatch?view=map", "Today", operators],
+  ["/dispatch/pickups", "Today", operators],
+  ["/dispatch?view=hub", "Today", operators],
+  ["/dispatch?driver=u-driver-1", "Karam", operators],
+  ["/dispatch/manifest/u-driver-2", "Dana", operators],
+  ["/dispatch/parcels", "Parcels", operators],
+  ["/dispatch/parcels/ABU-1020", "Parcels", operators],
+  ["/dispatch/import", "Parcels", operators],
+  ["/dispatch/exceptions", "Problems", operators],
+  ["/office", "home", ["owner", "finance", "approver", "admin"]],
+  ["/office/reports", "Reports", ["owner"]],
+  ["/office/money", "Money", ["owner", "admin", "finance"]],
+  ["/office/close", "Money", ["owner", "finance"]],
+  ["/office/settlements", "Money", ["owner", "finance", "approver"]],
+  ["/office/users", "Settings", administrators],
+  ["/office/shops", "Settings", administrators],
+  ["/office/rates", "Settings", administrators],
+  ["/driver", "My stops", drivers],
+  ["/driver?view=parcels", "Parcels", drivers],
+  ["/driver/shift", "End shift", drivers],
+  ["/driver/stops/ABU-1020", "My stops", drivers],
+  ["/driver/stops/ABU-1020/complete", "My stops", drivers],
+  ["/shop", "Shipments", merchants],
+  ["/shop/shipments", "Shipments", merchants],
+  ["/shop/shipments/ABU-1031", "Shipments", merchants],
+  ["/shop/shipments/ABU-1031/edit", "Shipments", merchants],
+  ["/shop/shipments/ABU-1031/label", "Shipments", merchants],
+  ["/shop/returns", "Shipments", merchants],
+  ["/shop/payouts", "Payouts", merchants],
+  ["/shop/new", "New parcel", merchants],
+];
 
-  it.each(["owner", "admin", "finance", "approver", "shop-shoes", "dispatch", "driver-1"])(
-    "checks money access and reserves room for More for %s", name => {
-      const menu = workspaceFor(state, user(name), "/office/money", now);
-      expect(menu.permitted).toBe(["owner", "admin", "finance"].includes(name));
-      const { tabs, sections } = frameNav(menu, "en", null, false);
-      expect(tabs.length).toBeLessThanOrEqual(4);
-      expect(tabs.length).toBeGreaterThan(0);
-      if (name === "driver-1") expect(tabs.map(item => item.href))
-        .toEqual(["/driver", "/driver?view=parcels", "/driver/shift"]);
-      if (name === "owner") {
-        expect(sections.find(s => s.key === "office")?.items.map(i => i.label))
-          .toEqual(["Money", "Daily close", "Settlements", "Reports"]);
+describe("bookmarks and permissions", () => {
+  it.each(addresses)("highlights the parent of %s and refuses every other role", (url, parent, permitted) => {
+    const path = url + (url.includes("?") ? "&" : "?") + "q=ABU";
+    for (const [name] of menus) {
+      const menu = menuFor(name, path);
+      const links = frameNav(menu, "en").sections.flatMap(s => s.items);
+      const active = links.filter(link => link.active).map(link => link.label);
+      const label = parent === "home" ? name === "owner" ? "Today" : name === "admin" ? "Settings" : "Money" : parent;
+      expect(menu.permitted, name).toBe(permitted.includes(name));
+      expect(active, name).toEqual(menu.permitted ? [label] : []);
+      expect(menu.visible.includes(menu.current!), name).toBe(menu.permitted);
+      if (!menu.permitted) expect(menu.tabs).toEqual([]);
+    }
+  });
+
+  it("covers every command destination and retains its own grant", () => {
+    for (const item of destinations) {
+      const entry = addresses.find(([path]) => item.href === path)!;
+      expect(entry, item.href).toBeDefined();
+      for (const [name] of menus) {
+        const actor = { kind: "user", userId: user(name).id } as const;
+        const menu = navigation(item.href, user(name).roles, command => can(state, actor, command));
+        expect(menu.current).toBe(item);
+        expect(menu.visible.includes(item)).toBe(entry[2].includes(name));
       }
-    },
-  );
+    }
+    expect(navigation("/dispatch/import", ["dispatcher"], grants("assignParcels")).permitted).toBe(false);
+    expect(navigation("/shops", ["merchant"], grants("createParcel")).permitted).toBe(false);
+  });
 
-  it("shows the live board counts and scoped driver runs", () => {
-    const dispatcher = user("dispatch");
-    const board = dayBoard(state, { kind: "user", userId: dispatcher.id }, dayOf(now), now)!;
-    const menu = workspaceFor(state, dispatcher, "/dispatch?view=hub", now);
-    const { sections } = frameNav(menu, "en", null, false);
-    expect(sections.map(s => s.key)).toEqual(["dispatch", "drivers", "tools"]);
-    expect(sections[0].items.map(i => i.label)).toEqual(["Today", "Pickups", "At the hub", "Problems"]);
-    expect(sections[0].items[2]).toMatchObject({ count: board.atHub.length, active: true });
-    expect(menu.drivers.map(d => d.left)).toEqual(board.runs.filter(r => r.who.kind === "driver").map(r => r.left));
-    expect(sections[2].items.map(i => i.label)).toEqual(["Find a parcel", "Carrier results"]);
+  it("activates only Map on phones, even with a day query before the view", () => {
+    const menu = menuFor("dispatch", "/dispatch?day=2026-12-26&view=map");
+    const { tabs } = frameNav(menu, "ar");
+    expect(tabs.filter(t => t.active).map(t => t.label)).toEqual(["الخريطة"]);
+  });
+});
+
+describe("work waiting for this person", () => {
+  it("counts unresolved work without counting all people, parcels, shops or runs", () => {
+    const problems = orderedProblems(exceptionsFor(state, { kind: "user", userId: "u-dispatch" }, now));
+    expect(menuFor("dispatch", "/dispatch").counts).toEqual({ exceptions: problems.length });
+    expect(menuFor("admin", "/office/users").counts).toEqual({});
+    expect(menuFor("shop-shoes", "/shop").counts).toEqual({});
+    expect(menuFor("driver-1", "/driver").counts.stops).toBeGreaterThan(0);
+  });
+
+  it("counts only actionable approvals, transfers, preparations and handovers", () => {
+    const owner = menuFor("owner", "/office/money");
+    expect(owner.tasks).toEqual({ shortages: 1, matchQueue: 1, prepareQueue: 3, approveQueue: 1, sendQueue: 1 });
+    expect(owner.counts.money).toBe(7);
+    expect(menuFor("finance", "/office/money").counts.money).toBe(6);
+    expect(menuFor("approver", "/office/settlements").counts.money).toBe(1);
+    const own = { ...state, payouts: state.payouts.map(p => ({ ...p, preparedBy: "u-owner" })) };
+    expect(workspaceFor(own, user("owner"), "/office", now).counts.money).toBe(6);
+    expect(workspaceFor({ ...state, payouts: [] }, user("approver"), "/office", now).counts).toEqual({});
   });
 
   it("links scoped matches to the right workspace, with an office-only dialog fallback", () => {

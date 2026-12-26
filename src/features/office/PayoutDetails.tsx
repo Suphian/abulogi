@@ -36,14 +36,16 @@ function Lines({ lines, batch }: { lines: { parcel: Parcel; line: PayoutLine }[]
     note: <>{t(w.fee)} <Money agorot={amounts.fee} /></>, endNote: null, end: <Money agorot={amounts.net} />,
   }));
   return <>
-    <Amounts amounts={totals(rows.map(row => row.amounts))} />
+    {!!rows.length && <Amounts amounts={totals(rows.map(row => row.amounts))} />}
     <GroupedList label={t(w.parcels)} empty={<EmptyState title={t(w.noReady)} />}
-      groups={items.length ? [{ key: batch?.id ?? "ready", title: t(w.parcels), count: items.length, lines: items }] : []} />
+      groups={items.length ? [{
+        key: batch?.id ?? "ready", title: t(w.parcels), count: items.length, lines: items,
+      }] : []} />
     {params.has("line") && (chosen ? <Stack>
       <Row className="justify-between"><Text strong><Ltr>{chosen.parcel.id}</Ltr></Text>
         <Button variant="quiet" onClick={() => change({ parcel: chosen.parcel.id })}>{t(w.parcel)}<Icon name="forward" /></Button>
       </Row>
-      <Amounts amounts={chosen.amounts} />
+      {rows.length > 1 && <Amounts amounts={chosen.amounts} />}
     </Stack> : <Missing />)}
   </>;
 }
@@ -70,7 +72,7 @@ export function ShopDetails({ shop, editable }: { shop?: Shop; editable?: boolea
         { key: "paid", label: t(w.paid), value: <Money agorot={summary.paidAgorot} /> },
       ]} />
       {due.length > 0 && <GroupedList label={t(w.overdueAmount)} groups={[{
-        key: "due", title: t(w.overdueAmount), count: due.length,
+        key: "due", title: t(w.overdueAmount), count: due.length, startsClosed: true,
         lines: due.map(p => ({
           key: p.id, ...parcelLine(p, { ...options, onSelect: () => change({ parcel: p.id }) }),
           title: <><Ltr>{p.id}</Ltr> <bdi>{p.contents}</bdi></>,
@@ -78,7 +80,7 @@ export function ShopDetails({ shop, editable }: { shop?: Shop; editable?: boolea
         })),
       }]} />}
     </>}
-    <Text strong>{t(w.ready)}</Text>
+    {overdue && ready.length > 0 && <Text strong>{t(w.ready)}</Text>}
     <Lines lines={lines} />
     {editable && allowed("preparePayout") && !!ready.length && <>
       {net <= 0 && <Text tone="muted">{t(errorText.payout_not_positive)}</Text>}
@@ -125,7 +127,7 @@ export function PayoutDetails({ batch, editable }: { batch?: Payout; editable?: 
 
 function BatchActions({ batch }: { batch: Payout }) {
   const { t, self, allowed, params } = useOffice();
-  const { submit, feedback, done, pending } = useAction();
+  const { submit, feedback, pending } = useAction();
   const payoutId = batch.id;
   const prepared = batch.status === "prepared";
   const approved = batch.status === "approved";
@@ -135,7 +137,6 @@ function BatchActions({ batch }: { batch: Payout }) {
   const back = () => change({ reject: null }, true);
   const after = () => change({ reject: null, status: null, review: null }, true);
   return <>
-    {done && <Row><Icon name="verified" play /><Text>{t(batches[batch.status])}</Text></Row>}
     {feedback}
     {rejecting ? <form onSubmit={event => {
       event.preventDefault();

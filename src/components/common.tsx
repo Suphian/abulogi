@@ -3,7 +3,7 @@
 import { Icon } from "@/ui/icons";
 import type { ReactNode } from "react";
 import { useLang } from "@/i18n";
-import { Button, Dialog, Row, Text } from "@/ui";
+import { Button, Dialog, Row, Stack, Text } from "@/ui";
 import { words } from "./strings";
 
 interface ConfirmDialogProps {
@@ -43,6 +43,15 @@ export function ConfirmDialog({
 export function SimulatedNote({ children }: { children?: ReactNode }) {
   const { t } = useLang();
   return <Text as="p" tone="muted">{children ?? t(words.pretend)}</Text>;
+}
+
+export function Disclosure({ title, children, open }: { title: string; children: ReactNode; open?: boolean }) {
+  return (
+    <details open={open} onInvalidCapture={event => { event.currentTarget.open = true; }}>
+      <summary className="min-h-11 py-3"><Text strong>{title}</Text></summary>
+      <Stack gap={3} className="pb-3">{children}</Stack>
+    </details>
+  );
 }
 
 export function LanguageToggle() {

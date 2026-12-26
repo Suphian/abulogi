@@ -8,7 +8,7 @@ import { words } from "./strings";
 export function NewParcelScreen() {
   const { t } = useLang();
   return (
-    <Workspace title={t(words.newParcel)} back={{ label: t(words.home), href: "/shop" }} width="reading">
+    <Workspace title={t(words.newParcel)} back={{ label: t(words.shipments), href: "/shop/shipments" }} width="reading">
       <ParcelForm />
     </Workspace>
   );

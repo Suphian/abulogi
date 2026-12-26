@@ -1,0 +1,160 @@
+import { expect, type Locator, type Page } from "@playwright/test";
+
+export type Language = "en" | "ar";
+
+const people = {
+  Sameer: ["سمير", "/shop"],
+  Omar: ["عمر", "/shop"],
+  Hala: ["هالة", "/dispatch"],
+  Karam: ["كرم", "/driver"],
+  Dana: ["دانا", "/driver"],
+  Yazan: ["يزن", "/office/money"],
+  Maha: ["مها", "/office/settlements"],
+  Rami: ["رامي", "/office/users"],
+  Nour: ["نور", "/dispatch"],
+} as const;
+
+export type Person = keyof typeof people;
+
+export function button(scope: Page | Locator, name: string | RegExp) {
+  return scope.getByRole("button", { name, exact: typeof name === "string" });
+}
+
+export function field(scope: Page | Locator, name: string) {
+  return scope.getByRole("textbox", { name, exact: true });
+}
+
+export async function chooseLanguage(page: Page, language: Language) {
+  const toggle = language === "ar" ? "العربية" : "English";
+  const other = language === "ar" ? "English" : "العربية";
+  await expect(button(page, /^(English|العربية)$/)).toBeVisible();
+  if (await button(page, toggle).isVisible()) await button(page, toggle).click();
+  await expect(button(page, other)).toBeVisible();
+}
+
+async function choosePerson(page: Page, scope: Locator, person: Person, language: Language) {
+  const [arabic, home] = people[person];
+  const name = language === "en" ? person : arabic;
+  const row = button(scope, new RegExp("^" + name + "\\s"));
+  const fold = button(scope, language === "en" ? "Other views" : "أدوار أخرى");
+  // The sign-in page starts with the owner and the dispatcher. Everyone else is under the fold.
+  await expect(row.or(fold).first()).toBeVisible();
+  if (!await row.isVisible()) await fold.click();
+  await row.click();
+  await expect(page).toHaveURL(home);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+}
+
+// Playwright gives each test an empty browser context. The first visit seeds
+// the real demo, and subsequent person changes keep the same tab and orders.
+export async function start(page: Page, person?: Person, language: Language = "en") {
+  await page.goto("/sign-in");
+  await chooseLanguage(page, language);
+  if (person) await choosePerson(page, page.getByRole("main"), person, language);
+}
+
+export async function switchPerson(page: Page, person: Person) {
+  // The command palette exposes the same switcher on phones and desktops.
+  await page.keyboard.press("Control+k");
+  await page.getByRole("option", { name: "Switch person" }).click();
+  const dialog = page.getByRole("dialog", { name: "Switch person" });
+  await choosePerson(page, dialog, person, "en");
+  await expect(dialog).toBeHidden();
+}
+
+// Secondary details are folded. Open them all to read what is inside.
+export async function unfold(page: Page) {
+  const folds = page.getByRole("main").locator("details");
+  await expect(folds.first()).toBeVisible();
+  for (const fold of await folds.all()) {
+    if (await fold.getAttribute("open") === null) await fold.locator("summary").first().click();
+  }
+}
+
+export async function createOrder(page: Page, submit: "click" | "doubleClick" | "doubleTap" = "click") {
+  await page.goto("/shop/new");
+  await field(page, "Buyer name").fill("Test Buyer");
+  await field(page, "Buyer phone").fill("0569000999");
+  await page.getByRole("combobox", { name: "Area" }).selectOption({ label: "Hebron" });
+  await page.getByRole("combobox", { name: "Town or neighborhood" }).selectOption({ label: "Hebron" });
+  await field(page, "Landmark").fill("Opposite the sample shop");
+  await field(page, "What's inside").fill("Running shoes");
+  await field(page, "Invoice number").fill("TEST-SHOES-150");
+  await expect(page.getByRole("radio", { name: "Payment on delivery" })).toBeChecked();
+  await field(page, "Amount due").fill("150");
+  const create = button(page, "Create parcel");
+  if (submit === "doubleTap") {
+    // Tap the same spot twice, even if the first tap disables the button.
+    await create.tap({ trial: true });
+    const box = await create.boundingBox();
+    if (!box) throw new Error("Create parcel is missing");
+    const tap = () => page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    await tap();
+    await tap();
+  } else if (submit === "doubleClick") await create.dblclick();
+  else await create.click();
+  await expect(page).toHaveURL(/\/shop\/shipments\/ABU-\d+$/);
+  const id = new URL(page.url()).pathname.split("/").pop()!;
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(id);
+  await unfold(page);
+  await expect(page.getByText("TEST-SHOES-150", { exact: true })).toBeVisible();
+  return id;
+}
+
+export async function assign(page: Page, driver: "Karam" | "Dana") {
+  await button(page, "Assign").click();
+  const dialog = page.getByRole("dialog", { name: "Assign" });
+  await dialog.getByRole("combobox", { name: "Driver or carrier" }).selectOption({ label: driver });
+  await button(dialog, "Save assignment").click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("definition").filter({ hasText: new RegExp("^" + driver + "$") })).toBeVisible();
+}
+
+export async function stop(page: Page, id: string) {
+  await page.goto("/driver/stops/" + id);
+  await expect(page.getByRole("main").getByText(id, { exact: true })).toBeVisible();
+}
+
+async function sign(page: Page) {
+  const pad = page.getByRole("img", { name: "Signature" });
+  await pad.scrollIntoViewIfNeeded();
+  const box = await pad.boundingBox();
+  if (!box) throw new Error("The signature pad is missing");
+  const move = (x: number, y: number) => page.mouse.move(box.x + x * box.width, box.y + y * box.height);
+  await move(0.15, 0.65);
+  await page.mouse.down();
+  await move(0.32, 0.2);
+  await move(0.42, 0.7);
+  await move(0.55, 0.4);
+  await move(0.8, 0.55);
+  await page.mouse.up();
+  await expect(button(page, "Clear")).toBeEnabled();
+}
+
+export async function deliver(page: Page, due: number, receipt: string, paid = due) {
+  await page.getByRole("link", { name: "Complete delivery" }).click();
+  await expect(page.getByRole("main").getByText("₪" + due, { exact: true })).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Cash" })).toBeChecked();
+  await field(page, "Amount collected").fill(String(paid));
+  if (paid < due) await field(page, "Why only part?").fill("Buyer will pay the balance later");
+  await field(page, "Receipt number").fill(receipt);
+  await field(page, "Signed by").fill("Test Buyer");
+  await sign(page);
+  await button(page, "Finish delivery").click();
+  await expect(page.getByRole("heading", { name: "Delivered", exact: true })).toBeVisible();
+}
+
+export async function endShift(page: Page) {
+  await button(page, "End shift").click();
+  await button(page.getByRole("dialog"), "End shift").click();
+  await expect(page.getByText("Shift ended", { exact: true })).toBeVisible();
+}
+
+// Take a live link from Dispatch. Opening it in a separate tab keeps the
+// buyer signed out while sharing the same browser's sample parcels.
+export async function buyerLink(page: Page) {
+  await page.goto("/dispatch/parcels/ABU-1023");
+  const link = page.getByRole("link", { name: /^(Open buyer page|فتح صفحة المستلم)$/ });
+  await expect(link).toHaveAttribute("href", /^\/b\/.+/);
+  return (await link.getAttribute("href"))!;
+}

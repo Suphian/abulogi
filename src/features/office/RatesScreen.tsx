@@ -5,12 +5,13 @@ import { Money } from "@/components";
 import { parseShekels, type Area } from "@/domain";
 import { errorText } from "@/i18n";
 import {
-  Button, Checkbox, Chips, EmptyState, Field, GroupedList, IconButton, Ltr, MoneyInput, Row,
-  Stack, StateIcon, Text, TimeInput, Workspace,
+  Button, Checkbox, Chips, EmptyState, Field, GroupedList, IconButton, Ltr, MoneyInput,
+  Stack, StateIcon, Text, TimeInput,
 } from "@/ui";
 import { Icon } from "@/ui/icons";
-import { change, Missing, Names, NumericInput, Office, Save, useAction, useOffice } from "./common";
+import { change, Disclosure, Missing, Names, NumericInput, Office, Save, useAction, useOffice } from "./common";
 import { amountInput, names, value } from "./helpers";
+import { OfficeWorkspace as Workspace } from "./OfficeWorkspace";
 import { SettingsForm } from "./SettingsForm";
 import { w } from "./strings";
 
@@ -31,8 +32,8 @@ function Rates() {
   if (view !== "areas") return <Workspace title={t(w.rates)} width="reading" bar={bar}>
     {allowed("saveSettings") && (view === "prices" || view === "service") ? <SettingsForm key={view} view={view} /> : <Missing />}
   </Workspace>;
-  const lines = state.areas.map(a => ({
-    key: a.id, title: t(a.name), note: a.localities.map(town => t(town)).join(t(w.separator)),
+  const areaLine = (a: Area) => ({
+    key: a.id, title: t(a.name), note: a.localities.map(town => t(town)).filter(name => name !== t(a.name)).join(t(w.separator)),
     icon: <StateIcon shape={a.paused ? "stopped" : a.active ? "done" : "closed"} label={t(a.paused ? w.paused : a.active ? w.active : w.inactive)} />,
     meta: [
       { key: "cost", value: <>{t(w.cost)} <Money agorot={a.costAgorot} /></>, width: 115 },
@@ -40,10 +41,17 @@ function Rates() {
     ],
     endNote: <Ltr>{a.cutoff}</Ltr>, end: <Money agorot={a.feeAgorot} />,
     selected: id === a.id, onSelect: () => change({ area: a.id }),
-  }));
+  });
+  const groups = (["paused", "active", "inactive"] as const).flatMap(key => {
+    const lines = state.areas.filter(a => (a.paused ? "paused" : a.active ? "active" : "inactive") === key).map(areaLine);
+    return lines.length ? [{
+      key, title: t(w[key]), count: lines.length, lines,
+      startsClosed: key === "inactive" && !lines.some(line => line.selected) && lines.length < state.areas.length,
+    }] : [];
+  });
   return <Workspace title={t(w.rates)} side={side} bar={bar}
     actions={!side && allowed("saveArea") && <Button icon={<Icon name="add" />} onClick={() => change({ area: "new" })}>{t(w.addArea)}</Button>}>
-    <GroupedList label={t(w.areas)} groups={lines.length ? [{ key: "areas", title: t(w.areas), count: lines.length, lines }] : []}
+    <GroupedList label={t(w.areas)} groups={groups}
       empty={<EmptyState title={t(w.noAreas)} />} />
   </Workspace>;
 }
@@ -65,6 +73,7 @@ function AreaForm({ area, close }: { area?: Area; close: () => void }) {
     } }, { after: close });
   }}>
     <Stack>
+      {area?.paused && <Text tone="warn">{t(w.paused)} <bdi>{area.paused.reason}</bdi></Text>}
       <Names value={area?.name} />
       <div className="grid grid-cols-2 gap-3">
         <Field label={t(w.fee)}><MoneyInput name="fee" required defaultValue={area && amountInput(area.feeAgorot)} /></Field>
@@ -75,16 +84,15 @@ function AreaForm({ area, close }: { area?: Area; close: () => void }) {
         <Field label={t(w.lng)}><NumericInput name="lng" decimal required defaultValue={area?.center.lng} /></Field>
       </div>
       <Checkbox name="active" defaultChecked={area?.active ?? true} label={t(w.active)} />
-      {area?.paused && <Text tone="warn">{t(w.paused)} <bdi>{area.paused.reason}</bdi></Text>}
-      <Row className="justify-between"><Text as="h3" strong>{t(w.towns)}</Text>
+      <Disclosure title={t(w.towns)} open={!area}>
+        {towns.map(i => <div className="flex items-end gap-1" key={i}>
+          <div className="grid min-w-0 flex-1 grid-cols-2 gap-2">
+            <Names field={"town" + i} value={area?.localities[i]} />
+          </div>
+          {towns.length > 1 && <IconButton label={t(w.removeTown)} icon={<Icon name="close" />} onClick={() => setTowns(towns.filter(n => n !== i))} />}
+        </div>)}
         <Button variant="secondary" icon={<Icon name="add" />} onClick={() => setTowns([...towns, Math.max(area?.localities.length ?? 0, ...towns) + 1])}>{t(w.addTown)}</Button>
-      </Row>
-      {towns.map(i => <div className="flex items-end gap-1" key={i}>
-        <div className="grid min-w-0 flex-1 grid-cols-2 gap-2">
-          <Names field={"town" + i} value={area?.localities[i]} />
-        </div>
-        {towns.length > 1 && <IconButton label={t(w.removeTown)} icon={<Icon name="close" />} onClick={() => setTowns(towns.filter(n => n !== i))} />}
-      </div>)}
+      </Disclosure>
       {feedback}
       <Save />
     </Stack>

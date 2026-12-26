@@ -1,10 +1,12 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { Suspense, useDeferredValue, useMemo, useState } from "react";
 import { useParcelOptions } from "@/components";
 import { searchParcels, type Parcel } from "@/domain";
 import { parcelStatus, runTiming, shopLabelText } from "@/i18n";
-import { Button, Chips, EmptyState, GroupedList, Row, SearchInput, Skeleton, Workspace } from "@/ui";
+import { Button, Chips, EmptyState, GroupedList, Menu, Row, SearchInput, Skeleton, Workspace } from "@/ui";
+import { Icon } from "@/ui/icons";
 import { useListPanel } from "./ListPanel";
 import { dispatchLine, navigate, useDispatch } from "./shared";
 import { s } from "./strings";
@@ -15,7 +17,8 @@ export function ParcelsScreen() {
 
 const batch = 60;
 function Search() {
-  const { t, state, actor } = useDispatch();
+  const { t, state, actor, allowed } = useDispatch();
+  const router = useRouter();
   const { side, interaction, params } = useListPanel();
   const options = useParcelOptions();
   const chip = params.get("chip") ?? "all";
@@ -36,7 +39,11 @@ function Search() {
     return { ...line, note: <><bdi>{p.buyer.name}</bdi> · {line.note}</> };
   });
   return (
-    <Workspace title={t(s.find)} side={side}
+    <Workspace title={t(s.parcels)} side={side}
+      actions={allowed("importCarrierReport") &&
+        <Menu label={t(s.moreActions)} trigger={<Icon name="more" />} items={[
+          { key: "import", title: t(s.results), icon: <Icon name="importReport" />, onChoose: () => router.push("/dispatch/import") },
+        ]} />}
       bar={<>
         <div className="w-full lg:max-w-xs">
           <SearchInput label={t(s.query)} placeholder={t(s.query)} value={query}

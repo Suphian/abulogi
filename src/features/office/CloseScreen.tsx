@@ -4,10 +4,11 @@ import { useState } from "react";
 import { Money, parcelLine, SimulatedNote, useParcelOptions } from "@/components";
 import { parcelsFor, parseShekels, remittancesFor, type Parcel } from "@/domain";
 import { errorText } from "@/i18n";
-import { Button, Chips, EmptyState, Field, GroupedList, Ltr, MoneyInput, Row, Stack, Text, TextInput, Workspace } from "@/ui";
+import { Button, Chips, EmptyState, Field, GroupedList, Ltr, MoneyInput, Row, Stack, Text, TextInput } from "@/ui";
 import { change, Office, Save, useAction, useOffice } from "./common";
 import { value } from "./helpers";
 import { HandoverDetails, useHandoverLine } from "./Handover";
+import { OfficeWorkspace as Workspace } from "./OfficeWorkspace";
 import { ParcelDetails } from "./ParcelDetails";
 import { w } from "./strings";
 
@@ -27,7 +28,7 @@ function DailyClose() {
     : id !== null ? panel(id, t(w.handover), <HandoverDetails item={selected} editable />, () => change({ handover: null }, true))
     : undefined;
   if (params.has("new") && allowed("recordCarrierTransfer")) return <Transfer />;
-  const groups = (["submitted", "short", "matched"] as const).flatMap(status => {
+  const groups = (["short", "submitted", "matched"] as const).flatMap(status => {
     if (filter !== status && !(filter === "open" && status !== "matched")) return [];
     const lines = handovers.filter(item => item.status === status).reverse().map(item => makeLine(item, () => change({ handover: item.id, parcel: null })));
     return lines.length ? [{ key: status, title: t(status === "submitted" ? w.waiting : status === "short" ? w.shortages : w.matched),
@@ -40,8 +41,8 @@ function DailyClose() {
       <span className="min-[390px]:hidden">{t(w.carrierTransfer)}</span>
     </Button>}
     bar={<Chips label={t(w.status)} value={filter} onChange={status => change({ status, handover: null, parcel: null })}
-      options={[{ value: "open", label: t(w.pending) }, { value: "submitted", label: t(w.waiting) },
-        { value: "short", label: t(w.shortages) }, { value: "matched", label: t(w.matched) }]} />}>
+      options={[{ value: "open", label: t(w.pending) }, { value: "short", label: t(w.shortages) },
+        { value: "submitted", label: t(w.waiting) }, { value: "matched", label: t(w.matched) }]} />}>
     <GroupedList label={t(w.closeDay)} groups={groups}
       empty={<EmptyState title={t(filter === "matched" ? w.none : w.noHandovers)} />} />
   </Workspace>;

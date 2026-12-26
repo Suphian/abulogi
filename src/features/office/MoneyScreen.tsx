@@ -1,23 +1,26 @@
 "use client";
 
-import { useState } from "react";
+import { startTransition, useOptimistic, useState } from "react";
 import { Money, When } from "@/components";
+import { useWorkspaceMenu } from "@/components/Shell";
 import {
   ledgerCsv, moneyLedger, overview, payoutsFor, remittancesFor, type LedgerRow, type Overview,
 } from "@/domain";
 import { entryStage, formatDay, formatMoney, ledgerKind, paymentMethod } from "@/i18n";
 import {
   BarList, Button, DayInput, EmptyState, Field, GroupedList, Ltr, Notice, SearchInput, Select,
-  Stack, StateIcon, Text, Workspace, type LineProps,
+  Row, StateIcon, Text, type LineProps,
 } from "@/ui";
 import { Icon } from "@/ui/icons";
-import { change, download, Missing, Office, useOffice } from "./common";
+import { change, Disclosure, download, Missing, Office, useOffice } from "./common";
 import { csv, matches } from "./helpers";
 import { HandoverDetails } from "./Handover";
+import { OfficeWorkspace as Workspace } from "./OfficeWorkspace";
 import { PlaceRows } from "./PlaceRows";
 import { ParcelDetails } from "./ParcelDetails";
 import { PayoutDetails, ShopDetails } from "./PayoutDetails";
 import { places, w } from "./strings";
+import { WorkQueue } from "./WorkQueue";
 
 export function MoneyScreen() {
   return <Office roles={["owner", "finance", "admin"]}><MoneyBook /></Office>;
@@ -52,9 +55,10 @@ function MoneyBook() {
   const shopId = params.get("store") || "";
   const kind = params.get("kind") || "";
   const query = params.get("q") || "";
-  const [search, setSearch] = useState(query);
+  const [search, setSearch] = useOptimistic(query);
   const filtered = !!(from || to || shopId || kind);
   const [filters, setFilters] = useState(filtered);
+  const searching = !!query || filtered;
   const totals = overview(state, actor, now);
   if (!totals) return <Workspace title={t(w.money)}><Missing /></Workspace>;
   if (place !== null) return <PlaceRows place={place} side={side} />;
@@ -87,7 +91,8 @@ function MoneyBook() {
         : row.stage === "held" || row.stage === "handed_over" || handover === "submitted" ? "empty" : row.kind === "fee" ? "closed" : "done"}
         label={row.stage ? t(entryStage[row.stage]) : handover ? t(handover === "matched" ? w.matched : handover === "short" ? w.shortage : w.waiting) : undefined} />,
       title: title(row), id: row.parcelId && <Ltr>{row.parcelId}</Ltr>,
-      note: <>{row.parcelId && <span className="lg:hidden"><Ltr>{row.parcelId}</Ltr>{t(w.separator)}</span>}{name ? t(name) : row.number && <Ltr>{row.number}</Ltr>}</>,
+      note: <>{row.parcelId && <span className="lg:hidden"><Ltr>{row.parcelId}</Ltr>{t(w.separator)}</span>}
+        {name ? t(name) : row.number && <Ltr className="lg:hidden">{row.number}</Ltr>}</>,
       meta: [
         { key: "ref", value: row.number && <Ltr>{row.number}</Ltr>, width: 125 },
         { key: "date", value: <When at={row.at} />, width: 170 },
@@ -101,15 +106,21 @@ function MoneyBook() {
     };
     return { key: row.id, ...line };
   });
-  const clear = () => { setSearch(""); change({ ...clearFilters, ...clearDetails }, true); };
+  const clear = () => change({ ...clearFilters, ...clearDetails }, true);
+  function searchBook(value: string) {
+    startTransition(() => {
+      setSearch(value);
+      change({ q: value }, true);
+    });
+  }
   return <Workspace title={t(w.money)} side={side}
     actions={<Button variant="secondary" disabled={!lines.length} icon={<Icon name="download" />} onClick={exportRows}>{t(w.csv)}</Button>}
     bar={<>
       <div className="min-w-0 max-w-sm flex-1">
-        <SearchInput label={t(w.search)} placeholder={t(w.search)} value={search} onChange={e => { setSearch(e.currentTarget.value); change({ q: e.currentTarget.value }, true); }} />
+        <SearchInput label={t(w.search)} placeholder={t(w.search)} value={search} onChange={e => searchBook(e.currentTarget.value)} />
       </div>
       <Button variant="secondary" aria-expanded={filters} onClick={() => setFilters(!filters)}>{t(w.filter)}</Button>
-      {filtered && <Button variant="quiet" onClick={clear}>{t(w.clear)}</Button>}
+      {filtered && lines.length > 0 && <Button variant="quiet" onClick={clear}>{t(w.clear)}</Button>}
     </>}>
     {filters && <div className="grid grid-cols-2 gap-3 p-4 xl:grid-cols-4">
       <Field label={t(w.from)}><DayInput value={from} onChange={e => change({ from: e.currentTarget.value }, true)} /></Field>
@@ -120,25 +131,36 @@ function MoneyBook() {
         options={[{ value: "", label: t(w.all) }, ...shops.map(s => ({ value: s.id, label: t(s.name) }))]} /></Field>
     </div>}
     {invalid && <Notice title={t(w.badDates)} tone="bad" />}
-    {!query && !filtered && <MoneyBars totals={totals} />}
-    <GroupedList label={t(w.book)} groups={lines.length ? [{ key: "book", title: t(w.book), count: lines.length, lines }] : []}
-      empty={<EmptyState title={t(query || filtered ? w.none : w.noEntries)}
-        action={(query || filtered) && <Button variant="secondary" onClick={clear}>{t(w.clear)}</Button>} />} />
+    {!searching && <>
+      <WorkQueue moneyOnly />
+      <MoneyBars totals={totals} />
+    </>}
+    <GroupedList label={t(w.book)} groups={lines.length ? [{
+      key: searching ? "results" : "book", title: t(w.book), count: lines.length, lines, startsClosed: !searching && !side,
+    }] : []} empty={<EmptyState title={t(searching ? w.none : w.noEntries)}
+      action={searching && <Button variant="secondary" onClick={clear}>{t(w.clear)}</Button>} />} />
   </Workspace>;
 }
 
 function MoneyBars({ totals }: { totals: Overview }) {
   const { t } = useOffice();
-  return <Stack className="p-4">
-    <Text as="h2" strong>{t(w.places)}</Text>
-    <div className="[&>ul]:grid! [&>ul]:gap-x-8! [&>ul]:gap-y-2! md:[&>ul]:grid-cols-2">
-      <BarList items={(Object.keys(places) as (keyof typeof places)[]).map(key => ({
-        value: totals[key],
-        label: <Button variant="quiet" onClick={() => change({ ...clearDetails, place: key })}>
-          {t(places[key])}
-        </Button>,
-        display: <span className="inline-flex h-full items-center"><Money agorot={totals[key]} /></span>,
-      }))} />
-    </div>
-  </Stack>;
+  const { counts } = useWorkspaceMenu();
+  return <div className="px-4">
+    <Disclosure title={t(w.places)} open={!counts.money}>
+      {totals.overdueShops > 0 && <Row>
+        <Button variant="secondary" onClick={() => change({ ...clearDetails, place: "overdue" })}>
+          {t(w.overdue)} <Text tone="bad">{totals.overdueShops}</Text>
+        </Button>
+      </Row>}
+      <div className="[&>ul]:grid! [&>ul]:gap-x-8! [&>ul]:gap-y-2! md:[&>ul]:grid-cols-2">
+        <BarList items={(Object.keys(places) as (keyof typeof places)[]).map(key => ({
+          value: totals[key],
+          label: <Button variant="quiet" onClick={() => change({ ...clearDetails, place: key })}>
+            {t(places[key])}
+          </Button>,
+          display: <span className="inline-flex h-full items-center"><Money agorot={totals[key]} /></span>,
+        }))} />
+      </div>
+    </Disclosure>
+  </div>;
 }

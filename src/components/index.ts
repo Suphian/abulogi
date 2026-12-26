@@ -6,6 +6,6 @@ export { parcelGroups, parcelLine, ParcelStateIcon, useParcelOptions, type Parce
 export { ParcelTrack, trackGroups } from "./ParcelTrack";
 export { RunMap } from "./RunMap";
 export { RunSummary } from "./RunSummary";
-export { ConfirmDialog, SimulatedNote, LanguageToggle } from "./common";
+export { ConfirmDialog, Disclosure, SimulatedNote, LanguageToggle } from "./common";
 export { PersonSwitcher } from "./PersonSwitcher";
 export { NeedsRole } from "./Shell";

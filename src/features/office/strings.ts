@@ -14,7 +14,7 @@ export const w = {
   carrierTransfer: { en: "Carrier transfer", ar: "تحويل الشركة" },
   pending: { en: "Open", ar: "مفتوحة" },
   waitingDaily: { en: "Today’s flow", ar: "حركة اليوم" },
-  settlements: { en: "Settlements", ar: "التسويات" },
+  settlements: { en: "Payouts", ar: "الدفعات" },
   reports: { en: "Reports", ar: "التقارير" },
   all: { en: "All", ar: "الكل" },
   back: { en: "Back", ar: "رجوع" },
@@ -61,8 +61,10 @@ export const w = {
   refundNumber: { en: "Refund number", ar: "رقم الاسترداد" },
   receiptNumber: { en: "Receipt number", ar: "رقم الإيصال" },
   receipt: { en: "Receipts", ar: "الإيصالات" },
+  paymentHistory: { en: "Payment history", ar: "سجل الدفعات" },
+  parcelHistory: { en: "Parcel history", ar: "حركة الطرد" },
   record: { en: "Record payment", ar: "تسجيل دفعة" },
-  waive: { en: "Waive the rest", ar: "إعفاء من المبلغ المتبقي" },
+  waive: { en: "Waive the rest", ar: "إعفاء من المتبقي" },
   refund: { en: "Issue refund", ar: "إرجاع مبلغ" },
   refundEffect: { en: "Deduct from the shop’s next payout", ar: "يُخصم من دفعة المتجر القادمة" },
   noEntries: { en: "No money movements yet", ar: "لا توجد حركات مالية بعد" },
@@ -105,10 +107,12 @@ export const w = {
   reject: { en: "Reject payout", ar: "رفض الدفعة" },
   send: { en: "Mark as sent", ar: "تسجيل التحويل" },
   ready: { en: "Ready", ar: "جاهزة للدفع" },
+  otherShops: { en: "Other shops", ar: "متاجر أخرى" },
   preparedBy: { en: "Prepared by", ar: "أعدّها" },
   approvedBy: { en: "Approved by", ar: "اعتمدها" },
   statement: { en: "Download statement", ar: "تنزيل كشف الحساب" },
   sendNotices: { en: "Send overdue notices", ar: "إرسال إشعارات التأخير" },
+  notify: { en: "Send notices (demo)", ar: "إرسال إشعارات تجريبية" },
   noPayouts: { en: "No payouts here", ar: "لا توجد دفعات هنا" },
   noReady: { en: "No parcels ready for payout", ar: "لا توجد طرود جاهزة للدفع" },
   noOverdue: { en: "No overdue shops", ar: "لا توجد مستحقات متأخرة" },
@@ -178,6 +182,7 @@ export const w = {
   sendInvite: { en: "Send invitation", ar: "إرسال الدعوة" },
   resend: { en: "Resend invitation", ar: "إعادة إرسال الدعوة" },
   expires: { en: "Expires", ar: "تنتهي في" },
+  expiresSoon: { en: "Expires soon", ar: "تنتهي قريبًا" },
   expired: { en: "Expired", ar: "منتهية" },
   suspend: { en: "Suspend", ar: "إيقاف الحساب" },
   reactivate: { en: "Reactivate", ar: "إعادة التفعيل" },
@@ -218,6 +223,14 @@ export const batches = {
   approved: { en: "Approved", ar: "معتمدة" },
   paid: { en: "Paid", ar: "مدفوعة" },
   rejected: { en: "Rejected", ar: "مرفوضة" },
+};
+
+export const parcelCount = {
+  en: { one: "{count} parcel", other: "{count} parcels" },
+  ar: {
+    zero: "لا طرود", one: "طرد واحد", two: "طردان",
+    few: "{count} طرود", many: "{count} طردًا", other: "{count} طرد",
+  },
 };
 
 export const accessEvents = {

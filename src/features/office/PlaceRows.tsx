@@ -5,9 +5,10 @@ import {
   balanceOf, moneyLedger, parcelsFor, payableParcels, payoutsFor, remittancesFor, type Parcel,
 } from "@/domain";
 import { ledgerKind } from "@/i18n";
-import { EmptyState, GroupedList, Ltr, StateIcon, Workspace, type LineGroup, type WorkspaceProps } from "@/ui";
+import { EmptyState, GroupedList, Ltr, StateIcon, type LineGroup, type WorkspaceProps } from "@/ui";
 import { change, Missing, useOffice } from "./common";
 import { useHandoverLine } from "./Handover";
+import { OfficeWorkspace as Workspace } from "./OfficeWorkspace";
 import { useBatchLine, useShopLines } from "./SettlementsScreen";
 import { places, w } from "./strings";
 
@@ -46,14 +47,13 @@ export function PlaceRows({ place, side }: { place: string; side: WorkspaceProps
     case "waitingForMatchAgorot":
     case "shortAgorot":
       lines = remittancesFor(state, actor).filter(r => r.status === "short" ||
-        (place === "waitingForMatchAgorot" && r.status === "submitted")).map(r => handoverLine(r,
-          () => open({ handover: r.id }), place === "shortAgorot" ? r.expectedAgorot - r.receivedAgorot :
-            r.status === "short" ? r.receivedAgorot : r.expectedAgorot));
+        (place === "waitingForMatchAgorot" && r.status === "submitted"))
+        .map(r => handoverLine(r, () => open({ handover: r.id }), place));
       break;
     case "overdue":
     case "readyForShopsAgorot":
       lines = shopLines(place === "overdue", shop => open({ shop: shop.id }))
-        .filter(line => place === "overdue" || parcels.some(p => p.shopId === line.key && payable.has(p.id)));
+        .filter(s => place === "overdue" || s.count > 0).map(s => s.line);
       break;
     case "inPayoutsAgorot":
     case "paidToShopsAgorot":

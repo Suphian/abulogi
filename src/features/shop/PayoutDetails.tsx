@@ -26,8 +26,9 @@ export function PayoutDetails({ payout, parcels, select }: {
     if (!parcel) return [];
     const row = parcelLine(parcel, { ...options, ...select(parcel.id), shop: true });
     return [{
-      ...row, key: parcel.id, title: <><Ltr>{parcel.id}</Ltr> {row.title}</>,
-      note: <Ltr>{parcel.invoiceNumber}</Ltr>, end: <Money agorot={line.netAgorot} />, endNote: undefined,
+      ...row, key: parcel.id, id: undefined, title: <>{row.id} {row.title}</>,
+      note: <Ltr>{parcel.invoiceNumber}</Ltr>, endNote: undefined,
+      end: payout.lines.length > 1 ? <Money agorot={line.netAgorot} /> : undefined,
     }];
   });
   return (

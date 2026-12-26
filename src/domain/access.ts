@@ -14,7 +14,7 @@ export const permissions: Record<Command["type"], Grant[]> = {
   createParcel: shop, editParcel: shop, cancelParcel: shop, requestReturn: shop,
   requestPickup: shop, openIssue: [...shop, ...dispatch],
   confirmParcel: dispatch, changeWindow: dispatch, assignParcels: dispatch,
-  reorderStops: dispatch, placeHold: dispatch, liftHold: dispatch, logContact: dispatch,
+  reorderStops: dispatch, applyPlan: dispatch, placeHold: dispatch, liftHold: dispatch, logContact: dispatch,
   scheduleRetry: dispatch, startReturn: dispatch, resolveIssue: dispatch,
   pauseArea: dispatch, resumeArea: dispatch, importCarrierReport: dispatch,
   markPickedUp: transport, arriveAtHub: transport, startDelivery: transport,
@@ -54,6 +54,12 @@ export function shopOf(state: AppState, user: User) {
 
 export function dispatchScope(user: User, areaId: string) {
   return has(user, "owner") || (has(user, "dispatcher") && inArea(user, areaId));
+}
+
+export function canAssignDriver(viewer: User, driver: User) {
+  return viewer.status === "active" && has(viewer, "dispatcher", "owner") &&
+    driver.status === "active" && has(driver, "driver") &&
+    (!driver.areaIds?.length || driver.areaIds.some(id => dispatchScope(viewer, id)));
 }
 
 export function managesRuns(user: User) {

@@ -7,14 +7,14 @@ import {
 import { balanceOf, parseShekels, parcelFor, trackFor, type Parcel } from "@/domain";
 import { entryStage, errorText, ledgerKind, parcelStatus, paymentMethod } from "@/i18n";
 import {
-  Button, Divider, Facts, Field, Ltr, MoneyInput, Row, Section, Select, Stack, Text, TextArea, TextInput,
+  Button, Divider, Facts, Field, Ltr, MoneyInput, Row, Select, Stack, Text, TextArea, TextInput,
 } from "@/ui";
-import { change, Missing, Save, useAction, useOffice } from "./common";
+import { change, Disclosure, Missing, Save, useAction, useOffice } from "./common";
 import { amountInput, value } from "./helpers";
 import { w } from "./strings";
 
 export function ParcelDetails({ id, payments = false }: { id: string; payments?: boolean }) {
-  const { state, actor, shops, t } = useOffice();
+  const { state, actor, shops, t, params } = useOffice();
   const parcel = parcelFor(state, actor, id);
   if (!parcel) return <Missing />;
   const shop = shops.find(s => s.id === parcel.shopId);
@@ -32,23 +32,36 @@ export function ParcelDetails({ id, payments = false }: { id: string; payments?:
       { key: "next", label: t(w.next), value: <NextStepText parcel={parcel} /> },
       { key: "window", label: t(w.window), value: <WindowText window={parcel.window} /> },
     ]} />
+    <BalanceLine parcel={parcel} />
     {payments && <PaymentActions parcel={parcel} />}
-    {parcel.entries.length > 0 && <Section title={t(w.receipt)}>
-      {parcel.entries.map(entry => <Stack gap={1} key={entry.id}>
-        <Row className="justify-between">
-          <Ltr>{entry.number}</Ltr><Money agorot={entry.amountAgorot} />
-        </Row>
-        <Text tone="muted">{[t(ledgerKind[entry.kind]), t(paymentMethod[entry.method]), t(entryStage[entry.stage])].join(t(w.separator))}</Text>
-        <Text tone="muted"><When at={entry.at} /></Text>
-        {payments && <Row>
-          {entry.remittanceId && <Button variant="secondary" onClick={() => change({ handover: entry.remittanceId!, parcel: null, action: null })}>{t(w.handover)}</Button>}
-          {entry.payoutId && <Button variant="secondary" onClick={() => change({ payout: entry.payoutId!, parcel: null, action: null })}>{t(w.payout)}</Button>}
-        </Row>}
-      </Stack>)}
-    </Section>}
-    <Divider />
-    <MoneyTimeline parcel={parcel} />
-    <ParcelTrack events={trackFor(state, actor, parcel.id)} parcelStatus={parcel.status} />
+    <div>
+      <Divider />
+      {parcel.entries.length > 0 && <Disclosure title={t(w.receipt)} open={parcel.entries.some(e => e.id === params.get("entry"))}>
+        {parcel.entries.map((entry, index, entries) => {
+          const handover = entry.remittanceId;
+          const payout = entry.payoutId;
+          const showHandover = handover && entries.findIndex(e => e.remittanceId === handover) === index;
+          const showPayout = payout && entries.findIndex(e => e.payoutId === payout) === index;
+          return <Stack gap={1} key={entry.id}>
+            <Row className="justify-between">
+              <Ltr>{entry.number}</Ltr><Money agorot={entry.amountAgorot} />
+            </Row>
+            <Text tone="muted">{[t(ledgerKind[entry.kind]), t(paymentMethod[entry.method]), t(entryStage[entry.stage])].join(t(w.separator))}</Text>
+            <Text tone="muted"><When at={entry.at} /></Text>
+            {payments && (showHandover || showPayout) && <Row>
+              {showHandover && <Button variant="secondary" onClick={() => change({ handover, parcel: null, action: null })}>{t(w.handover)}</Button>}
+              {showPayout && <Button variant="secondary" onClick={() => change({ payout, parcel: null, action: null })}>{t(w.payout)}</Button>}
+            </Row>}
+          </Stack>;
+        })}
+      </Disclosure>}
+      <Disclosure title={t(w.paymentHistory)}>
+        <MoneyTimeline parcel={parcel} showTitle={false} showBalance={false} />
+      </Disclosure>
+      <Disclosure title={t(w.parcelHistory)}>
+        <ParcelTrack events={trackFor(state, actor, parcel.id)} parcelStatus={parcel.status} />
+      </Disclosure>
+    </div>
   </>;
 }
 
@@ -64,11 +77,11 @@ function PaymentActions({ parcel }: { parcel: Parcel }) {
   const selected = actions.find(key => key === action);
   if (selected) return <PaymentForm key={selected} mode={selected} parcel={parcel} />;
   if (!actions.length) return null;
-  return <>
-    <BalanceLine parcel={parcel} />
-    <Row>{actions.map(key => <Button key={key} variant={key === "record" ? "primary" : "secondary"}
-      onClick={() => change({ action: key })}>{t(w[key])}</Button>)}</Row>
-  </>;
+  return <div className="grid grid-cols-2 gap-2">
+    {actions.map(key => <Button key={key} variant={key === "record" ? "primary" : "secondary"}
+      className={key === "record" || actions.length < 3 ? "col-span-2" : undefined}
+      onClick={() => change({ action: key })}>{t(w[key])}</Button>)}
+  </div>;
 }
 
 function PaymentForm({ mode, parcel }: { mode: "record" | "refund" | "waive"; parcel: Parcel }) {
@@ -94,7 +107,6 @@ function PaymentForm({ mode, parcel }: { mode: "record" | "refund" | "waive"; pa
     else submit({ type: "recordPayment", parcelId, receipt: { method, amountAgorot, number, paper: false } }, { confirm, after: close });
   }}>
     <Stack>
-      <BalanceLine parcel={parcel} />
       {mode !== "waive" && <>
         <Field label={t(w.amount)}><MoneyInput required value={amount} onChange={e => setAmount(e.currentTarget.value)} /></Field>
         <Field label={t(w.how)}>

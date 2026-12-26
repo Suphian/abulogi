@@ -1,5 +1,1 @@
-import { ShopList } from "./ShopList";
-
-export function ReturnsScreen() {
-  return <ShopList view="returns" />;
-}
+export { ShopList as ReturnsScreen } from "./ShopList";

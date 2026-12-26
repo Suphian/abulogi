@@ -35,3 +35,12 @@ Animated open-source icons where they help. The sets are Lucide Animated and Ani
 ## Deploys
 
 No secrets in GitHub. Vercel builds staging from the repo.
+
+## Focus: running the deliveries (Dec 25, 2026)
+
+Suphian looked at the first full version and found too many side features, which made it hard to follow. AbuLogi is **a logistics company's own admin tool**. The people who run the deliveries come first: dispatch and the owner. Shops, drivers and buyers have simple pages that feed it.
+
+1. **Few places to go.** Dispatch and the owner get Today, Parcels, Problems, Drivers, Reports, Money and Settings. Everything else sits inside one of those.
+2. **The app proposes, a person decides.** "Plan day" suggests who takes which parcel and in what order, shows what it saves, and changes nothing until dispatch accepts.
+3. **Plan estimates are estimates.** They use straight-line distance with a road factor. They do not know about checkpoints or which roads a driver can use, and the screen says so.
+4. Before adding a feature, ask whether it helps move a parcel. If not, it goes in the feature map as Later.
