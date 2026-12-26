@@ -1,5 +1,6 @@
 "use client";
 
+import { Business } from "./Business";
 import Link from "next/link";
 import { Money, ShopStatusPill } from "@/components";
 import { useNow } from "@/data";
@@ -43,7 +44,7 @@ export function HomeScreen() {
     <Workspace title={t(words.overview)} actions={allowed("createParcel") &&
       <Button href="/shop/new" icon={<Icon name="add" />}>{t(words.newParcel)}</Button>}>
       <div className="ui-overview">
-        {shop && <Text strong size="lead">{t(shop.name)}</Text>}
+        {shop && <Business name={t(shop.name)} />}
         <div className="ui-metrics">
           {metrics.map(([label, icon, amount, href]) => (
             <Link key={href} href={href}>

@@ -464,6 +464,7 @@ export type MessageTemplate =
   | "retry_buyer"
   | "driver_update_buyer"
   | "driver_update_dispatch"
+  | "delivered_buyer"
   | "delivered_shop"
   | "part_paid_shop"
   | "balance_paid_shop"
@@ -502,7 +503,11 @@ export interface AuditEntry {
 
 // ---------- The whole state ----------
 
+export interface StockItem { shopId: Id; sku: string; name: string; quantity: number; threshold: number }
+
 export interface AppState {
+  inventory?: StockItem[];
+  feedback?: { token: string; stars?: number; complaints: Id[] }[];
   /** Raise SCHEMA_VERSION when this shape changes. Browsers with older data start over. */
   schemaVersion: number;
   nextParcelNumber: number;
@@ -630,6 +635,10 @@ export type Command =
   | { type: "saveArea"; area: Omit<Area, "id" | "paused"> & { id?: Id } }
   | { type: "saveSettings"; settings: Settings }
   // Buyer, from the private link
+  | { type: "optimizeRoute"; expected?: Id[] }
+  | { type: "saveStock"; sku: string; name: string; quantity: number; threshold: number; previous?: number }
+  | { type: "buyerComplaint"; note: string }
+  | { type: "buyerRating"; stars: number }
   | { type: "buyerConfirm" }
   | { type: "buyerDirections"; landmark: string }
   | { type: "buyerReschedule"; preferredDay: Day; note?: string }

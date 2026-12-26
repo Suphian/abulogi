@@ -107,6 +107,10 @@ export const copy: Record<MessageTemplate, Text2> = {
     en: "{id} · {update}. Delivery is scheduled for {window}.",
     ar: "{id} · {update}. موعد التوصيل {window}.",
   },
+  delivered_buyer: {
+    en: "Your parcel {id} was delivered {when}.",
+    ar: "تم تسليم طردك {id} بتاريخ {when}.",
+  },
   delivered_shop: {
     en: "{id} delivered {when}. Signed for by {name}. See proof in My shipments.",
     ar: "تم تسليم الطرد {id} بتاريخ {when}. وقّع بالاستلام {name}. التوقيع متاح في شحناتي.",

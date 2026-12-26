@@ -51,7 +51,7 @@ export function actionFacts(p: Parcel, action: Action, item: ExceptionItem | und
   const issue = item?.issue;
   const attempt = p.attempts.at(-1);
   if (issue) {
-    const sender = openedByShop(state, p, issue) ? shop : failureOwner.dispatch[lang];
+    const sender = issue.openedBy === "buyer" ? say(p.buyer.name) : openedByShop(state, p, issue) ? shop : failureOwner.dispatch[lang];
     const message = row(w.message, say(issue.note));
     return issue.kind === "help" ? [row(w.question, sender), message]
       : [row(w.claim, sender), row(w.problem, issueTopic[issue.topic][lang]), message];

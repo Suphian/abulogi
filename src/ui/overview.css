@@ -1,4 +1,35 @@
 .ui-work-scroll:has(.ui-overview) { background: var(--color-canvas); }
+.ui-highlight, .ui-service, .ui-alerts {
+  border-radius: var(--radius-panel);
+  padding: 16px;
+  overflow-wrap: anywhere;
+}
+.ui-highlight {
+  display: grid;
+  gap: 6px;
+  background: var(--forest) url("./contours.svg") center / cover;
+  background-blend-mode: soft-light;
+  color: var(--ivory);
+}
+.ui-highlight strong, .ui-highlight h1 { color: var(--lime); font-size: 24px; line-height: 1.2; }
+.ui-alerts { padding-block: 0; background: var(--color-selected); }
+.ui-alerts summary { cursor: pointer; font-weight: 600; padding-block: 13px; }
+.ui-alerts summary span { float: inline-end; background: var(--lime); color: var(--forest); border-radius: 20px; padding-inline: 10px; }
+.ui-alerts[open] { padding-block-end: 16px; }
+.ui-service { background: var(--color-surface); border: var(--border-ui); }
+.ui-stars { display: flex; gap: 6px; }
+.ui-stars button {
+  min-block-size: 46px;
+  flex: 1;
+  cursor: pointer;
+  border: var(--border-ui);
+  border-radius: 12px;
+  font-size: 25px;
+  color: var(--color-muted);
+}
+.ui-stars button[data-lit=true] { color: var(--forest); background: var(--lime); }
+.ui-stock { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-block-start: var(--border-ui); padding-block-start: 12px; overflow-wrap: anywhere; }
+.ui-stock > :first-child { min-inline-size: 0; }
 .ui-overview {
   display: grid;
   gap: 20px;

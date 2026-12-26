@@ -6,6 +6,7 @@ import { useAppState } from "@/data";
 import { buyerView, type BuyerView } from "@/domain";
 import { parcelStatus, paymentType, plural, useLang } from "@/i18n";
 import { Divider, EmptyState, Facts, Ltr, Row, Stack, Text } from "@/ui";
+import { Alerts, Service } from "./Service";
 import { Replies } from "./Replies";
 import { next, stops, words } from "./strings";
 
@@ -21,14 +22,16 @@ export function BuyerScreen({ token }: { token: string }) {
       </Row>
       {view ? (
         <Stack gap={3} key={token}>
-          <Stack gap={1}>
+          <div className="ui-highlight">
             <Text as="h1" size="title" strong><bdi>{say(view.contents)}</bdi></Text>
-            <Text tone="muted">{t(view.shopName)}</Text>
-          </Stack>
+            <span>{t(view.shopName)}</span>
+          </div>
+          <Alerts view={view} />
           <Details view={view} />
+          <Replies view={view} />
           <Divider />
           <Tracking view={view} />
-          <Replies view={view} />
+          <Service view={view} />
           <Divider />
           <Row className="justify-between">
             <Text tone="muted">{t(words.support)}</Text>

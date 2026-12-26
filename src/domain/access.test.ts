@@ -86,6 +86,9 @@ function examples(role: Role | "buyer") {
     signOutEverywhere: { type: "signOutEverywhere", userId },
     saveShop: { type: "saveShop", shop: s.shops[0] }, saveArea: { type: "saveArea", area: s.areas[0] },
     saveSettings: { type: "saveSettings", settings: s.settings },
+    optimizeRoute: { type: "optimizeRoute" },
+    saveStock: { type: "saveStock", sku: "ABC", name: "Shoes", quantity: 5, threshold: 1 },
+    buyerComplaint: { type: "buyerComplaint", note: "Late" }, buyerRating: { type: "buyerRating", stars: 4 },
     buyerConfirm: { type: "buyerConfirm" }, buyerDirections: { type: "buyerDirections", landmark: "Gate" },
     buyerReschedule: { type: "buyerReschedule", preferredDay: window.day }, buyerRefuse: { type: "buyerRefuse", reason: "Wrong item" },
   } satisfies { [K in Command["type"]]: Extract<Command, { type: K }> };
@@ -142,6 +145,12 @@ it("scopes every merchant read and command, including mixed batches and sign-out
   const previews = samples.importCarrierReport.rows.map(row => ({ row, raw: "", line: 1, problem: null }));
   expect(previewCarrierRows(s, a, previews)[0].problem).toBe("not_allowed");
   for (const type of commands.filter(k => permissions[k].includes("merchant"))) {
+    if (type === "saveStock") {
+      const forged = { ...samples.saveStock, shopId: foreign.shopId };
+      const result = execute(s, a, forged, base.env);
+      expect(result.ok && result.value.inventory?.at(-1)?.shopId).toBe(mine.shopId);
+      continue;
+    }
     if (type === "createParcel") {
       const result = execute(s, a, { ...create, submitKey: foreign.submitKey,
         draft: { ...draft, invoiceNumber: foreign.invoiceNumber } }, base.env);

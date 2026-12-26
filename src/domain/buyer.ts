@@ -18,7 +18,34 @@ export function hold(ctx: Context, p: Parcel, reason: HoldReason, note?: string)
   ctx.delay(p, reason, "dispatch");
 }
 
+function feedback(ctx: Context) {
+  const token = ctx.buyerParcel.buyerToken;
+  const list = ctx.state.feedback ??= [];
+  const existing = list.find(item => item.token === token);
+  if (existing) return existing;
+  const entry = { token, complaints: [] as string[], stars: undefined as number | undefined };
+  list.push(entry);
+  return entry;
+}
+
 export const buyer = {
+  buyerComplaint(ctx, { note }) {
+    const p = ctx.buyerParcel;
+    const record = feedback(ctx);
+    if (ctx.state.issues.some(i => record.complaints.includes(i.id) && i.status === "open")) fail("wrong_status");
+    const id = ctx.env.newId();
+    ctx.state.issues.push({ id, parcelId: p.id, kind: "claim", topic: "other", note: required(note, "note"),
+      openedBy: "buyer", openedAt: ctx.at, status: "open" });
+    record.complaints.push(id);
+    ctx.audit("issue", id);
+    ctx.event(p, "issue_opened");
+  },
+  buyerRating(ctx, { stars }) {
+    if (!Number.isInteger(stars) || stars < 1 || stars > 5) fail("missing_field", "stars");
+    const record = feedback(ctx);
+    ctx.audit("parcel", ctx.buyerParcel.id, record.stars?.toString(), stars.toString());
+    record.stars = stars;
+  },
   buyerConfirm(ctx) {
     const p = replying(ctx);
     p.buyerReply = { state: "confirmed", at: ctx.at };

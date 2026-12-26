@@ -71,9 +71,9 @@ export function NextStop({ day, map, secondary, selecting }: {
             </div>
             <div className="flex shrink-0 gap-2">
               {phone && <PhoneLink phone={phone}><span className="sr-only">{t(words.call)}</span></PhoneLink>}
-              <MapLink pin={place.at} place={toShop && shop ? t(shop.address)
+              <MapLink directions pin={place.at} place={toShop && shop ? t(shop.address)
                 : hub ? t(place.name) : t(buyer.locality) + " " + say(buyer.landmark)}>
-                <span className={phone ? "sr-only" : undefined}>{t(words.maps)}</span>
+                <span className={phone ? "sr-only" : undefined}>{t(words.navigate)}</span>
               </MapLink>
             </div>
           </div>

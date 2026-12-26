@@ -7,6 +7,7 @@ import { useLang } from "@/i18n";
 import { IconButton, Row, SearchInput, Skeleton, Stack, Text, Workspace } from "@/ui";
 import { Icon } from "@/ui/icons";
 import { MissingStop, useDriverDay, useStop } from "./driver";
+import { DriverTools } from "./DriverTools";
 import { Location } from "./Location";
 import { scanId } from "./route";
 import { StopDetail } from "./StopScreen";
@@ -26,7 +27,6 @@ function Stops() {
   const id = params.get("stop");
   const parcel = useStop(id ?? "") ?? day?.run.doneToday.find(p => p.id === id);
   const [query, setQuery] = useState("");
-  const [focus, setFocus] = useState(false);
   const [map, setMap] = useState(true);
   const title = t(parcelsView ? words.parcels : words.stops);
   if (!day) return <Workspace title={title}><MissingStop /></Workspace>;
@@ -58,7 +58,7 @@ function Stops() {
             if (query.trim()) open(scanId(query));
           }}>
             <SearchInput label={t(words.scan)} placeholder={t(words.scan)} autoComplete="off"
-              value={query} enterKeyHint="search" onFocus={() => setFocus(true)} onBlur={() => setFocus(false)}
+              value={query} enterKeyHint="search"
               onChange={event => {
                 const value = event.currentTarget.value;
                 setQuery(value);
@@ -74,7 +74,7 @@ function Stops() {
               aria-expanded={map} onClick={() => setMap(!map)} />}
             <Location route={run} />
           </>}
-          {focus && <Text className="w-full" size="small" tone="muted">{t(words.later)}</Text>}
+          <DriverTools route={run} open={open} parcelsView={parcelsView} />
         </>
       }
       side={id === null ? undefined : {

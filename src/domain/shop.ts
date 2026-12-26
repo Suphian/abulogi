@@ -42,6 +42,19 @@ export function shopTown(ctx: Context, p: Parcel) {
 }
 
 export const shop = {
+  saveStock(ctx, data) {
+    const shopId = shopOf(ctx.state, ctx.user)?.id ?? fail("not_allowed");
+    const sku = required(data.sku, "sku").toUpperCase();
+    const name = required(data.name, "name");
+    const { quantity, threshold } = data;
+    if (![quantity, threshold].every(n => Number.isSafeInteger(n) && n >= 0)) fail("missing_field", "quantity");
+    const stock = ctx.state.inventory ??= [];
+    const item = stock.find(i => i.shopId === shopId && i.sku === sku);
+    if (item?.quantity !== data.previous) fail("wrong_status", "sku");
+    ctx.audit("shop", shopId, item?.quantity.toString(), sku + " · " + quantity);
+    if (item) Object.assign(item, { name, quantity, threshold });
+    else stock.push({ shopId, sku, name, quantity, threshold });
+  },
   createParcel(ctx, { draft, submitKey }) {
     const { state } = ctx;
     const shopId = shopOf(state, ctx.user)?.id ?? fail("not_allowed");

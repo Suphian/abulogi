@@ -1,6 +1,17 @@
 import type { PluralForms } from "@/i18n";
 
 export const words = {
+  alerts: {"en":"Delivery notifications","ar":"إشعارات التوصيل"},
+  simulated: {"en":"Simulated messages","ar":"رسائل تجريبية"},
+  empty: {"en":"No messages yet","ar":"لا توجد رسائل بعد"},
+  complaint: {"en":"Submit a complaint","ar":"تقديم شكوى"},
+  detail: {"en":"What happened?","ar":"ماذا حدث؟"},
+  waitingReview: {"en":"Sent to support","ar":"أُرسلت للدعم"},
+  resolved: {"en":"Support reply","ar":"ردّ الدعم"},
+  rating: {"en":"Rate service","ar":"قيّم الخدمة"},
+  score: {"en":"{n} out of 5","ar":"{n} من 5"},
+  thanks: {"en":"Rating saved","ar":"تم حفظ التقييم"},
+  feedback: {"en":"Help & feedback","ar":"المساعدة والتقييم"},
   unavailable: { en: "This link won’t open", ar: "تعذّر فتح الرابط" },
   check: { en: "Check the link or ask the shop for a new one.", ar: "تأكد من الرابط أو اطلب رابطًا جديدًا من المتجر." },
   window: { en: "Delivery", ar: "موعد التوصيل" },

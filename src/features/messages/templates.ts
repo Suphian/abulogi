@@ -105,6 +105,7 @@ export const templates: Record<MessageTemplate, Template> = {
   driver_update_dispatch: message("driver_update_dispatch", (v, lang) => ({
     update: update(v, lang), window: windowText(v.window, lang),
   })),
+  delivered_buyer: buyer("delivered_buyer", (v, lang) => ({ when: time(v.day, v.time, lang) })),
   delivered_shop: message("delivered_shop", (v, lang) => ({ when: time(v.day, v.time, lang), name: sayText(v.signedBy, lang) })),
   part_paid_shop: message("part_paid_shop", payment),
   balance_paid_shop: message("balance_paid_shop", payment),

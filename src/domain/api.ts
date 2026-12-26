@@ -26,6 +26,9 @@ export type TrackEvent = {
 
 /** The only fields a buyer may see. No fee, no shop phone, no staff names, no driver position. */
 export interface BuyerView {
+  stars?: number;
+  complaints: Pick<Issue, "note" | "status" | "resolution" | "openedAt">[];
+  alerts: Pick<import("./types").Message, "at" | "template" | "values">[];
   parcelId: Id;
   shopName: Shop["name"];
   contents: string;

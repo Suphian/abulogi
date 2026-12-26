@@ -110,7 +110,12 @@ export function buyerView(s: AppState, token: string): BuyerView | null {
     ? s.parcels.filter(q => assigned(q, driverId) && isOpen(q) && q.stopOrder !== null && q.stopOrder < order).length
     : null;
   const { paidAgorot, refundedAgorot, balanceAgorot } = balanceOf(p);
-  return { parcelId: p.id, shopName: shop.name, contents: p.contents, status: p.status,
+  const feedback = s.feedback?.find(entry => entry.token === token);
+  const complaints = s.issues.filter(i => i.parcelId === p.id && feedback?.complaints.includes(i.id))
+    .map(({ note, status, resolution, openedAt }) => ({ note, status, resolution, openedAt })).reverse();
+  const alerts = s.messages.filter(m => m.to.kind === "buyer" && m.parcelId === p.id && m.link === "/b/" + token)
+    .map(({ at, template, values }) => ({ at, template, values })).reverse();
+  return { stars: feedback?.stars, complaints, alerts, parcelId: p.id, shopName: shop.name, contents: p.contents, status: p.status,
     onHold: !!p.hold, window: p.window, amountDueAgorot: p.amountDueAgorot, payment: p.payment,
     landmark: p.buyer.landmark, locality: p.buyer.locality, reply: p.buyerReply,
     supportPhone: s.settings.supportPhone, canReply: canReply(p), track: steps, stopsAhead,
@@ -123,7 +128,7 @@ export const issuesFor: DomainApi["issuesFor"] = (s, a) => {
   if (!u) return [];
   return s.issues.filter(i => {
     const p = s.parcels.find(p => p.id === i.parcelId);
-    return p && (has(u, "admin") || dispatchScope(u, p.buyer.areaId) || shopOf(s, u)?.id === p.shopId);
+    return p && (has(u, "admin") || dispatchScope(u, p.buyer.areaId) || (i.openedBy !== "buyer" && shopOf(s, u)?.id === p.shopId));
   });
 };
 

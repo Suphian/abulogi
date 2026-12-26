@@ -29,6 +29,7 @@ export const permissions: Record<Command["type"], Grant[]> = {
   changeRoles: admin, changePhone: admin, suspendUser: admin, reactivateUser: admin,
   signOutDevice: accounts, signOutEverywhere: accounts, saveShop: admin,
   saveArea: admin, saveSettings: admin,
+  optimizeRoute: ["driver"], saveStock: shop, buyerComplaint: ["buyer"], buyerRating: ["buyer"],
   buyerConfirm: ["buyer"], buyerDirections: ["buyer"], buyerReschedule: ["buyer"], buyerRefuse: ["buyer"],
 };
 

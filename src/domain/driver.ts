@@ -1,7 +1,9 @@
 import { has } from "./access";
 import { fail, movable, required, status, type Context, type Handlers } from "./context";
 import { collect, handOver } from "./entries";
-import { validPoint } from "./rules";
+import { deliveryPlan } from "./optimize";
+import { runFor } from "./runs";
+import { dayOf, validPoint } from "./rules";
 import { shopTown } from "./shop";
 import type { FailureOwner, FailureReason, Parcel, ReceiptInput } from "./types";
 
@@ -51,6 +53,7 @@ export function deliver(ctx: Context, p: Parcel, signedBy: string, signaturePath
   ctx.event(p, "delivered", { at, by: courier(ctx, p), place: p.buyer.locality, holder: { kind: "buyer" } });
   if (receipt) collect(ctx, p, receipt, false, false, partReason, at);
   else ctx.event(p, "reconciled", { track: "money", amountAgorot: 0, at });
+  ctx.notify(p, "delivered_buyer", "buyer", ctx.localTime(at));
   ctx.notify(p, "delivered_shop", "shop", { signedBy: p.proof.signedBy, ...ctx.localTime(at) });
 }
 
@@ -88,6 +91,17 @@ function stopSharing(ctx: Context) {
 }
 
 export const driver = {
+  optimizeRoute(ctx, { expected }) {
+    const now = new Date(ctx.at);
+    const run = runFor(ctx.state, { kind: "user", userId: ctx.by }, ctx.by, dayOf(now), now);
+    const plan = run && deliveryPlan(run, ctx.state.settings.hub.at);
+    if (expected && (!plan || expected.length !== plan.order.length ||
+      plan.order.some((p, i) => p.id !== expected[i]))) fail("wrong_status");
+    ctx.audit("user", ctx.by);
+    if (plan && plan.after < plan.before) {
+      plan.order.forEach((p, i) => { ctx.parcel(p.id).stopOrder = plan.slots[i]; });
+    }
+  },
   markPickedUp(ctx, { parcelId }) { pickedUp(ctx, ctx.parcel(parcelId)); },
   arriveAtHub(ctx, { parcelIds }) {
     for (const p of ctx.parcels(parcelIds)) {

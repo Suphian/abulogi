@@ -68,7 +68,7 @@ export function StopDetail({ parcel }: { parcel: Parcel }) {
           </Row>
           <Row>
             <PhoneLink phone={buyer.phone}>{t(words.call)}</PhoneLink>
-            <MapLink pin={buyer.mapPin} place={t(buyer.locality) + " " + say(buyer.landmark)}>
+            <MapLink directions pin={buyer.mapPin} place={t(buyer.locality) + " " + say(buyer.landmark)}>
               {t(words.openMap)}
             </MapLink>
           </Row>
@@ -76,7 +76,7 @@ export function StopDetail({ parcel }: { parcel: Parcel }) {
       ) : toShop && shop && (
         <Row>
           <PhoneLink phone={shop.phone}>{t(words.call)}</PhoneLink>
-          <MapLink pin={shop.at} place={t(shop.address)}>{t(words.openMap)}</MapLink>
+          <MapLink directions pin={shop.at} place={t(shop.address)}>{t(words.openMap)}</MapLink>
         </Row>
       )}
       <Facts items={facts} />
