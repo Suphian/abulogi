@@ -154,18 +154,20 @@ export function Shell({ children }: { children: ReactNode }) {
   }
   if (path !== "/sign-in" && path !== "/messages" && path !== "/features") redirect("/sign-in");
   return (
-    <main className="mx-auto flex max-w-3xl flex-col gap-4 p-4">
-      <Row className="justify-between">
-        <Text strong>{t(words.app)}</Text>
-        <Pill tone="neutral">{t(words.prototype)}</Pill>
-        <LanguageToggle />
-      </Row>
-      {children}
-      <Row className="justify-center">
-        {path !== "/sign-in" && <Button variant="quiet" href="/sign-in">{t(words.signIn)}</Button>}
-        {path !== "/features" && <Button variant="quiet" href="/features">{t(screens.featureMap)}</Button>}
-        {path !== "/messages" && <Button variant="quiet" href="/messages">{t(screens.messages)}</Button>}
-      </Row>
-    </main>
+    <div className={path === "/sign-in" ? "min-h-screen bg-[#ffd6d6]" : undefined}>
+      <main className="mx-auto flex max-w-3xl flex-col gap-4 p-4">
+        <Row className="justify-between">
+          <Text strong>{t(words.app)}</Text>
+          <Pill tone="neutral">{t(words.prototype)}</Pill>
+          <LanguageToggle />
+        </Row>
+        {children}
+        <Row className="justify-center">
+          {path !== "/sign-in" && <Button variant="quiet" href="/sign-in">{t(words.signIn)}</Button>}
+          {path !== "/features" && <Button variant="quiet" href="/features">{t(screens.featureMap)}</Button>}
+          {path !== "/messages" && <Button variant="quiet" href="/messages">{t(screens.messages)}</Button>}
+        </Row>
+      </main>
+    </div>
   );
 }
