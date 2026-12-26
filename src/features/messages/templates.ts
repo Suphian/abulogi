@@ -3,7 +3,7 @@ import {
   driverUpdateKind, failureOwner, failureReason, formatDay, formatMoney, formatTime,
   formatWindow, holdReason, role, translate, type Values,
 } from "@/i18n";
-import { copy, words } from "./strings";
+import { copy, recipients, words } from "./strings";
 
 type Raw = Message["values"];
 type Template = (values: Raw, lang: Lang) => string;
@@ -12,6 +12,12 @@ type Template = (values: Raw, lang: Lang) => string;
 const ltr = (value: string) => `\u2066${value}\u2069`;
 const money = (value: string, lang: Lang) => ltr(formatMoney(Number(value), lang));
 const shop = (v: Raw, lang: Lang) => lang === "ar" ? v.shopAr || v.shop : v.shop;
+
+export function recipientName({ to, values }: Message, lang: Lang) {
+  if (to.kind === "finance" || to.kind === "dispatch") return recipients[to.kind][lang];
+  if (to.kind === "shop" && lang === "ar" && values.shopAr) return values.shopAr;
+  return to.name;
+}
 
 function windowText(value: string, lang: Lang) {
   if (!value) return words.noTime[lang];
@@ -32,9 +38,15 @@ function update(v: Raw, lang: Lang) {
 
 const reasons: Record<string, Text2> = { ...failureReason, ...holdReason, other: words.review };
 function delay(v: Raw, lang: Lang, audience: "buyer" | "shop") {
+  if (v.reason === "buyer_refused") {
+    return { reason: (audience === "buyer" ? words.refusal : words.refused)[lang], next: words.stopped[lang] };
+  }
   // Avoid disclosing payment problems or internal review flags.
-  const safe = ["no_money", "check_order", "buyer_refused"].includes(v.reason) ? words.review : reasons[v.reason];
-  const next = v.next === audience || v.reason === "buyer_refused"
+  const safe = ["no_money", "check_order"].includes(v.reason) ? words.review
+    : v.reason === "area_paused" ? words.paused
+    : audience === "buyer" && ["no_answer", "buyer_not_home"].includes(v.reason) ? words.noAnswer
+    : reasons[v.reason];
+  const next = v.next === audience
     ? audience === "shop" ? words.shopAction : words.buyerAction
     : words.wait;
   return { reason: (safe ?? words.review)[lang], next: next[lang] };
@@ -53,7 +65,10 @@ function buyer(key: MessageTemplate, values: (v: Raw, lang: Lang) => Values): Te
   ].join(" ");
 }
 
-const delivery = (v: Raw, lang: Lang) => ({ window: windowText(v.window, lang), amount: money(v.amount, lang) });
+const delivery = (v: Raw, lang: Lang) => ({
+  window: windowText(v.window, lang),
+  payment: v.amount === "0" ? words.prepaid[lang] : translate(words.due, lang, { amount: money(v.amount, lang) }),
+});
 const payment = (v: Raw, lang: Lang) => ({ amount: money(v.amount, lang), balance: money(v.balance, lang) });
 const refund = (v: Raw, lang: Lang) => ({ amount: money(v.amount, lang), number: ltr(v.number) });
 const payout = (v: Raw, lang: Lang) => ({

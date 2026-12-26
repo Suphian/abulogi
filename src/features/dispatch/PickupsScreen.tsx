@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { useParcelOptions } from "@/components";
 import { parcelsFor, shopsFor } from "@/domain";
 import { Button, Chips, EmptyState, GroupedList, Skeleton, Workspace } from "@/ui";
+import { useDesktop } from "@/ui/frame";
 import { actions, useParcelAction, visibleActions } from "./ParcelActions";
 import { useListPanel } from "./ListPanel";
 import { dispatchLine, Failure, navigate, useDispatch } from "./shared";
@@ -17,6 +18,7 @@ function Queue() {
   const { t, state, actor, allowed } = useDispatch();
   const { side, interaction, params } = useListPanel();
   const options = useParcelOptions();
+  const desktop = useDesktop();
   const { dialog, open, error } = useParcelAction();
   const chip = params.get("chip") ?? "all";
   const queue = parcelsFor(state, actor).filter(p => p.status === "submitted" || (p.status === "confirmed" && p.pickupRequested));
@@ -35,7 +37,11 @@ function Queue() {
         action: !p.hold && visibleActions(p, allowed, false).includes(action)
           ? <Button variant="secondary" onClick={() => open(p, action)}>{t(actions[action])}</Button> : undefined,
       });
-      return { ...line, note: p.pickupRequested ? <>{t(s.requested)} · {line.note}</> : line.note };
+      return {
+        ...line, note: p.pickupRequested ? <>{t(s.requested)} · {line.note}</> : line.note,
+        end: !desktop && line.action ? undefined : line.end,
+        endNote: !desktop && line.action ? undefined : line.endNote,
+      };
     });
     return lines.length ? [{ key: shop.id, title: t(shop.name), count: lines.length, lines }] : [];
   });

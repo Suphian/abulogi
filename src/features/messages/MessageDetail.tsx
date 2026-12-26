@@ -2,14 +2,8 @@ import { When } from "@/components";
 import type { Lang, Message } from "@/domain";
 import { useLang } from "@/i18n";
 import { Button, Divider, Ltr, Row, Stack, Text } from "@/ui";
-import { channels, recipients, words } from "./strings";
-import { renderMessage } from "./templates";
-
-export function recipientName({ to, values }: Message, lang: Lang) {
-  if (to.kind === "finance" || to.kind === "dispatch") return recipients[to.kind][lang];
-  if (to.kind === "shop" && lang === "ar" && values.shopAr) return values.shopAr;
-  return to.name;
-}
+import { channels, words } from "./strings";
+import { recipientName, renderMessage } from "./templates";
 
 export function MessageText({ message, language }: { message: Message; language: Lang }) {
   return renderMessage(message, language).split(/\u2066(.*?)\u2069/g)

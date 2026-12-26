@@ -1,4 +1,17 @@
-import type { Text2 } from "@/domain";
+import type { NextStep, Text2 } from "@/domain";
+
+export const shortStep = {
+  confirm: { en: "Check order", ar: "مراجعة الطلب" },
+  assign_pickup: { en: "Assign pickup", ar: "تعيين سائق" },
+  pick_up: { en: "Pick up", ar: "استلام" },
+  to_hub: { en: "To hub", ar: "إلى مركز الفرز" },
+  assign_delivery: { en: "Assign delivery", ar: "تعيين سائق للتوصيل" },
+  start_delivery: { en: "Start delivery", ar: "بدء التوصيل" },
+  deliver: { en: "Deliver", ar: "تسليم" },
+  decide: { en: "Review", ar: "مراجعة" },
+  hand_back: { en: "Return to shop", ar: "إرجاع للمتجر" },
+  none: { en: "Closed", ar: "مكتمل" },
+} satisfies Record<NextStep, Text2>;
 
 export const s = {
   today: { en: "Today", ar: "اليوم" },

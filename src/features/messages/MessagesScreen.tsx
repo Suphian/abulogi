@@ -1,15 +1,16 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useMemo } from "react";
 import { useAppState } from "@/data";
 import type { Message } from "@/domain";
 import { formatDay, formatTime, useLang } from "@/i18n";
 import { Button, Chips, EmptyState, GroupedList, IconButton, Skeleton, Tag, Workspace } from "@/ui";
 import { Icon } from "@/ui/icons";
-import { MessageDetail, MessageText, recipientName } from "./MessageDetail";
+import { MessageDetail, MessageText } from "./MessageDetail";
 import { messageDays } from "./days";
 import { channels, recipients, words } from "./strings";
+import { recipientName } from "./templates";
 
 export function MessagesScreen() {
   return <Suspense fallback={<Skeleton />}><Messages /></Suspense>;
@@ -17,6 +18,7 @@ export function MessagesScreen() {
 
 function Messages() {
   const { messages } = useAppState();
+  const router = useRouter();
   const { lang, t } = useLang();
   const params = useSearchParams();
   const id = params.get("message");
@@ -27,13 +29,15 @@ function Messages() {
   function filter(kind: string) {
     const query = new URLSearchParams();
     if (kind !== "all") query.set("to", kind);
-    window.history.replaceState(null, "", query.size ? "?" + query : "/messages");
+    router.replace(query.size ? "/messages?" + query : "/messages", { scroll: false });
   }
 
   function open(message: Message) {
     const query = new URLSearchParams(params);
     query.set("message", message.id);
-    window.history.pushState(null, "", "?" + query);
+    const url = "/messages?" + query;
+    if (id === null) router.push(url, { scroll: false });
+    else router.replace(url, { scroll: false });
   }
 
   const reset = <Button variant="secondary" onClick={() => filter("all")}>{t(words.reset)}</Button>;

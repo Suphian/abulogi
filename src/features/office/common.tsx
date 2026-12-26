@@ -11,6 +11,7 @@ import {
   type WorkspaceProps,
 } from "@/ui";
 import { Icon } from "@/ui/icons";
+import { westernDigits } from "./helpers";
 import { w } from "./strings";
 
 export function Office({ children, roles }: { children: ReactNode; roles: Role[] }) {
@@ -119,6 +120,17 @@ export function Save({ label = w.save, disabled, secondary }: { label?: Text2; d
   return <Button type="submit" full disabled={disabled} variant={secondary ? "secondary" : "primary"}>
     {useLang().t(label)}
   </Button>;
+}
+
+// WebKit localizes number inputs even when the field's language is English.
+export function NumericInput({ decimal = false, ...props }: React.ComponentProps<typeof TextInput> & { decimal?: boolean }) {
+  return <TextInput {...props} dir="ltr" inputMode={decimal ? "decimal" : "numeric"}
+    pattern={decimal ? "-?[0-9]+([.][0-9]+)?" : "[0-9]+"}
+    onChange={event => {
+      const input = event.currentTarget;
+      const text = westernDigits(input.value);
+      if (text !== input.value) input.value = text;
+    }} />;
 }
 
 export function Names({ value, field = "name", en = w.nameEn, ar = w.nameAr }: {

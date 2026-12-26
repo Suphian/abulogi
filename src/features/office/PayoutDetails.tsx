@@ -33,7 +33,7 @@ function Lines({ lines, batch }: { lines: { parcel: Parcel; line: PayoutLine }[]
   const items = rows.map(({ parcel, amounts }) => ({
     ...parcelLine(parcel, { ...options, selected: chosen?.parcel === parcel, onSelect: () => change({ line: parcel.id }) }),
     key: parcel.id, title: <><Ltr>{parcel.id}</Ltr> <bdi>{parcel.contents}</bdi></>,
-    note: <>{t(w.fee)} <Money agorot={amounts.fee} /></>, endNote: t(w.net), end: <Money agorot={amounts.net} />,
+    note: <>{t(w.fee)} <Money agorot={amounts.fee} /></>, endNote: null, end: <Money agorot={amounts.net} />,
   }));
   return <>
     <Amounts amounts={totals(rows.map(row => row.amounts))} />
@@ -129,7 +129,7 @@ function BatchActions({ batch }: { batch: Payout }) {
   const reject = allowed("rejectPayout") && (prepared || approved);
   const rejecting = reject && params.has("reject");
   const back = () => change({ reject: null }, true);
-  const after = () => change({ reject: null, status: null }, true);
+  const after = () => change({ reject: null, status: null, review: null }, true);
   return <>
     {done && <Row><Icon name="verified" play /><Text>{t(batches[batch.status])}</Text></Row>}
     {feedback}
@@ -144,8 +144,9 @@ function BatchActions({ batch }: { batch: Payout }) {
         <Button variant="quiet" onClick={back}>{t(w.cancel)}</Button>
       </Stack>
     </form> : <>
-      {prepared && allowed("approvePayout") && (own ? <Text tone="muted">{t(errorText.own_payout)}</Text> :
-        <Button onClick={() => submit({ type: "approvePayout", payoutId }, { after })}>{t(w.approve)}</Button>)}
+      {prepared && own && <Text tone="muted">{t(errorText.own_payout)}</Text>}
+      {prepared && !own && allowed("approvePayout") &&
+        <Button onClick={() => submit({ type: "approvePayout", payoutId }, { after })}>{t(w.approve)}</Button>}
       {approved && allowed("confirmPayoutSent") && <form onSubmit={event => {
         event.preventDefault();
         const reference = value(new FormData(event.currentTarget), "reference");

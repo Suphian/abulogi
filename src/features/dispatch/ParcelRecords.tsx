@@ -41,7 +41,7 @@ export function ParcelRecords({ parcel: p }: { parcel: Parcel }) {
           title: event.update ? updateText(event.update, lang) : t(parcelEventType[event.type]),
           time: <When at={event.at} />,
           detail: <Row gap={2}>
-            <bdi>{names.get(event.by) ?? event.by}</bdi>
+            {names.has(event.by) ? <bdi>{names.get(event.by)}</bdi> : <Ltr>{event.by}</Ltr>}
             {event.place && t(event.place)}
             {event.note && <bdi>{event.note}</bdi>}
             {event.amountAgorot != null && <Money agorot={event.amountAgorot} />}

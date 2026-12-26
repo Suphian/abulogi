@@ -1,6 +1,8 @@
 import type { Text2 } from "@/domain";
 
 export const w = {
+  unrestricted: { en: "Leave empty for all areas.", ar: "اتركها فارغة لاختيار كل المناطق." },
+  surcharges: { en: "Size surcharges", ar: "زيادة حسب الحجم" },
   load: { en: "Load", ar: "عدد الطرود" },
   dailyTotal: { en: "Capacity", ar: "السعة" },
   office: { en: "Office", ar: "المكتب" },
@@ -9,6 +11,9 @@ export const w = {
   shops: { en: "Shops", ar: "المتاجر" },
   rates: { en: "Rates", ar: "الأسعار" },
   closeDay: { en: "Daily close", ar: "الإقفال اليومي" },
+  carrierTransfer: { en: "Carrier transfer", ar: "تحويل الشركة" },
+  pending: { en: "Open", ar: "مفتوحة" },
+  waitingDaily: { en: "Today’s flow", ar: "حركة اليوم" },
   settlements: { en: "Settlements", ar: "التسويات" },
   reports: { en: "Reports", ar: "التقارير" },
   all: { en: "All", ar: "الكل" },
@@ -60,7 +65,6 @@ export const w = {
   waive: { en: "Waive the rest", ar: "إعفاء من المبلغ المتبقي" },
   refund: { en: "Issue refund", ar: "إرجاع مبلغ" },
   refundEffect: { en: "Deduct from the shop’s next payout", ar: "يُخصم من دفعة المتجر القادمة" },
-  balance: { en: "Balance due", ar: "المتبقي على المستلم" },
   noEntries: { en: "No money movements yet", ar: "لا توجد حركات مالية بعد" },
   kind: { en: "Kind", ar: "نوع الحركة" },
   from: { en: "From", ar: "من" },

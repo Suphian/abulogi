@@ -47,7 +47,7 @@ export function ParcelDetails({ parcel: p, panel = false }: { parcel: Parcel; pa
 
   return (
     <Stack gap={5} className={panel ? "p-4" : undefined}>
-      {panel && <Row className="justify-end"><Ltr>{p.id}</Ltr><OpenParcel parcel={p} /></Row>}
+      {panel && <Row className="justify-end"><Ltr className="hidden lg:inline">{p.id}</Ltr><OpenParcel parcel={p} /></Row>}
       <Stack gap={2}>
         <Row>
           <Text strong size="lead"><bdi>{p.contents}</bdi></Text>
@@ -77,11 +77,11 @@ export function ParcelDetails({ parcel: p, panel = false }: { parcel: Parcel; pa
         ]} />
         <Row gap={2} className="mt-2">
           {main && <Button variant={panel ? "secondary" : "primary"} onClick={() => open(p, main)}>{t(actions[main])}</Button>}
-          {other.slice(0, 2).map(action => (
+          {other.slice(0, panel ? 1 : other.length).map(action => (
             <Button key={action} variant="secondary" onClick={() => open(p, action)}>{t(actions[action])}</Button>
           ))}
-          {other.length > 2 && <Menu label={t(s.more)} trigger={<Icon name="more" />}
-            items={other.slice(2).map(action => ({ key: action, title: t(actions[action]), onChoose: () => open(p, action) }))} />}
+          {panel && other.length > 1 && <Menu label={t(s.more)} trigger={<Icon name="more" />}
+            items={other.slice(1).map(action => ({ key: action, title: t(actions[action]), onChoose: () => open(p, action) }))} />}
         </Row>
         <Failure error={error} />
       </Stack>
@@ -143,24 +143,25 @@ function BuyerLink({ token }: { token: string }) {
   const { t } = useLang();
   const toast = useToast();
   const href = "/b/" + encodeURIComponent(token);
-  const [manual, setManual] = useState("");
+  const [manual, setManual] = useState(false);
+  const url = new URL(href, window.location.origin).href;
   async function copy() {
-    const url = new URL(href, window.location.origin).href;
     try {
       await navigator.clipboard.writeText(url);
       toast(t(s.copied), "good");
     } catch {
-      setManual(url);
+      setManual(true);
     }
   }
   return (
     <Stack gap={1}>
       <Text tone="muted">{t(s.privateLink)}</Text>
+      <TextInput value={url} readOnly dir="ltr" aria-label={t(s.privateLink)} onFocus={e => e.target.select()} />
       <Row gap={1}>
         <Button href={href} target="_blank" rel="noopener noreferrer" variant="secondary">{t(s.buyerPage)}</Button>
         <Button variant="quiet" onClick={copy}>{t(s.copy)}</Button>
       </Row>
-      {manual && <TextInput value={manual} readOnly dir="ltr" aria-label={t(s.manualCopy)} onFocus={e => e.target.select()} />}
+      {manual && <Text role="status" tone="muted">{t(s.manualCopy)}</Text>}
     </Stack>
   );
 }

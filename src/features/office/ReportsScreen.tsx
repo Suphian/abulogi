@@ -3,7 +3,7 @@
 import { Money } from "@/components";
 import { dayOf, ownerReport, type FailureReason } from "@/domain";
 import { failureReason, formatDay } from "@/i18n";
-import { BarList, Button, Chips, DataTable, EmptyState, Facts, Ltr, Section, Stack, Text, Workspace } from "@/ui";
+import { BarList, Button, Chips, DataTable, EmptyState, Ltr, Progress, Row, Section, Stack, Text, Workspace } from "@/ui";
 import { Icon } from "@/ui/icons";
 import { change, download, Missing, Office, useOffice } from "./common";
 import { csv, startDay } from "./helpers";
@@ -50,16 +50,21 @@ function Reports() {
     {!active && <EmptyState title={t(w.noActivity)} />}
     <Stack gap={6} className="p-4 lg:p-6">
       <div className="grid gap-6 lg:grid-cols-2 lg:gap-12">
-        <Section title={t(w.operations)}><Stack><Facts items={measures} /></Stack></Section>
+        <Section title={t(w.operations)}>
+          <Stack gap={2}>{measures.map(item => <Row key={item.key} className="justify-between">
+            <Text tone="muted">{item.label}</Text><Text strong>{item.value}</Text>
+          </Row>)}</Stack>
+        </Section>
         <Section title={t(w.failed)}>
           {failures.length ? <BarList items={failures} /> : <Text tone="muted">{t(w.noFailures)}</Text>}
         </Section>
       </div>
       <Section title={t(w.capacity)}>
-        <BarList items={byArea.map(a => ({
-          label: t(a.area.name), value: a.capacity ? a.load / a.capacity : 0,
-          display: <Text tone={a.load > a.capacity ? "bad" : "ink"}><Ltr>{[a.load, a.capacity].join(" / ")}</Ltr></Text>,
-        }))} />
+        <Stack gap={2}>
+          {byArea.map(a => <Progress key={a.area.id} label={t(a.area.name)} start={t(a.area.name)}
+            value={a.capacity ? a.load / a.capacity : 0}
+            end={<Text tone={a.load > a.capacity ? "bad" : "ink"}><Ltr>{[a.load, a.capacity].join(" / ")}</Ltr></Text>} />)}
+        </Stack>
       </Section>
       <Section title={t(w.profitByRoute)}>
         <DataTable rows={byArea} label={t(w.profitByRoute)} rowKey={a => a.area.id}

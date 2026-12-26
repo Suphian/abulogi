@@ -1,5 +1,82 @@
-import { Placeholder } from "@/components/Placeholder";
+"use client";
+
+import { useState } from "react";
+import type { Shop } from "@/domain";
+import { userStatus } from "@/i18n";
+import { Button, Chips, EmptyState, Field, GroupedList, Ltr, PhoneInput, SearchInput, Select, Stack, StateIcon, Text, TextInput, Workspace } from "@/ui";
+import { Icon } from "@/ui/icons";
+import { change, Missing, Names, NumericInput, Office, Save, useAction, useOffice } from "./common";
+import { matches, names, value } from "./helpers";
+import { w } from "./strings";
 
 export function ShopsScreen() {
-  return <Placeholder screen="shops" />;
+  return <Office roles={["admin", "owner"]}><Shops /></Office>;
+}
+
+function Shops() {
+  const { t, shops, params, panel, allowed } = useOffice();
+  const [query, setQuery] = useState("");
+  const status = params.get("status") ?? "";
+  const id = params.get("shop");
+  const shop = shops.find(s => s.id === id);
+  const close = () => change({ shop: null }, true);
+  const side = id !== null && allowed("saveShop") ? panel(id, shop ? t(shop.name) : t(id === "new" ? w.addShop : w.shop),
+    shop || id === "new" ? <ShopForm shop={shop} close={close} /> : <Missing />, close) : undefined;
+  const groups = (["active", "suspended"] as const).flatMap(key => {
+    if (status && status !== key) return [];
+    const lines = shops.filter(s => s.status === key && matches(query, s.name.ar, s.name.en, s.contactName, s.phone,
+      s.address.ar, s.address.en, s.payoutAccount.bank, s.payoutAccount.last4)).map(s => ({
+      key: s.id, title: t(s.name), note: <bdi>{s.contactName}</bdi>,
+      icon: <StateIcon shape={key === "active" ? "done" : "closed"} />,
+      meta: [{ key: "phone", value: <Ltr>{s.phone}</Ltr>, width: 120, phone: true },
+        { key: "address", value: t(s.address), width: 165 }],
+      endNote: <bdi>{s.payoutAccount.bank}</bdi>, end: <Ltr>{s.payoutAccount.last4}</Ltr>,
+      selected: s.id === id, onSelect: () => change({ shop: s.id }),
+    }));
+    return lines.length ? [{ key, title: t(userStatus[key]), count: lines.length, lines }] : [];
+  });
+  return <Workspace title={t(w.shops)} side={side}
+    actions={!side && allowed("saveShop") && <Button icon={<Icon name="add" />} onClick={() => change({ shop: "new" })}>{t(w.addShop)}</Button>}
+    bar={<>
+      <Chips label={t(w.status)} value={status} onChange={status => change({ status, shop: null })}
+        options={[{ value: "", label: t(w.all) }, { value: "active", label: t(w.active) }, { value: "suspended", label: t(userStatus.suspended) }]} />
+      <div className="w-full max-w-sm lg:ms-auto lg:w-56">
+        <SearchInput label={t(w.search)} placeholder={t(w.search)} value={query} onChange={e => setQuery(e.currentTarget.value)} />
+      </div>
+    </>}>
+    <GroupedList label={t(w.shops)} groups={groups} empty={<EmptyState title={t(shops.length ? w.none : w.noShops)}
+      action={!!shops.length && <Button variant="secondary" onClick={() => { setQuery(""); change({ status: null }); }}>{t(w.clear)}</Button>} />} />
+  </Workspace>;
+}
+
+function ShopForm({ shop, close }: { shop?: Shop; close: () => void }) {
+  const { t } = useOffice();
+  const { submit, feedback, pending } = useAction();
+  return <><form onSubmit={event => {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const bank = value(data, "bank");
+    const last4 = value(data, "last4");
+    const phone = value(data, "phone");
+    submit({ type: "saveShop", shop: {
+      id: shop?.id, name: names(data), address: names(data, "address"), contactName: value(data, "contact"), phone,
+      at: shop?.at, status: value(data, "status") === "active" ? "active" : "suspended", payoutAccount: { bank, last4 },
+    } }, {
+      verify: bank !== shop?.payoutAccount.bank || last4 !== shop?.payoutAccount.last4 || phone !== shop?.phone,
+      after: close,
+    });
+  }}>
+    <Stack>
+      <Names value={shop?.name} />
+      <Field label={t(w.contact)}><TextInput required name="contact" dir="auto" defaultValue={shop?.contactName} /></Field>
+      <Field label={t(w.phone)}><PhoneInput required name="phone" defaultValue={shop?.phone} /></Field>
+      <Names value={shop?.address} field="address" en={w.addressEn} ar={w.addressAr} />
+      <Field label={t(w.status)}><Select name="status" defaultValue={shop?.status}
+        options={["active", "suspended"].map(value => ({ value, label: t(value === "active" ? w.active : userStatus.suspended) }))} /></Field>
+      <Text as="h3" strong>{t(w.account)}</Text>
+      <Field label={t(w.bank)}><TextInput required name="bank" dir="auto" defaultValue={shop?.payoutAccount.bank} /></Field>
+      <Field label={t(w.last4)}><NumericInput required name="last4" minLength={4} maxLength={4} defaultValue={shop?.payoutAccount.last4} /></Field>
+      <Save secondary={pending} />
+    </Stack>
+  </form>{feedback}</>;
 }

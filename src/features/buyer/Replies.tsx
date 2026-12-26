@@ -57,7 +57,7 @@ export function Replies({ view }: { view: BuyerView }) {
               {t(words.confirm)}
             </Button>
           )}
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid gap-2 min-[390px]:grid-cols-2">
             {can(state, actor, "buyerDirections") && (
               <Button variant="secondary" onClick={() => setForm("directions")}>{t(words.directions)}</Button>
             )}
@@ -96,7 +96,7 @@ function ReplyForm({ form, view, close }: { form: Form; view: BuyerView; close: 
   }
 
   return (
-    <Dialog open title={t(words[form])} onClose={close} closeLabel={t(words.cancel)}>
+    <Dialog open title={t(words[form])} onClose={close} closeLabel={t(words.close)}>
       <form noValidate onSubmit={submit} onChange={() => setError(undefined)}>
         <Stack>
           {error && !error.field && <Notice tone="bad" title={t(errorText[error.code])} />}

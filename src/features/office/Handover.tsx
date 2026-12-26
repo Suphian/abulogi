@@ -28,7 +28,8 @@ export function useHandoverLine() {
     return {
       key: item.id, icon: <StateIcon shape={short ? "stopped" : item.status === "matched" ? "done" : "empty"} />,
       title: source(item.source), note: item.reference ? <Ltr>{item.reference}</Ltr> : <When at={item.createdAt} />,
-      endNote: short ? <Text tone="bad">{t(difference > 0 ? w.shortage : w.extra)} <Money agorot={Math.abs(difference)} /></Text> : <Ltr>{item.day}</Ltr>,
+      endNote: short ? <Text tone="bad">{t(difference > 0 ? w.shortage : w.extra)} <Money agorot={Math.abs(difference)} /></Text> :
+        item.reference && <Ltr>{item.day}</Ltr>,
       meta: [{ key: "expected", value: <>{t(w.expected)} <Money agorot={item.expectedAgorot} /></>, width: 148 }],
       end: <Money agorot={amount} />, onSelect, selected: params.get("handover") === item.id,
     };

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import {
   HolderText, Money, NextStepText, RunMap, RunSummary, WindowText, useParcelOptions,
 } from "@/components";
@@ -31,10 +32,10 @@ export function AllDrivers({ runs, onSelect }: { runs: RunView[]; onSelect(key: 
           <Line key={key} onSelect={() => onSelect(key)}
             icon={who.kind === "driver" ? driverAvatar(who.user, lang) : <Avatar name={name} />}
             title={<span className="flex flex-col gap-1 py-2">
-              <span>{name} · <Money agorot={run.toCollectAgorot} /></span>
+              <span>{name} · {t(s.collect)} <Money agorot={run.toCollectAgorot} /></span>
               <Text tone="muted" size="small">
-                {t(s.pickups)} {run.pickups.length} · {t(s.deliveries)} {run.deliveries.length} · {t(s.load)} {load.open}
-                {load.max !== null && <Ltr>{"/" + load.max}</Ltr>}
+                {t(s.pickups)} {run.pickups.length} · {t(s.deliveries)} {run.deliveries.length} · {t(s.load)}{" "}
+                <Ltr>{load.max === null ? load.open : [load.open, load.max].join("/")}</Ltr>
               </Text>
               <Text tone="muted" size="small">
                 {t(s.done)} {run.done} · {t(s.left)} {run.left} · {t(runTiming.late)} {run.late}
@@ -103,8 +104,10 @@ export function RunPanel({ run, selected, board, onAll, onSelect }: PanelProps) 
         </>}
       </Stack>
       <RunStops run={run} selected={selected} board={board} onSelect={onSelect} />
-      {dialog === "change" && <Assignment current={{ key, name }} parcels={moving} staying={staying} onClose={close} />}
-      {dialog === "edit" && <EditRoute run={run} onClose={close} />}
+      {/* Keep dialog groups outside the sticky phone panel header. */}
+      {dialog && createPortal(dialog === "change"
+        ? <Assignment current={{ key, name }} parcels={moving} staying={staying} onClose={close} />
+        : <EditRoute run={run} onClose={close} />, document.body)}
     </>
   );
 }
@@ -125,7 +128,11 @@ function RunStops({ run, selected, board, onSelect }: Omit<PanelProps, "onAll">)
       const line = dispatchLine(p, { ...options, selected: id === selected?.id && point === focus,
         late: late.has(id), ...(sameRun && p.status !== "returned"
           ? { onSelect: () => onSelect(id) } : { href: parcelUrl(id) }) });
-      return [{ ...line, title: <><Ltr>{id}</Ltr> · {line.title}</> }];
+      return [{
+        ...line, title: <><Ltr>{id}</Ltr> · {line.title}</>,
+        end: <span className="flex flex-col"><span>{line.end}</span><Text tone="muted" size="small">{line.endNote}</Text></span>,
+        endNote: undefined,
+      }];
     });
     const title = [index + 1, t(labels[point.kind]), point.kind === "hub" ? null : t(point.name),
       point.doneAt ? t(s.done) : null].filter(Boolean).join(" · ");

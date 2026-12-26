@@ -8,6 +8,10 @@ export function names(data: FormData, field = "name") {
   return { en: value(data, field + "En"), ar: value(data, field + "Ar") };
 }
 
+export function westernDigits(input: string) {
+  return input.replace(/[٠-٩۰-۹]/g, d => String(d.charCodeAt(0) % 16)).replace(/[٫,]/g, ".");
+}
+
 export function amountInput(agorot: number) {
   return (agorot / 100).toFixed(2).replace(/\.00$/, "");
 }

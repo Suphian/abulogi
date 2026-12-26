@@ -3,7 +3,7 @@
 import { Suspense, useState } from "react";
 import { parcelGroups, useParcelOptions } from "@/components";
 import { type DayBoard, type Parcel } from "@/domain";
-import { errorText, runTiming, useLang } from "@/i18n";
+import { errorText, formatDay, runTiming, useLang } from "@/i18n";
 import {
   Button, Chips, EmptyState, GroupedList, IconButton, Menu, Notice, Row, Skeleton, StateIcon, Workspace, useToast,
 } from "@/ui";
@@ -13,7 +13,7 @@ import { Assignment, HubScan } from "./Assignment";
 import { Areas, BoardFilter, EmptyAssignment } from "./BoardTools";
 import { ParcelDetails } from "./ParcelScreen";
 import { AllDrivers, RunPanel } from "./RunPanel";
-import { assignmentTarget, boardParcels, checkInTarget, driverKey, priorityRun } from "./model";
+import { assignmentTarget, boardParcels, checkInTarget, driverKey, priorityRun, shiftDay } from "./model";
 import { DayPicker, dispatchLine, navigate, useDispatchBoard } from "./shared";
 import { s } from "./strings";
 
@@ -34,7 +34,7 @@ type Popup = "filter" | "scan" | { assignment: Parcel[] };
 function BoardList({ board, data, hub }: {
   board: DayBoard; data: ReturnType<typeof useDispatchBoard>; hub: boolean;
 }) {
-  const { t, day, today, params, allowed } = data;
+  const { t, day, today, params, allowed, lang } = data;
   const options = useParcelOptions();
   const toast = useToast();
   const desktop = useDesktop();
@@ -73,48 +73,56 @@ function BoardList({ board, data, hub }: {
   }
   function close() { setPopup(undefined); }
   function saved() { close(); setChecked([]); }
+  const changeDay = (value: string) => navigate({ day: value, parcel: null });
   const menu = [
     ...(allowed("arriveAtHub") ? [{ key: "scan", title: t(s.arrived), onChoose: scan }] : []),
     { key: "areas", title: t(s.areas), onChoose: areas },
     { key: "drivers", title: t(s.drivers), onChoose: () => selectDriver("all") },
+    ...(!desktop || hub ? [
+      { key: "prev", title: t(s.prev), onChoose: () => changeDay(shiftDay(day, -1)) },
+      { key: "next", title: t(s.next), onChoose: () => changeDay(shiftDay(day, 1)) },
+      { key: "today", title: t(s.today), onChoose: () => changeDay(today) },
+    ] : []),
   ];
   const primaryDelivery = delivery.length > 0 && delivery.length === selected.length;
 
   return (
-    <Workspace title={hub && today === day ? t(title) : <DayPicker day={day}
-      onChange={value => navigate({ day: value, parcel: null })} />}
+    <Workspace title={!desktop || hub ? day === today ? t(title) : formatDay(day, lang)
+      : <DayPicker day={day} onChange={changeDay} />}
       actions={<>
-        <Menu label={t(s.more)} trigger={<Icon name="more" />} items={menu} />
+        {(desktop || !selected.length) && <Menu label={t(s.more)} trigger={<Icon name="more" />} items={menu} />}
         {allowed("createParcel") && !selected.length ?
           <Button href="/shop/new" icon={<Icon name="add" />}>{t(s.newParcel)}</Button>
           : !!scans.length && !assignable.length ? <Button onClick={scan}>{t(s.arrived)}</Button>
           : allowed("assignParcels") && <Button onClick={() => assign(assignable)}>
-            {t(primaryDelivery ? s.assignDelivery : s.assign)}{assignable.length > 0 && <span>{assignable.length}</span>}
+            {t(primaryDelivery ? s.assignDelivery : s.assign)}{assignable.length > 0 && <span aria-hidden>{assignable.length}</span>}
           </Button>}
       </>}
       bar={<>
-        <Chips label={t(s.parcels)} value={chip} onChange={value => filter({ chip: value })}
+        <div className="max-[380px]:-ms-3">
+          <Chips label={t(s.parcels)} value={chip} onChange={value => filter({ chip: value })}
           options={[
             { value: "all", label: [t(s.all), all.length].join(" ") },
             { value: "late", label: [t(runTiming.late), all.filter(p => late.has(p.id)).length].join(" ") },
             { value: "free", label: [t(s.noDriver), all.filter(p => free.has(p.id)).length].join(" ") },
           ]} />
-        <div className="ms-auto flex items-center gap-1">
+        </div>
+        <div className="ms-auto -me-3 flex items-center lg:me-0 lg:gap-1">
           {desktop ? <Button variant="secondary" onClick={() => setPopup("filter")}>
             {t(s.filter)}{filterCount || null}
-          </Button> : <IconButton icon={<Icon name="search" />} label={t(s.filter)} onClick={() => setPopup("filter")} />}
-          {!hub && <Menu label={t(s.display)} trigger={desktop ? t(s.display) : <Icon name="settings" />}
+          </Button> : <IconButton icon={<Icon name="settings" />} label={t(s.filter)} onClick={() => setPopup("filter")} />}
+          {!hub && (desktop || !selected.length) && <Menu label={t(s.display)} trigger={desktop ? t(s.display) : <Icon name="menu" />}
             items={groups.map(group => ({
               key: group.key, title: t(group.title), checked: !hidden.includes(group.key),
               onChoose: () => filter({ hide: (hidden.includes(group.key)
                 ? hidden.filter(key => key !== group.key) : [...hidden, group.key]).join(",") }),
             }))} />}
+          {!!selected.length && <IconButton label={t(s.close)} icon={<Icon name="close" />} onClick={() => setChecked([])} />}
         </div>
-        {!!selected.length && <Row gap={1}>
+        {!!selected.length && ((!primaryDelivery && !!delivery.length) || (!!scans.length && !!assignable.length)) && <Row gap={1}>
           {delivery.length > 0 && !primaryDelivery &&
             <Button variant="secondary" onClick={() => assign(delivery)}>{t(s.assignDelivery)}</Button>}
           {!!scans.length && !!assignable.length && <Button variant="secondary" onClick={scan}>{t(s.arrived)}</Button>}
-          <IconButton label={t(s.close)} icon={<Icon name="close" />} onClick={() => setChecked([])} />
         </Row>}
       </>}
       side={side.panel}>
@@ -138,6 +146,7 @@ function BoardList({ board, data, hub }: {
                 onChange: yes => setChecked(ids => yes ? [...ids, p.id] : ids.filter(id => id !== p.id)),
               } : undefined,
             });
+            if (desktop && !line.check) line.icon = <span className="ps-[26px]">{line.icon}</span>;
             if (!p.assignee) return {
               ...line, person: undefined, action: canAssign ? <EmptyAssignment parcel={p} onClick={() => assign([p])} /> : undefined,
             };
@@ -171,7 +180,9 @@ function useBoardSide(board: DayBoard, desktop: boolean, { params }: ReturnType<
   const run = key ? board.runs.find(r => driverKey(r.who) === key)
     : !id && desktop && mode !== "closed" ? priorityRun(board.runs) : undefined;
   if (run && (!id || parcel)) {
-    const selected = parcel ?? parcels.find(p => p.id === run.points.find(point => point.state === "current")?.parcelIds[0]);
+    const next = run.points.find(point => point.state === "current");
+    const selected = parcel ?? board.late.find(p => driverKey(p.assignee) === driverKey(run.who))
+      ?? parcels.find(p => next?.parcelIds.includes(p.id) && !p.hold && p.status !== "attempt_failed");
     return { selected: selected?.id, panel: {
       ...common, title: run.who.kind === "driver" ? t(run.who.user.name) : t(s.carrier),
       children: <RunPanel key={driverKey(run.who) + board.day} run={run} board={board} selected={selected}

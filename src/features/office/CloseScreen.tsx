@@ -35,9 +35,12 @@ function DailyClose() {
   });
   return <Workspace title={t(w.closeDay)} side={side}
     actions={allowed("recordCarrierTransfer") && <Button variant={side ? "secondary" : "primary"}
-      onClick={() => change({ new: "1", handover: null, parcel: null })}>{t(w.transfer)}</Button>}
+      aria-label={t(w.transfer)} onClick={() => change({ new: "1", handover: null, parcel: null })}>
+      <span className="hidden min-[390px]:inline">{t(w.transfer)}</span>
+      <span className="min-[390px]:hidden">{t(w.carrierTransfer)}</span>
+    </Button>}
     bar={<Chips label={t(w.status)} value={filter} onChange={status => change({ status, handover: null, parcel: null })}
-      options={[{ value: "open", label: t(w.all) }, { value: "submitted", label: t(w.waiting) },
+      options={[{ value: "open", label: t(w.pending) }, { value: "submitted", label: t(w.waiting) },
         { value: "short", label: t(w.shortages) }, { value: "matched", label: t(w.matched) }]} />}>
     <GroupedList label={t(w.closeDay)} groups={groups}
       empty={<EmptyState title={t(filter === "matched" ? w.none : w.noHandovers)} />} />

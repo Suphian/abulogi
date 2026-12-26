@@ -7,7 +7,7 @@ import {
 } from "@/domain";
 import { entryStage, formatDay, formatMoney, ledgerKind, paymentMethod } from "@/i18n";
 import {
-  BarList, Button, DayInput, EmptyState, Field, GroupedList, Ltr, Notice, Row, SearchInput, Select,
+  BarList, Button, DayInput, EmptyState, Field, GroupedList, Ltr, Notice, SearchInput, Select,
   Stack, StateIcon, Text, Workspace, type LineProps,
 } from "@/ui";
 import { Icon } from "@/ui/icons";
@@ -23,7 +23,7 @@ export function MoneyScreen() {
   return <Office roles={["owner", "finance", "admin"]}><MoneyBook /></Office>;
 }
 
-export const clearDetails = { parcel: null, action: null, shop: null, payout: null, handover: null, line: null };
+const clearDetails = { parcel: null, action: null, shop: null, payout: null, handover: null, line: null, entry: null };
 const clearFilters = { from: null, to: null, kind: null, store: null, q: null };
 const kinds = { ...ledgerKind, part: w.part };
 
@@ -35,7 +35,7 @@ function useMoneySide() {
   const handover = params.get("handover");
   const close = () => change(clearDetails, true);
   if (parcel !== null) return panel(parcel, t(w.parcel), <ParcelDetails id={parcel} payments />,
-    () => change({ parcel: null, action: null }, true));
+    () => change({ parcel: null, action: null, entry: null }, true));
   if (handover !== null) return panel(handover, t(w.handover),
     <HandoverDetails item={remittancesFor(state, actor).find(r => r.id === handover)} />, close);
   if (payout !== null) return panel(payout, t(w.payout),
@@ -77,14 +77,17 @@ function MoneyBook() {
         r.stage && t(entryStage[r.stage]), r.method && t(paymentMethod[r.method]), r.number, r.by, r.note]),
     ]));
   }
+  const handovers = new Map(remittancesFor(state, actor).map(r => [r.id, r.status]));
   const lines = rows.map(row => {
+    const handover = row.kind === "handover" ? handovers.get(row.id) : undefined;
     const name = shopName(row);
     const detail = row.parcelId ? { parcel: row.parcelId } : row.payoutId ? { payout: row.payoutId } : { handover: row.remittanceId! };
     const line: LineProps = {
-      icon: <StateIcon shape={row.kind === "refund" ? "back" : row.stage === "short" ? "stopped"
-        : row.stage === "held" || row.stage === "handed_over" ? "empty" : row.kind === "fee" ? "closed" : "done"} />,
+      icon: <StateIcon shape={row.kind === "refund" ? "back" : row.stage === "short" || handover === "short" ? "stopped"
+        : row.stage === "held" || row.stage === "handed_over" || handover === "submitted" ? "empty" : row.kind === "fee" ? "closed" : "done"}
+        label={row.stage ? t(entryStage[row.stage]) : handover ? t(handover === "matched" ? w.matched : handover === "short" ? w.shortage : w.waiting) : undefined} />,
       title: title(row), id: row.parcelId && <Ltr>{row.parcelId}</Ltr>,
-      note: name ? t(name) : row.number && <Ltr>{row.number}</Ltr>,
+      note: <>{row.parcelId && <span className="lg:hidden"><Ltr>{row.parcelId}</Ltr>{t(w.separator)}</span>}{name ? t(name) : row.number && <Ltr>{row.number}</Ltr>}</>,
       meta: [
         { key: "ref", value: row.number && <Ltr>{row.number}</Ltr>, width: 125 },
         { key: "date", value: <When at={row.at} />, width: 170 },
@@ -92,8 +95,9 @@ function MoneyBook() {
       endNote: <><span className="lg:hidden">{formatDay(row.at, lang)}</span>
         <span className="hidden lg:inline">{row.method && t(paymentMethod[row.method])}</span></>,
       end: <Money agorot={row.amountAgorot} />,
-      selected: Object.entries(detail).some(([key, id]) => params.get(key) === id),
-      onSelect: () => change({ ...clearDetails, ...detail }),
+      selected: params.has("entry") ? params.get("entry") === row.id :
+        Object.entries(detail).some(([key, id]) => params.get(key) === id),
+      onSelect: () => change({ ...clearDetails, ...detail, entry: row.id }),
     };
     return { key: row.id, ...line };
   });
@@ -131,9 +135,9 @@ function MoneyBars({ totals }: { totals: Overview }) {
       <BarList items={(Object.keys(places) as (keyof typeof places)[]).map(key => ({
         value: totals[key],
         label: <Button variant="quiet" onClick={() => change({ ...clearDetails, place: key })}>
-          {t(places[key])}<Icon name="forward" size="small" />
+          {t(places[key])}
         </Button>,
-        display: <span className="inline-flex min-h-7 items-center"><Money agorot={totals[key]} /></span>,
+        display: <span className="inline-flex h-full items-center"><Money agorot={totals[key]} /></span>,
       }))} />
     </div>
   </Stack>;

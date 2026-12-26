@@ -4,12 +4,12 @@ import { useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { HolderText, NextStepText, WindowText, parcelLine, type ParcelLineOptions } from "@/components";
 import { useActor, useAppState, useNow, useRun } from "@/data";
-import { can, dayBoard, dayOf, type Command, type DomainError, type Parcel } from "@/domain";
-import { errorText, formatDay, runTiming, useLang } from "@/i18n";
+import { can, dayBoard, dayOf, nextStep, type Command, type DomainError, type Parcel } from "@/domain";
+import { errorText, formatDay, holderText, runTiming, useLang } from "@/i18n";
 import { Button, IconButton, Ltr, Notice, Row, Text } from "@/ui";
 import { Icon } from "@/ui/icons";
 import { shiftDay, validDay } from "./model";
-import { s } from "./strings";
+import { s, shortStep } from "./strings";
 
 export function useDispatch() {
   const state = useAppState();
@@ -47,7 +47,10 @@ export function DayPicker({ day, onChange }: { day: string; onChange(day: string
   return (
     <span className="inline-flex items-center gap-1">
       {day === today ? t(s.today) :
-        <Button variant="quiet" title={t(s.today)} onClick={() => onChange(today)}>{formatDay(day, lang)}</Button>}
+        <Button variant="quiet" title={t(s.today)} onClick={() => onChange(today)}>
+          <span className="hidden sm:inline">{formatDay(day, lang)}</span>
+          <Ltr className="sm:hidden">{day.slice(5).split("-").reverse().join("/")}</Ltr>
+        </Button>}
       <IconButton label={t(s.prev)} icon={<Icon name="back" />} onClick={() => onChange(shiftDay(day, -1))} />
       <IconButton label={t(s.next)} icon={<Icon name="forward" />} onClick={() => onChange(shiftDay(day, 1))} />
     </span>
@@ -72,6 +75,7 @@ export function Failure({ error }: { error?: DomainError }) {
   if (!error) return null;
   const message = error.field === "window" && error.code === "wrong_status" ? s.passed
     : error.field === "window" && error.code === "missing_field" ? s.invalidWindow : errorText[error.code];
+  if (message === errorText[error.code] && !error.parcelId) return null;
   return <Notice tone="bad" title={t(message)}>{error.parcelId && <Ltr>{error.parcelId}</Ltr>}</Notice>;
 }
 
@@ -91,13 +95,14 @@ export function OpenParcel({ parcel }: { parcel: Parcel }) {
 export function dispatchLine(parcel: Parcel, options: ParcelLineOptions) {
   const line = parcelLine(parcel, { ...options, shop: false });
   const driver = options.drivers?.find(d => parcel.holder.kind === "driver" && d.id === parcel.holder.userId);
-  const holder = driver ? driver.name[options.lang] : parcel.holder.kind === "shop" ? line.note
-    : <HolderText parcel={parcel} />;
+  const holder = driver ? driver.name[options.lang] : parcel.holder.kind === "shop"
+    ? <><span className="hidden lg:inline">{line.note}</span><span className="lg:hidden">{holderText.shop[options.lang]}</span></>
+    : holderText[parcel.holder.kind][options.lang];
   return {
     ...line, key: parcel.id,
-    title: <>{line.title}<span className="sr-only"> <Ltr>{parcel.id}</Ltr> <HolderText parcel={parcel} />
-      <NextStepText parcel={parcel} /> <WindowText window={parcel.window} /></span></>,
+    title: <>{line.title}<span className="sr-only"> <Ltr>{parcel.id}</Ltr> · <HolderText parcel={parcel} />
+      {" · "}<NextStepText parcel={parcel} /> · <WindowText window={parcel.window} /></span></>,
     note: <>{options.late && <Text tone="warn" className="lg:hidden">{runTiming.late[options.lang]} · </Text>}
-      {holder} · <NextStepText parcel={parcel} /></>,
+      {holder} · {shortStep[nextStep(parcel)][options.lang]}</>,
   };
 }

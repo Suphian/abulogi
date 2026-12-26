@@ -30,12 +30,13 @@ function Home() {
   const totals = admin && overview(state, actor, now);
   const filter = params.get("view");
   const id = params.get("parcel");
+  const groups = board ? parcelGroups(board) : [];
   const flow = board ? [
-    ...["toPickUp", "atHub", "onTheWay", "delivered"].map(key => parcelGroups(board).find(g => g.key === key)!),
+    ...["toPickUp", "atHub", "onTheWay", "delivered"].map(key => groups.find(g => g.key === key)!),
     { key: "late", title: w.late, parcels: board.late },
-    parcelGroups(board).find(g => g.key === "problems")!,
+    groups.find(g => g.key === "problems")!,
   ] : [];
-  const bar = board && <Chips label={t(w.today)} value={filter ?? ""}
+  const bar = board && <Chips label={t(w.waitingDaily)} value={filter ?? ""}
     options={flow.map(g => ({ value: g.key, label: <>{t(g.title)} <Text tone="muted">{g.parcels.length}</Text></> }))}
     onChange={view => change({ view: filter === view ? null : view, parcel: null })} />;
   if (admin && (filter || id !== null)) {
@@ -45,7 +46,7 @@ function Home() {
     const parcels = group?.parcels ?? parcelsFor(state, actor).filter(p =>
       status ? p.status === status : filter === "hold" ? p.hold : !filter);
     const lines = parcels.map(p => ({ key: p.id, ...parcelLine(p, { ...options,
-      late: board && board.late.some(l => l.id === p.id) || false, selected: id === p.id, onSelect: () => change({ parcel: p.id }),
+      late: !!board && board.late.some(l => l.id === p.id), selected: id === p.id, onSelect: () => change({ parcel: p.id }),
     }) }));
     return <Workspace title={t(w.office)} back={{ href: "/office", label: t(w.back) }} bar={bar}
       side={id !== null ? panel(id, t(w.parcel), <ParcelDetails id={id} />, () => change({ parcel: null }, true)) : undefined}>
