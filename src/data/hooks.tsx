@@ -30,7 +30,9 @@ const store = createStore({
   },
 });
 
-export const { signIn, signOut, resetDemo } = store;
+export const signIn = store.signIn;
+export const signOut = store.signOut;
+export const resetDemo = store.resetDemo;
 
 const DataContext = createContext<Snapshot | null>(null);
 const BuyerContext = createContext<string | null>(null);

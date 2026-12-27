@@ -1,6 +1,15 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Keep Tailwind compilation when running with --webpack on restricted networks.
+  webpack(config) {
+    config.module.rules.push({
+      test: /[\\/]src[\\/]app[\\/]globals\.css$/,
+      enforce: "pre",
+      use: ["@tailwindcss/turbopack"],
+    });
+    return config;
+  },
   poweredByHeader: false,
   async headers() {
     return [{
