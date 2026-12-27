@@ -291,6 +291,7 @@ export const errorText: Record<ErrorCode, Text2> = {
     en: "You’ve used the one retry. Arrange a return to the shop.",
     ar: "تمت إعادة المحاولة من قبل. رتّب إعادة الطرد للمتجر.",
   },
+  insufficient_stock: { en: "Check the product and available quantity.", ar: "تأكّد من المنتج والكمية المتوفرة." },
   buyer_not_agreed: {
     en: "Confirm the new time with the buyer before scheduling a retry.",
     ar: "اتفق مع المستلم على الموعد الجديد قبل تسجيل محاولة أخرى.",

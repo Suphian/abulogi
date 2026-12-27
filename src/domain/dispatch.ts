@@ -1,4 +1,4 @@
-import { assigned, canAssignDriver, inArea } from "./access";
+import { assigned, canAssignDriver, currentBuyerIssue, inArea } from "./access";
 import { hold } from "./buyer";
 import { checkWindow, fail, movable, required, status, uniqueIds, windowText, type Context, type Handlers } from "./context";
 import { isCurrentPlan } from "./planner";
@@ -166,6 +166,7 @@ export const dispatch = {
     issue.resolution = required(resolution, "resolution");
     ctx.audit("issue", issueId);
     ctx.event(p, "issue_resolved");
+    if (currentBuyerIssue(ctx.state, issue)) ctx.notify(p, "support_reply_buyer", "buyer");
   },
   pauseArea(ctx, { areaId, reason }) {
     const area = ctx.area(areaId);

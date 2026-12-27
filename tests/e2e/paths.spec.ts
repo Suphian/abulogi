@@ -173,7 +173,7 @@ test("the buyer refuses on the private page and dispatch sees the hold", async (
   await field(buyer, "Reason").fill("Ordered by mistake");
   await button(buyer, "Confirm refusal").click();
   await expect(buyer.getByRole("status")).toContainText("You refused delivery");
-  await expect(button(buyer, "Confirm delivery")).toHaveCount(0);
+  await expect(button(buyer, "Confirm availability")).toHaveCount(0);
   await expect(page.getByRole("main")).toContainText("Buyer refused");
   await expect(page.getByRole("main")).toContainText("Ordered by mistake");
   await expect(button(page, "Lift hold")).toBeVisible();

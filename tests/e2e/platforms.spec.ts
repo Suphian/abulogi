@@ -1,0 +1,70 @@
+import { expect, test } from "@playwright/test";
+import { assign, button, field, offlineTiles, start, switchPerson } from "./helpers";
+
+test("reserve stock, find the COD order, and scan its printed label as the assigned driver", async ({ page }) => {
+  test.setTimeout(80_000);
+  await offlineTiles(page);
+  await page.clock.setFixedTime(new Date("2026-12-27T08:00:00Z"));
+  await start(page, "Sameer");
+  await button(page, "Inventory").click();
+  const dialog = page.getByRole("dialog");
+  await button(dialog, "Add product").click();
+  await field(dialog, "Product name").fill("Blue shoes");
+  await field(dialog, "Product code").fill("BLUE");
+  await dialog.getByLabel("Available units").fill("3");
+  await button(dialog, "Save").click();
+  await expect(dialog.getByText(/3 in stock/)).toBeVisible();
+
+  await page.goto("/shop/new");
+  await field(page, "Buyer name").fill("Sample Buyer");
+  await field(page, "Buyer phone").fill("0569000999");
+  await page.getByRole("combobox", { name: "Area" }).selectOption({ label: "Hebron" });
+  await page.getByRole("combobox", { name: "Town or neighborhood" }).selectOption({ label: "Hebron" });
+  await field(page, "Landmark").fill("Opposite the sample shop");
+  await page.getByRole("combobox", { name: /Inventory product/ }).selectOption("BLUE");
+  await page.getByLabel("Units in parcel").fill("2");
+  await expect(field(page, "What's inside")).toHaveValue("Blue shoes");
+  await field(page, "Invoice number").fill("TEST-BLUE");
+  await field(page, "Amount due").fill("180");
+  await button(page, "Create parcel").click();
+  await expect(page).toHaveURL(/\/shop\/shipments\/ABU-\d+$/);
+  const id = new URL(page.url()).pathname.split("/").pop()!;
+  await page.goto("/shop/shipments/" + id + "/label");
+  await expect(page.getByRole("img", { name: "Parcel QR code" })).toBeVisible();
+  const label = await page.getByRole("img", { name: "Parcel barcode" }).screenshot();
+  await page.goto("/shop?tool=inventory");
+  await expect(dialog.getByText(/1 in stock/)).toBeVisible();
+  await expect(dialog.getByText("Low stock", { exact: true })).toBeVisible();
+  await page.goto("/shop?tool=cod");
+  await expect(dialog.getByText("TEST-BLUE")).toBeVisible();
+  await page.goto("/shop?tool=sales");
+  await expect(dialog.getByText("Recorded invoice total")).toBeVisible();
+  await expect(button(dialog, "Download sales CSV")).toBeEnabled();
+  await button(dialog, "Close").click();
+  await switchPerson(page, "Hala");
+  await page.goto("/dispatch/parcels/" + id);
+  await button(page, "Confirm order").click();
+  await dialog.getByLabel("Day", { exact: true }).fill("2026-12-27");
+  await button(dialog, "Save window").click();
+  await assign(page, "Karam");
+  await switchPerson(page, "Karam");
+  await button(page, "Scan label").click();
+  await dialog.locator('input[type="file"]').setInputFiles({ name: "label.png", mimeType: "image/png", buffer: label });
+  await expect(page).toHaveURL(new RegExp("stop=" + id));
+  const stop = page.getByRole("complementary", { name: "Stop details" })
+    .or(page.getByRole("dialog", { name: "Stop details" }));
+  await expect(stop.getByText(id, { exact: true })).toBeVisible();
+  await expect(button(stop, "Picked up")).toBeVisible();
+});
+
+test("a driver's route preview has directions and leaves the route untouched on close", async ({ page }) => {
+  await offlineTiles(page);
+  await start(page, "Karam");
+  await button(page, "Optimize route").click();
+  const dialog = page.getByRole("dialog", { name: "Optimize route" });
+  await expect(dialog.getByText(/km estimated/)).toBeVisible();
+  await expect(dialog.getByRole("link", { name: "Navigate" }).first()).toHaveAttribute("href", /maps\/dir.*destination=/);
+  await button(dialog, "Close").click();
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL("/driver");
+});

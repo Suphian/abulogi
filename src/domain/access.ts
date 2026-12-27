@@ -29,7 +29,7 @@ export const permissions: Record<Command["type"], Grant[]> = {
   changeRoles: admin, changePhone: admin, suspendUser: admin, reactivateUser: admin,
   signOutDevice: accounts, signOutEverywhere: accounts, saveShop: admin,
   saveArea: admin, saveSettings: admin,
-  optimizeRoute: ["driver"], saveStock: shop, buyerComplaint: ["buyer"], buyerRating: ["buyer"],
+  optimizeRoute: ["driver"], saveStock: shop, buyerComplaint: ["buyer"], buyerSupport: ["buyer"], buyerRating: ["buyer"],
   buyerConfirm: ["buyer"], buyerDirections: ["buyer"], buyerReschedule: ["buyer"], buyerRefuse: ["buyer"],
 };
 
@@ -91,6 +91,14 @@ export function canUsePhotos(state: AppState, user: User, p: Parcel) {
 /** An issue may be filed by a different shop employee from the one who placed the order. */
 export function openedByShop(state: AppState, p: Parcel, issue: Issue) {
   return p.id === issue.parcelId && state.users.some(user => user.id === issue.openedBy && user.shopId === p.shopId);
+}
+
+/** An edited phone number rotates the private link. Never forward an old request to a new recipient. */
+export function currentBuyerIssue(state: AppState, issue: Issue) {
+  if (issue.openedBy !== "buyer") return false;
+  const token = state.parcels.find(p => p.id === issue.parcelId)?.buyerToken;
+  const feedback = state.feedback?.find(item => item.token === token);
+  return !!feedback && (feedback.complaints.includes(issue.id) || !!feedback.support?.includes(issue.id));
 }
 
 export function seesShopMoney(state: AppState, user: User | undefined, id: string) {

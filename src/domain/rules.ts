@@ -76,7 +76,8 @@ export function assignmentAllowed(p: Parcel) {
 
 export function nextStep(p: Parcel): NextStep {
   if (!isOpen(p)) return "none";
-  if (p.hold || p.status === "attempt_failed" || (p.returnRequest && p.status !== "returning")) return "decide";
+  if (p.hold || p.status === "attempt_failed" ||
+    (p.status !== "returning" && (p.returnRequest || p.buyerReply.state === "reschedule_requested"))) return "decide";
   if (p.status === "submitted") return "confirm";
   if (p.status === "confirmed") return p.assignee ? "pick_up" : "assign_pickup";
   if (p.status === "out_for_delivery") return "deliver";

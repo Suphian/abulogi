@@ -1,51 +1,104 @@
-import { useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
 import { Money } from "@/components";
 import { useNow, useRun } from "@/data";
 import { dayOf, type StockItem } from "@/domain";
-import { inventoryFor, salesFor } from "@/domain/merchant";
+import { codFor, inventoryFor, salesCsv, salesFor } from "@/domain/merchant";
 import { formatDay, useLang } from "@/i18n";
-import { BarList, Button, Dialog, Facts, Field, Ltr, Row, SearchInput, Stack, Text, TextInput } from "@/ui";
+import { BarList, Button, DayInput, Dialog, Facts, Field, Grid, Ltr, Row, SearchInput, Stack, Text, TextInput } from "@/ui";
 import { Icon } from "@/ui/icons";
-import { useShop } from "./shop";
+import { downloadCsv } from "./download";
+import { changeParams } from "./panels";
+import { shipmentPath, useShop } from "./shop";
 import { business as b } from "./strings";
 
 export function Business({ name }: { name: string }) {
   const { t } = useLang();
-  const [tool, setTool] = useState<"sales" | "inventory">();
   return <Row className="justify-between">
     <Text strong size="lead">{name}</Text>
     <Row gap={2}>
-      <Button variant="secondary" icon={<Icon name="reports" />} onClick={() => setTool("sales")}>{t(b.sales)}</Button>
-      <Button variant="secondary" icon={<Icon name="parcel" />} onClick={() => setTool("inventory")}>{t(b.inventory)}</Button>
+      {([["sales", "reports"], ["cod", "wallet"], ["inventory", "parcel"]] as const).map(([tool, icon]) =>
+        <Button key={tool} variant="secondary" icon={<Icon name={icon} />} aria-haspopup="dialog"
+          onClick={() => changeParams({ tool })}>{t(b[tool])}</Button>)}
     </Row>
-    {tool && <Dialog open title={t(b[tool])} closeLabel={t(b.close)} onClose={() => setTool(undefined)}>
-      {tool === "sales" ? <Sales /> : <Inventory />}
-    </Dialog>}
+    <Suspense fallback={null}><BusinessDialog /></Suspense>
   </Row>;
+}
+
+function BusinessDialog() {
+  const { t } = useLang();
+  const tool = useSearchParams().get("tool");
+  if (tool !== "sales" && tool !== "cod" && tool !== "inventory") return null;
+  return <Dialog open title={t(b[tool])} closeLabel={t(b.close)} onClose={() => changeParams({ tool: null })}>
+    {tool === "sales" ? <Sales /> : tool === "cod" ? <Balances /> : <Inventory />}
+  </Dialog>;
+}
+
+function Balances() {
+  const { state, actor } = useShop();
+  const { t } = useLang();
+  const balances = codFor(state, actor);
+  const groups = ["remaining", "expected", "paused"] as const;
+  return <Stack>
+    <Facts items={groups.map(key => ({
+      key, label: t(b[key]), value: <Money agorot={balances[key].total} />,
+    }))} />
+    <Button href="/shop/payouts" variant="secondary">{t(b.payouts)}</Button>
+    {groups.map(key => balances[key].orders.length > 0 && <Stack key={key} gap={2}>
+      <Text strong>{t(b[key])}</Text>
+      {balances[key].orders.map(o => <div key={o.id} className="ui-stock">
+        <Stack gap={1}>
+          <Button variant="quiet" href={shipmentPath(o.id)}><Ltr>{o.id}</Ltr></Button>
+          <Text size="small" tone="muted"><Ltr>{o.invoice}</Ltr></Text>
+        </Stack>
+        <Money agorot={o.balanceAgorot} />
+      </div>)}
+    </Stack>)}
+  </Stack>;
 }
 
 function Sales() {
   const { state, actor } = useShop();
   const { t, lang } = useLang();
   const today = dayOf(useNow());
-  const [period, setPeriod] = useState<"today" | "month" | "all">("all");
-  const report = salesFor(state, actor, period === "today" ? today : period === "month" ? today.slice(0, 7) : "");
+  const [period, setPeriod] = useState<"today" | "month" | "all" | "range">("all");
+  const [from, setFrom] = useState(today.slice(0, 8) + "01");
+  const [to, setTo] = useState(today);
+  const invalid = period === "range" && from && to && from > to;
+  const since = period === "range" ? from : period === "today" ? today : period === "month" ? today.slice(0, 7) : "";
+  const report = salesFor(state, actor, since, period === "range" ? to : today);
   return <Stack>
-    <Row gap={1}>{(["today", "month", "all"] as const).map(key =>
+    <Row gap={1}>{(["today", "month", "all", "range"] as const).map(key =>
       <Button key={key} variant={period === key ? "primary" : "quiet"} aria-pressed={period === key}
         onClick={() => setPeriod(key)}>{t(b[key])}</Button>)}</Row>
-    <div className="ui-highlight">
-      {t(b.net)}<strong><Money agorot={report.paid - report.refunds} /></strong>
-    </div>
-    <Facts items={[
-      { key: "orders", label: t(b.delivered), value: report.count },
-      { key: "prepaid", label: t(b.prepaid), value: report.prepaid },
-      ...(["paid", "refunds", "balance"] as const).map(key =>
-        ({ key, label: t(b[key]), value: <Money agorot={report[key]} /> })),
-    ]} />
-    <Text size="small" tone="muted">{t(b.note)}</Text>
-    {!!report.count && <><Text strong>{t(b.daily)}</Text>
-      <BarList items={report.days.map(([day, value]) => ({ label: formatDay(day, lang), value, display: value }))} /></>}
+    {period === "range" && <Grid gap={2} min={155} className="items-start">
+      <Field label={t(b.from)}><DayInput value={from} onChange={e => setFrom(e.target.value)} /></Field>
+      <Field label={t(b.to)} error={invalid && t(b.invalidRange)}>
+        <DayInput value={to} onChange={e => setTo(e.target.value)} />
+      </Field>
+    </Grid>}
+    {!invalid && <>
+      <div className="ui-highlight">
+        {t(b.recorded)}<strong><Money agorot={report.recorded} /></strong>
+      </div>
+      <Facts items={[
+        { key: "orders", label: t(b.delivered), value: report.count },
+        { key: "prepaid", label: t(b.prepaid), value: report.prepaid },
+        ...(report.missingValues ? [{ key: "missing", label: t(b.missingValues), value: report.missingValues }] : []),
+        { key: "prepaidTotal", label: t(b.prepaidTotal), value: <Money agorot={report.prepaidTotal} /> },
+        { key: "units", label: t(b.units), value: report.units },
+        ...(["paid", "refunds", "waived", "balance"] as const).map(key =>
+          ({ key, label: t(b[key]), value: <Money agorot={report[key]} /> })),
+        { key: "net", label: t(b.net), value: <Money agorot={report.paid - report.refunds} /> },
+      ]} />
+      <Text size="small" tone="muted">{t(b.note)}</Text>
+      {report.count > 0 && <>
+        <Button variant="secondary" icon={<Icon name="download" />}
+          onClick={() => downloadCsv(salesCsv(report), "AbuLogi-sales.csv")}>{t(b.download)}</Button>
+        <Text strong>{t(b.daily)}</Text>
+        <BarList items={report.days.map(([day, value]) => ({ label: formatDay(day, lang), value, display: value }))} />
+      </>}
+    </>}
   </Stack>;
 }
 
@@ -59,7 +112,7 @@ function Inventory() {
   const items = inventoryFor(state, actor).filter(i =>
     (i.name + " " + i.sku).toLowerCase().includes(query.trim().toLowerCase()));
   if (editing === undefined) return <Stack>
-    <Text tone="muted">{t(b.manual)}</Text>
+    <Text tone="muted">{t(b.reserve)}</Text>
     <Button icon={<Icon name="add" />} onClick={() => edit(null)}>{t(b.add)}</Button>
     <SearchInput label={t(b.search)} placeholder={t(b.search)} value={query} onChange={e => search(e.target.value)} />
     {!items.length && <Text tone="muted">{t(b.empty)}</Text>}

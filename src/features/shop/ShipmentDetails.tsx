@@ -59,6 +59,10 @@ export function ShipmentDetails({ parcel, panel }: Props) {
             { key: "landmark", label: t(words.landmark), value: <bdi>{say(buyer.landmark)}</bdi> },
             ...(buyer.mapPin ? [{ key: "pin", label: t(words.mapPin), value: <MapLink pin={buyer.mapPin} /> }] : []),
             { key: "size", label: t(words.size), value: t(parcelSize[parcel.size]) },
+            ...(parcel.stock ? [
+              { key: "product", label: t(words.stockSku), value: <Ltr>{parcel.stock.sku}</Ltr> },
+              { key: "units", label: t(words.stockQuantity), value: parcel.stock.quantity },
+            ] : []),
             { key: "invoice", label: t(words.invoice), value: <Ltr>{parcel.invoiceNumber}</Ltr> },
           ]} />
         </Disclosure>
@@ -66,6 +70,8 @@ export function ShipmentDetails({ parcel, panel }: Props) {
           <Facts items={[
             { key: "amount", label: t(words.amountDueAgorot), value: parcel.payment === "prepaid"
               ? t(words.prepaid) : <Money agorot={parcel.amountDueAgorot} /> },
+            ...(parcel.prepaidAgorot !== undefined ? [{ key: "prepaid", label: t(words.prepaidAgorot),
+              value: <Money agorot={parcel.prepaidAgorot} /> }] : []),
             { key: "fee", label: t(back ? words.returnFee : words.fee), value: <Money agorot={fee} /> },
             { key: "net", label: t(net < 0 ? words.netDeduction : words.receive),
               value: <Text strong><Money agorot={Math.abs(net)} /></Text> },

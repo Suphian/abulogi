@@ -66,6 +66,7 @@ export const demoText = {
   balance: { en: "Balance to be paid at the office", ar: "الباقي في المكتب" },
   invoice: { en: "Check the invoice", ar: "مراجعة الفاتورة" },
   discount: { en: "Shop discount", ar: "خصم من المحل" },
+  cashDifference: { en: "Cash counted twice, still short", ar: "عدّيت المبلغ مرتين ولسّه في نقص" },
   approval: { en: "Shop approved", ar: "موافقة المحل" },
   changeOrder: { en: "Order change", ar: "تغيير الطلب" },
   changeSize: { en: "Size change", ar: "تغيير المقاس" },

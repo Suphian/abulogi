@@ -8,6 +8,7 @@ import { shopsFor } from "@/domain";
 import { useLang } from "@/i18n";
 import { Divider, Facts, Field, Ltr, Row, Select, Stack, Text } from "@/ui";
 import type { DriverDay } from "./driver";
+import { Failure } from "./Failure";
 import { Move, StopAction } from "./Move";
 import { nextVisit, outstanding } from "./route";
 import { words } from "./strings";
@@ -89,7 +90,10 @@ export function NextStop({ day, map, secondary, selecting }: {
         <Divider />
         <Stack gap={2} className="px-4 py-2">
           <Updates parcels={run.deliveries} route />
-          {selecting ? null : kind === "stop" ? <StopAction parcel={parcel} secondary={secondary} /> :
+          {selecting ? null : kind === "stop" ? <>
+            <StopAction parcel={parcel} secondary={secondary} />
+            {!secondary && <Failure key={parcel.id} parcel={parcel} />}
+          </> :
             <Move action={kind === "shop" ? "markPickedUp" : kind === "hub" ? "arriveAtHub" : "startDelivery"}
               parcels={parcels} secondary={secondary} />}
         </Stack>

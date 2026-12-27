@@ -99,6 +99,10 @@ export function StopAction({ parcel, secondary }: { parcel: Parcel; secondary?: 
       </>
     );
   }
-  if (step === "decide" && !parcel.hold) return <Notice tone="warn" title={t(words.waiting)} />;
+  if (step === "decide" && !parcel.hold) {
+    const message = parcel.returnRequest ? words.returnRequested
+      : parcel.buyerReply.state === "reschedule_requested" ? words.rescheduleRequested : words.waiting;
+    return <Notice tone="warn" title={t(message)} />;
+  }
   return null;
 }

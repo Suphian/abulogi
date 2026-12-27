@@ -3,8 +3,9 @@ import {
   createSeedState, dayOf, execute, parcelsFor, runFor, type Command, type Env,
 } from "@/domain";
 import { emptyDraft, paymentHint, validDraft } from "./payment";
+import { driver, fixture as delivery, user } from "@/domain/fixtures";
 import {
-  atHubNext, canUpdate, nextVisit, outstanding, ownParcel, runSections, scanId, startable, stopPath,
+  atHubNext, canUpdate, destination, nextVisit, outstanding, ownParcel, runSections, scanId, startable, stopPath,
 } from "./route";
 
 function fixture(userId: string) {
@@ -37,19 +38,26 @@ describe("today's route", () => {
     const ids = next!.parcels.map(p => p.id);
     expect(ids).toHaveLength(4);
     expect(next!.parcels.some(canUpdate)).toBe(false);
+    expect(next!.parcels.map(destination)).toEqual(["shop", "shop", "shop", "shop"]);
     for (const parcelId of ids.slice(0, 3)) move({ type: "markPickedUp", parcelId });
     expect(read().sections.pickups[0]).toMatchObject({ total: 4, collected: 3 });
     const picked = move({ type: "markPickedUp", parcelId: ids[3] });
     expect(picked.next?.kind).toBe("hub");
+    expect(picked.next!.parcels.every(p => destination(p) === "hub")).toBe(true);
     expect(picked.next?.parcels.map(p => p.id)).toEqual(ids);
     const dropped = move({ type: "arriveAtHub", parcelIds: ids });
     expect(dropped.sections.toHub).toHaveLength(0);
     expect(dropped.sections.fromHub.map(p => p.id)).toEqual(ids);
     expect(dropped.sections.fromHub.every(startable)).toBe(true);
+    // When only the hub parcels are left, departing comes before navigation.
+    const hubOnly = { ...dropped.sections, deliveries: dropped.sections.fromHub, returns: [] };
+    expect(nextVisit(dropped.run, hubOnly)?.kind).toBe("depart");
+    expect(dropped.sections.fromHub.every(p => destination(p) === "hub")).toBe(true);
     const started = move({ type: "startDelivery", parcelIds: ids });
     expect(started.sections.fromHub).toHaveLength(0);
     expect(started.next?.kind).toBe("stop");
     expect(started.sections.deliveries.every(canUpdate)).toBe(true);
+    expect(started.sections.deliveries.every(p => destination(p) === "buyer")).toBe(true);
   });
 
   it("separates the two legs, keeps handoffs unique and orders deliveries as assigned", () => {
@@ -67,6 +75,21 @@ describe("today's route", () => {
     expect(attempt.sections.toHub.some(p => p.id === failed.id)).toBe(true);
     expect(attempt.sections.done.some(p => p.id === failed.id)).toBe(false);
     expect(attempt.sections.toHub.find(p => p.id === failed.id)).toMatchObject({ status: "attempt_failed" });
+    expect(destination(attempt.sections.toHub.find(p => p.id === failed.id)!)).toBe("hub");
+  });
+
+  it("keeps a new-date request visible while pausing navigation and updates", () => {
+    const f = delivery();
+    const id = f.out();
+    f.run({ kind: "buyer", token: f.parcel().buyerToken },
+      { type: "buyerReschedule", preferredDay: "2026-12-26" });
+    const actor = user(driver);
+    const run = runFor(f.s, actor, driver, dayOf(f.now), f.now)!;
+    const sections = runSections(run, parcelsFor(f.s, actor));
+    expect(sections.holds.map(p => p.id)).toEqual([id]);
+    expect(nextVisit(run, sections)).toBeNull();
+    expect(destination(sections.holds[0])).toBeNull();
+    expect(canUpdate(sections.holds[0])).toBe(false);
   });
 
   it("never offers a second collection when finance already recorded the balance", () => {

@@ -45,11 +45,14 @@ export interface DraftFields {
   locality: string;
   landmark: string;
   mapPin: string;
+  stockSku: string;
+  stockQuantity: string;
   contents: string;
   size: ParcelSize;
   invoiceNumber: string;
   payment: PaymentType;
   amountDueAgorot: string;
+  prepaidAgorot: string;
 }
 
 export function fieldsFor(parcel?: Parcel): DraftFields {
@@ -59,9 +62,11 @@ export function fieldsFor(parcel?: Parcel): DraftFields {
     name: buyer?.name ?? "", phone: buyer?.phone ?? "", areaId: buyer?.areaId ?? "",
     locality: buyer?.locality.en ?? "", landmark: buyer?.landmark ?? "",
     mapPin: pin ? `${pin.lat}, ${pin.lng}` : "",
+    stockSku: parcel?.stock?.sku ?? "", stockQuantity: String(parcel?.stock?.quantity ?? 1),
     contents: parcel?.contents ?? "", size: parcel?.size ?? "small", invoiceNumber: parcel?.invoiceNumber ?? "",
     payment: parcel?.payment ?? "on_delivery",
     amountDueAgorot: parcel?.amountDueAgorot ? String(parcel.amountDueAgorot / 100) : "",
+    prepaidAgorot: parcel?.prepaidAgorot === undefined ? "" : String(parcel.prepaidAgorot / 100),
   };
 }
 
@@ -74,6 +79,9 @@ export function toDraft(fields: DraftFields, area?: Area): ParcelDraft {
   const locality = area?.localities.find(item => item.en === fields.locality);
   return {
     contents, size, invoiceNumber, payment, amountDueAgorot: amountFor(fields) ?? 0,
+    prepaidAgorot: payment === "prepaid" && fields.prepaidAgorot.trim()
+      ? parseShekels(fields.prepaidAgorot) ?? NaN : undefined,
+    stock: fields.stockSku ? { sku: fields.stockSku, quantity: Number(westernDigits(fields.stockQuantity)) } : undefined,
     buyer: {
       name, phone, areaId, landmark, locality: locality ?? { en: "", ar: "" },
       mapPin: parseMapPin(fields.mapPin) ?? undefined,

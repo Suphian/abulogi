@@ -2,7 +2,7 @@ import { active, assigned, dispatchScope, has, inArea, seesDriver, seesParcel, s
 import type { BuyerView, DomainApi, ExceptionItem, TrackEvent } from "./api";
 import { canReply } from "./buyer";
 import { balanceOf, payable, paymentSteps } from "./money";
-import { isOpen, lateSince, normalized } from "./rules";
+import { isOpen, lateSince, nextStep, normalized } from "./rules";
 import type { Actor, AppState, MoneyEntry, Parcel, User } from "./types";
 
 function driverEntry(e: MoneyEntry): MoneyEntry {
@@ -19,6 +19,8 @@ export function forDriver(p: Parcel, driverId: string): Parcel {
       (e.by === driverId && ["payment_collected", "part_payment", "balance_paid"].includes(e.type))),
   };
   delete result.feePayoutId;
+  delete result.stock;
+  delete result.prepaidAgorot;
   if (!needsBuyer) {
     result.buyer = { name: "", phone: "", landmark: "", areaId: p.buyer.areaId, locality: p.buyer.locality };
     result.buyerReply = { state: "waiting" };
@@ -42,6 +44,11 @@ function withoutNote<T extends { note?: string }>(item: T) {
 }
 
 export function visible(p: Parcel, user: User): Parcel {
+  if ((p.stock || p.prepaidAgorot !== undefined) && !(has(user, "merchant") && user.shopId === p.shopId)) {
+    p = { ...p };
+    delete p.stock;
+    delete p.prepaidAgorot;
+  }
   if (has(user, "dispatcher") && inArea(user, p.buyer.areaId)) return { ...p };
   if (has(user, "owner", "finance", "admin", "payout_approver")) return { ...p, buyerToken: "" };
   if (has(user, "merchant") && user.shopId === p.shopId) {
@@ -106,16 +113,20 @@ export function buyerView(s: AppState, token: string): BuyerView | null {
   const latest = steps.findLast(e => e.update);
   const driverId = p.assignee?.kind === "driver" && p.assignee.userId;
   const order = p.stopOrder;
-  const stopsAhead = p.status === "out_for_delivery" && driverId && order !== null
-    ? s.parcels.filter(q => assigned(q, driverId) && isOpen(q) && q.stopOrder !== null && q.stopOrder < order).length
+  const stopsAhead = nextStep(p) === "deliver" && driverId && order !== null
+    ? s.parcels.filter(q => assigned(q, driverId) && isOpen(q) && nextStep(q) !== "decide" &&
+      q.stopOrder !== null && q.stopOrder < order).length
     : null;
   const { paidAgorot, refundedAgorot, balanceAgorot } = balanceOf(p);
   const feedback = s.feedback?.find(entry => entry.token === token);
-  const complaints = s.issues.filter(i => i.parcelId === p.id && feedback?.complaints.includes(i.id))
-    .map(({ note, status, resolution, openedAt }) => ({ note, status, resolution, openedAt })).reverse();
+  const requests = (ids?: string[]) => s.issues
+    .filter(i => i.openedBy === "buyer" && i.parcelId === p.id && ids?.includes(i.id))
+    .map(({ note, status, resolution, openedAt, resolvedAt }) => ({ note, status, resolution, openedAt, resolvedAt })).reverse();
+  const complaints = requests(feedback?.complaints);
+  const support = requests(feedback?.support);
   const alerts = s.messages.filter(m => m.to.kind === "buyer" && m.parcelId === p.id && m.link === "/b/" + token)
     .map(({ at, template, values }) => ({ at, template, values })).reverse();
-  return { stars: feedback?.stars, complaints, alerts, parcelId: p.id, shopName: shop.name, contents: p.contents, status: p.status,
+  return { stars: feedback?.stars, complaints, support, alerts, parcelId: p.id, shopName: shop.name, contents: p.contents, status: p.status,
     onHold: !!p.hold, window: p.window, amountDueAgorot: p.amountDueAgorot, payment: p.payment,
     landmark: p.buyer.landmark, locality: p.buyer.locality, reply: p.buyerReply,
     supportPhone: s.settings.supportPhone, canReply: canReply(p), track: steps, stopsAhead,
@@ -147,7 +158,7 @@ export function exceptionsFor(s: AppState, a: Actor, now: Date) {
     if (parcel.returnRequest && parcel.status !== "returning") {
       items.push({ kind: "return_requested", parcel, since: parcel.returnRequest.at });
     }
-    if (parcel.buyerReply.state === "reschedule_requested") {
+    if (parcel.status !== "returning" && parcel.buyerReply.state === "reschedule_requested") {
       items.push({ kind: "reschedule", parcel, since: parcel.buyerReply.at });
     }
     if (parcel.status === "attempt_failed") {
@@ -193,6 +204,16 @@ export const driverLocationsFor: DomainApi["driverLocationsFor"] = (s, a) => {
 
 export const remittancesFor: DomainApi["remittancesFor"] = (s, a) =>
   has(active(s, a), "owner", "admin", "finance") ? s.remittances : [];
+
+/** Drivers can check their shift totals without seeing finance notes or other drivers' deposits. */
+export function driverHandovers(state: AppState, actor: Actor, day: string) {
+  const user = active(state, actor);
+  if (!user || !has(user, "driver")) return [];
+  return state.remittances
+    .filter(r => r.day === day && r.source.kind === "driver" && r.source.userId === user.id)
+    .map(({ id, createdAt, method, expectedAgorot, receivedAgorot, status, entryIds }) =>
+      ({ id, createdAt, method, expectedAgorot, receivedAgorot, status, entryIds: [...entryIds] }));
+}
 
 export const payoutsFor: DomainApi["payoutsFor"] = (s, a) => {
   const u = active(s, a);

@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { PackagePhoto } from "@/components/PackagePhoto";
 import { useRun } from "@/data";
-import type { FailureOwner, FailureReason, Parcel } from "@/domain";
+import { nextStep, type FailureOwner, type FailureReason, type Parcel } from "@/domain";
 import { errorText, failureOwner, failureReason, useLang } from "@/i18n";
 import { Button, Dialog, Field, Notice, Select, Stack, TextArea } from "@/ui";
 import { usePermission } from "./driver";
@@ -16,7 +16,7 @@ export function Failure({ parcel, onSaved }: { parcel: Parcel; onSaved?: () => v
   const run = useRun();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
-  if (!allowed("reportFailure") || parcel.status !== "out_for_delivery") return null;
+  if (!allowed("reportFailure") || nextStep(parcel) !== "deliver") return null;
 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

@@ -14,7 +14,7 @@ function cell(value: string | number | undefined) {
   return '"' + safe.replaceAll('"', '""') + '"';
 }
 
-function csv(rows: (string | number | undefined)[][]) {
+export function csv(rows: (string | number | undefined)[][]) {
   return "\uFEFF" + rows.map(row => row.map(cell).join(",")).join("\r\n");
 }
 

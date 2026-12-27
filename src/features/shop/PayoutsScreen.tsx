@@ -9,6 +9,7 @@ import {
   type LineGroup, type WorkspaceProps,
 } from "@/ui";
 import { Icon } from "@/ui/icons";
+import { downloadCsv } from "./download";
 import { changeParams, useParcelPanel } from "./panels";
 import { pendingAmount } from "./presentation";
 import { PayoutDetails, refundLine } from "./PayoutDetails";
@@ -42,13 +43,7 @@ function PayoutList() {
 
   function download() {
     const csv = shopId && statementCsv(state, actor, shopId);
-    if (!csv) return;
-    const href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-    const link = document.createElement("a");
-    link.href = href;
-    link.download = "AbuLogi.csv";
-    link.click();
-    window.setTimeout(() => URL.revokeObjectURL(href), 30000);
+    if (csv) downloadCsv(csv, "AbuLogi.csv");
   }
 
   function payoutRow(payout: Payout) {

@@ -10,6 +10,8 @@ export const words = {
   pending: { en: "Needs an answer", ar: "بانتظار الرد" },
   caughtUp: { en: "No questions waiting", ar: "لا أسئلة بانتظار الرد" },
   asked: { en: "Shop asked", ar: "استفسار المتجر" },
+  buyerAsked: { en: "Customer request", ar: "طلب المستلم" },
+  answerBuyer: { en: "Reply to customer", ar: "الرد على المستلم" },
   dispatchAsked: { en: "Dispatch asked", ar: "استفسار قسم التوصيل" },
   answered: { en: "Dispatch answered", ar: "ردّ قسم التوصيل" },
   driverUpdate: { en: "Driver update", ar: "تحديث السائق" },
@@ -106,6 +108,10 @@ export const copy: Record<MessageTemplate, Text2> = {
   driver_update_dispatch: {
     en: "{id} · {update}. Delivery is scheduled for {window}.",
     ar: "{id} · {update}. موعد التوصيل {window}.",
+  },
+  support_reply_buyer: {
+    en: "Support replied about {id}. Open your tracking page to read the reply.",
+    ar: "ردّ فريق الدعم على طلبك بخصوص الطرد {id}. افتح صفحة التتبّع لقراءة الرد.",
   },
   delivered_buyer: {
     en: "Your parcel {id} was delivered {when}.",

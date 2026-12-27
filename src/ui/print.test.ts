@@ -2,7 +2,18 @@ import { create } from "qrcode";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import { LabelSheet, QrCode, SignatureView } from "./print";
+import { Barcode, LabelSheet, QrCode, SignatureView } from "./print";
+
+it("prints a linear code with start/stop symbols and 12-module quiet zones", () => {
+  const render = (value: string) => renderToStaticMarkup(createElement(Barcode, { value, label: "Scan" }));
+  const html = render("ABU-1020");
+  const bars = [...html.matchAll(/M(\d+) 2h(\d+)v26/g)];
+  expect(bars).toHaveLength(50);
+  expect(bars[0][1]).toBe("12");
+  expect(html).toContain('viewBox="0 0 183 30"');
+  expect(Number(bars.at(-1)![1]) + Number(bars.at(-1)![2])).toBe(171);
+  expect(render("ABU-*")).toBe("");
+});
 
 it("draws every dark module in the correct position with a quiet zone", () => {
   const value = "EXAMPLE-01234";

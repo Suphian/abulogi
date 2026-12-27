@@ -1,4 +1,4 @@
-import { active, assigned, dispatchScope, has, managesArea, seesShopMoney, shopOf } from "./access";
+import { active, assigned, currentBuyerIssue, dispatchScope, has, managesArea, seesShopMoney, shopOf } from "./access";
 import { issuesFor, parcelsFor } from "./reads";
 import { mobile } from "./rules";
 import type { Actor, AppState, Id, Issue, Message, Parcel, Text2, User } from "./types";
@@ -6,7 +6,7 @@ import type { Actor, AppState, Id, Issue, Message, Parcel, Text2, User } from ".
 type Participant = { kind: Message["to"]["kind"]; name?: Text2 | string };
 type Entry = { id: Id; at: string; parcelIds: Id[] } & (
   | { type: "message"; message: Message }
-  | { type: "question"; issueId: Id; from: "shop" | "dispatch"; text: string; open: boolean; canAnswer: boolean }
+  | { type: "question"; issueId: Id; from: "shop" | "dispatch" | "buyer"; text: string; open: boolean; canAnswer: boolean }
   | { type: "answer"; text: string }
 );
 
@@ -19,7 +19,7 @@ function question(issue: Issue, user: User, parcel: Parcel, shopAsked: boolean):
   const open = issue.status === "open";
   return {
     id: questionId(issue.id), type: "question", issueId: issue.id, at: issue.openedAt,
-    parcelIds: [parcel.id], from: shopAsked ? "shop" : "dispatch", text: issue.note, open,
+    parcelIds: [parcel.id], from: issue.openedBy === "buyer" ? "buyer" : shopAsked ? "shop" : "dispatch", text: issue.note, open,
     canAnswer: open && dispatchScope(user, parcel.buyer.areaId),
   };
 }
@@ -126,9 +126,14 @@ export function conversationsFor(state: AppState, actor: Actor | null): Conversa
     const parcel = parcels.get(issue.parcelId);
     if (!parcel) continue;
     const author = state.users.find(u => u.id === issue.openedBy);
-    addShop(parcel.shopId, question(issue, user, parcel, author?.shopId === parcel.shopId));
+    const buyer = issue.openedBy === "buyer";
+    if (buyer && !currentBuyerIssue(state, issue)) continue;
+    const append = (entry: Entry) => buyer
+      ? add("buyer-" + mobile(parcel.buyer.phone), { kind: "buyer", name: parcel.buyer.name }, entry)
+      : addShop(parcel.shopId, entry);
+    append(question(issue, user, parcel, author?.shopId === parcel.shopId));
     if (issue.status === "resolved" && issue.resolution && issue.resolvedAt) {
-      addShop(parcel.shopId, { type: "answer", id: answerId(issue.id), at: issue.resolvedAt,
+      append({ type: "answer", id: answerId(issue.id), at: issue.resolvedAt,
         parcelIds: [parcel.id], text: issue.resolution });
     }
   }

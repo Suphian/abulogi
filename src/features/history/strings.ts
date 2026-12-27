@@ -97,6 +97,7 @@ export const sentences: Record<Command["type"], Text2> = {
   optimizeRoute: { en: "{who} planned a delivery route", ar: "{who} رتّب مسار التوصيل" },
   saveStock: { en: "{who} updated stock for {what}", ar: "{who} حدّث مخزون {what}" },
   buyerComplaint: { en: "{who} filed a complaint for {what}", ar: "{who} قدّم شكوى عن {what}" },
+  buyerSupport: { en: "{who} asked for help with {what}", ar: "{who} طلب مساعدة بخصوص {what}" },
   buyerRating: { en: "{who} rated service for {what}", ar: "{who} قيّم الخدمة للطرد {what}" },
   buyerConfirm: { en: "{who} confirmed delivery of {what}", ar: "{who} · تأكّد موعد استلام الطرد {what}" },
   buyerDirections: { en: "{who} updated directions for {what}", ar: "{who} · عُدّلت إرشادات الوصول للطرد {what}" },

@@ -3,7 +3,8 @@
 import { useState, type FormEvent } from "react";
 import { ConfirmDialog, Money } from "@/components";
 import { useActor, useAppState, useRun } from "@/data";
-import { cashInHand, dayOf, parseShekels, remittancesFor, type MoneyEntry } from "@/domain";
+import { cashInHand, parseShekels, type MoneyEntry } from "@/domain";
+import { driverHandovers } from "@/domain/reads";
 import { errorText, formatTime, useLang } from "@/i18n";
 import {
   Button, EmptyState, Facts, Field, Line, Ltr, MoneyInput, Notice, Row, Section, Stack, Text,
@@ -40,7 +41,7 @@ function Shift({ day }: { day: DriverDay }) {
   const [counted, setCounted] = useState("");
   const [note, setNote] = useState("");
   const [attempted, setAttempted] = useState(false);
-  const [confirming, setConfirming] = useState(false);
+  const [confirming, setConfirming] = useState<string>();
   const [ended, setEnded] = useState(false);
   const [error, setError] = useState("");
   const { entries, totalAgorot } = cashInHand(state, day.driverId);
@@ -49,26 +50,22 @@ function Shift({ day }: { day: DriverDay }) {
   const needsNote = difference !== null && difference !== 0;
   const invalid = money === null || (needsNote && !note.trim());
   const held = day.assigned.filter(p => p.status === "returning" && p.holder.kind === "driver");
-  const handovers = remittancesFor(state, actor).filter(r =>
-    r.day === day.run.day && r.source.kind === "driver" && r.source.userId === day.driverId);
-  // Driver-only reads currently redact remittances. Show the driver's own
-  // receipts no longer in hand, without guessing their finance status.
-  const known = new Set([...entries.map(row => row.entry.id), ...handovers.flatMap(r => r.entryIds)]);
-  const earlier = day.assigned.flatMap(parcel => parcel.entries
-    .filter(e => e.kind === "payment" && e.by === day.driverId && !known.has(e.id)
-      && dayOf(new Date(e.at)) === day.run.day)
-    .map(entry => ({ entry, parcelId: parcel.id })));
+  const handovers = driverHandovers(state, actor, day.run.day);
+  const electronic = entries.reduce((sum, { entry }) =>
+    entry.method === "electronic" ? sum + entry.amountAgorot : sum, 0);
+  const receiptIds = JSON.stringify(entries.map(({ entry }) => entry.id).sort());
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setAttempted(true);
-    if (!invalid) setConfirming(true);
+    if (!invalid) setConfirming(receiptIds);
   }
 
   function finish() {
-    setConfirming(false);
+    setConfirming(undefined);
+    if (confirming !== receiptIds) return setError(t(words.receiptsChanged));
     if (invalid || money === null) return;
-    const result = run({ type: "endShift", countedAgorot: money, note: note.trim() || undefined });
+    const result = run({ type: "endShift", countedAgorot: money, note: needsNote ? note.trim() : undefined });
     if (!result.ok) return setError(t(errorText[result.error.code]));
     setEnded(true);
   }
@@ -92,8 +89,13 @@ function Shift({ day }: { day: DriverDay }) {
               <Text strong>{t(words.expected)}</Text>
               <Text size="title" strong><Money agorot={totalAgorot} /></Text>
             </Row>
-            {entries.some(row => row.entry.method === "electronic") &&
-              <Text tone="muted" size="small">{t(words.electronicApart)}</Text>}
+            {electronic > 0 && <>
+              <Row className="justify-between">
+                <Text>{t(words.electronic)}</Text>
+                <Money agorot={electronic} />
+              </Row>
+              <Text tone="muted" size="small">{t(words.electronicApart)}</Text>
+            </>}
           </Section>
           <form noValidate onSubmit={submit}>
             <Stack>
@@ -122,27 +124,31 @@ function Shift({ day }: { day: DriverDay }) {
               {allowed("endShift") && <Button full type="submit" size="large">{t(words.shift)}</Button>}
             </Stack>
           </form>
-          <ConfirmDialog open={confirming} title={t(words.confirmShift)} confirmLabel={t(words.shift)}
-            onClose={() => setConfirming(false)} onConfirm={finish}>
+          {confirming !== undefined && <ConfirmDialog open title={t(words.confirmShift)} confirmLabel={t(words.shift)}
+            onClose={() => setConfirming(undefined)} onConfirm={finish}>
             <Stack>
               <Facts items={[
+                { key: "expected", label: t(words.expected), value: <Money agorot={totalAgorot} /> },
                 { key: "count", label: t(words.counted), value: <Money agorot={money ?? 0} /> },
                 { key: "difference", label: t(words.difference), value: <Money agorot={difference ?? 0} /> },
+                ...(needsNote ? [{ key: "note", label: t(words.note), value: <bdi>{note}</bdi> }] : []),
+                ...(electronic ? [{ key: "electronic", label: t(words.electronic), value: <Money agorot={electronic} /> }] : []),
               ]} />
             </Stack>
-          </ConfirmDialog>
+          </ConfirmDialog>}
         </>
       )}
-      {(handovers.length > 0 || earlier.length > 0) && (
+      {handovers.length > 0 && (
         <Section title={t(words.handovers)}>
           <div>
             {handovers.map(row => (
               <Line key={row.id} icon={<Icon name="wallet" />} title={t(words[row.status])}
-                note={<Ltr>{formatTime(row.createdAt, lang)}</Ltr>} end={<Money agorot={row.receivedAgorot} />} />
+                note={<>{row.method && t(words[row.method])} <Ltr>{formatTime(row.createdAt, lang)}</Ltr></>}
+                end={<Money agorot={row.receivedAgorot} />}
+                endNote={row.receivedAgorot !== row.expectedAgorot &&
+                  <>{t(words.difference)} <Money agorot={row.receivedAgorot - row.expectedAgorot} /></>} />
             ))}
-            {earlier.map(row => <Receipt key={row.entry.id} {...row} />)}
           </div>
-          {!!earlier.length && <Text tone="muted" size="small">{t(words.unavailable)}</Text>}
         </Section>
       )}
     </Stack>

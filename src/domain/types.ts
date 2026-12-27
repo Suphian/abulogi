@@ -331,6 +331,10 @@ export interface ParcelEvent {
 }
 
 export interface Parcel {
+  /** Merchant's recorded prepaid invoice value, separate from money due at the door. */
+  prepaidAgorot?: Agorot;
+  /** Units set aside from the merchant's available stock for this shipment. */
+  stock?: { sku: string; quantity: number };
   /** Printed on the label and used everywhere, e.g. "ABU-1042". */
   id: Id;
   shopId: Id;
@@ -465,6 +469,7 @@ export type MessageTemplate =
   | "driver_update_buyer"
   | "driver_update_dispatch"
   | "delivered_buyer"
+  | "support_reply_buyer"
   | "delivered_shop"
   | "part_paid_shop"
   | "balance_paid_shop"
@@ -507,7 +512,7 @@ export interface StockItem { shopId: Id; sku: string; name: string; quantity: nu
 
 export interface AppState {
   inventory?: StockItem[];
-  feedback?: { token: string; stars?: number; complaints: Id[] }[];
+  feedback?: { token: string; stars?: number; ratedAt?: IsoTime; complaints: Id[]; support?: Id[] }[];
   /** Raise SCHEMA_VERSION when this shape changes. Browsers with older data start over. */
   schemaVersion: number;
   nextParcelNumber: number;
@@ -529,6 +534,8 @@ export const SCHEMA_VERSION = 2;
 // ---------- Commands: the only way to change anything ----------
 
 export interface ParcelDraft {
+  prepaidAgorot?: Agorot;
+  stock?: Parcel["stock"];
   invoiceNumber: string;
   contents: string;
   size: ParcelSize;
@@ -638,6 +645,7 @@ export type Command =
   | { type: "optimizeRoute"; expected?: Id[] }
   | { type: "saveStock"; sku: string; name: string; quantity: number; threshold: number; previous?: number }
   | { type: "buyerComplaint"; note: string }
+  | { type: "buyerSupport"; note: string }
   | { type: "buyerRating"; stars: number }
   | { type: "buyerConfirm" }
   | { type: "buyerDirections"; landmark: string }
@@ -668,6 +676,7 @@ export type ErrorCode =
   | "area_full"
   | "retry_used"
   | "buyer_not_agreed"
+  | "insufficient_stock"
   | "signature_required"
   | "receipt_required"
   | "nothing_to_hand_over"

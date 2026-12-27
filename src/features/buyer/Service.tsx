@@ -1,19 +1,26 @@
-import { useState } from "react";
-import { When } from "@/components";
+import { useEffect, useRef, useState } from "react";
+import { PhoneLink, When } from "@/components";
 import { useRun } from "@/data";
 import type { BuyerView, DomainError } from "@/domain";
 import { errorText, useLang } from "@/i18n";
-import { Button, Dialog, Divider, Field, Notice, Stack, Text, TextArea } from "@/ui";
+import { Button, Dialog, Divider, Field, Notice, Row, Stack, Text, TextArea } from "@/ui";
 import { templates } from "../messages/templates";
 import { words as w } from "./strings";
 
 export function Alerts({ view }: { view: BuyerView }) {
   const { t, lang } = useLang();
-  return <details className="ui-alerts">
+  const list = useRef<HTMLDetailsElement>(null);
+  const previous = useRef(view.alerts.length);
+  useEffect(() => {
+    if (list.current && view.alerts.length > previous.current) list.current.open = true;
+    previous.current = view.alerts.length;
+  }, [view.alerts.length]);
+  return <details ref={list} className="ui-alerts">
     <summary aria-live="polite">{t(w.alerts)} <span>{view.alerts.length}</span></summary>
     <Stack gap={2}>
       <Text tone="muted" size="small">{t(view.alerts.length ? w.simulated : w.empty)}</Text>
-      {view.alerts.map(({ template, values, at }, index) => <Stack gap={1} key={index}>
+      {view.alerts.map(({ template, values, at }, index) => <Stack gap={1} key={view.alerts.length - index}
+        aria-live={index === 0 ? "polite" : undefined}>
         <Divider /><Text size="small" tone="muted"><When at={at} /></Text>
         <Text>{templates[template](values, lang)}</Text>
       </Stack>)}
@@ -21,36 +28,55 @@ export function Alerts({ view }: { view: BuyerView }) {
   </details>;
 }
 
-export function Service({ view }: { view: BuyerView }) {
+function Requests({ items, complaint = false }: { items: BuyerView["support"]; complaint?: boolean }) {
   const { t, say } = useLang();
   const run = useRun();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<DomainError>();
-  return <Stack className="ui-service">
-    <Text as="h2" strong size="lead">{t(w.feedback)}</Text>
-    {view.complaints.map((item, index) => <Stack gap={1} key={index} role="status">
-      <Text strong>{t(item.status === "open" ? w.waitingReview : w.resolved)} · <When at={item.openedAt} /></Text>
+  const title = t(complaint ? w.complaint : items.length ? w.followUp : w.message);
+  return <Stack gap={2}>
+    {items.map((item, index) => <Stack gap={1} key={items.length - index} role="status">
+      <Text strong>{t(complaint ? w.complaintTitle : w.questionTitle)} · <When at={item.openedAt} /></Text>
       <Text dir="auto">{item.note}</Text>
-      {item.resolution && <Text dir="auto">{say(item.resolution)}</Text>}
+      {item.status === "open" ? <Text tone="muted">{t(w.waitingReview)}</Text> : <>
+        <Text strong>{t(w.resolved)}{item.resolvedAt && <> · <When at={item.resolvedAt} /></>}</Text>
+        {item.resolution && <Text dir="auto">{say(item.resolution)}</Text>}
+      </>}
     </Stack>)}
-    {!view.complaints.some(c => c.status === "open") &&
-      <Button variant="secondary" onClick={() => { setError(undefined); setOpen(true); }}>{t(w.complaint)}</Button>}
-    {open && <Dialog open title={t(w.complaint)} closeLabel={t(w.close)} onClose={() => setOpen(false)}>
-      <form onSubmit={event => {
+    {!items.some(c => c.status === "open") &&
+      <Button variant="secondary" onClick={() => { setError(undefined); setOpen(true); }}>{title}</Button>}
+    {open && <Dialog open title={title} closeLabel={t(w.close)} onClose={() => setOpen(false)}>
+      <form noValidate onChange={() => setError(undefined)} onSubmit={event => {
         event.preventDefault();
-        const note = String(new FormData(event.currentTarget).get("note"));
-        const result = run({ type: "buyerComplaint", note });
+        const note = String(new FormData(event.currentTarget).get("note") ?? "");
+        const result = run({ type: complaint ? "buyerComplaint" : "buyerSupport", note });
         if (result.ok) setOpen(false);
         setError(result.ok ? undefined : result.error);
       }}>
         <Stack>
-          <Field label={t(w.detail)} error={error && t(errorText[error.code])}>
+          {error && !error.field && <Notice tone="bad" title={t(errorText[error.code])} />}
+          <Field label={t(complaint ? w.detail : w.messageLabel)} error={error?.field === "note" && t(errorText[error.code])}>
             <TextArea required name="note" dir="auto" maxLength={600} />
           </Field>
-          <Button type="submit">{t(w.complaint)}</Button>
+          <Button type="submit">{t(complaint ? w.complaint : w.send)}</Button>
         </Stack>
       </form>
     </Dialog>}
+  </Stack>;
+}
+
+export function Service({ view }: { view: BuyerView }) {
+  const { t } = useLang();
+  const run = useRun();
+  const [error, setError] = useState<DomainError>();
+  return <Stack id="support" tabIndex={-1} className="ui-service">
+    <Text as="h2" strong size="lead">{t(w.feedback)}</Text>
+    <Row className="justify-between">
+      <Text tone="muted">{t(w.support)}</Text>
+      <PhoneLink phone={view.supportPhone} />
+    </Row>
+    <Requests items={view.support} />
+    <Requests items={view.complaints} complaint />
     <Divider />
     <Text strong>{t(w.rating)}</Text>
     <div className="ui-stars" role="group" aria-label={t(w.rating)}>
@@ -62,6 +88,6 @@ export function Service({ view }: { view: BuyerView }) {
         }}>{String.fromCharCode(9733)}</button>)}
     </div>
     {view.stars && <Text role="status">{t(w.thanks)} · {t(w.score, { n: view.stars })}</Text>}
-    {!open && error && <Notice tone="bad" title={t(errorText[error.code])} />}
+    {error && <Notice tone="bad" title={t(errorText[error.code])} />}
   </Stack>;
 }

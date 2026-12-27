@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
-import { useActor, useAppState, useRun } from "@/data";
-import { can, type BuyerView, type DomainError } from "@/domain";
+import { useActor, useAppState, useNow, useRun } from "@/data";
+import { can, dayOf, type BuyerView, type DomainError } from "@/domain";
 import { errorText, formatDay, useLang, useStoredField } from "@/i18n";
 import { Button, DayInput, Dialog, Field, Notice, Row, Stack, Text, TextArea } from "@/ui";
 import { Icon } from "@/ui/icons";
@@ -54,7 +54,7 @@ export function Replies({ view }: { view: BuyerView }) {
         <>
           {!confirmed && can(state, actor, "buyerConfirm") && (
             <Button full size="large" variant={form ? "secondary" : "primary"} onClick={confirm}>
-              {t(words.confirm)}
+              {t(requested ? words.keepTime : words.confirm)}
             </Button>
           )}
           <div className="grid gap-2 min-[390px]:grid-cols-2">
@@ -78,6 +78,7 @@ export function Replies({ view }: { view: BuyerView }) {
 function ReplyForm({ form, view, close }: { form: Form; view: BuyerView; close: () => void }) {
   const { t } = useLang();
   const run = useRun();
+  const today = dayOf(useNow());
   const [error, setError] = useState<DomainError>();
   const prior = view.reply.state === "reschedule_requested" ? view.reply : null;
   const landmark = useStoredField(view.landmark);
@@ -115,8 +116,9 @@ function ReplyForm({ form, view, close }: { form: Form; view: BuyerView; close: 
             </>
           ) : (
             <>
-              <Field label={t(words.day)} error={error?.field === "preferredDay" && t(words.needDay)}>
-                <DayInput name="day" defaultValue={prior?.preferredDay} required />
+              <Field label={t(words.day)} hint={t(words.rescheduleHint)}
+                error={error?.field === "preferredDay" && t(error.code === "wrong_status" ? words.pastDay : words.needDay)}>
+                <DayInput name="day" min={today} defaultValue={prior?.preferredDay} required />
               </Field>
               <Field label={t(words.note)} optional={t(words.optional)}>
                 <TextArea name="note" dir="auto" rows={2} {...note.input} />

@@ -93,6 +93,7 @@ export const templates: Record<MessageTemplate, Template> = {
     };
   }),
   buyer_confirm_request: buyer("buyer_confirm_request", delivery),
+  support_reply_buyer: buyer("support_reply_buyer", () => ({})),
   buyer_out_for_delivery: buyer("buyer_out_for_delivery", delivery),
   delay_dispatch: message("delay_dispatch", (v, lang) => ({
     reason: reasons[v.reason]?.[lang] ?? (v.reason ? sayText(v.reason, lang) : words.review[lang]),

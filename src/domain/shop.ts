@@ -3,6 +3,29 @@ import { checkWindow, fail, required, status, type Context, type Handlers } from
 import { feeFor, isAmount, mobile, normalized, validPoint } from "./rules";
 import type { Parcel, ParcelDraft } from "./types";
 
+// Quantity is available stock. An order reserves it once, before pickup.
+function reserveStock(ctx: Context, shopId: string, stock: ParcelDraft["stock"]) {
+  if (!stock) return;
+  const sku = required(stock.sku, "stockSku").toUpperCase();
+  const item = ctx.state.inventory?.find(i => i.shopId === shopId && i.sku === sku);
+  if (!item) fail("insufficient_stock", "stockSku");
+  const { quantity } = stock;
+  if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > item.quantity) {
+    fail("insufficient_stock", "stockQuantity");
+  }
+  item.quantity -= quantity;
+  return { sku, quantity };
+}
+
+// Only called on a successful transition, or on the draft copy before editing.
+export function restoreStock(ctx: Context, parcel: Parcel) {
+  const { stock, shopId } = parcel;
+  if (!stock) return;
+  const item = ctx.state.inventory?.find(i => i.shopId === shopId && i.sku === stock.sku);
+  if (!item || !Number.isSafeInteger(item.quantity + stock.quantity)) fail("insufficient_stock", "stockSku");
+  item.quantity += stock.quantity;
+}
+
 function order(ctx: Context, draft: ParcelDraft, shopId: string, editing?: Parcel) {
   const { state } = ctx;
   const invoiceNumber = required(draft.invoiceNumber, "invoiceNumber");
@@ -24,6 +47,9 @@ function order(ctx: Context, draft: ParcelDraft, shopId: string, editing?: Parce
     fail("bad_amount", "amountDueAgorot");
   }
   if (amountDueAgorot > state.settings.maxAmountDueAgorot) fail("amount_over_limit", "amountDueAgorot");
+  if (draft.prepaidAgorot !== undefined && (payment !== "prepaid" || !isAmount(draft.prepaidAgorot))) {
+    fail("bad_amount", "prepaidAgorot");
+  }
 
   if (editing?.window && area.id !== editing.buyer.areaId) {
     checkWindow(ctx, editing, editing.window, area.id);
@@ -32,7 +58,10 @@ function order(ctx: Context, draft: ParcelDraft, shopId: string, editing?: Parce
       fail("area_unavailable", "areaId");
     }
   }
+  if (editing) restoreStock(ctx, editing);
   return { shopId, invoiceNumber, contents: required(draft.contents, "contents"), size,
+    stock: reserveStock(ctx, shopId, draft.stock),
+    prepaidAgorot: draft.prepaidAgorot,
     buyer: { ...buyer, phone, name, landmark }, payment, amountDueAgorot,
     feeAgorot: feeFor(area, size, state.settings) };
 }
@@ -87,6 +116,7 @@ export const shop = {
   cancelParcel(ctx, { parcelId, reason }) {
     const p = ctx.parcel(parcelId);
     status(p, "submitted", "confirmed");
+    restoreStock(ctx, p);
     p.status = "cancelled";
     p.hold = null;
     ctx.event(p, "cancelled", { note: required(reason, "reason") });

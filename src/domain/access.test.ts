@@ -89,6 +89,7 @@ function examples(role: Role | "buyer") {
     optimizeRoute: { type: "optimizeRoute" },
     saveStock: { type: "saveStock", sku: "ABC", name: "Shoes", quantity: 5, threshold: 1 },
     buyerComplaint: { type: "buyerComplaint", note: "Late" }, buyerRating: { type: "buyerRating", stars: 4 },
+    buyerSupport: { type: "buyerSupport", note: "Where is it?" },
     buyerConfirm: { type: "buyerConfirm" }, buyerDirections: { type: "buyerDirections", landmark: "Gate" },
     buyerReschedule: { type: "buyerReschedule", preferredDay: window.day }, buyerRefuse: { type: "buyerRefuse", reason: "Wrong item" },
   } satisfies { [K in Command["type"]]: Extract<Command, { type: K }> };

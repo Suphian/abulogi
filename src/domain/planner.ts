@@ -141,7 +141,7 @@ function blocked(p: Parcel, area?: Area): PlanReason | null {
   }
   if (p.status === "submitted") return "unconfirmed";
   if (p.status === "attempt_failed") return "attempt_failed";
-  if (p.buyerReply.state === "reschedule_requested") return "reschedule_requested";
+  if (p.buyerReply.state === "reschedule_requested" && p.status !== "returning") return "reschedule_requested";
   if (p.buyerReply.state === "refused" && p.status !== "returning") return "buyer_refused";
   if (nextStep(p) === "decide") return "return_requested";
   if (p.holder.kind === "driver") {

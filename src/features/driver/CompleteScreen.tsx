@@ -145,10 +145,6 @@ function Collection({ draftKey, parcel, due, rest, onSaved }: {
                 )}
               </>
             )}
-            {blocked && !rest && <Failure parcel={parcel} onSaved={() => {
-              storage.write(null);
-              router.replace(stopPath(parcel.id));
-            }} />}
             <Field label={t(words.receipt)} error={error?.field === "number" ? t(errorText[error.code])
               : attempted && !draft.number.trim() && t(errorText.receipt_required)}>
               <TextInput required dir="ltr" value={draft.number}
@@ -176,6 +172,10 @@ function Collection({ draftKey, parcel, due, rest, onSaved }: {
         <Button type="submit" disabled={!prepaid && blocked} full size="large">
           {t(rest ? words.rest : words.finish)}
         </Button>
+        {!rest && <Failure parcel={parcel} onSaved={() => {
+          storage.write(null);
+          router.replace(stopPath(parcel.id));
+        }} />}
       </Stack>
     </form>
   );

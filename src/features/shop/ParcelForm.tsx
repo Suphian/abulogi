@@ -6,6 +6,7 @@ import { Money } from "@/components";
 import { useRun } from "@/data";
 import { feeFor, parcelsFor, type Parcel, type ParcelSize, type Text2 } from "@/domain";
 import { storedText } from "@/domain/demoText";
+import { inventoryFor } from "@/domain/merchant";
 import { errorText, parcelSize, useLang } from "@/i18n";
 import {
   Button, Divider, EmptyState, Field, Grid, MoneyInput, Notice, PhoneInput,
@@ -14,7 +15,7 @@ import {
 import { Icon } from "@/ui/icons";
 import { amountFor, fieldsFor, parseMapPin, toDraft, westernDigits, type DraftFields } from "./draft";
 import { shipmentPath, useShop } from "./shop";
-import { words } from "./strings";
+import { business, words } from "./strings";
 
 type Problem = { field?: string; message: Text2 };
 
@@ -23,6 +24,12 @@ function loadDraft(key: string, parcel?: Parcel) {
   try {
     const raw = sessionStorage.getItem(key);
     const saved = raw && JSON.parse(raw);
+    // Keep older drafts usable when optional fields are added.
+    if (saved?.fields && typeof saved.fields === "object") {
+      saved.fields.prepaidAgorot ??= fields.prepaidAgorot;
+      saved.fields.stockSku ??= fields.stockSku;
+      saved.fields.stockQuantity ??= fields.stockQuantity;
+    }
     if (saved && typeof saved.submitKey === "string" &&
       Object.keys(fields).every(field => typeof saved.fields?.[field] === "string") &&
       ["small", "medium", "large"].includes(saved.fields.size) &&
@@ -52,6 +59,8 @@ export function ParcelForm({ parcel }: { parcel?: Parcel }) {
   const area = state.areas.find(item => item.id === fields.areaId);
   const areas = state.areas.filter(item => item.active);
   const sizes: ParcelSize[] = ["small", "medium", "large"];
+  const stock = inventoryFor(state, actor, parcel?.id);
+  const selectedProduct = stock.find(i => i.sku === fields.stockSku);
 
   useEffect(() => {
     if (sent.current || fields === initial.fields) return;
@@ -170,6 +179,27 @@ export function ParcelForm({ parcel }: { parcel?: Parcel }) {
           </Button>
         </div>
         <Divider />
+        {(stock.length > 0 || fields.stockSku) && (
+          <Grid gap={3} min={190} className="items-start">
+            <Field {...label("stockSku")} optional={t(words.optional)} hint={fields.stockSku && t(business.reserve)}>
+              <Select name="stockSku" value={fields.stockSku}
+                onChange={event => {
+                  const sku = event.currentTarget.value;
+                  const name = stock.find(i => i.sku === sku)?.name;
+                  change({ stockSku: sku, stockQuantity: "1",
+                    contents: name && (!fields.contents || fields.contents === selectedProduct?.name) ? name : fields.contents });
+                }}
+                options={[{ value: "", label: t(words.unlinked) },
+                  ...(fields.stockSku && !selectedProduct ? [{ value: fields.stockSku, disabled: true,
+                    label: t(words.unavailableProduct, { sku: fields.stockSku }) }] : []),
+                  ...stock.map(i => ({ value: i.sku, disabled: i.quantity === 0,
+                    label: [i.name, i.sku, t(business.unit, { n: i.quantity })].join(" · ") }))]} />
+            </Field>
+            {fields.stockSku && <Field {...label("stockQuantity")}>
+              <TextInput {...input("stockQuantity")} type="number" inputMode="numeric" min={1} step={1} />
+            </Field>}
+          </Grid>
+        )}
         <Grid gap={3} min={190}>
           <Field {...label("contents")}><TextInput {...input("contents")} dir="auto" /></Field>
           <Field {...label("size")}>
@@ -185,8 +215,12 @@ export function ParcelForm({ parcel }: { parcel?: Parcel }) {
                 { value: "prepaid", title: t(words.prepaid) },
               ]} />
           </Field>
-          {fields.payment === "on_delivery" && (
+          {fields.payment === "on_delivery" ? (
             <Field {...label("amountDueAgorot")}><MoneyInput {...input("amountDueAgorot")} /></Field>
+          ) : (
+            <Field {...label("prepaidAgorot")} optional={t(words.optional)} hint={t(words.prepaidHint)}>
+              <MoneyInput {...input("prepaidAgorot")} required={false} />
+            </Field>
           )}
         </Grid>
         <Divider />

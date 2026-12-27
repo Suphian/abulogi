@@ -2,7 +2,7 @@ import { active, assigned, has, managesArea, managesRuns, seesDriver } from "./a
 import type { DayBoard, DomainApi, RunPoint, RunView } from "./api";
 import { townPins } from "./places";
 import { forDriver, visible } from "./reads";
-import { areaLoad, dayOf, isOpen, lateSince, windowEnd } from "./rules";
+import { areaLoad, dayOf, isOpen, lateSince, nextStep, windowEnd } from "./rules";
 import type { AppState, Day, Holder, Parcel, ParcelEvent, Shop } from "./types";
 
 const onDay = (at: string, day: Day) => dayOf(new Date(at)) === day;
@@ -101,7 +101,7 @@ export const runFor: DomainApi["runFor"] = (s, actor, driverId, day, now) => {
         if (!expectedEnd || end > expectedEnd) expectedEnd = end;
       }
     }
-    const actionable = current && !p.hold && p.status !== "attempt_failed";
+    const actionable = current && nextStep(p) !== "decide";
     if (actionable && p.status !== "returning") toCollectAgorot += p.amountDueAgorot;
     if (pickup || (actionable && p.status === "confirmed")) {
       const visits = shops.get(p.shopId) ?? [];
@@ -160,7 +160,7 @@ export const dayBoard: DomainApi["dayBoard"] = (s, actor, day, now) => {
     const parcel = visible(p, viewer);
     if (lateSince(p, now)) board.late.push(parcel);
     if (!p.assignee && p.status !== "submitted") board.unassigned.push(parcel);
-    if (p.hold || p.status === "attempt_failed" || p.status === "returning") board.problems.push(parcel);
+    if (nextStep(p) === "decide" || p.status === "returning") board.problems.push(parcel);
     else if (p.status === "submitted") board.toCheck.push(parcel);
     else if (p.status === "confirmed") board.toPickUp.push(parcel);
     else if (p.holder.kind === "hub") board.atHub.push({ parcel, since: p.holderSince });

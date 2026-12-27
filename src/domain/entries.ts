@@ -75,6 +75,9 @@ export function handOver(ctx: Context, source: Assignee, parcels: Parcel[], rece
     ctx.audit("user", source.userId);
     return;
   }
+  if (source.kind === "driver" && method === "cash" && receivedAgorot !== expectedAgorot) {
+    note = required(note, "note");
+  }
   ctx.state.remittances.push({ id, source, parcelIds, entryIds, expectedAgorot, receivedAgorot,
     status: "submitted", createdAt: ctx.at, day: dayOf(new Date(ctx.at)), createdBy: ctx.by, note, reference, method });
   ctx.audit("remittance", id);

@@ -3,17 +3,23 @@ import { fail, movable, required, status, type Context, type Handlers } from "./
 import { collect, handOver } from "./entries";
 import { deliveryPlan } from "./optimize";
 import { runFor } from "./runs";
-import { dayOf, validPoint } from "./rules";
-import { shopTown } from "./shop";
+import { dayOf, nextStep, validPoint } from "./rules";
+import { restoreStock, shopTown } from "./shop";
 import type { FailureOwner, FailureReason, Parcel, ReceiptInput } from "./types";
 
 function courier(ctx: Context, p: Parcel) {
   return p.assignee?.kind === "carrier" ? "carrier" : ctx.by;
 }
 
+// Recheck the latest buyer/merchant request even when a driver has an old stop open.
+function checkStop(p: Parcel) {
+  movable(p);
+  if (nextStep(p) === "decide") fail("on_hold", undefined, p.id);
+}
+
 export function pickedUp(ctx: Context, p: Parcel, at = ctx.at) {
   status(p, "confirmed");
-  movable(p);
+  checkStop(p);
   if (!p.assignee) fail("wrong_status");
   p.status = "picked_up";
   p.pickedUpAt = at;
@@ -27,7 +33,7 @@ function departForReturn(ctx: Context, p: Parcel, at: string) {
 
 export function depart(ctx: Context, p: Parcel, at = ctx.at) {
   status(p, "picked_up", "returning");
-  movable(p);
+  checkStop(p);
   if (p.status === "returning") return departForReturn(ctx, p, at);
   if (!p.assignee) fail("wrong_status");
   const place = p.holder.kind === "hub" ? ctx.state.settings.hub.name
@@ -40,7 +46,7 @@ export function depart(ctx: Context, p: Parcel, at = ctx.at) {
 export function deliver(ctx: Context, p: Parcel, signedBy: string, signaturePath: string,
                         receipt?: ReceiptInput, partReason?: string, importedAt?: string) {
   status(p, "out_for_delivery");
-  movable(p);
+  checkStop(p);
   if (!signedBy?.trim() || (!importedAt && !signaturePath?.trim())) fail("signature_required",
     signedBy?.trim() ? "signaturePath" : "signedBy");
   const at = importedAt ?? ctx.at;
@@ -79,6 +85,7 @@ export function returned(ctx: Context, p: Parcel, receivedBy: string, at = ctx.a
   if (p.holder.kind === "hub") departForReturn(ctx, p, at);
   p.status = "returned";
   p.returnedTo = { name: required(receivedBy, "receivedBy"), at };
+  restoreStock(ctx, p);
   p.hold = null;
   p.returnFeeAgorot = ctx.state.settings.returnFeeAgorot;
   ctx.event(p, "returned", { at, by: courier(ctx, p), place: shopTown(ctx, p), holder: { kind: "shop" } });

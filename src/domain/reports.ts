@@ -129,7 +129,15 @@ export const ownerReport: DomainApi["ownerReport"] = (s, a, from, to) => {
   const attempts = s.parcels.flatMap(p => p.attempts.filter(t => inRange(t.at)));
   for (const t of attempts) counts.set(t.reason, (counts.get(t.reason) ?? 0) + 1);
   const returned = s.parcels.filter(p => p.returnedTo && inRange(p.returnedTo.at));
+  // One current rating per private link. Edits replace the score and its date.
+  const ratings = (s.feedback ?? []).flatMap(item =>
+    item.stars && item.ratedAt && inRange(item.ratedAt) ? [item.stars] : []);
+  const requests = s.issues.filter(issue => issue.openedBy === "buyer" && inRange(issue.openedAt));
   return {
+    ratings: ratings.length,
+    averageRating: ratings.length ? ratings.reduce((sum, stars) => sum + stars, 0) / ratings.length : null,
+    complaints: requests.filter(issue => issue.kind === "claim").length,
+    supportRequests: requests.filter(issue => issue.kind === "help").length,
     volume: s.parcels.filter(p => inRange(p.createdAt)).length, delivered: delivered.length,
     returned: returned.length, onTimeRate: delivered.length ? onTime.length / delivered.length : null,
     medianHoursToDeliver,

@@ -47,7 +47,7 @@ function Answer({ entry, onSelect }: {
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<Text2>();
   if (!editing) return <Button variant="secondary" onClick={() => setEditing(true)}>
-    {t(from === "shop" ? words.answer : words.resolve)}
+    {t(from === "buyer" ? words.answerBuyer : from === "shop" ? words.answer : words.resolve)}
   </Button>;
   return <form onSubmit={event => {
     event.preventDefault();
@@ -113,7 +113,8 @@ export function MessageDetail({ thread, current, onSelect }: {
       key: entry.id, pending: entry.type === "question" && entry.open,
       label: entry.type === "message"
         ? t(entry.message.template === "driver_update_dispatch" ? words.driverUpdate : channels[entry.message.channel])
-        : t(entry.type === "answer" ? words.answered : entry.from === "shop" ? words.asked : words.dispatchAsked),
+        : t(entry.type === "answer" ? words.answered : entry.from === "buyer" ? words.buyerAsked
+          : entry.from === "shop" ? words.asked : words.dispatchAsked),
       time: <When at={entry.at} />, content: content(entry),
     }))} />
   </>;

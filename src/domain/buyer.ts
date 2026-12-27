@@ -1,6 +1,6 @@
 import { fail, required, type Context, type Handlers } from "./context";
 import { isDay } from "./rules";
-import type { HoldReason, Parcel } from "./types";
+import type { HoldReason, Issue, Parcel } from "./types";
 
 export function canReply(p: Parcel) {
   return ["confirmed", "picked_up", "out_for_delivery", "attempt_failed"].includes(p.status)
@@ -23,28 +23,37 @@ function feedback(ctx: Context) {
   const list = ctx.state.feedback ??= [];
   const existing = list.find(item => item.token === token);
   if (existing) return existing;
-  const entry = { token, complaints: [] as string[], stars: undefined as number | undefined };
+  const entry: (typeof list)[number] = { token, complaints: [] };
   list.push(entry);
   return entry;
 }
 
+function sendToSupport(ctx: Context, kind: Issue["kind"], note: string) {
+  const p = ctx.buyerParcel;
+  const record = feedback(ctx);
+  const ids = kind === "help" ? (record.support ??= []) : record.complaints;
+  if (ctx.state.issues.some(i => ids.includes(i.id) && i.status === "open")) fail("wrong_status");
+  const id = ctx.env.newId();
+  ctx.state.issues.push({ id, parcelId: p.id, kind, topic: "other", note: required(note, "note"),
+    openedBy: "buyer", openedAt: ctx.at, status: "open" });
+  ids.push(id);
+  ctx.audit("issue", id);
+  ctx.event(p, "issue_opened");
+}
+
 export const buyer = {
+  buyerSupport(ctx, { note }) {
+    sendToSupport(ctx, "help", note);
+  },
   buyerComplaint(ctx, { note }) {
-    const p = ctx.buyerParcel;
-    const record = feedback(ctx);
-    if (ctx.state.issues.some(i => record.complaints.includes(i.id) && i.status === "open")) fail("wrong_status");
-    const id = ctx.env.newId();
-    ctx.state.issues.push({ id, parcelId: p.id, kind: "claim", topic: "other", note: required(note, "note"),
-      openedBy: "buyer", openedAt: ctx.at, status: "open" });
-    record.complaints.push(id);
-    ctx.audit("issue", id);
-    ctx.event(p, "issue_opened");
+    sendToSupport(ctx, "claim", note);
   },
   buyerRating(ctx, { stars }) {
     if (!Number.isInteger(stars) || stars < 1 || stars > 5) fail("missing_field", "stars");
     const record = feedback(ctx);
     ctx.audit("parcel", ctx.buyerParcel.id, record.stars?.toString(), stars.toString());
     record.stars = stars;
+    record.ratedAt = ctx.at;
   },
   buyerConfirm(ctx) {
     const p = replying(ctx);
@@ -59,6 +68,7 @@ export const buyer = {
   buyerReschedule(ctx, { preferredDay, note }) {
     const p = replying(ctx);
     if (!isDay(preferredDay)) fail("missing_field", "preferredDay");
+    if (preferredDay < ctx.localTime().day) fail("wrong_status", "preferredDay");
     p.buyerReply = { state: "reschedule_requested", at: ctx.at, preferredDay, note };
     ctx.event(p, "buyer_reschedule", { note });
   },

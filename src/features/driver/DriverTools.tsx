@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useState } from "react";
 import { MapLink, WindowText } from "@/components";
 import { useAppState, useRun } from "@/data";
 import type { RunView } from "@/domain";
@@ -6,52 +6,8 @@ import { deliveryPlan } from "@/domain/optimize";
 import { errorText, useLang } from "@/i18n";
 import { Button, Dialog, Ltr, Notice, Row, Stack, Text } from "@/ui";
 import { Icon } from "@/ui/icons";
-import { scanId } from "./route";
+import { Scanner } from "./Scanner";
 import { words as w } from "./strings";
-
-type Detector = new () => { detect(video: HTMLVideoElement): Promise<{ rawValue: string }[]> };
-
-function Scanner({ found }: { found: (id: string) => void }) {
-  const video = useRef<HTMLVideoElement>(null);
-  const [failed, fail] = useState(false);
-  const onRead = useEffectEvent(found);
-  const { t } = useLang();
-  useEffect(() => {
-    let closed = false;
-    let stream: MediaStream | undefined;
-    let timer: number;
-    const stop = () => stream?.getTracks().forEach(track => track.stop());
-    async function start() {
-      const Reader = (window as Window & { BarcodeDetector?: Detector }).BarcodeDetector;
-      if (!Reader) throw new Error();
-      const detector = new Reader();
-      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } } });
-      if (closed || !video.current) return stop();
-      const element = video.current;
-      element.srcObject = stream;
-      await element.play();
-      async function read() {
-        if (closed) return;
-        const codes = await detector.detect(element);
-        if (closed) return;
-        const id = codes.map(code => scanId(code.rawValue)).find(id => /^ABU-\d+$/.test(id));
-        if (id) onRead(id);
-        else timer = window.setTimeout(() => { read().catch(unavailable); }, 220);
-      }
-      await read();
-    }
-    function unavailable() {
-      stop();
-      if (!closed) fail(true);
-    }
-    start().catch(unavailable);
-    return () => { closed = true; clearTimeout(timer); stop(); };
-  }, []);
-  return failed ? <Notice tone="warn" title={t(w.fallback)} /> : <Stack>
-    <video ref={video} playsInline muted className="w-full" aria-label={t(w.camera)} />
-    <Text>{t(w.aim)}</Text>
-  </Stack>;
-}
 
 function Plan({ route, close }: { route: RunView; close: () => void }) {
   const plan = deliveryPlan(route, useAppState().settings.hub.at);

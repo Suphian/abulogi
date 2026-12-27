@@ -15,8 +15,8 @@ const refund = { type: "issueRefund", parcelId, number: "REF-1", amountAgorot: 3
 const prepare = { type: "preparePayout", shopId, parcelIds } as const;
 const close = { type: "endShift", countedAgorot: 15000 } as const;
 type Fixture = ReturnType<typeof fixture>;
-function match(f: Fixture, countedAgorot = 15000) {
-  f.run(driver, { ...close, countedAgorot });
+function match(f: Fixture, countedAgorot = 15000, note?: string) {
+  f.run(driver, { ...close, countedAgorot, note });
   const remittanceId = f.s.remittances.at(-1)!.id;
   f.run(finance, { type: "matchRemittance", remittanceId });
   return remittanceId;
@@ -93,7 +93,8 @@ it("matches a shortage only after a documented resolution and clears location at
   f.out();
   f.run(driver, full);
   f.run(driver, { type: "shareLocation", source: "phone", at: { lat: 31.1, lng: 35.1 } });
-  const remittanceId = match(f, 14000);
+  f.blocked(driver, { ...close, countedAgorot: 14000, note: " " }, "missing_field");
+  const remittanceId = match(f, 14000, "Cash short at close");
   expect(driverLocationsFor(f.s, user(dispatch))).toEqual([]);
   expect(f.parcel().money).toBe("short");
   expect(overview(f.s, user(finance), f.now)?.shortAgorot).toBe(1000);

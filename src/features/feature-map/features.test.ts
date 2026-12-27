@@ -89,7 +89,8 @@ describe("feature map", () => {
 
   it("matches either language, combines filters and counts before status filtering", () => {
     const { rows, counts } = filterCatalog("", "driver", "later");
-    expect(rows.some(f => f.id === "driver.camera")).toBe(true);
+    expect(rows.some(f => f.id === "driver.offline")).toBe(true);
+    expect(filterCatalog("barcode", "driver", "works").rows.some(f => f.id === "driver.camera")).toBe(true);
     expect(rows.every(f => f.status === "later" && f.area === "driver")).toBe(true);
     expect(counts.all).toBe(counts.works + counts.simulated + counts.later);
     expect(filterCatalog("الكاميرا", "all", "all").rows.some(f => f.id === "driver.camera")).toBe(true);

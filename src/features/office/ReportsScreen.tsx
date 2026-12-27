@@ -21,14 +21,19 @@ function Reports() {
   const report = ownerReport(state, actor, from, to);
   if (!report) return <Workspace title={t(w.reports)}><Missing /></Workspace>;
   const { volume, delivered, returned, failedAttempts, onTimeRate, medianHoursToDeliver, reasons, byArea } = report;
-  const active = !!(volume || delivered || returned || failedAttempts || byArea.some(a => a.load));
+  const { ratings, averageRating, complaints, supportRequests } = report;
+  const active = !!(volume || delivered || returned || failedAttempts || byArea.some(a => a.load)
+    || ratings || complaints || supportRequests);
   const measures = {
     volume, delivered,
     onTime: onTimeRate === null ? t(w.unknown) : Math.round(onTimeRate * 100) + "%",
     typical: medianHoursToDeliver === null ? t(w.unknown) : t(w.hoursCount, { n: +medianHoursToDeliver.toFixed(1) }),
     failed: failedAttempts, returned,
+    averageRating: averageRating === null ? t(w.unknown) : averageRating.toFixed(1),
+    ratings, complaints, supportRequests,
   };
   const operations = ["onTime", "typical", "volume", "delivered", "returned"] as const;
+  const service = ["averageRating", "ratings", "supportRequests", "complaints"] as const;
   const failures = reasons.map(({ reason, count }) => ({
     label: t(failureReason[reason as FailureReason] ?? failureReason.other), value: count, display: count,
   }));
@@ -59,6 +64,12 @@ function Reports() {
         </Section>
       </div>}
       <div key={range}>
+        <Divider />
+        <Disclosure title={t(w.customerService)} open={!!(ratings || complaints || supportRequests)}>
+          <Stack gap={2}>{service.map(key => <Row key={key} className="justify-between">
+            <Text tone="muted">{t(w[key])}</Text><Text strong>{measures[key]}</Text>
+          </Row>)}</Stack>
+        </Disclosure>
         <Divider />
         <Disclosure title={t(w.capacity)} open={byArea.some(a => a.load > a.capacity)}>
           <Stack gap={2}>

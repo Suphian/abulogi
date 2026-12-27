@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { Money } from "@/components";
 import { isEditable, shopsFor, type Text2 } from "@/domain";
 import { parcelSize, useLang } from "@/i18n";
-import { Button, Divider, EmptyState, LabelSheet, Ltr, QrCode, Row, Stack, Text, Workspace } from "@/ui";
+import { Barcode, Button, Divider, EmptyState, LabelSheet, Ltr, QrCode, Row, Stack, Text, Workspace } from "@/ui";
 import { Icon } from "@/ui/icons";
 import { shipmentPath, useShop } from "./shop";
 import { words } from "./strings";
@@ -42,6 +42,7 @@ export function LabelScreen({ id }: { id: string }) {
               </Stack>
               <div className="w-1/3"><QrCode value={id} label={t(words.code)} /></div>
             </div>
+            <Barcode value={id} label={t(words.barcode)} />
             <Divider />
             <LabelField title={words.buyer}>
               <Row className="justify-between" gap={1}>

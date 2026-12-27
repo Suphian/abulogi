@@ -21,7 +21,7 @@ export function outstanding(parcel: Parcel) {
 }
 
 export function canUpdate(parcel: Parcel) {
-  return parcel.status === "picked_up" || parcel.status === "out_for_delivery";
+  return nextStep(parcel) !== "decide" && (parcel.status === "picked_up" || parcel.status === "out_for_delivery");
 }
 
 export function atHubNext(parcel: Parcel) {
@@ -32,6 +32,16 @@ export function atHubNext(parcel: Parcel) {
 export function startable(parcel: Parcel) {
   const step = nextStep(parcel);
   return step === "start_delivery" || step === "to_hub";
+}
+
+// Direct a scan to the next handoff, even when the buyer's address is
+// already visible during pickup. Closed and paused jobs have no route.
+export function destination(parcel: Parcel) {
+  const step = nextStep(parcel);
+  if (atHubNext(parcel) || (step === "start_delivery" && parcel.holder.kind === "hub")) return "hub";
+  if (step === "pick_up" || step === "hand_back") return "shop";
+  if (step === "deliver" || step === "start_delivery") return "buyer";
+  return null;
 }
 
 export function runSections(run: RunView, assigned: Parcel[]) {
@@ -62,9 +72,10 @@ export function nextVisit(run: RunView, sections: Sections) {
   const { pickups, toHub, fromHub, deliveries, returns } = sections;
   if (pickups.length) return { kind: "shop", parcels: pickups[0].parcels } as const;
   if (toHub.length) return { kind: "hub", parcels: toHub } as const;
-  if (fromHub.length && run.points.some(p => p.state === "current" && p.kind === "hub")) {
+  const parcel = deliveries[0] ?? returns[0];
+  if (fromHub.length && (parcel?.holder.kind === "hub" ||
+    run.points.some(p => p.state === "current" && p.kind === "hub"))) {
     return { kind: "depart", parcels: fromHub } as const;
   }
-  const parcel = deliveries[0] ?? returns[0];
   return parcel ? { kind: "stop", parcels: [parcel] } as const : null;
 }

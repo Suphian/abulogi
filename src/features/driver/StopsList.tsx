@@ -96,7 +96,7 @@ export function StopsList({ day, selected, parcelsView, map, open }: Props) {
   return (
     <>
       {!parcelsView && visit && <NextStop day={day} map={map} secondary={!!selected} selecting={selecting} />}
-      {!visit && !parcelsView && <EmptyState title={t(words.empty)}
+      {!visit && !parcelsView && <EmptyState title={t(sections.holds.length ? words.waiting : words.empty)}
         action={<Button href="/driver/shift" variant="secondary">{t(words.shift)}</Button>} />}
       <GroupedList label={t(parcelsView ? words.parcels : words.stops)} groups={groups}
         empty={parcelsView && <EmptyState title={t(words.noParcels)} />} />

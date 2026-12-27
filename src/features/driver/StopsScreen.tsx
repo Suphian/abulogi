@@ -4,8 +4,9 @@ import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Money } from "@/components";
 import { useLang } from "@/i18n";
-import { IconButton, Row, SearchInput, Skeleton, Stack, Text, Workspace } from "@/ui";
+import { Button, IconButton, SearchInput, Skeleton, Stack, Text, Workspace, useToast } from "@/ui";
 import { Icon } from "@/ui/icons";
+import { printedId } from "./barcode";
 import { MissingStop, useDriverDay, useStop } from "./driver";
 import { DriverTools } from "./DriverTools";
 import { Location } from "./Location";
@@ -22,6 +23,7 @@ function Stops() {
   const { t } = useLang();
   const day = useDriverDay();
   const router = useRouter();
+  const toast = useToast();
   const params = useSearchParams();
   const parcelsView = params.get("view") === "parcels";
   const id = params.get("stop");
@@ -34,6 +36,10 @@ function Stops() {
   const path = parcelsView ? "/driver?view=parcels" : "/driver";
 
   function open(stop: string) {
+    if (!printedId(stop)) {
+      toast(t(words.checkId), "bad");
+      return;
+    }
     const url = path + (parcelsView ? "&" : "?") + "stop=" + encodeURIComponent(stop);
     setQuery("");
     if (id === null) router.push(url, { scroll: false });
@@ -44,10 +50,10 @@ function Stops() {
     <Workspace title={title}
       actions={
         <Stack gap={0}>
-          <Row gap={1}>
+          <Button variant="quiet" href="/driver/shift">
             <Text size="small" tone="muted">{t(words.cashInHand)}</Text>
             <Text strong><Money agorot={run.inHandAgorot} /></Text>
-          </Row>
+          </Button>
           <Text tone="muted" size="small">{t(run.left === 1 ? words.oneLeft : words.left, { n: run.left })}</Text>
         </Stack>
       }
@@ -64,7 +70,7 @@ function Stops() {
                 setQuery(value);
                 const key = scanId(value);
                 const found = day.assigned.find(p => p.id === key);
-                if (found) open(found.id);
+                if (found && !day.assigned.some(p => p.id !== key && p.id.startsWith(key))) open(found.id);
               }} />
           </form>
           {!!query.trim() && <IconButton label={t(words.find)} icon={<Icon name="forward" />}

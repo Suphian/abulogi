@@ -22,11 +22,17 @@
     -webkit-touch-callout: none;
   }
 
-  .ui-qr {
+  .ui-qr,
+  .ui-barcode {
     display: block;
     inline-size: min(100%, 36mm);
     --color-surface: #fff;
     color: #101113;
+  }
+
+  .ui-barcode {
+    inline-size: 100%;
+    block-size: 14mm;
   }
 
   .ui-label-sheet {
@@ -96,5 +102,8 @@
     margin: 0;
     overflow: hidden;
     break-inside: avoid;
+  }
+  .ui-label-sheet > :first-child {
+    gap: 2mm;
   }
 }
