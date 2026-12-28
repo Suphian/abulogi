@@ -57,7 +57,7 @@ function Balances() {
   </Stack>;
 }
 
-function Sales() {
+export function Sales() {
   const { state, actor } = useShop();
   const { t, lang } = useLang();
   const today = dayOf(useNow());
@@ -102,7 +102,7 @@ function Sales() {
   </Stack>;
 }
 
-function Inventory() {
+export function Inventory() {
   const { state, actor } = useShop();
   const run = useRun();
   const { t } = useLang();

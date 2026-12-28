@@ -1,12 +1,14 @@
 "use client";
 
 import { redirect, usePathname, useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
 import { MotionConfig } from "motion/react";
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { resetDemo, signOut, useActor, useAppState, useCurrentUser, useNow } from "@/data";
 import { parcelFor, trackFor, type Role, type User } from "@/domain";
 import { useLang } from "@/i18n";
-import { AppFrame, Avatar, Button, Dialog, EmptyState, List, Menu, Row, Stack, Text, Welcome } from "@/ui";
+import { AppFrame, Avatar, Button, Dialog, EmptyState, IconButton, List, Menu, Row, Stack, Text, Welcome } from "@/ui";
+import { PhoneLink } from "./links";
 import { Brand, Masthead, PhoneBrand } from "@/ui/identity";
 import { Icon } from "@/ui/icons";
 import { Commands } from "./Commands";
@@ -47,13 +49,44 @@ export function NeedsRole({ roles, children }: { roles: readonly Role[]; childre
   return roles.some(role => user.roles.includes(role)) ? children : <Denied user={user} />;
 }
 
-function AccountMenu({ user, onSwitch, onReset }: {
-  user: User; onSwitch: () => void; onReset: () => void;
-}) {
+function useThemeItems() {
   const { theme, setTheme, t } = useLang();
+  return (["light", "dark", "system"] as const).map(key => ({
+    key, title: t(words[key]), checked: theme === key, onChoose: () => setTheme(key),
+  }));
+}
+
+function MerchantTools({ children, onSupport, onSearch }: {
+  children: ReactNode; onSupport: () => void; onSearch: () => void;
+}) {
+  const { lang, setLang, t } = useLang();
+  const id = useId();
+  const next = lang === "en" ? "ar" : "en";
+  const dir = lang === "ar" ? "rtl" : "ltr";
+  const themes = useThemeItems();
+  return <div className="ui-brand-tools" dir="ltr">
+    <IconButton label={t(words.search)} icon={<Icon name="search" />} onClick={onSearch} />
+    <div dir={dir} title={t(screens.settings)}>
+      <Menu label={t(screens.settings)} trigger={<Icon name="settings" size={21} />} items={themes} />
+    </div>
+    <IconButton label={t(words.customerSupport)} icon={<Icon name="message" />} onClick={onSupport} />
+    <div dir={dir}>{children}</div>
+    <button type="button" className="ui-language-slide" data-selected={lang}
+      aria-labelledby={id + next} onClick={() => setLang(next)}>
+      <span id={id + "en"} lang="en">{words.language.ar}</span>
+      <span id={id + "ar"} lang="ar">{words.language.en}</span>
+    </button>
+  </div>;
+}
+
+function AccountMenu({ user, onSwitch, onReset, compact }: {
+  user: User; onSwitch: () => void; onReset: () => void; compact?: boolean;
+}) {
+  const { t } = useLang();
+  const themes = useThemeItems();
   const router = useRouter();
   return (
-    <Menu label={t(user.name)} trigger={
+    <Menu label={t(user.name)} trigger={compact ? <Avatar name={t(user.name)} size="large" /> :
       <Row gap={2}>
         <Avatar name={t(user.name)} size="small" />
         <span>{t(user.name)}</span>
@@ -63,16 +96,14 @@ function AccountMenu({ user, onSwitch, onReset }: {
       { key: "switch", title: t(words.switch), icon: <Icon name="switchUser" />, onChoose: onSwitch },
       { key: "messages", title: t(screens.messages), icon: <Icon name="messages" />, onChoose: () => router.push("/messages") },
       { key: "features", title: t(screens.featureMap), icon: <Icon name="featureMap" />, onChoose: () => router.push("/features") },
-      ...(["light", "dark", "system"] as const).map(key => ({
-        key, title: t(words[key]), checked: theme === key, onChoose: () => setTheme(key),
-      })),
+      ...(compact ? [] : themes),
       { key: "reset", title: t(words.reset), icon: <Icon name="reset" />, danger: true, onChoose: onReset },
       { key: "out", title: t(words.signOut), icon: <Icon name="signOut" />, onChoose: signOut },
     ]} />
   );
 }
 
-type Overlay = "search" | "people" | "reset" | { parcelId: string } | null;
+type Overlay = "search" | "people" | "reset" | "support" | { parcelId: string } | null;
 
 function SignedIn({ user, path, children }: { user: User; path: string; children: ReactNode }) {
   const { lang, t } = useLang();
@@ -83,10 +114,28 @@ function SignedIn({ user, path, children }: { user: User; path: string; children
   const destination = path === "/dispatch" || path === "/driver" ? path + "?" + params : path;
   const menu = useMemo(() => workspaceFor(state, user, destination, now), [state, user, destination, now]);
   const nav = frameNav(menu, lang);
+  const merchant = path === "/shop" || path.startsWith("/shop/");
+  const headerNav = merchant && menu.permitted && (
+    <nav className="ui-brand-nav" dir={lang === "ar" ? "rtl" : "ltr"} aria-label={t(words.shop)}>
+      {([
+        ["/shop", screens.overview],
+        ["/shop/new", screens.shipping],
+        ["/shop/services", screens.services],
+        ["/shop/shipments", screens.tracking],
+        ["/shop/payouts", screens.payment],
+      ] as const).map(([href, label]) => (
+        <Link key={href} href={href} aria-current={path === href ? "page" : undefined}>{t(label)}</Link>
+      ))}
+    </nav>
+  );
   const shared = path === "/messages" || path === "/features";
   const [overlay, setOverlay] = useState<Overlay>(null);
   const close = () => setOverlay(null);
   const switchPerson = () => setOverlay("people");
+  const account = <AccountMenu user={user} compact={!!headerNav} onSwitch={switchPerson} onReset={() => setOverlay("reset")} />;
+  const tools = headerNav && <MerchantTools onSupport={() => setOverlay("support")} onSearch={() => setOverlay("search")}>
+    {account}
+  </MerchantTools>;
   const parcel = overlay && typeof overlay === "object" ? parcelFor(state, actor, overlay.parcelId) : null;
 
   useEffect(() => {
@@ -105,17 +154,18 @@ function SignedIn({ user, path, children }: { user: User; path: string; children
     // one-off feedback supplied by the screen itself.
     <MotionConfig isStatic>
       <AppFrame
+        fullWidthBrand={merchant}
         key={path}
         {...nav}
-        brand={<Brand label={t(words.app)} />}
-        banner={<PhoneBrand label={t(words.app)} action={<LanguageToggle />} />}
+        brand={<><Brand label={t(words.app)} />{headerNav}{tools}</>}
+        banner={<PhoneBrand label={t(words.app)} action={tools || <LanguageToggle />}>{headerNav}</PhoneBrand>}
         moreLabel={t(words.more)}
         closeLabel={t(words.close)}
         skipLabel={t(words.skip)}
-        search={{ label: t(words.search), onOpen: () => setOverlay("search") }}
-        footer={
+        search={tools ? undefined : { label: t(words.search), onOpen: () => setOverlay("search") }}
+        footer={tools ? null :
           <Row gap={1} className="justify-between">
-            <AccountMenu user={user} onSwitch={switchPerson} onReset={() => setOverlay("reset")} />
+            {account}
             <div className="hidden lg:block"><LanguageToggle /></div>
           </Row>
         }
@@ -130,6 +180,13 @@ function SignedIn({ user, path, children }: { user: User; path: string; children
         <Commands menu={menu} user={user} onClose={close} onSwitch={switchPerson}
           onParcel={parcelId => setOverlay({ parcelId })} />
       )}
+      <Dialog open={overlay === "support"} title={t(words.customerSupport)} closeLabel={t(words.close)} onClose={close}>
+        <Stack>
+          <PhoneLink phone={state.settings.supportPhone} />
+          <Text>{t(words.parcelHelp)}</Text>
+          <Button href="/shop/shipments" onClick={close}>{t(words.chooseShipment)}</Button>
+        </Stack>
+      </Dialog>
       <Dialog open={overlay === "people"} title={t(words.switch)} closeLabel={t(words.close)} onClose={close}>
         <PersonSwitcher onSwitch={close} />
       </Dialog>

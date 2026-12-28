@@ -53,7 +53,7 @@ export function AppFrame(props: AppFrameProps | PreviousFrame) {
   const contentId = useId();
   const desktop = useDesktop();
   const { children, banner, brand, skipLabel } = props;
-  const { sections, tabs, footer, search, moreLabel, closeLabel }: AppFrameProps = "nav" in props ? {
+  const { sections, tabs, footer, search, moreLabel, closeLabel, fullWidthBrand }: AppFrameProps = "nav" in props ? {
     ...props, sections: [{ key: "main", items: props.nav }], tabs: props.nav,
     footer: props.topActions, moreLabel: props.moreLabel ?? props.skipLabel,
     closeLabel: props.moreLabel ?? props.skipLabel,
@@ -67,15 +67,19 @@ export function AppFrame(props: AppFrameProps | PreviousFrame) {
   const unlisted = tabs.slice(visible.length).filter(tab =>
     !remaining.some(section => section.items.some(item => item.href === tab.href)));
   if (unlisted.length) remaining.push({ key: "overflow", items: unlisted });
+  const brandBar = (
+    <div className="ui-brand">
+      {brand}
+      {search && <IconButton label={search.label} icon={<Icon name="search" />} onClick={search.onOpen} />}
+    </div>
+  );
 
   return (
-    <div className="ui-frame">
+    <div className="ui-frame" data-wide-brand={fullWidthBrand || undefined}>
       <a href={`#${contentId}`} className="ui-skip">{skipLabel}</a>
+      {fullWidthBrand && <header className="ui-brand-header">{brandBar}</header>}
       <aside className="ui-sidebar">
-        <div className="ui-brand">
-          {brand}
-          {search && <IconButton label={search.label} icon={<Icon name="search" />} onClick={search.onOpen} />}
-        </div>
+        {!fullWidthBrand && brandBar}
         <nav>{sections.map(section => <NavSection {...section} key={section.key} />)}</nav>
         {desktop && footer != null && <div className="ui-sidebar-footer">{footer}</div>}
       </aside>

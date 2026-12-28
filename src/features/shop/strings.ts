@@ -42,11 +42,17 @@ export const business = {
   to: { en: "To", ar: "إلى" },
   range: { en: "Date range", ar: "تحديد الفترة" },
   invalidRange: { en: "Choose an end date on or after the start date.", ar: "اختر تاريخ نهاية يساوي تاريخ البداية أو يليه." },
-  download: { en: "Download sales CSV", ar: "تنزيل المبيعات بصيغة CSV" },
+  download: { en: "Download sales CSV", ar: "تنزيل جدول المبيعات" },
 };
 
 export const words = {
-  overview: { en: "Overview", ar: "نظرة عامة" },
+  overview: { en: "Operations", ar: "العمليات" },
+  byTown: { en: "Active shipments by destination", ar: "الشحنات الجارية حسب الوجهة" },
+  byCustomer: { en: "Customer shipment history", ar: "سجل شحنات العملاء" },
+  findCustomer: { en: "Search by name or phone", ar: "ابحث بالاسم أو رقم الجوال" },
+  findRoute: { en: "Search by town or parcel ID", ar: "ابحث بالبلدة أو رقم الطرد" },
+  noMatches: { en: "No matches", ar: "لا توجد نتائج" },
+  noRoutes: { en: "No active routes", ar: "لا توجد مسارات نشطة" },
   pendingPickup: { en: "Awaiting pickup", ar: "بانتظار الاستلام" },
   transit: { en: "In transit", ar: "قيد النقل" },
   expected: { en: "Expected payout", ar: "المستحقات المتوقعة" },

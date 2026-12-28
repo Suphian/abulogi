@@ -2,12 +2,30 @@ import { active, shopOf } from "./access";
 import { csv } from "./csv";
 import { balanceOf } from "./money";
 import { parcelFor, parcelsFor } from "./reads";
-import { dayOf, isEditable } from "./rules";
-import type { Actor, AppState } from "./types";
+import { dayOf, isEditable, isOpen } from "./rules";
+import type { Actor, AppState, Parcel } from "./types";
 
 function ownShop(state: AppState, actor: Actor) {
   const user = active(state, actor);
   return user && shopOf(state, user)?.id;
+}
+
+export function shipmentGroups(state: AppState, actor: Actor, by: "routes" | "customers") {
+  const shop = ownShop(state, actor);
+  const groups = new Map<string, Parcel[]>();
+  if (!shop) return [];
+  for (const p of parcelsFor(state, actor)) {
+    if (p.shopId !== shop || (by === "routes" && !isOpen(p))) continue;
+    const { areaId, locality, phone, name } = p.buyer;
+    const key = by === "routes" ? JSON.stringify([areaId, locality.en, locality.ar])
+      : JSON.stringify([phone, name.trim().toLowerCase()]);
+    const group = groups.get(key) ?? [];
+    group.push(p);
+    groups.set(key, group);
+  }
+  return Array.from(groups, ([key, parcels]) => ({
+    key, parcels: parcels.sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+  })).sort((a, b) => b.parcels[0].createdAt.localeCompare(a.parcels[0].createdAt));
 }
 
 export function inventoryFor(state: AppState, actor: Actor, editingId?: string) {

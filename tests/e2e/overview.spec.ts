@@ -1,11 +1,108 @@
 import { expect, test } from "@playwright/test";
 import { start } from "./helpers";
 
+test("merchant header controls stay together and work in both languages", async ({ page }) => {
+  test.setTimeout(60000);
+  const phone = (page.viewportSize()?.width ?? 1024) < 600;
+  await page.setViewportSize({ width: phone ? 360 : 1024, height: 800 });
+  await start(page, "Sameer", "en");
+  const tools = page.locator(".ui-brand-tools:visible");
+  const buttons = tools.getByRole("button");
+  await expect(buttons).toHaveCount(5);
+  for (const ar of [false, true]) {
+    const labels = ar ? ["بحث", "الإعدادات", "خدمة العملاء", "سمير", "English"]
+      : ["Search", "Settings", "Customer support", "Sameer", "العربية"];
+    for (const [index, name] of labels.entries()) await expect(buttons.nth(index)).toHaveAccessibleName(name);
+    expect(await tools.evaluate(el => {
+      const brand = el.parentElement!;
+      const logo = brand.querySelector(".ui-lockup")!.getBoundingClientRect();
+      const rect = el.getBoundingClientRect();
+      return rect.right <= window.innerWidth && rect.top < logo.bottom && logo.right <= rect.left;
+    })).toBe(true);
+    const boxes = await buttons.evaluateAll(items => items.map(item => item.getBoundingClientRect()));
+    for (let i = 1; i < boxes.length; i++) expect(boxes[i - 1].right).toBeLessThanOrEqual(boxes[i].left);
+    await buttons.nth(1).click();
+    await expect(page.getByRole("menuitemcheckbox")).toHaveCount(3);
+    await page.getByRole("menuitemcheckbox").first().click();
+    await buttons.nth(3).click();
+    await expect(page.getByRole("menuitem").first()).toBeVisible();
+    await page.keyboard.press("Escape");
+    await buttons.first().click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await buttons.nth(2).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.locator('a[href^="tel:"]')).toBeVisible();
+    await dialog.locator('a[href="/shop/shipments"]').click();
+    await expect(page).toHaveURL("/shop/shipments");
+    await expect(dialog).toBeHidden();
+    await buttons.last().click();
+    await expect(page.locator("html")).toHaveAttribute("lang", ar ? "en" : "ar");
+    await expect(page).toHaveURL("/shop/shipments");
+  }
+});
+
 for (const lang of ["en", "ar"] as const) {
+  test(lang + " merchant header links", async ({ page }) => {
+    test.setTimeout(90000);
+    if ((page.viewportSize()?.width ?? 1024) < 600) await page.setViewportSize({ width: 360, height: 800 });
+    await start(page, "Sameer", lang);
+    const nav = page.locator(".ui-brand-nav:visible");
+    const links = nav.getByRole("link");
+    await expect(links).toHaveText(lang === "en"
+      ? ["Overview", "Shipping", "Services", "Tracking", "Payment"]
+      : ["نظرة عامة", "الشحن", "الخدمات", "التتبع", "الدفع"]);
+    await page.evaluate(() => document.fonts.ready);
+    expect(await nav.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    for (const [i, path] of ["/shop", "/shop/new", "/shop/services", "/shop/shipments", "/shop/payouts"].entries()) {
+      await links.nth(i).click();
+      await expect(page).toHaveURL(path);
+      await expect(links.nth(i)).toHaveAttribute("aria-current", "page");
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    }
+  });
+
+  test(lang + " merchant sidebar and More open the shop tools", async ({ page }) => {
+    test.setTimeout(90000);
+    await start(page, "Sameer", lang);
+    for (const [path, en, ar] of [
+      ["routes", "Routes", "المسارات"], ["customers", "Customers", "العملاء"],
+      ["inventory", "Inventory", "المخزون"], ["reports", "Reports", "التقارير"],
+    ]) {
+      const more = page.getByRole("button", { name: lang === "en" ? "More" : "المزيد", exact: true });
+      if (await page.evaluate(() => matchMedia("(width < 64rem)").matches)) {
+        // The local development badge can cover the label in RTL.
+        await more.locator("svg").click();
+      }
+      const name = lang === "en" ? en : ar;
+      await page.getByRole("link", { name, exact: true }).click();
+      await expect(page).toHaveURL("/shop/" + path);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
+      const main = page.getByRole("main");
+      if (path === "routes" || path === "customers") {
+        await main.locator("summary").first().click();
+        const parcel = main.getByRole("link", { name: /^ABU-/ }).first();
+        await expect(parcel).toBeVisible();
+        await parcel.click();
+        await expect(page).toHaveURL(/\/shop\/shipments\/ABU-/);
+        await page.goto("/shop");
+      } else {
+        await expect(main.getByRole("button").first()).toBeVisible();
+      }
+    }
+    const overview = page.getByRole("link", { name: lang === "en" ? "Overview" : "نظرة عامة", exact: true });
+    await overview.click();
+    await expect(page).toHaveURL("/shop");
+    await expect(overview).toHaveAttribute("aria-current", "page");
+    const operations = lang === "en" ? "Operations" : "العمليات";
+    await expect(page.getByRole("link", { name: operations, exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(page.locator(".ui-metrics")).toBeVisible();
+  });
+
   test(lang + " merchant overview opens scoped lists and parcel details", async ({ page }) => {
     await start(page, "Sameer", lang);
     const main = page.getByRole("main");
-    await expect(main.getByRole("heading", { level: 1 })).toHaveText(lang === "en" ? "Overview" : "نظرة عامة");
+    await expect(main.getByRole("heading", { level: 1 })).toHaveText(lang === "en" ? "Operations" : "العمليات");
     const links = main.locator(".ui-metrics a");
     await expect(links).toHaveCount(5);
     for (const [i, path] of ["shipments?filter=waiting", "shipments?filter=moving",

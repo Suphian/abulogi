@@ -41,7 +41,7 @@ export function frameNav(menu: WorkspaceMenu, lang: Lang) {
   });
   section("office", ["reports", "money", "settings"]);
   section("driver", ["stops", "parcels", "shift"]);
-  section("shop", ["shopHome", "shipments", "newParcel", "payouts"]);
+  section("shop", ["shopHome", "shipments", "shopRoutes", "shopCustomers", "shopInventory", "shopReports", "newParcel", "payouts"]);
 
   // The desktop map is part of Today. On phones it has its own tab.
   const today = byLabel.get("route");

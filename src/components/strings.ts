@@ -1,7 +1,11 @@
 import type { Text2 } from "@/domain";
 
 export const screens = {
-  shopHome: { en: "Overview", ar: "نظرة عامة" },
+  shopHome: { en: "Operations", ar: "العمليات" },
+  shopRoutes: { en: "Routes", ar: "المسارات" },
+  shopCustomers: { en: "Customers", ar: "العملاء" },
+  shopInventory: { en: "Inventory", ar: "المخزون" },
+  shopReports: { en: "Reports", ar: "التقارير" },
   newParcel: { en: "New parcel", ar: "طرد جديد" },
   shipments: { en: "Shipments", ar: "الشحنات" },
   shipment: { en: "Shipment details", ar: "تفاصيل الشحنة" },
@@ -26,6 +30,10 @@ export const screens = {
   officeHome: { en: "Office", ar: "المكتب" },
   money: { en: "Money", ar: "المال" },
   overview: { en: "Overview", ar: "نظرة عامة" },
+  shipping: { en: "Shipping", ar: "الشحن" },
+  services: { en: "Services", ar: "الخدمات" },
+  tracking: { en: "Tracking", ar: "التتبع" },
+  payment: { en: "Payment", ar: "الدفع" },
   settings: { en: "Settings", ar: "الإعدادات" },
   users: { en: "People", ar: "المستخدمون" },
   shops: { en: "Shops", ar: "المتاجر" },
@@ -59,6 +67,9 @@ export const words = {
   app: { en: "Abu Logi", ar: "أبو لوجي" },
   slogan: { en: "We Know the Way.", ar: "إحنا بنعرف الطريق" },
   search: { en: "Search", ar: "بحث" },
+  customerSupport: { en: "Customer support", ar: "خدمة العملاء" },
+  parcelHelp: { en: "Open a shipment and choose Get help to send a request.", ar: "افتح الشحنة واختر «طلب مساعدة» لإرسال طلبك." },
+  chooseShipment: { en: "Choose a shipment", ar: "اختر شحنة" },
   searchHint: { en: "Parcel, phone, buyer, invoice or page", ar: "طرد، جوال، مستلم، فاتورة أو صفحة" },
   noResults: { en: "No results", ar: "لا توجد نتائج" },
   all: { en: "All", ar: "الكل" },

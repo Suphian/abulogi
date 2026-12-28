@@ -13,7 +13,12 @@ const roles = ["Sameer", "Karam", "Hala", "Nour", "Rami", "Yazan", "Maha"] as co
 // `tab` is the chosen tab for people who have more than one in that section.
 type Route = { path: string; en: string; ar: string; allow: string[]; tab?: string };
 const routes: Route[] = [
-  { path: "/shop", en: "Overview", ar: "نظرة عامة", allow: shop },
+  { path: "/shop", en: "Operations", ar: "العمليات", allow: shop },
+  { path: "/shop/routes", en: "Routes", ar: "المسارات", allow: shop },
+  { path: "/shop/customers", en: "Customers", ar: "العملاء", allow: shop },
+  { path: "/shop/inventory", en: "Inventory", ar: "المخزون", allow: shop },
+  { path: "/shop/reports", en: "Reports", ar: "التقارير", allow: shop },
+  { path: "/shop/services", en: "Services", ar: "الخدمات", allow: shop },
   { path: "/shop/new", en: "New parcel", ar: "طرد جديد", allow: shop },
   { path: "/shop/shipments", en: "Shipments", ar: "الشحنات", allow: shop },
   { path: "/shop/shipments/ABU-1031", en: "ABU-1031", ar: "ABU-1031", allow: shop },
