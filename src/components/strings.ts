@@ -68,6 +68,7 @@ export const words = {
   slogan: { en: "We Know the Way.", ar: "إحنا بنعرف الطريق" },
   search: { en: "Search", ar: "بحث" },
   customerSupport: { en: "Customer support", ar: "خدمة العملاء" },
+  supportLabel: { en: "Support", ar: "الدعم" },
   parcelHelp: { en: "Open a shipment and choose Get help to send a request.", ar: "افتح الشحنة واختر «طلب مساعدة» لإرسال طلبك." },
   chooseShipment: { en: "Choose a shipment", ar: "اختر شحنة" },
   searchHint: { en: "Parcel, phone, buyer, invoice or page", ar: "طرد، جوال، مستلم، فاتورة أو صفحة" },

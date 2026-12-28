@@ -20,6 +20,7 @@ async function checkLanguage(page: Page, lang: Language) {
     return text.join("\n");
   });
   const prose = copy
+    .replace(/Support\s*الدعم/g, "")
     .replace(lang === "en" ? "العربية" : "English", "")
     .replace(/\b(?:(?:R-|RF-|TR-)?ABU-\d+|(?:INV|OFF|DEMO)-\d+)\b/g, "")
     .replace(/\b(?:Ford Transit|Skoda Fabia|Honda PCX)\b/g, "")

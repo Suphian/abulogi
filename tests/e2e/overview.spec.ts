@@ -1,6 +1,36 @@
 import { expect, test } from "@playwright/test";
 import { start } from "./helpers";
 
+test("merchant mascot opens support from the sidebar or More", async ({ page }) => {
+  await start(page, "Sameer", "en");
+  for (const ar of [false, true]) {
+    const more = page.getByRole("button", { name: ar ? "المزيد" : "More", exact: true });
+    const mobile = await more.isVisible();
+    if (mobile) await more.locator("svg").click();
+    const card = page.getByRole("button", { name: /Support\s*الدعم/ });
+    await expect(card).toBeVisible();
+    const divider = page.locator(".ui-route-divider:visible");
+    await expect(divider).toBeVisible();
+    const band = await divider.boundingBox();
+    const button = await card.boundingBox();
+    expect(band!.x).toBe(button!.x);
+    expect(band!.width).toBe(button!.width);
+    expect(band!.y + band!.height).toBeLessThan(button!.y);
+    await expect.poll(() => card.locator("img").evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    if (!mobile) {
+      const box = await card.boundingBox();
+      expect(box!.y + box!.height).toBeGreaterThan(page.viewportSize()!.height - 48);
+    }
+    await card.click();
+    const help = page.getByRole("dialog", { name: ar ? "خدمة العملاء" : "Customer support" });
+    await expect(help.locator('a[href="/shop/shipments"]')).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(help).toBeHidden();
+    if (mobile) await page.keyboard.press("Escape");
+    if (!ar) await page.getByRole("button", { name: "العربية", exact: true }).click();
+  }
+});
+
 test("merchant header controls stay together and work in both languages", async ({ page }) => {
   test.setTimeout(60000);
   const phone = (page.viewportSize()?.width ?? 1024) < 600;

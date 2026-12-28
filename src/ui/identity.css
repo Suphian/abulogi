@@ -169,6 +169,39 @@
 .ui-sidebar .ui-nav-link:not([aria-current]) [data-icon="newParcel"] svg { fill: color-mix(in srgb, var(--ochre) 14%, transparent); }
 .ui-brand .ui-lockup { flex: 1; min-inline-size: 0; }
 .ui-brand-header { display: none; }
+.ui-route-divider {
+  inline-size: 100%;
+  block-size: 26px;
+  margin-block: 6px 16px;
+  border-radius: 5px;
+  background:
+    url("./stitch.svg") center / 34px 17px repeat-x,
+    linear-gradient(90deg, #007565, var(--forest) 35% 65%, #007565);
+}
+.ui-support-card {
+  display: grid;
+  grid-template-columns: 80px 1fr auto;
+  align-items: center;
+  inline-size: 100%;
+  gap: 10px;
+  padding-inline-end: 10px;
+  overflow: hidden;
+  border-radius: var(--radius-panel);
+  background: var(--forest);
+  color: var(--ivory);
+  cursor: pointer;
+  text-align: start;
+}
+.ui-support-card > span:first-of-type {
+  display: grid;
+  gap: 2px;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.4;
+}
+.ui-support-card img { display: block; inline-size: 80px; block-size: 80px; object-fit: cover; }
+.ui-support-card [data-icon] { color: var(--lime); }
+.ui-support-card:is(:hover, :focus-visible) { box-shadow: inset 0 0 0 2px var(--lime); }
 .ui-brand-tools {
   display: flex;
   align-items: center;

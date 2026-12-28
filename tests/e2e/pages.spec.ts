@@ -90,6 +90,7 @@ async function openWorkspace(page: Page, person: Person, lang: Language) {
 
 function untranslated(text: string, onMap: boolean) {
   const copy = text
+    .replace(/Support\s*الدعم/g, "")
     .replace(/\b(?:English|Ford Transit|Skoda Fabia|Honda PCX)\b/g, "")
     .replace(/\b(?:[a-z]+@abulogi\.example|(?:R-|RF-|TR-)?ABU-\d+|(?:INV|OFF|DEMO)-\d+)\b/g, "");
   const visible = onMap ? copy.replace(/\b(?:OpenFreeMap|OpenMapTiles|OpenStreetMap)\b/g, "") : copy;

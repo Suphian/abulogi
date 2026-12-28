@@ -2,6 +2,7 @@
 
 import { redirect, usePathname, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import Image from "next/image";
 import { MotionConfig } from "motion/react";
 import { createContext, useContext, useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { resetDemo, signOut, useActor, useAppState, useCurrentUser, useNow } from "@/data";
@@ -163,7 +164,17 @@ function SignedIn({ user, path, children }: { user: User; path: string; children
         closeLabel={t(words.close)}
         skipLabel={t(words.skip)}
         search={tools ? undefined : { label: t(words.search), onOpen: () => setOverlay("search") }}
-        footer={tools ? null :
+        footer={tools ? (<>
+          <div className="ui-route-divider" aria-hidden="true" />
+          <button type="button" className="ui-support-card" aria-haspopup="dialog" onClick={() => setOverlay("support")}>
+            <Image src="/abu-logi-support.png" width={80} height={80} alt="" />
+            <span>
+              <span lang="en">{words.supportLabel.en}</span>
+              <span lang="ar">{words.supportLabel.ar}</span>
+            </span>
+            <Icon name="forward" size={20} />
+          </button>
+        </>) :
           <Row gap={1} className="justify-between">
             {account}
             <div className="hidden lg:block"><LanguageToggle /></div>
