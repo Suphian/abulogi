@@ -17,6 +17,40 @@ html:has(dialog[open]) { overflow: hidden; }
   border-start-end-radius: var(--radius-sheet);
 }
 .ui-dialog::backdrop { background: var(--color-scrim); }
+.ui-illustrated-dialog[open] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  margin: auto;
+  max-inline-size: min(420px, 94vw);
+  max-block-size: 94dvh;
+  border-radius: var(--radius-panel);
+  overflow: hidden;
+}
+.ui-dialog-art {
+  inline-size: min(100%, 38dvh);
+  aspect-ratio: 1;
+  justify-self: center;
+}
+.ui-dialog-art img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+.ui-illustrated-dialog .ui-dialog-inner {
+  min-block-size: 0;
+  max-block-size: none;
+}
+@media (width >= 720px) {
+  .ui-illustrated-dialog[open] {
+    --art-size: min(440px, 47vw, 90dvh);
+    grid-template-columns: var(--art-size) minmax(0, 1fr);
+    grid-template-rows: var(--art-size);
+    max-inline-size: min(calc(var(--art-size) + 420px), 96vw);
+  }
+  .ui-dialog-art { inline-size: 100%; }
+}
 .ui-dialog-inner, .ui-command-inner {
   display: flex;
   flex-direction: column;

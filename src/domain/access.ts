@@ -11,6 +11,7 @@ const admin: Grant[] = ["admin", "owner"];
 const accounts: Grant[] = ["owner", "admin", "dispatcher", "finance", "payout_approver", "merchant", "driver"];
 
 export const permissions: Record<Command["type"], Grant[]> = {
+  sendChat: [...accounts, "buyer"],
   addParcelPhoto: [...transport, "admin", "merchant"],
   createParcel: shop, editParcel: shop, cancelParcel: shop, requestReturn: shop,
   requestPickup: shop, openIssue: [...shop, ...dispatch],

@@ -511,6 +511,7 @@ export interface AuditEntry {
 export interface StockItem { shopId: Id; sku: string; name: string; quantity: number; threshold: number }
 
 export interface AppState {
+  chats?: { id: Id; thread: string; sender: Id; text: string; at: IsoTime }[];
   inventory?: StockItem[];
   feedback?: { token: string; stars?: number; ratedAt?: IsoTime; complaints: Id[]; support?: Id[] }[];
   /** Raise SCHEMA_VERSION when this shape changes. Browsers with older data start over. */
@@ -646,6 +647,7 @@ export type Command =
   | { type: "saveStock"; sku: string; name: string; quantity: number; threshold: number; previous?: number }
   | { type: "buyerComplaint"; note: string }
   | { type: "buyerSupport"; note: string }
+  | { type: "sendChat"; contact: string; text: string }
   | { type: "buyerRating"; stars: number }
   | { type: "buyerConfirm" }
   | { type: "buyerDirections"; landmark: string }

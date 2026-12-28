@@ -11,6 +11,7 @@ import { Icon } from "@/ui/icons";
 import { MessageDetail, MessageText, useParticipant } from "./MessageDetail";
 import { conversationDays } from "./days";
 import { recipients, words } from "./strings";
+import { ChatInbox } from "./Chat";
 
 export function MessagesScreen() {
   const user = useCurrentUser();
@@ -20,6 +21,13 @@ export function MessagesScreen() {
 }
 
 function Messages({ userId }: { userId: string }) {
+  const params = useSearchParams();
+  const chat = params.get("chat");
+  if (chat) return <ChatInbox contact={chat} />;
+  return <Updates userId={userId} />;
+}
+
+function Updates({ userId }: { userId: string }) {
   const state = useAppState();
   const desktop = useDesktop();
   const router = useRouter();
@@ -61,7 +69,7 @@ function Messages({ userId }: { userId: string }) {
   return (
     <Workspace
       title={t(words.title)}
-      actions={(desktop || !selected) && <Tag>{t(words.pretend)}</Tag>}
+      actions={(desktop || !selected) && <Button href="/messages?chat=inbox" icon={<Icon name="messages" />}>{t(words.chats)}</Button>}
       bar={<Chips label={t(words.to)} value={to} onChange={filter} options={options} />}
       side={id === null ? undefined : {
         title: desktop || !selected ? title : [title, t(words.pretend)].join(" · "),
@@ -70,6 +78,7 @@ function Messages({ userId }: { userId: string }) {
           : <EmptyState title={t(words.missing)} action={reset} />,
       }}
     >
+      <Tag>{t(words.pretend)}</Tag>
       <GroupedList label={t(words.title)}
         empty={<EmptyState title={t(to === "pending" ? words.caughtUp : words.empty)}
           detail={!threads.length && t(words.emptyHint)} action={to !== "all" && reset} />}

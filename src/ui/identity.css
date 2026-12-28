@@ -202,6 +202,53 @@
 .ui-support-card img { display: block; inline-size: 80px; block-size: 80px; object-fit: cover; }
 .ui-support-card [data-icon] { color: var(--lime); }
 .ui-support-card:is(:hover, :focus-visible) { box-shadow: inset 0 0 0 2px var(--lime); }
+.ui-chat-shortcut { position: relative; }
+.ui-chat-shortcut > a {
+  display: none;
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+  align-items: center;
+  min-block-size: 44px;
+  padding-inline: 16px;
+  white-space: nowrap;
+  color: var(--forest);
+  background: var(--lime);
+  border-radius: var(--radius-control);
+  box-shadow: 0 4px 14px #00291130;
+}
+.ui-chat-shortcut:dir(rtl) > a { transform: translateX(50%); }
+.ui-chat-shortcut:focus-within > a { display: flex; }
+@media (hover: hover) {
+  .ui-chat-shortcut:hover > a { display: flex; }
+}
+.ui-brand-header, .ui-phone-brand { position: relative; z-index: 2; }
+.ui-chat-log {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-block-size: 100px;
+  max-block-size: 48dvh;
+  overflow-y: auto;
+  padding: 8px;
+}
+.ui-chat-bubble {
+  align-self: flex-start;
+  max-inline-size: 88%;
+  background: var(--color-hover);
+  padding: 9px 14px;
+  border-radius: 14px 14px 14px 4px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ui-chat-bubble[data-mine=true] {
+  align-self: flex-end;
+  border-radius: 14px 14px 4px 14px;
+  background: var(--forest);
+  color: var(--ivory);
+}
+.ui-chat-preview { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ui-brand-tools {
   display: flex;
   align-items: center;

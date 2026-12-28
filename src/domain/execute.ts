@@ -1,6 +1,7 @@
 import { can } from "./access";
 import { admin } from "./admin";
 import { buyer } from "./buyer";
+import { sendChat } from "./chat";
 import { carrier } from "./carrier";
 import { Context, fail, RuleError, type Handlers } from "./context";
 import { dispatch } from "./dispatch";
@@ -11,7 +12,7 @@ import { photos } from "./photos";
 import { shop } from "./shop";
 import type { Actor, AppState, Command, Env, Result } from "./types";
 
-const handlers: Handlers = { ...shop, ...dispatch, ...driver, ...finance, ...carrier, ...admin, ...buyer, ...photos };
+const handlers: Handlers = { ...shop, ...dispatch, ...driver, ...finance, ...carrier, ...admin, ...buyer, ...photos, sendChat };
 
 // Only execute's private copy and the fresh seed use this writer.
 export function applyCommand(state: AppState, actor: Actor, command: Command, env: Env) {

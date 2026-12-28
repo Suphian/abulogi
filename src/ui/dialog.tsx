@@ -25,12 +25,12 @@ export function useModal(open: boolean) {
   return dialog;
 }
 
-export function Dialog({ open, onClose, title, closeLabel, children, footer }: DialogProps) {
+export function Dialog({ open, onClose, title, closeLabel, children, footer, illustration }: DialogProps) {
   const dialog = useModal(open);
   const heading = useId();
   return (
     <dialog
-      className="ui-dialog"
+      className={illustration ? "ui-dialog ui-illustrated-dialog" : "ui-dialog"}
       ref={dialog}
       aria-labelledby={heading}
       onCancel={(event) => { event.preventDefault(); onClose(); }}
@@ -40,6 +40,7 @@ export function Dialog({ open, onClose, title, closeLabel, children, footer }: D
       }}
       onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
     >
+      {illustration && <div className="ui-dialog-art">{illustration}</div>}
       <div className="ui-dialog-inner">
         <header>
           <Text id={heading} as="h2" size="title" strong>{title}</Text>

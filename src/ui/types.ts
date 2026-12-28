@@ -163,6 +163,7 @@ export type TrackItem = {
 export type TrackGroup = { key: Key; title: ReactNode; items: readonly TrackItem[] };
 export type TrackProps = { label: string; groups: readonly TrackGroup[] };
 export type DialogProps = {
+  illustration?: ReactNode;
   open: boolean;
   onClose: () => void;
   title: ReactNode;

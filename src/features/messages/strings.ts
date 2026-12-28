@@ -1,6 +1,21 @@
 import type { Message, MessageTemplate, Text2 } from "@/domain";
 
 export const words = {
+  chats: { en: "Chats", ar: "المحادثات" },
+  updates: { en: "Delivery updates", ar: "تحديثات التوصيل" },
+  supportChat: { en: "Customer support", ar: "خدمة العملاء" },
+  request: { en: "Support request", ar: "طلب دعم" },
+  team: { en: "Team", ar: "الفريق" },
+  driver: { en: "Driver", ar: "سائق" },
+  customer: { en: "Customer", ar: "مستلم" },
+  merchant: { en: "Merchant", ar: "تاجر" },
+  contacts: { en: "Find a person or parcel", ar: "ابحث عن شخص أو طرد" },
+  noContacts: { en: "No matching contacts", ar: "لا توجد نتائج" },
+  write: { en: "Write a message", ar: "اكتب رسالة" },
+  sendChat: { en: "Send", ar: "إرسال" },
+  chatShop: { en: "Chat with the shop", ar: "محادثة المتجر" },
+  local: { en: "Demo chat · This browser only", ar: "محادثة تجريبية على هذا المتصفح فقط" },
+  startChat: { en: "Start a conversation", ar: "ابدأ المحادثة" },
   title: { en: "Messages", ar: "الرسائل" },
   pretend: { en: "Simulated messages", ar: "رسائل تجريبية" },
   signIn: { en: "Sign in to see your messages", ar: "سجّل الدخول لعرض رسائلك" },

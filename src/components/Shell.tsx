@@ -57,9 +57,10 @@ function useThemeItems() {
   }));
 }
 
-function MerchantTools({ children, onSupport, onSearch }: {
-  children: ReactNode; onSupport: () => void; onSearch: () => void;
+function MerchantTools({ children, onSearch }: {
+  children: ReactNode; onSearch: () => void;
 }) {
+  const router = useRouter();
   const { lang, setLang, t } = useLang();
   const id = useId();
   const next = lang === "en" ? "ar" : "en";
@@ -70,7 +71,11 @@ function MerchantTools({ children, onSupport, onSearch }: {
     <div dir={dir} title={t(screens.settings)}>
       <Menu label={t(screens.settings)} trigger={<Icon name="settings" size={21} />} items={themes} />
     </div>
-    <IconButton label={t(words.customerSupport)} icon={<Icon name="message" />} onClick={onSupport} />
+    <div className="ui-chat-shortcut" dir={dir}>
+      <IconButton label={t(screens.messages)} icon={<Icon name="messages" />}
+        onClick={() => router.push("/messages?chat=inbox")} />
+      <Link href="/messages?chat=support">{t(words.customerSupport)}</Link>
+    </div>
     <div dir={dir}>{children}</div>
     <button type="button" className="ui-language-slide" data-selected={lang}
       aria-labelledby={id + next} onClick={() => setLang(next)}>
@@ -134,7 +139,7 @@ function SignedIn({ user, path, children }: { user: User; path: string; children
   const close = () => setOverlay(null);
   const switchPerson = () => setOverlay("people");
   const account = <AccountMenu user={user} compact={!!headerNav} onSwitch={switchPerson} onReset={() => setOverlay("reset")} />;
-  const tools = headerNav && <MerchantTools onSupport={() => setOverlay("support")} onSearch={() => setOverlay("search")}>
+  const tools = headerNav && <MerchantTools onSearch={() => setOverlay("search")}>
     {account}
   </MerchantTools>;
   const parcel = overlay && typeof overlay === "object" ? parcelFor(state, actor, overlay.parcelId) : null;
@@ -191,11 +196,20 @@ function SignedIn({ user, path, children }: { user: User; path: string; children
         <Commands menu={menu} user={user} onClose={close} onSwitch={switchPerson}
           onParcel={parcelId => setOverlay({ parcelId })} />
       )}
-      <Dialog open={overlay === "support"} title={t(words.customerSupport)} closeLabel={t(words.close)} onClose={close}>
-        <Stack>
-          <PhoneLink phone={state.settings.supportPhone} />
+      <Dialog open={overlay === "support"} title={t(words.customerSupport)} closeLabel={t(words.close)} onClose={close}
+        illustration={<Image src="/abu-logi-support.png" width={880} height={880} sizes="(min-width: 720px) 440px, 94vw" alt="" />}>
+        <Stack gap={2}>
+          <Text>{t(words.demoContacts)}</Text>
+          <div className="grid gap-2">
+            <PhoneLink phone={state.settings.supportPhone} />
+            <div className="grid grid-cols-2 gap-2">
+              <Button variant="secondary" href={`sms:${state.settings.supportPhone.replace(/[^+0-9]/g, "")}`} icon={<Icon name="message" />}>{t(words.textSupport)}</Button>
+              <Button variant="secondary" href="mailto:support@abulogi.example" icon={<Icon name="mail" />}>{t(words.emailSupport)}</Button>
+            </div>
+            <Button href="/messages?chat=support" onClick={close} icon={<Icon name="messages" />}>{t(words.chatSupport)}</Button>
+          </div>
           <Text>{t(words.parcelHelp)}</Text>
-          <Button href="/shop/shipments" onClick={close}>{t(words.chooseShipment)}</Button>
+          <Button variant="quiet" href="/shop/shipments" onClick={close}>{t(words.chooseShipment)}</Button>
         </Stack>
       </Dialog>
       <Dialog open={overlay === "people"} title={t(words.switch)} closeLabel={t(words.close)} onClose={close}>

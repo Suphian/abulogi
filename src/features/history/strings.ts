@@ -40,6 +40,7 @@ export const settings: Record<keyof Settings, Text2> = {
 // Arabic entries put the person beside a short description so they read
 // naturally without guessing the gender of the person from their name.
 export const sentences: Record<Command["type"], Text2> = {
+  sendChat: { en: "{who} sent a chat message", ar: "أرسل {who} رسالة" },
   addParcelPhoto: { en: "{who} added a photo to {what}", ar: "{who} · أُضيفت صورة للطرد {what}" },
   createParcel: { en: "{who} created {what}", ar: "{who} · سُجّل الطرد {what}" },
   editParcel: { en: "{who} edited {what}", ar: "{who} · عُدّلت بيانات الطرد {what}" },

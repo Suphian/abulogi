@@ -23,6 +23,21 @@ test("merchant mascot opens support from the sidebar or More", async ({ page }) 
     }
     await card.click();
     const help = page.getByRole("dialog", { name: ar ? "خدمة العملاء" : "Customer support" });
+    const portrait = help.locator('img[src*="abu-logi-support"]');
+    await expect(portrait).toBeVisible();
+    await expect.poll(() => portrait.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    const panel = (await help.boundingBox())!;
+    const photo = (await portrait.boundingBox())!;
+    const viewport = page.viewportSize()!;
+    expect(Math.abs(panel.x * 2 + panel.width - viewport.width)).toBeLessThan(3);
+    expect(Math.abs(panel.y * 2 + panel.height - viewport.height)).toBeLessThan(3);
+    expect(Math.abs(photo.width - photo.height)).toBeLessThan(1);
+    expect(photo.width).toBeGreaterThan(180);
+    if (viewport.width >= 720) expect(Math.abs(photo.height - panel.height)).toBeLessThan(4);
+    const phone = await help.locator('a[href^="tel:"]').getAttribute("href");
+    await expect(help.locator('a[href^="sms:"]')).toHaveAttribute("href", phone!.replace("tel:", "sms:"));
+    await expect(help.locator('a[href^="mailto:"]')).toBeVisible();
+    await expect(help.locator('a[href="/messages?chat=support"]')).toBeVisible();
     await expect(help.locator('a[href="/shop/shipments"]')).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(help).toBeHidden();
@@ -40,8 +55,8 @@ test("merchant header controls stay together and work in both languages", async 
   const buttons = tools.getByRole("button");
   await expect(buttons).toHaveCount(5);
   for (const ar of [false, true]) {
-    const labels = ar ? ["بحث", "الإعدادات", "خدمة العملاء", "سمير", "English"]
-      : ["Search", "Settings", "Customer support", "Sameer", "العربية"];
+    const labels = ar ? ["بحث", "الإعدادات", "الرسائل", "سمير", "English"]
+      : ["Search", "Settings", "Messages", "Sameer", "العربية"];
     for (const [index, name] of labels.entries()) await expect(buttons.nth(index)).toHaveAccessibleName(name);
     expect(await tools.evaluate(el => {
       const brand = el.parentElement!;
@@ -60,12 +75,16 @@ test("merchant header controls stay together and work in both languages", async 
     await buttons.first().click();
     await expect(page.getByRole("dialog")).toBeVisible();
     await page.keyboard.press("Escape");
+    if (!phone) {
+      await buttons.nth(2).hover();
+      await expect(tools.getByRole("link", { name: ar ? "خدمة العملاء" : "Customer support" })).toBeVisible();
+    }
     await buttons.nth(2).click();
-    const dialog = page.getByRole("dialog");
-    await expect(dialog.locator('a[href^="tel:"]')).toBeVisible();
-    await dialog.locator('a[href="/shop/shipments"]').click();
-    await expect(page).toHaveURL("/shop/shipments");
-    await expect(dialog).toBeHidden();
+    await expect(page).toHaveURL("/messages?chat=inbox");
+    await page.getByRole("main").getByRole("link", { name: ar ? "خدمة العملاء" : "Customer support" }).click();
+    await expect(page).toHaveURL("/messages?chat=support");
+    await expect(page.getByRole("textbox", { name: ar ? "اكتب رسالة" : "Write a message" })).toBeVisible();
+    await page.goto("/shop/shipments");
     await buttons.last().click();
     await expect(page.locator("html")).toHaveAttribute("lang", ar ? "en" : "ar");
     await expect(page).toHaveURL("/shop/shipments");

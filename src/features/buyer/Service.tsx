@@ -5,6 +5,7 @@ import type { BuyerView, DomainError } from "@/domain";
 import { errorText, useLang } from "@/i18n";
 import { Button, Dialog, Divider, Field, Notice, Row, Stack, Text, TextArea } from "@/ui";
 import { templates } from "../messages/templates";
+import { BuyerChat } from "../messages/Chat";
 import { words as w } from "./strings";
 
 export function Alerts({ view }: { view: BuyerView }) {
@@ -75,6 +76,7 @@ export function Service({ view }: { view: BuyerView }) {
       <Text tone="muted">{t(w.support)}</Text>
       <PhoneLink phone={view.supportPhone} />
     </Row>
+    <BuyerChat />
     <Requests items={view.support} />
     <Requests items={view.complaints} complaint />
     <Divider />
