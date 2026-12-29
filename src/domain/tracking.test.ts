@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { balanceOf, parcelFor, buyerView, trackFor, type Actor, type ParcelStatus } from "./index";
 import { dispatch, draft, driver, finance, fixture, other, proof, receipt, shop, user } from "./fixtures";
 import { buyerPayment } from "./money";
+import { scopeState } from "./scope";
 
 function delivery() {
   const f = fixture();
@@ -52,6 +53,9 @@ describe("buyer payments on the parcel timeline", () => {
       f.run(finance, { type: "recordPayment", parcelId, receipt: { ...receipt, amountAgorot,
         number: "PRIVATE-" + amountAgorot, method: "electronic" } });
       const own = tracking(user(driver));
+      expect(trackFor(scopeState(f.s, user(driver), f.now), user(driver), parcelId)).toEqual(own);
+      const buyerState = scopeState(f.s, { kind: "buyer", token }, f.now);
+      expect(buyerState.parcels[0].money).toBe(amountAgorot === 4000 ? "to_collect" : "closed");
       expect(balanceOf(parcelFor(f.s, user(driver), parcelId)!).balanceAgorot).toBe(amountAgorot === 4000 ? 7000 : 0);
       const visible = own.filter(e => "amountAgorot" in e);
       expect(visible).toMatchObject([{ type: "part_paid", amountAgorot: 10000 }]);

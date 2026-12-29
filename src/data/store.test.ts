@@ -382,13 +382,22 @@ describe("a code for the recipient", () => {
     expect(JSON.stringify(other.store.getSnapshot())).not.toContain("recipientCodes");
   });
 
+  it("clears the private recipient code when changing demo accounts", () => {
+    const { store, number, session } = delivery();
+    expect(store.recipientCodes.request(number).challenge?.code).toMatch(/^\d{6}$/);
+    expect(store.signIn("u-driver-1").ok).toBe(true);
+    expect(session.getItem(recipientCodeKey)).toBeNull();
+    expect(store.recipientCodes.current(number).challenge?.code).toBe("");
+  });
+
   it("works in this tab when nothing can be stored", () => {
     const blocked = () => { throw new Error("blocked"); };
     const { store } = browser({ getItem: blocked, setItem: vi.fn(blocked), removeItem: blocked },
       { getItem: blocked, setItem: vi.fn(blocked), removeItem: blocked });
-    createSeedState.mockImplementationOnce(() => demo(env));
+    const saved = demo(env);
+    createSeedState.mockReturnValueOnce(saved);
     store.refresh();
-    const p = demo(env).parcels.find(p => p.id === "ABU-1020")!;
+    const p = saved.parcels.find(p => p.id === "ABU-1020")!;
     expect(store.getSnapshot()!.state.parcels).toHaveLength(0);
     const { challenge, stored } = store.recipientCodes.request(p.trackingNumber);
     expect(stored).toBe(false);

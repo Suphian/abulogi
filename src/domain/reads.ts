@@ -137,7 +137,10 @@ export const trackFor: DomainApi["trackFor"] = (s, a, id) => {
   const p = visible(original, u, shopOf(s, u)?.id ?? "");
   // A driver's view omits office receipts. Never infer a balance from incomplete collections.
   const collections = (parcel: Parcel) => parcel.entries.filter(e => e.kind === "payment").length;
-  const events = track(p, collections(p) === collections(original));
+  // A filtered driver view can already be missing later office receipts.
+  const seesFullBalance = p.collectionBalanceAgorot === undefined ||
+    p.collectionBalanceAgorot === balanceOf({ ...p, collectionBalanceAgorot: undefined }).balanceAgorot;
+  const events = track(p, seesFullBalance && collections(p) === collections(original));
   // History keeps the shop's own town, which is all a buyer may know. Staff see where it was collected.
   const place = p.pickup?.locality;
   return place ? events.map(e => e.type === "picked_up" ? { ...e, place } : e) : events;

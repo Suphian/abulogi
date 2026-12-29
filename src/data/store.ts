@@ -226,6 +226,7 @@ export function createStore({ local, session, env, createSeedState, execute }: S
   function signOut() {
     const { state } = update(state => ({ state: endSession(state), result: null }));
     tab.write(null);
+    sentCode.write(null);
     publish(state);
   }
 
@@ -252,7 +253,10 @@ export function createStore({ local, session, env, createSeedState, execute }: S
 
   function signIn(userId: string): Result<User> {
     const { state, result } = update(state => startSession(state, userId));
-    if (result.ok) tab.write({ userId, sessionId: result.value.sessions.at(-1)!.id });
+    if (result.ok) {
+      sentCode.write(null);
+      tab.write({ userId, sessionId: result.value.sessions.at(-1)!.id });
+    }
     publish(state);
     return result;
   }

@@ -64,10 +64,11 @@ function driverCard({ id, name, vehicle }: User): User {
 // Keep only inputs to tracking, replies, chat and the card. No private logs,
 // payment references, other stops or previous drivers travel with the link.
 function customerParcel(p: Parcel, driver?: User): Parcel {
-  const { id, shopId, createdAt, weightGrams, size, payment, amountDueAgorot, status, money, window,
+  const { id, shopId, createdAt, weightGrams, size, payment, amountDueAgorot, status, window,
     buyerToken, buyerReply, balanceWaived, hold } = p;
   return {
-    id, shopId, createdAt, weightGrams, size, payment, amountDueAgorot, status, money, window,
+    id, shopId, createdAt, weightGrams, size, payment, amountDueAgorot, status, window,
+    money: balanceOf(p).balanceAgorot ? "to_collect" : "closed",
     buyerToken, buyerReply, buyer: withoutContacts(p.buyer), invoiceNumber: "", submitKey: "",
     trackingNumber: p.trackingNumber, feeAgorot: p.feeAgorot, serviceFeeBps: 0, serviceFeeAgorot: 0,
     returnFeeAgorot: 0, attempts: [], retryUsed: false, returnRequest: null,
@@ -116,7 +117,6 @@ function customerState(s: AppState, actor: Extract<Actor, { kind: "buyer" }>, no
 // driver reads contribute contact details, vehicles or device sessions.
 function directory(s: AppState, actor: Actor, parcels: Parcel[], issues: AppState["issues"]): User[] {
   const allowed = new Map([...driversFor(s, actor), ...usersFor(s, actor)].map(u => [u.id, u]));
-  if (allowed.size === s.users.length) return s.users;
   const contacts = new Set(chatsFor(s, actor).flatMap(({ key }) =>
     key.startsWith("user:") || key.startsWith("request:") ? [key.slice(key.indexOf(":") + 1)] : []));
   const drivers = new Set<Id>();
