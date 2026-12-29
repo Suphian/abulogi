@@ -227,9 +227,10 @@
   box-shadow: 0 4px 14px #00291130;
 }
 .ui-chat-shortcut:dir(rtl) > a { transform: translateX(50%); }
-.ui-chat-shortcut:focus-within > a { display: flex; }
+/* Not on touch. A tap opens the inbox, which has its own support button, so this link would only
+   flash while that loads. iPhones also hide it mid-tap, because a pressed link takes no focus. */
 @media (hover: hover) {
-  .ui-chat-shortcut:hover > a { display: flex; }
+  .ui-chat-shortcut:is(:hover, :focus-within) > a { display: flex; }
 }
 .ui-brand-header, .ui-phone-brand { position: relative; z-index: 2; }
 .ui-chat-log {
