@@ -67,6 +67,9 @@ test("a recipient reaches their driver, and starts fresh with the next one after
   await hides(page, kareem);
 
   // Dana cancels while the recipient still has the chat open. It ends for both of them.
+  if (await page.evaluate(() => matchMedia("(width < 64rem)").matches)) {
+    await page.getByText("More actions", { exact: true }).click();
+  }
   await button(page, "Cancel pickup").click();
   await button(page.getByRole("dialog", { name: "Cancel pickup?" }), "Cancel pickup").click();
   await expect(page).toHaveURL("/driver");
@@ -129,6 +132,7 @@ test("after delivery both sides can read the chat and nobody can write or call",
 
   await switchPerson(page, "Karam");
   await stop(page, id);
+  await expect(page.getByRole("main")).toContainText("Jamal");
   await deliver(page, 230, "CHAT-1");
 
   // The recipient still has the chat open.
@@ -144,10 +148,12 @@ test("after delivery both sides can read the chat and nobody can write or call",
   await expect(button(buyer, "Message support")).toBeVisible();
 
   await stop(page, id);
+  await expect(page.getByRole("main")).not.toContainText("Jamal");
   await expect(button(page, "Call")).toHaveCount(0);
   await button(page, "Messages").click();
   const mine = page.getByRole("dialog");
   await expect(mine).toContainText("This chat has ended");
+  await expect(mine).not.toContainText("Jamal");
   await expect(mine.getByRole("log")).toContainText("The blue door");
   await expect(mine.getByRole("textbox")).toHaveCount(0);
   await expect(button(mine, "On my way")).toHaveCount(0);

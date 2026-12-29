@@ -48,10 +48,12 @@ test("find the COD order, and scan the merchant’s screen as the assigned drive
   if (await page.evaluate(() => matchMedia("(width < 64rem)").matches)) {
     await expect(stop.getByText("TEST-BLUE", { exact: true })).toBeVisible();
     await expect(stop.getByText("Ground floor, next to the juice shop")).toBeVisible();
-    await expect(stop.getByText("Sample Buyer")).toBeHidden();
+    // A pickup shows the contact row, but the delivery address and amount stay folded.
+    await expect(stop.getByText("Sample Buyer")).toBeVisible();
+    await expect(stop.getByText("Opposite the sample shop")).toBeHidden();
     await expect(stop.getByText("₪200", { exact: true })).toBeHidden();
     await stop.getByText("More actions", { exact: true }).click();
-    await expect(stop.getByText("Sample Buyer")).toBeVisible();
+    await expect(stop.getByText("Opposite the sample shop")).toBeVisible();
     await expect(stop.getByText("₪200", { exact: true })).toBeVisible();
   }
   await expect(stop.getByText("Small · 1.2 kg", { exact: true })).toBeVisible();

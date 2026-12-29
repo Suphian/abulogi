@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { stateKey } from "../../src/data/storage";
 import { assign, blankMap, button, chooseLanguage, field, offlineTiles, start, switchPerson, unfold } from "./helpers";
 
 const place = (page: Page, name: string | RegExp = "Town or neighborhood") => page.getByRole("combobox", { name });
@@ -46,6 +47,8 @@ test("one town sets the suggested price and weight sets vehicle limits", async (
   expect(base).toBeGreaterThanOrEqual(25);
   await field(page, "Landmark").fill("Opposite the sample shop");
   await field(page, "Weight").fill("7");
+  const handling = page.locator("details:not([open]) > summary").filter({ hasText: "Pickup & handling" });
+  if (await handling.isVisible()) await handling.click();
   await expect(button(page, "Vehicle Any")).toBeVisible();
   await field(page, "Weight").fill("7.5");
   const delivery = Number(await fee(page).inputValue());
@@ -212,7 +215,8 @@ test("a pin replaces the landmark on every screen and on paper", async ({ page }
   await expect(page.getByRole("main")).toContainText("31.53910, 35.04920");
 
   await page.goto(buyerPage);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Khutwa Shoes");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pickup confirmed");
+  await expect(page.getByRole("definition").filter({ hasText: /^Khutwa Shoes$/ })).toBeVisible();
   await expect(page.getByText("Small · 0.9 kg", { exact: true })).toBeVisible();
   await expect(page.getByRole("definition").filter({ hasText: /^Taffuh$/ })).toBeVisible();
 });
@@ -221,20 +225,20 @@ test("drafts and parcels saved before this change keep their own town", async ({
   await start(page, "Sameer");
   await page.goto("/shop/new");
   await expect(field(page, "Buyer name")).toBeVisible();
-  await page.evaluate(() => {
+  await page.evaluate(key => {
     sessionStorage.setItem("abulogi.draft.shop-shoes.u-shop-shoes.new", JSON.stringify({ submitKey: "old-draft", fields: {
       name: "Test Buyer", phone: "0569000999", areaId: "dura", locality: "Beit Awwa", landmark: "Sample shop", mapPin: "https://maps",
       contents: "Running shoes", size: "small", invoiceNumber: "TEST-OLD", payment: "on_delivery", amountDueAgorot: "150",
     } }));
     // As saved before this change: no weight. Staff have since removed the town.
-    const state = JSON.parse(localStorage.getItem("abulogi.state")!);
+    const state = JSON.parse(localStorage.getItem(key)!);
     const older = state.parcels.find((p: { id: string }) => p.id === "ABU-1031");
     delete older.weightGrams;
     older.contents = "Running shoes";
     const hebron = state.areas.find((a: { id: string }) => a.id === "hebron");
     hebron.localities = hebron.localities.filter((town: { en: string }) => town.en !== "Ras al-Jura");
-    localStorage.setItem("abulogi.state", JSON.stringify(state));
-  });
+    localStorage.setItem(key, JSON.stringify(state));
+  }, stateKey);
   await page.reload();
   await expect(field(page, "Buyer name")).toHaveValue("Test Buyer");
   await expect(place(page)).toHaveValue("dura/Beit Awwa");

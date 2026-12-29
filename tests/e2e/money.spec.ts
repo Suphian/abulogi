@@ -16,6 +16,7 @@ test("on phones the sales total stays visible while fees and COD balances open o
   const balances = page.getByRole("dialog", { name: "COD balances" });
   await expect(balances).toBeVisible();
   await button(balances, "Close").click();
+  await expect(balances).toBeHidden();
   await main.getByRole("link", { name: "View payouts" }).click();
   await expect(main.getByText("Owed to you", { exact: true })).toBeVisible();
   await expect(button(main, "Download statement")).toBeEnabled();
@@ -60,14 +61,15 @@ test("the two prices and the prepaid deduction fit a 360px shop screen in both l
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 });
 
-test("the trip updates the suggested fee until the shop sets its own", async ({ page, isMobile }) => {
+test("the trip updates the suggested fee until the shop sets its own", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-12-27T08:00:00Z"));
   await offlineTiles(page);
   await start(page, "Sameer");
   await fillOrder(page);
   const fee = field(page, "Delivery fee");
   await expect(fee).toHaveValue("20");
-  if (isMobile) await page.getByText("Pickup & handling", { exact: true }).click();
+  const handling = page.locator("details:not([open]) > summary").filter({ hasText: "Pickup & handling" });
+  if (await handling.isVisible()) await handling.click();
   await button(page, "Vehicle Any").click();
   const choices = page.getByRole("dialog", { name: "Vehicle" });
   await choices.getByRole("checkbox", { name: "Van", exact: true }).check();
@@ -190,7 +192,7 @@ test("an older edit cannot replace a newer fee, even after restoring a draft", a
   const path = "/shop/shipments/ABU-1031";
   await start(page, "Sameer");
   await page.goto(path + "/edit");
-  await field(page, "Landmark").fill("Second gate");
+  await field(page, "Landmark Optional").fill("Second gate");
   const newer = await context.newPage();
   await start(newer, "Sameer");
   await newer.goto(path + "/edit");
@@ -201,7 +203,7 @@ test("an older edit cannot replace a newer fee, even after restoring a draft", a
   await expect(page.getByText(/The delivery fee changed/).first()).toBeVisible();
   await page.reload();
   await expect(field(page, "Delivery fee")).toHaveValue("32");
-  await expect(field(page, "Landmark")).toHaveValue("Second gate");
+  await expect(field(page, "Landmark Optional")).toHaveValue("Second gate");
 });
 
 test("the printed manifest and the downloaded CSV both exclude a refused collection", async ({ page }) => {

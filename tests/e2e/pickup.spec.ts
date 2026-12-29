@@ -38,6 +38,12 @@ async function create(page: Page) {
   return new URL(page.url()).pathname.split("/").pop()!;
 }
 
+async function openContacts(page: Page, buyer: string) {
+  const summary = page.locator("details:not([open]) > summary").filter({ hasText: buyer });
+  await expect(summary.or(page.getByRole("link", { name: "Open map" }))).toBeVisible();
+  if (await summary.isVisible()) await summary.click();
+}
+
 async function openList(page: Page) {
   await page.goto("/shop/settings");
   await expect(button(page, "Add a location")).toBeVisible();
@@ -105,12 +111,11 @@ test("a location added inside the form reaches dispatch and the driver, never th
   await expect(facts(page).filter({ hasText: /^Home · Taffuh$/ })).toBeVisible();
   await expect(chosen(page)).toHaveCount(0);
 
-  await page.goto(buyerPage!);
   const digits = number.replace(/\D/g, "");
   // Neither the buyer's private page nor the public one gives the location away.
   for (const path of [buyerPage!, "/track/" + digits]) {
     await page.goto(path);
-    await expect(page.getByText(trackingNumber)).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 }).locator("..").getByText(number, { exact: true })).toBeVisible();
     if (path === buyerPage) await expect(page.getByText("Opposite the sample shop", { exact: false })).toBeVisible();
     const seen = await page.content();
     for (const secret of ["Opposite the park", "Home · Taffuh", "31.5297", "35.0533"]) expect(seen).not.toContain(secret);
@@ -135,9 +140,7 @@ test("both ends can be pinned for one parcel, and a pinned pickup joins the list
   }
   await create(page);
   await expect(chosen(page)).toHaveAccessibleName("Pick up from Pinned spot");
-  if (await page.evaluate(() => matchMedia("(width < 64rem)").matches)) {
-    await page.getByRole("main").locator("summary").first().click();
-  }
+  await openContacts(page, "Test Buyer");
   await expect(page.getByRole("link", { name: "Open map" })).toHaveAttribute("href", /31\.5123%2C35\.0911/);
 
   await chosen(page).click();
@@ -185,6 +188,7 @@ test("a customer's address is pinned the same way, and the pin comes along to a 
   await field(page, "Weight").fill("0.9");
   await field(page, "Item price").fill("150");
   await create(page);
+  await openContacts(page, "Kareem");
   await expect(page.getByRole("link", { name: "Open map" })).toHaveAttribute("href", /31\.5391%2C35\.0492/);
 });
 
@@ -301,7 +305,7 @@ test("one shop's two locations are two stops, for dispatch and for the driver", 
   await expect(button(main.getByRole("group", { name: "Day map" }), /^Khutwa Shoes · 1 parcel · Warehouse/)).toBeVisible();
   await switchPerson(page, "Dana");
   for (const name of ["Store", "Warehouse"]) {
-    await expect(main.getByText("Wasla Phone Accessories · " + name, { exact: true })).toBeVisible();
+    await expect(main.getByRole("region", { name: "Wasla Phone Accessories · " + name, exact: true })).toBeVisible();
   }
   await stop(page, "ABU-1039");
   await expect(fact(page, "Pick up from")).toContainText("Warehouse · Beit Jala");

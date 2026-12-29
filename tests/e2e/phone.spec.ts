@@ -88,6 +88,12 @@ for (const lang of ["en", "ar"] as const) {
     for (const path of ["/office/users", "/office/shops", "/dispatch/parcels/ABU-1020", "/dispatch/manifest/u-driver-1"]) {
       await page.goto(path);
       const numbers = page.getByRole("main").getByText(/\+970 5\d \d{3} \d{4}/).filter({ visible: true });
+      if (path.startsWith("/dispatch/manifest/")) {
+        // Paper handoffs have no private numbers, even for authorized staff.
+        await expect(page.getByRole("main").getByText("ABU-1020", { exact: true }).first()).toBeVisible();
+        await expect(numbers).toHaveCount(0);
+        continue;
+      }
       await expect(numbers.first(), path).toBeVisible();
       expect(await brokenNumbers(page), path).toEqual([]);
     }

@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { stateKey } from "../../src/data/storage";
 import { assign, button, buyerLink, chooseLanguage, deliver, offlineTiles, start, stop } from "./helpers";
 
 // A fixed morning, so "today by 12:00" is the same whenever the tests run.
@@ -6,12 +7,12 @@ const morning = new Date("2026-12-27T08:00:00Z");
 
 /** Leaves the drivers one parcel each: Dana accepted ABU-1023, and Karam is on his way with ABU-1020. */
 async function shortDay(page: Page) {
-  await page.evaluate(() => {
-    const key = "abulogi.state", state = JSON.parse(localStorage.getItem(key)!);
+  await page.evaluate(key => {
+    const state = JSON.parse(localStorage.getItem(key)!);
     state.parcels = state.parcels.filter((p: { id: string; assignee: { userId?: string } | null }) =>
       ["ABU-1020", "ABU-1023"].includes(p.id) || !["u-driver-1", "u-driver-2"].includes(p.assignee?.userId ?? ""));
     localStorage.setItem(key, JSON.stringify(state));
-  });
+  }, stateKey);
 }
 
 async function recipient(context: BrowserContext, link: string) {
@@ -55,6 +56,9 @@ test("the page follows the package while two drivers and dispatch work in other 
   await offlineTiles(dana);
   await start(dana, "Dana");
   await stop(dana, "ABU-1023");
+  if (await dana.evaluate(() => matchMedia("(width < 64rem)").matches)) {
+    await dana.getByText("More actions", { exact: true }).click();
+  }
   await button(dana, "Cancel pickup").click();
   await button(dana.getByRole("dialog", { name: "Cancel pickup?" }), "Cancel pickup").click();
   await expect(title).toHaveText("Finding a driver");
@@ -141,6 +145,9 @@ test("the shop and the driver never get the recipient's private link", async ({ 
 test("a driver is told that the next customer can see them", async ({ page }) => {
   await offlineTiles(page);
   await start(page, "Dana");
-  await button(page, "Location").click();
+  if (await page.evaluate(() => matchMedia("(width < 64rem)").matches)) {
+    await button(page, "Trip options").click();
+    await page.getByRole("menuitem", { name: "Location" }).click();
+  } else await button(page, "Location").click();
   await expect(page.getByRole("dialog", { name: "Location" })).toContainText("The next customer can see you on a map.");
 });

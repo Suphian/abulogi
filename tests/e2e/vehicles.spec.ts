@@ -2,9 +2,9 @@ import { expect, test, type Page } from "@playwright/test";
 import { button, createOrder, field, start, stop, switchPerson, unfold } from "./helpers";
 
 async function openHandling(page: Page) {
-  if (await page.evaluate(() => matchMedia("(width < 64rem)").matches)) {
-    await page.getByText("Pickup & handling", { exact: true }).click();
-  }
+  await expect(field(page, "Weight")).toBeVisible();
+  const handling = page.locator("details:not([open]) > summary").filter({ hasText: "Pickup & handling" });
+  if (await handling.isVisible()) await handling.click();
 }
 
 const today = "2026-12-27";
@@ -88,6 +88,7 @@ test("a heavy box needs a car, a taxi or a van, until its weight is corrected", 
   await start(page, "Sameer");
   await page.goto("/shop/new");
   await field(page, "Weight").fill("9");
+  await openHandling(page);
   await expect(button(page, "Vehicle Car, taxi or van")).toBeVisible();
   await field(page, "Weight").fill("0.9");
   await expect(button(page, "Vehicle Any")).toBeVisible();
@@ -98,10 +99,12 @@ test("a heavy box needs a car, a taxi or a van, until its weight is corrected", 
   await field(page, "Weight").fill("9");
   await button(page, "Save changes").click();
   await expect(page).toHaveURL("/shop/shipments/" + id);
-  await expect(page.getByRole("main")).toContainText("Car, taxi or van");
+  await unfold(page);
+  await expect(page.getByRole("definition").filter({ hasText: "Car, taxi or van" })).toBeVisible();
   // The limit came from the box, so it goes when the weight does.
   await page.goto("/shop/shipments/" + id + "/edit");
   await field(page, "Weight").fill("0.9");
+  await openHandling(page);
   await expect(button(page, "Vehicle Any")).toBeVisible();
 });
 
