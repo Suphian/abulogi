@@ -733,6 +733,7 @@ export type Command =
   | { type: "sendDriverUpdate"; parcelIds: Id[]; update: DriverUpdate }
   | { type: "shareLocation"; at: LatLng; source: DriverLocation["source"] }
   | { type: "stopSharingLocation" }
+  | { type: "setOnline"; online: boolean }
   | {
       type: "completeDelivery";
       parcelId: Id;

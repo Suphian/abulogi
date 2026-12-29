@@ -87,6 +87,8 @@ export const words = {
   dispatch: { en: "Dispatch", ar: "التوصيل" },
   admin: { en: "Settings", ar: "الإعدادات" },
   driver: { en: "Driver", ar: "السائق" },
+  online: { en: "Online", ar: "متصل" },
+  offline: { en: "Offline", ar: "غير متصل" },
   shop: { en: "Shop", ar: "المتجر" },
   left: { en: "{count} left", ar: "تبقّى {count}" },
   light: { en: "Light", ar: "فاتح" },

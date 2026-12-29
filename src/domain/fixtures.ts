@@ -57,6 +57,13 @@ export function fixture(seeded = false) {
     parcel: (id = "ABU-1") => state.parcels.find(p => p.id === id)! };
 }
 
+/** A new order that no driver has accepted yet. */
+export function waiting(f: Pick<ReturnType<typeof fixture>, "s" | "run">, who = shop, changes: Partial<ParcelDraft> = {}) {
+  const id = "ABU-" + f.s.nextParcelNumber;
+  f.run(who, { ...create, submitKey: id, draft: { ...draft, invoiceNumber: id, ...changes } });
+  return id;
+}
+
 export function conserved(s: AppState, now: Date) {
   const o = overview(s, user(finance), now)!;
   const ledger = moneyLedger(s, user(finance));

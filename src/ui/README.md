@@ -70,7 +70,7 @@ Set `data-theme` on the document element to `light` or `dark`. Remove it to foll
 | `PhoneInput` | Native input props. A flag and code open a short list, and the number groups itself. Callers and forms get the plain number: `0599000001`, or `+972599000001` for another code. `codes` changes the list. `orEmail` also takes an email. |
 | `SuggestInput` | Native text input props, `suggestions: { key, title, note? }[]`, `onChoose(key)` and translated `listLabel`, `countText` and `chosenText` for a screen reader. Pass at most five suggestions for the current value, and `control={PhoneInput}` for a number. The arrow keys, Enter and Escape work, and Enter still submits when nothing is highlighted. |
 | `SearchInput`, `Checkbox` | Native input props and `label?`. Checkbox also accepts children and uses `checked`. |
-| `Select` | Native select props and `options: { value, label, disabled? }[]` |
+| `Select` | Native select props and `options: { value, label, disabled?, group? }[]`. Neighbors with the same `group` sit under that heading. |
 | `ChoiceLine` | `label`, `value` in words, native button props. One line that opens a dialog with several choices. |
 | `Switch` | `label`, `icon?`, native checkbox props. One line that is on or off. |
 | `RadioCards` | `name`, `options: { value, title, detail?, disabled? }[]`, `value?` or `defaultValue?`, `onChange?(value)` |

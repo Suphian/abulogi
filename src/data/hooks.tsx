@@ -4,7 +4,7 @@ import {
   createContext, useCallback, useContext, useEffect, useMemo, useState,
   useSyncExternalStore, type ReactNode,
 } from "react";
-import { createSeedState, execute, type Actor, type Command, type ParcelPhoto, type Text2 } from "@/domain";
+import { createSeedState, execute, type Actor, type AppState, type Command, type ParcelPhoto, type Text2 } from "@/domain";
 import { photosFor } from "@/domain/photos";
 import { scopeState } from "@/domain/scope";
 import { nextShopReminderAt } from "@/domain/shopNotices";
@@ -139,12 +139,17 @@ export function useRun() {
   const actor = useOptionalActor();
   const { t } = useLang();
   const toast = useToast();
-  return useCallback((command: Command, options?: { success?: Text2 | string }) => {
+  return useCallback((command: Command, options?: {
+    success?: Text2 | string;
+    /** Plainer words than the usual ones, chosen from what another tab may have changed. */
+    failure?: (latest: AppState) => Text2;
+  }) => {
     const drafts = command.type === "markPickedUp"
       ? store.getSnapshot()?.pickupDrafts.filter(d => d.parcelId === command.parcelId) : undefined;
     const result = store.run(actor, command);
     const success = options?.success;
-    if (!result.ok) toast(t(result.error.field === "photoStorage" ? dataStrings.photoStorage : errorText[result.error.code]), "bad");
+    if (!result.ok) toast(t(options?.failure?.(store.getSnapshot()!.state)
+      ?? (result.error.field === "photoStorage" ? dataStrings.photoStorage : errorText[result.error.code])), "bad");
     else if (success) toast(typeof success === "string" ? success : t(success), "good");
     if (result.ok && drafts) for (const draft of drafts) {
       // The pickup succeeds independently, even if a photo cannot be stored.

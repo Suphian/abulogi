@@ -25,6 +25,7 @@ export const permissions: Record<Command["type"], Grant[]> = {
   acceptOffer: ["driver"], passOffer: ["driver"], raiseFee: shop,
   markPickedUp: transport, cancelPickup: transport, startDelivery: transport,
   sendDriverUpdate: ["driver"], shareLocation: ["driver"], stopSharingLocation: ["driver"],
+  setOnline: ["driver"],
   completeDelivery: transport, recordPayment: [...finance, "driver"],
   reportFailure: transport, handBackReturn: transport, endShift: ["driver"],
   recordCarrierTransfer: finance, issueRefund: finance, waiveBalance: finance,

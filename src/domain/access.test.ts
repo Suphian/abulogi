@@ -75,6 +75,7 @@ function examples(role: Role | "buyer" | "visitor") {
     sendDriverUpdate: { type: "sendDriverUpdate", parcelIds, update: { kind: "on_time" } },
     shareLocation: { type: "shareLocation", at: { lat: 31, lng: 35 }, source: "phone" },
     stopSharingLocation: { type: "stopSharingLocation" },
+    setOnline: { type: "setOnline", online: false },
     completeDelivery: { type: "completeDelivery", parcelId, ...proof,
       receipt: { ...receipt, amountAgorot: s.parcels.find(p => p.id === parcelId)!.amountDueAgorot } },
     recordPayment: { type: "recordPayment", parcelId: partial.id, receipt: { ...receipt, amountAgorot: 5000 } },
@@ -142,7 +143,7 @@ describe.each(Object.keys(roleActors) as (Role | "buyer" | "visitor")[])("%s gra
     if (allowed) {
       expect(result.ok ? "ok" : result.error.code).toBe("ok");
       if (result.ok && type === "passOffer") expect(result.value.offerAnswers?.at(-1)?.driverId).toBe(driver);
-      else if (result.ok && !["shareLocation", "stopSharingLocation"].includes(type)) {
+      else if (result.ok && !["shareLocation", "stopSharingLocation", "setOnline"].includes(type)) {
         expect(result.value.audit.at(-1)?.action).toBe(type === "applyPlan" || type === "acceptOffer" ? "assignParcels" : type);
       }
     } else {

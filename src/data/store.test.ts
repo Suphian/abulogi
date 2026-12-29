@@ -5,6 +5,7 @@ import {
 } from "@/domain";
 import { create, draft } from "@/domain/fixtures";
 import { customersFor, nextInvoiceFor } from "@/domain/merchant";
+import { offerTaken } from "@/domain/online";
 import { scopeState } from "@/domain/scope";
 import { codesKey, sessionKey, stateKey } from "./storage";
 import { photoStorage, storePhoto } from "./photoStorage";
@@ -394,5 +395,48 @@ describe("the current tab", () => {
     expect(local.getItem(codesKey)).toBeNull();
     expect(session.getItem(sessionKey)).toBeNull();
     expect(store.getSnapshot()?.user).toBeNull();
+  });
+});
+
+describe("a driver's switch across tabs", () => {
+  const karam = { kind: "user", userId: "u-driver-1" } as const;
+  const dana = { kind: "user", userId: "u-driver-2" } as const;
+  const online = (store: ReturnType<typeof createStore>) =>
+    store.getSnapshot()!.state.users.filter(u => u.online).map(u => u.id);
+
+  it("opens data saved before the switch, keeps it on after a reload and tells the other tab", () => {
+    const { store, local, session, write } = browser();
+    const saved = demo(env);
+    for (const u of saved.users) delete u.online;
+    write(saved);
+    const dispatch = browser(local).store;
+    dispatch.signIn("u-dispatch");
+    store.signIn(karam.userId);
+    expect(createSeedState).not.toHaveBeenCalled();
+    expect(online(store)).toEqual([]);
+    expect(store.run(karam, { type: "setOnline", online: true }).ok).toBe(true);
+    dispatch.refresh();
+    expect(online(dispatch)).toEqual([karam.userId]);
+    const reloaded = browser(local, session).store;
+    reloaded.refresh();
+    expect(online(reloaded)).toEqual([karam.userId]);
+    // Someone else takes over the driver's tab.
+    reloaded.signIn("u-shop-shoes");
+    dispatch.refresh();
+    expect(online(dispatch)).toEqual([]);
+  });
+
+  it("gives work to the first driver to accept, before the other tab hears about it", () => {
+    const { store, local, write } = browser();
+    write(demo(env));
+    const other = browser(local).store;
+    store.signIn(karam.userId);
+    other.signIn(dana.userId);
+    store.run(karam, { type: "setOnline", online: true });
+    const [{ parcelIds }] = offersFor(store.getSnapshot()!.state, karam, env.now());
+    expect(store.run(karam, { type: "acceptOffer", parcelIds }).ok).toBe(true);
+    expect(offerTaken(other.getSnapshot()!.state, dana, parcelIds)).toBe(false);
+    expect(other.run(dana, { type: "acceptOffer", parcelIds }).ok).toBe(false);
+    expect(offerTaken(other.getSnapshot()!.state, dana, parcelIds)).toBe(true);
   });
 });

@@ -2,6 +2,7 @@ import { has } from "./access";
 import { fail, movable, required, status, type Context, type Handlers } from "./context";
 import { collect, handOver } from "./entries";
 import { shiftAmounts } from "./money";
+import { goOffline } from "./online";
 import { deliveryPlan } from "./optimize";
 import { runFor } from "./runs";
 import { dayOf, nextStep, validPoint } from "./rules";
@@ -126,6 +127,7 @@ export const driver = {
       handOver(ctx, source, ctx.state.parcels, countedAgorot, note, undefined, "cash", shift);
     } else if (countedAgorot !== 0) fail("nothing_to_hand_over");
     stopSharing(ctx);
+    goOffline(ctx.user);
   },
   shareLocation(ctx, { at, source }) {
     if (!validPoint(at)) fail("missing_field", "at");

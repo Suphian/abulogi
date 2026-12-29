@@ -10,6 +10,7 @@ import { Icon } from "@/ui/icons";
 import { usePermission, type DriverDay } from "./driver";
 import { Move } from "./Move";
 import { NextStop } from "./NextStop";
+import { moment } from "./online/strings";
 import { nextVisit, outstanding, startable } from "./route";
 import { words } from "./strings";
 
@@ -92,8 +93,14 @@ export function StopsList({ day, selected, parcelsView, map, open }: Props) {
   group("stops", t(words.stops), sections.stops.some(p => p.status === "out_for_delivery")
     ? "moving" : "third", sections.stops);
   group("holds", t(words.onHold), "stopped", sections.holds);
+  // Work accepted ahead of time, by when to pick it up.
+  const later = sections.other.filter(p => p.status === "confirmed");
+  const start = (p: Parcel) => p.pickupAt ?? p.window?.day ?? p.createdAt;
+  for (const at of new Set(later.map(start).sort())) {
+    group("later-" + at, moment(at, options.now, options.lang), "empty", later.filter(p => start(p) === at));
+  }
   group("done", t(words.done), "done", sections.done);
-  if (parcelsView) group("other", t(words.other), "closed", sections.other);
+  if (parcelsView) group("other", t(words.other), "closed", sections.other.filter(p => !later.includes(p)));
 
   return (
     <>

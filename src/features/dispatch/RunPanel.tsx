@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { Disclosure, Money, PersonLinks, useParcelOptions } from "@/components";
+import { Disclosure, Money, OnlineTag, PersonLinks, useParcelOptions } from "@/components";
 import { updateText } from "@/components/ParcelTrack";
 import { driverAvatar, duration } from "@/components/parcelLine";
 import { parcelsFor, type DayBoard, type DayPlace, type RunView } from "@/domain";
@@ -16,6 +16,7 @@ import { Icon } from "@/ui/icons";
 import { Assignment } from "./Assignment";
 import { EditRoute } from "./EditRoute";
 import { assignmentTarget, boardParcels, driverKey, runHistory } from "./model";
+import { BoardCount } from "./online/BoardCount";
 import { positionAge } from "./panel";
 import { parcelCount } from "./plan/strings";
 import { dispatchLine, parcelUrl, useDispatch } from "./shared";
@@ -35,6 +36,7 @@ export function DriversPanel({ runs, onSelect }: { runs: RunView[]; onSelect(key
   return (
     <>
       <Text as="h2" strong className="hidden px-4 py-3 lg:block lg:ps-12">{t(s.team)}</Text>
+      <BoardCount />
       {runs.map(run => {
         const { who, latestUpdate } = run;
         const key = driverKey(who);
@@ -44,7 +46,7 @@ export function DriversPanel({ runs, onSelect }: { runs: RunView[]; onSelect(key
           <Line key={key} stacked onSelect={() => onSelect(key)}
             icon={who.kind === "driver" ? driverAvatar(who.user, lang) : <Avatar name={name} />}
             title={<span className="flex items-center justify-between gap-2">
-              <span>{name}</span>
+              <span className="flex items-center gap-2">{name}{who.kind === "driver" && <OnlineTag driver={who.user} />}</span>
               {run.late > 0 ? <Tag tone="warn">{t(runTiming.late)} {run.late}</Tag>
                 : <Text tone="muted" size="small">{t(runTiming[run.timing])}</Text>}
             </span>}
@@ -105,6 +107,7 @@ export function RunPanel({ run, board, onAll, onSelect }: PanelProps) {
                 <Text as="h2" strong className="hidden lg:block">{name}</Text>
                 <Pill tone={tone[timing]}>{t(runTiming[timing])}</Pill>
                 {run.late > 0 && timing !== "late" && <Tag tone="warn">{t(runTiming.late)} {run.late}</Tag>}
+                {driver && <OnlineTag driver={driver} />}
               </Row>
               {driver?.vehicle && (
                 <Text tone="muted" size="small"><bdi>{driver.vehicle.name ?? t(vehicleKind[driver.vehicle.kind])}</bdi>

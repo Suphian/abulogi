@@ -149,3 +149,9 @@ Suphian looked at the first full version and found too many side features, which
 - **A parcel keeps a copy** of its pickup location. The shop can change it until a driver accepts. A correction to a saved location reaches only the parcels still waiting for a driver, and removing one changes no parcel. A return goes back to where the parcel was collected.
 - **Drivers** get one stop for each location, with its name, landmark, photo, directions and a Street View link. Google may have no pictures there.
 - **Buyers** never see a pickup location. Its photo stays in the browser that took it.
+
+## Drivers choose when to work (Dec 29, 2026)
+
+- **Online or Offline** is one switch at the top of My stops. Suphian: drivers “might have that app open but they might not want to accept any opportunities.” Only the driver turns it on. Ending the shift, signing out or a suspension turns it off. Offline means no new offers. It never hides or drops a shipment the driver already accepted, and dispatch can still assign anyone.
+- **A card** shows what the driver earns, from where to where, about how many extra kilometers, and ASAP or the pickup time. One card can hold several shipments. Before accepting, a driver sees the pickup place and the town. Distances are measured to the middle of the town, never to the customer’s pin, so nobody can work out an address by moving around. With a stop waiting, only the best card shows above it. Work accepted for another day waits in the list under its own time, such as “Tomorrow, 10:00”.
+- **Dispatch** sees who is online wherever drivers are listed or chosen, and how many shipments still need a driver.

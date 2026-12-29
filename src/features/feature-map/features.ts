@@ -81,6 +81,7 @@ const demos = {
   exceptions: { person: "u-dispatch", route: "/dispatch/exceptions" },
   imported: { person: "u-dispatch", route: "/dispatch/import" },
   driver: { person: "u-driver-1", route: "/driver" },
+  offers: { person: "u-driver-2", route: "/driver" },
   stop: { person: "u-driver-1", route: "/driver/stops/ABU-1020" },
   handoff: { person: "u-driver-2", route: "/driver/stops/ABU-1023" },
   handback: { person: "u-driver-1", route: "/driver/stops/ABU-1017" },
@@ -248,6 +249,8 @@ export const features: Feature[] = [
   feature("dispatch.resolve", 23, "exceptions"),
 
   // Driver
+  feature("driver.online", 24, "driver"),
+  feature("driver.offers", 24, "offers"),
   feature("driver.stops", 24, "driver"),
   feature("driver.details", 24, "stop"),
   feature("driver.cancel", 24, "handoff"),

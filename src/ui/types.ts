@@ -39,7 +39,8 @@ export type FieldProps = {
 };
 export type TextInputProps = ComponentPropsWithRef<"input">;
 export type TextAreaProps = ComponentPropsWithRef<"textarea">;
-export type SelectOption = { value: string; label: string; disabled?: boolean };
+/** Neighbors with the same group sit under that heading. */
+export type SelectOption = { value: string; label: string; disabled?: boolean; group?: string };
 export type SelectProps = ComponentPropsWithRef<"select"> & {
   options: readonly SelectOption[];
 };

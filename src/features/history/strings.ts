@@ -84,6 +84,7 @@ export const sentences: Record<AuditEntry["action"], Text2> = {
   sendDriverUpdate: { en: "{who} sent an update about {what}", ar: "{who} · أُرسل تحديث عن الطرد {what}" },
   shareLocation: { en: "{who} shared a location", ar: "{who} · بدأت مشاركة الموقع" },
   stopSharingLocation: { en: "{who} stopped sharing a location", ar: "{who} · توقفت مشاركة الموقع" },
+  setOnline: { en: "{who} went online or offline", ar: "{who} · تغيّرت حالة الاتصال" },
   completeDelivery: { en: "{who} recorded delivery of {what}", ar: "{who} · سُجّل تسليم الطرد {what}" },
   recordPayment: { en: "{who} recorded a payment for {what}", ar: "{who} · سُجّلت دفعة للطرد {what}" },
   reportFailure: { en: "{who} reported a failed delivery for {what}", ar: "{who} · تعذّر تسليم الطرد {what}" },

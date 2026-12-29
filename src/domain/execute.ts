@@ -11,6 +11,7 @@ import { dispatch } from "./dispatch";
 import { driver } from "./driver";
 import { finance } from "./finance";
 import { moneyStatus } from "./money";
+import { online } from "./online";
 import { photos } from "./photos";
 import { pickups } from "./pickups";
 import { shop } from "./shop";
@@ -21,7 +22,7 @@ import type { Actor, AppState, Command, Env, Result } from "./types";
 
 const handlers: Handlers = {
   ...shop, ...dispatch, ...driver, ...finance, ...carrier, ...admin, ...buyer, ...photos, ...shopSettings, ...pickups,
-  ...signup, ...customers, sendChat, importOrders, acceptOffer, passOffer, raiseFee,
+  ...signup, ...customers, sendChat, importOrders, acceptOffer, passOffer, raiseFee, ...online,
 };
 
 // Only execute's private copy and the fresh seed use this writer.
@@ -50,7 +51,7 @@ export function applyCommand(state: AppState, actor: Actor, command: Command, en
   if (ctx.ignored) return false;
   for (const p of ctx.changed) p.money = moneyStatus(p, state.payouts);
   // A plan records each changed assignment separately.
-  if (command.type !== "shareLocation" && command.type !== "stopSharingLocation" && command.type !== "applyPlan") {
+  if (command.type !== "shareLocation" && command.type !== "stopSharingLocation" && command.type !== "setOnline" && command.type !== "applyPlan") {
     ctx.writeAudit();
   }
   return true;

@@ -13,11 +13,12 @@ import { pointAt } from "@/ui/map";
 import { usePermission } from "./driver";
 import { words } from "./strings";
 
-export function Location({ route }: { route: RunView }) {
+export function Location({ route, open, setOpen, why }: {
+  route: RunView; open: boolean; setOpen(open: boolean): void; why?: string;
+}) {
   const { t } = useLang();
   const run = useRun();
   const allowed = usePermission();
-  const [open, setOpen] = useState(false);
   const [phone, setPhone] = useState(false);
   const [failed, setFailed] = useState(false);
   const [driving, setDriving] = useState(false);
@@ -109,6 +110,7 @@ export function Location({ route }: { route: RunView }) {
       <IconButton label={t(words.location)} icon={<Icon name="locate" />} onClick={() => setOpen(true)} />
       <Dialog open={open} onClose={() => setOpen(false)} title={t(words.location)} closeLabel={t(words.close)}>
         <Stack gap={3}>
+          {why && <Text>{why}</Text>}
           <Checkbox role="switch" label={t(words.share)} checked={phone}
             onChange={event => event.currentTarget.checked ? share() : stop()} />
           <Text tone="muted">{t(words.local)}</Text>

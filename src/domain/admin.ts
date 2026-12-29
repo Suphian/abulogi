@@ -2,6 +2,7 @@ import { emailFor } from "./identity";
 import { assigned, has } from "./access";
 import { accountNumbers } from "./contact";
 import { fail, required, type Context, type Handlers } from "./context";
+import { goOffline } from "./online";
 import { isAmount, isTime, mobile, validPoint } from "./rules";
 import { checkPayoutAccount } from "./signup";
 import type { Role, Text2, User } from "./types";
@@ -54,6 +55,7 @@ function numbers(person?: Pick<User, "phone" | "whatsapp">) {
  * can't clean up after itself: by then its session is gone. */
 function endSessions(ctx: Context, u: User, sessionId?: string) {
   u.sessions = sessionId ? u.sessions.filter(s => s.id !== sessionId) : [];
+  goOffline(u);
   ctx.state.driverLocations = ctx.state.driverLocations.filter(l => l.userId !== u.id || l.source !== "phone");
 }
 
@@ -122,6 +124,7 @@ export const admin = {
     if (u.status !== "active") fail("wrong_status");
     u.status = "suspended";
     u.sessions = [];
+    goOffline(u);
     ctx.state.driverLocations = ctx.state.driverLocations.filter(l => l.userId !== userId);
   },
   reactivateUser(ctx, { userId }) {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useParcelOptions } from "@/components";
+import { onlineFirst, useParcelOptions } from "@/components";
 import { driversFor, type Parcel } from "@/domain";
 import { Button, Dialog, Field, GroupedList, Ltr, Notice, Select, Stack, Text } from "@/ui";
 import { driverChoices } from "./drivers/choices";
@@ -21,9 +21,10 @@ export function Assignment({ parcels, current, staying = [], onClose, onSaved }:
   const [value, setValue] = useState("");
   const options = useParcelOptions();
   const other = (key: string) => current?.key !== key && !parcels.every(p => driverKey(p.assignee) === key);
-  const drivers = driverChoices(parcels, driversFor(state, actor).filter(d => other(d.id)), lang);
+  const team = driversFor(state, actor).filter(d => other(d.id));
+  const drivers = driverChoices(parcels, team, lang);
   const targets = [
-    ...drivers.options,
+    ...onlineFirst(drivers.options, team, lang),
     ...(other("carrier") ? [{ value: "carrier", label: [t(s.carrier), t(state.settings.carrierName)].join(" · ") }] : []),
   ];
   const ids = parcels.map(p => p.id);

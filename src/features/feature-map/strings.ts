@@ -200,6 +200,8 @@ export const names = {
   "dispatch.return": { en: "Track a return", ar: "متابعة الإرجاع" },
   "dispatch.claim": { en: "Open a claim", ar: "فتح مطالبة" },
   "dispatch.resolve": { en: "Resolve an issue", ar: "حلّ بلاغ" },
+  "driver.online": { en: "Go online for new work", ar: "الاتصال لاستقبال طلبات جديدة" },
+  "driver.offers": { en: "Accept or reject new work", ar: "قبول الطلبات الجديدة أو رفضها" },
   "driver.stops": { en: "My stops", ar: "محطاتي" },
   "driver.details": { en: "Stop details", ar: "تفاصيل المحطة" },
   "driver.cancel": { en: "Cancel before pickup", ar: "إلغاء الاستلام قبل أخذ الطرد" },

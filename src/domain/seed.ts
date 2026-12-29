@@ -260,6 +260,8 @@ export function createSeedState(env: Env): AppState {
     note: demo.damage.ar }, 0.2);
   run(d1, { type: "shareLocation", at: { lat: 31.53741, lng: 35.09217 }, source: "pretend" });
   run(d2, { type: "shareLocation", at: { lat: 31.70213, lng: 35.19622 }, source: "pretend" });
+  // One driver starts online, so there is work to accept or reject at first sight.
+  s.users.find(u => u.id === d2)!.online = true;
 
   for (const rows of [s.messages, s.audit]) rows.sort((a, b) => a.at.localeCompare(b.at));
   return structuredClone(s);
