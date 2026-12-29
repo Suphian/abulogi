@@ -16,6 +16,8 @@ async function code(page: Page) {
 
 test("only the customer and assigned driver see their own codes, including in a signed-in tab", async ({ page, context }) => {
   test.setTimeout(90000);
+  // Keep the sample delivery on today's manifest in both tabs, even around midnight in Hebron.
+  await context.clock.setFixedTime(new Date("2026-12-27T08:00:00Z"));
   await offlineTiles(page);
   await start(page, "Hala");
   const link = await buyerLink(page);
