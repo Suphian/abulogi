@@ -59,7 +59,7 @@ it("requires separate random codes for the two ends of a call, even with a recog
 
 it("keeps private codes and recipient contacts out of all run sheets", () => {
   const f = assigned({ phone: "052 000 0001", whatsapp: "+962 79 000 0001", email: "safa@example.test" });
-  f.run(dispatch, { type: "changeWindow", parcelId: id, window });
+  f.run(dispatch, { type: "changeWindow", parcelId: id, window: { ...window, from: "12:00", to: "14:00" } });
   const p = f.parcel();
   const [theirs, mine] = pair(f.s);
   for (const who of [dispatch, "u-owner"]) {
@@ -199,7 +199,7 @@ it("gives a day plan's new stops their codes and leaves the others alone", () =>
   const f = assigned();
   const before = pair(f.s);
   f.run(shop, { ...create, submitKey: "two", draft: { ...draft, invoiceNumber: "two" } });
-  f.run(dispatch, { type: "changeWindow", parcelId: id, window });
+  f.run(dispatch, { type: "changeWindow", parcelId: id, window: { ...window, from: "12:00", to: "14:00" } });
   expect(relayFor(f.s, { kind: "buyer", token: f.parcel("ABU-2").buyerToken }, "ABU-2")).toBeNull();
   const { runs } = suggestPlan(f.s, user(dispatch), window.day, f.now)!;
   f.run(dispatch, { type: "applyPlan", day: window.day, runs } as Command);

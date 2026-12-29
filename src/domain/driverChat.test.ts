@@ -163,7 +163,7 @@ describe("a recipient and the driver holding their parcel", () => {
   it("keeps several parcels for one person apart", () => {
     const { f, recipient, card, job } = setup();
     f.out();
-    const second = f.out({ ...draft, invoiceNumber: "S-2", contents: "Boots" });
+    const second = f.out({ ...draft, invoiceNumber: "S-2", size: "medium" });
     f.run(recipient(second), say(card(second)!.key, "About the boots"));
     expect(job()).toMatchObject({ parcelId: id, name: "Safa", unread: 0, messages: [] });
     expect(job(driver, second)).toMatchObject({ parcelId: second, name: "Safa", unread: 1 });

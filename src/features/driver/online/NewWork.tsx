@@ -29,7 +29,7 @@ function useOffers() {
       stop();
     };
   }, [online, state, minute]);
-  return useMemo(() => freshOffers(actor, now), [state, actor, now]);
+  return useMemo(() => freshOffers(state, actor, now), [state, actor, now]);
 }
 
 /** True for a moment after the cards change. */

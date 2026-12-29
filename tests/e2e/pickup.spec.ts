@@ -182,8 +182,8 @@ test("a customer's address is pinned the same way, and the pin comes along to a 
   await pin(page, to, "Deliver to", "31.5391, 35.0492");
   await customer("Kareem", /0131/);
   await expect(to.getByText("Pinned", { exact: true })).toBeVisible();
-  await field(page, "What's inside").fill("Running shoes");
-  await field(page, "Amount due").fill("150");
+  await field(page, "Weight").fill("0.9");
+  await field(page, "Item price").fill("150");
   await create(page);
   await expect(page.getByRole("link", { name: "Open map" })).toHaveAttribute("href", /31\.5391%2C35\.0492/);
 });

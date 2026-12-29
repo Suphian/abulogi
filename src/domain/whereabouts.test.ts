@@ -100,7 +100,7 @@ describe("where a package is", () => {
     is({ place: "driver" });
     run([dispatch, lift], [driver, fail]);
     is({ place: "driver" });
-    run([dispatch, { type: "scheduleRetry", parcelId, buyerAgreed: true, window: { ...window, to: "14:00" } }]);
+    run([dispatch, { type: "scheduleRetry", parcelId, buyerAgreed: true, window: { ...window, from: "12:00", to: "14:00" } }]);
     is({ place: "driver" });
     run([driver, send]);
     is(onTheWay);
@@ -173,8 +173,9 @@ describe("the driver's position", () => {
     f.run(dispatch, { type: "reorderStops", driverId: driver, parcelIds: ["ABU-2", parcelId] });
     expect(see().stopsAhead).toBeGreaterThan(0);
     f.run(dispatch, { type: "changeWindow", ...next, window: { ...window, day: "2026-12-26" } });
-    expect(see().stopsAhead).toBe(0);
-    f.run(dispatch, { type: "changeWindow", ...next, window });
+    // Tomorrow's delivery still has a pickup today.
+    expect(see().stopsAhead).toBe(1);
+    f.run(dispatch, { type: "changeWindow", ...next, window: { ...window, from: "12:00", to: "14:00" } });
     expect(see().stopsAhead).toBeGreaterThan(0);
     f.run(shop, { type: "cancelParcel", ...next, reason: "Mistake" });
     expect(see().stopsAhead).toBe(0);
@@ -319,7 +320,7 @@ describe("the driver's position", () => {
     const { f, run, share } = journey();
     const allowed = () => mayFollow(f.s, f.parcel(), f.now);
     run(...ready, [driver, fail],
-      [dispatch, { type: "scheduleRetry", parcelId, buyerAgreed: true, window: { ...window, to: "14:00" } }]);
+      [dispatch, { type: "scheduleRetry", parcelId, buyerAgreed: true, window: { ...window, from: "12:00", to: "14:00" } }]);
     share(north(door, 900));
     expect(allowed()).toBe(false);
     run([driver, send]);

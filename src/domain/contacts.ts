@@ -64,10 +64,10 @@ function driverCard({ id, name, vehicle }: User): User {
 // Keep only inputs to tracking, replies, chat and the card. No private logs,
 // payment references, other stops or previous drivers travel with the link.
 function customerParcel(p: Parcel, driver?: User): Parcel {
-  const { id, shopId, createdAt, contents, size, payment, amountDueAgorot, status, money, window,
+  const { id, shopId, createdAt, weightGrams, size, payment, amountDueAgorot, status, money, window,
     buyerToken, buyerReply, balanceWaived, hold } = p;
   return {
-    id, shopId, createdAt, contents, size, payment, amountDueAgorot, status, money, window,
+    id, shopId, createdAt, weightGrams, size, payment, amountDueAgorot, status, money, window,
     buyerToken, buyerReply, buyer: withoutContacts(p.buyer), invoiceNumber: "", submitKey: "",
     trackingNumber: p.trackingNumber, feeAgorot: p.feeAgorot, serviceFeeBps: 0, serviceFeeAgorot: 0,
     returnFeeAgorot: 0, attempts: [], retryUsed: false, returnRequest: null,

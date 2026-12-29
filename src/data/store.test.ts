@@ -10,7 +10,10 @@ import { codesKey, recipientCodeKey, sessionKey, stateKey } from "./storage";
 import { photoStorage, storePhoto } from "./photoStorage";
 import { createStore } from "./store";
 import { relayFor } from "@/domain/relay";
-import { buyerView, parcelFor } from "@/domain";
+import { boardStatusFor, buyerView, cashInHand, dayOf, parcelFor, runFor, suggestFee } from "@/domain";
+import { pickupCancellation } from "@/domain/dispatch";
+import { driverEarnings, driverHandovers } from "@/domain/reads";
+import { trackingFor } from "@/domain/trackingMessage";
 
 function storage() {
   const data = new Map<string, string>();
@@ -385,7 +388,8 @@ describe("a code for the recipient", () => {
       { getItem: blocked, setItem: vi.fn(blocked), removeItem: blocked });
     createSeedState.mockImplementationOnce(() => demo(env));
     store.refresh();
-    const p = store.getSnapshot()!.state.parcels.find(p => p.id === "ABU-1020")!;
+    const p = demo(env).parcels.find(p => p.id === "ABU-1020")!;
+    expect(store.getSnapshot()!.state.parcels).toHaveLength(0);
     const { challenge, stored } = store.recipientCodes.request(p.trackingNumber);
     expect(stored).toBe(false);
     expect(store.recipientCodes.check(p.trackingNumber, challenge!.code)).toMatchObject({ status: "valid", path: "/b/" + p.buyerToken });
@@ -454,6 +458,112 @@ describe("package photos across tabs", () => {
       assignee: { kind: "driver", userId: actor.userId } }).ok).toBe(true);
     store.refresh();
     expect(store.getSnapshot()!.pickupDrafts).toEqual([]);
+  });
+});
+
+describe("role boundaries on a tracked shipment", () => {
+  const shop = { kind: "user", userId: "u-shop-shoes" } as const;
+  const courier = { kind: "user", userId: driver } as const;
+
+  it("reveals only the offer, then the assigned stop, then removes access after cancellation", () => {
+    const { store, local, write, read } = browser();
+    write(fixture().s);
+    store.signIn(shop.userId);
+    const sent = store.run(shop, { ...create, sendTracking: true });
+    if (!sent.ok) throw new Error(sent.error.code);
+    const [p] = read().parcels;
+    const link = "/b/" + p.buyerToken;
+    expect(read().messages.some(m => m.link === link)).toBe(true);
+    expect(trackingFor(sent.value, shop, p.id)?.sent).toBe("sms");
+    expect(JSON.stringify([sent, store.getSnapshot()])).not.toContain(link);
+    expect(sent.value.parcels[0].buyerToken).toBe("");
+
+    const other = browser(local).store;
+    const stranger = { kind: "user", userId: "u-shop-phones" } as const;
+    other.signIn(stranger.userId);
+    const saved = other.run(stranger, { type: "saveCustomer", customer: { name: "Huda", phone: "0599000098" } });
+    expect(saved.ok).toBe(true);
+    const privateValues = [p.buyer.name, p.buyer.phone!, p.buyer.landmark, p.trackingNumber, link];
+    const hidden = (value: unknown) => {
+      const text = JSON.stringify(value);
+      for (const secret of privateValues) expect(text).not.toContain(secret);
+    };
+    hidden([saved, other.getSnapshot()]);
+
+    other.signIn(driver);
+    const online = other.run(courier, { type: "setOnline", online: true });
+    if (!online.ok) throw new Error(online.error.code);
+    hidden([online, other.getSnapshot()]);
+    expect(online.value.parcels).toEqual([]);
+    expect(online.value.offerAnswers).toBeUndefined();
+    const [card] = offersFor(online.value, courier, env.now());
+    expect(card).toEqual(offersFor(read(), courier, env.now())[0]);
+    expect(other.freshOffers(online.value, courier, env.now())).toEqual([card]);
+    expect(other.freshOffers(online.value, shop, env.now())).toEqual([]);
+    store.refresh();
+    expect(boardStatusFor(store.getSnapshot()!.state, shop, p.id, env.now())?.drivers)
+      .toBe(boardStatusFor(read(), shop, p.id, env.now())?.drivers);
+    const accepted = other.run(courier, { type: "acceptOffer", parcelIds: card.parcelIds, terms: card.terms });
+    if (!accepted.ok) throw new Error(accepted.error.code);
+    const [stop] = accepted.value.parcels;
+    expect(stop).toMatchObject({ buyer: { name: p.buyer.name, phone: "" }, serviceFeeBps: 0, serviceFeeAgorot: 0,
+      trackingNumber: "", buyerToken: "" });
+    expect(JSON.stringify([accepted, other.getSnapshot()])).not.toContain(p.buyer.phone);
+    expect(JSON.stringify([accepted, other.getSnapshot()])).not.toContain(link);
+    store.refresh();
+    expect(boardStatusFor(store.getSnapshot()!.state, shop, p.id, env.now()))
+      .toEqual(boardStatusFor(read(), shop, p.id, env.now()));
+    const cancelled = other.run(courier, pickupCancellation(stop));
+    expect(cancelled.ok && cancelled.value.parcels).toEqual([]);
+    hidden([cancelled, other.getSnapshot()]);
+    expect(read().parcels[0].buyer).toEqual(p.buyer);
+
+    other.signOut();
+    expect(other.lookupTracking(p.trackingNumber)).toMatchObject({ status: "submitted", number: p.trackingNumber });
+    expect(other.lookupTracking("")).toBeNull();
+    expect(JSON.stringify(other.lookupTracking(p.trackingNumber))).not.toContain(p.buyer.name);
+    expect(other.getSnapshot()!.state.parcels).toEqual([]);
+    other.signIn("u-dispatch");
+    expect(other.getSnapshot()!.state.messages.some(m => m.link === link)).toBe(true);
+    for (const role of ["u-owner", "u-admin", "u-approver", finance]) {
+      other.signIn(role);
+      const view = other.getSnapshot()!.state;
+      expect(JSON.stringify(view), role).not.toContain(link);
+      expect(JSON.stringify(view), role).not.toContain(p.trackingNumber);
+      expect(view.parcels[0].buyerToken).toBe("");
+    }
+  });
+
+  it("keeps shift balances, handed-over cash, and daily earnings accurate without office records", () => {
+    const f = fixture();
+    const parcelId = f.out();
+    f.run(driver, { type: "completeDelivery", parcelId, ...proof, partReason: "Collect later",
+      receipt: { ...receipt, amountAgorot: 500 } });
+    f.run(finance, { type: "recordPayment", parcelId,
+      receipt: { ...receipt, number: "office-only", amountAgorot: receipt.amountAgorot - 500 } });
+    const check = (s: AppState) => {
+      const day = dayOf(f.now);
+      const view = scopeState(s, courier, f.now);
+      expect(cashInHand(view, driver)).toEqual(cashInHand(s, driver));
+      expect(runFor(view, courier, driver, day, f.now)?.inHandAgorot).toBe(cashInHand(s, driver).totalAgorot);
+      expect(driverEarnings(view, courier, day)).toEqual(driverEarnings(s, courier, day));
+      expect(driverHandovers(view, courier, day)).toEqual(driverHandovers(s, courier, day));
+      expect(view.remittances).toEqual([]);
+      expect(JSON.stringify(view)).not.toContain("office-only");
+    };
+    check(f.s);
+    check(f.run(driver, { type: "endShift", countedAgorot: 0 }));
+  });
+
+  it("keeps fee suggestions while stripping the identity and parcel IDs of previous bidders", () => {
+    const f = fixture();
+    f.run(shop, create);
+    f.run(courier, { type: "setOnline", online: true });
+    f.run(courier, { type: "passOffer", ...f.offer(driver, "ABU-1") });
+    const view = scopeState(f.s, shop, f.now);
+    expect(view.offerAnswers).toBeUndefined();
+    expect(suggestFee(view, shop, draft, f.now)).toEqual(suggestFee(f.s, shop, draft, f.now));
+    expect(boardStatusFor(view, shop, "ABU-1", f.now)).toEqual(boardStatusFor(f.s, shop, "ABU-1", f.now));
   });
 });
 

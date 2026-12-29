@@ -2,7 +2,6 @@ import { active, assigned, dispatchScope, has, inArea, seesDriver, seesParcel, s
 import type { BuyerView, DomainApi, ExceptionItem, TrackEvent } from "./api";
 import { canReply } from "./buyer";
 import { hideCopies, maskMessage, privateText, withoutContacts } from "./redaction";
-import type { RelaySnapshot } from "./relay";
 import { balanceOf, driverPayFor, itemDue, payable, paymentSteps, receiptShare, shiftAmounts } from "./money";
 import { phoneMatches } from "./phone";
 import { dayOf, isOpen, lateSince, normalized } from "./rules";
@@ -306,7 +305,7 @@ export const cashInHand: DomainApi["cashInHand"] = (s: DriverState, driverId) =>
   const entries = !has(d, "driver") ? [] : s.parcels
     .flatMap(p => p.entries.filter(e => e.by === driverId && (held ? held.has(e.id) : e.stage === "held"))
       .map(entry => ({ parcel: forDriver(p, driverId), entry: driverEntry(entry) })));
-  return { entries, ...summary?.shift ?? shiftAmounts(s, has(d, "driver") ? driverId : "") };
+  return { entries, ...(summary?.shift ?? shiftAmounts(s, has(d, "driver") ? driverId : "")) };
 };
 
 export function driverEarnings(state: DriverState, actor: Actor, day: string) {

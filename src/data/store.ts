@@ -153,8 +153,8 @@ export function createStore({ local, session, env, createSeedState, execute }: S
   }
 
   // Re-evaluate time-sensitive offers and stale replies without disclosing other drivers' work.
-  function freshOffers(actor: Actor, now: Date) {
-    return published && actor.kind === "user" && snapshot?.user?.id === actor.userId
+  function freshOffers(view: AppState, actor: Actor, now: Date) {
+    return published && snapshot?.state === view && actor.kind === "user" && snapshot?.user?.id === actor.userId
       ? offersFor(published, actor, now) : [];
   }
 

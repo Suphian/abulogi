@@ -68,10 +68,11 @@ it("answers what, where and when first, then who brings it, then asks, sums up a
 
 it("sums up the package without saying what is inside", () => {
   f = fixture();
-  f.out({ ...draft, contents: "Blue kettle" });
+  const legacy = { ...draft, contents: "Blue kettle" };
+  f.out(legacy);
   const { feeAgorot } = f.parcel();
   const [item, fee] = [15000 - feeAgorot, feeAgorot].map(agorot => "₪" + agorot / 100);
-  expect(summary()).toBe(`Khutwa Shoes|Size|Small|Address|Hebron|Book shop|Item|${item}|Delivery|${fee}|Total|₪150| at the door`);
+  expect(summary()).toBe(`Khutwa Shoes|Size|Small · 0.9 kg|Address|Hebron|Book shop|Item|${item}|Delivery|${fee}|Total|₪150| at the door`);
   expect(page()).not.toContain("Blue kettle");
 });
 
@@ -153,7 +154,7 @@ it("says what the driver answered once: beside Message until it is read, then in
 it("gives the map the driver only while this package is next, and never a route, a name or another stop", () => {
   const street = { lat: 31.5561, lng: 35.1012 };
   const seen = () => f.run(driver, { type: "shareLocation", at: street, source: "phone" });
-  const second = f.out({ ...draft, invoiceNumber: "two", contents: "Other order", buyer: { ...draft.buyer, landmark: "Other door" } });
+  const second = f.out({ ...draft, invoiceNumber: "two", size: "large", buyer: { ...draft.buyer, landmark: "Other door" } });
   seen();
   f.run(dispatch, { type: "reorderStops", driverId: driver, parcelIds: [second, "ABU-1"] });
   expect(words()).toContain("|1 stop before you|");
