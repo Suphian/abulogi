@@ -70,7 +70,10 @@ function MerchantTools({ children, onSearch }: {
   return <div className="ui-brand-tools" dir="ltr">
     <IconButton label={t(words.search)} icon={<Icon name="search" />} onClick={onSearch} />
     <div dir={dir} title={t(screens.settings)}>
-      <Menu label={t(screens.settings)} trigger={<Icon name="settings" size={21} />} items={themes} />
+      <Menu label={t(screens.settings)} trigger={<Icon name="settings" size={21} />} items={[
+        { key: "shop", title: t(screens.shopSettings), icon: <Icon name="shop" />, onChoose: () => router.push("/shop/settings") },
+        ...themes,
+      ]} />
     </div>
     <div className="ui-chat-shortcut" dir={dir}>
       <IconButton label={t(screens.messages)} icon={<Icon name="messages" />}

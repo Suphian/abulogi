@@ -1,0 +1,198 @@
+import { expect, test, type Page } from "@playwright/test";
+import { button, createOrder, field, start, switchPerson } from "./helpers";
+
+const choice = (page: Page, name: string) => page.getByRole("combobox", { name, exact: true });
+const fragile = (page: Page) => page.getByRole("switch", { name: "Fragile" });
+const saved = (page: Page) => page.getByRole("main").getByText("Changes saved", { exact: true });
+const drafts = (page: Page) => page.evaluate(() =>
+  Object.keys(sessionStorage).filter(key => key.startsWith("abulogi.draft.")));
+
+async function openSettings(page: Page) {
+  await button(page, "Settings").click();
+  await page.getByRole("menuitem", { name: "Shop settings" }).click();
+  await expect(page).toHaveURL("/shop/settings");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Shop settings");
+}
+
+async function save(page: Page) {
+  await button(page, "Save changes").click();
+  await expect(saved(page)).toBeVisible();
+}
+
+async function pickCarOrVan(page: Page) {
+  await button(page, "Vehicle Any").click();
+  const dialog = page.getByRole("dialog", { name: "Vehicle" });
+  await dialog.getByRole("checkbox", { name: "Car", exact: true }).check();
+  await dialog.getByRole("checkbox", { name: "Van" }).check();
+  await button(dialog, "Done").click();
+}
+
+const appDefaults = { area: "", town: "", size: "small", vehicle: "Any", fragile: false, payment: "Payment on delivery" };
+
+async function expectForm(page: Page, start: typeof appDefaults) {
+  await expect(choice(page, "Area")).toHaveValue(start.area);
+  await expect(choice(page, "Town or neighborhood")).toHaveValue(start.town);
+  await expect(choice(page, "Size")).toHaveValue(start.size);
+  await expect(button(page, "Vehicle " + start.vehicle)).toBeVisible();
+  await expect(fragile(page)).toBeChecked({ checked: start.fragile });
+  await expect(page.getByRole("radio", { name: start.payment })).toBeChecked();
+}
+
+test("a shop's usual choices fill every new parcel, and one parcel can differ", async ({ page }) => {
+  await start(page, "Sameer");
+  await page.goto("/shop/new");
+  await expectForm(page, appDefaults);
+
+  await openSettings(page);
+  await choice(page, "Town or neighborhood").selectOption({ label: "Ein Sara · Hebron" });
+  await choice(page, "Size").selectOption({ label: "Medium" });
+  await pickCarOrVan(page);
+  await fragile(page).check();
+  await save(page);
+  await page.reload();
+  await expect(choice(page, "Town or neighborhood").locator("option:checked")).toHaveText("Ein Sara · Hebron");
+  await expect(button(page, "Vehicle Car or van")).toBeVisible();
+  await expect(fragile(page)).toBeChecked();
+
+  const usual = { ...appDefaults, area: "hebron", town: "Ein Sara", size: "medium", vehicle: "Car or van", fragile: true };
+  await page.goto("/shop/new");
+  await expectForm(page, usual);
+  for (const name of ["Buyer name", "Buyer phone"]) {
+    await expect(field(page, name)).toHaveValue("");
+    // A field without its own answer follows its form, so the shop's own details are never offered here.
+    expect(await field(page, name).evaluate((input: HTMLInputElement) =>
+      input.autocomplete || input.form?.autocomplete)).toBe("off");
+  }
+  expect(await drafts(page)).toEqual([]);
+
+  // This helper picks another town for the one parcel it creates.
+  await createOrder(page);
+  const facts = page.getByRole("main").getByRole("definition");
+  await expect(facts.filter({ hasText: /^Medium$/ })).toBeVisible();
+  await expect(facts.filter({ hasText: /^Hebron$/ })).toBeVisible();
+  await expect(page.getByRole("main")).toContainText("Car or van");
+  await page.goto("/shop/new");
+  await expectForm(page, usual);
+
+  await switchPerson(page, "Omar");
+  await page.goto("/shop/new");
+  await expectForm(page, appDefaults);
+  await openSettings(page);
+  await expect(field(page, "Contact name")).toHaveValue("Omar");
+  await expect(choice(page, "Town or neighborhood")).toHaveValue("");
+  await choice(page, "Size").selectOption({ label: "Large" });
+  await save(page);
+  await switchPerson(page, "Sameer");
+  await page.goto("/shop/new");
+  await expectForm(page, usual);
+
+  // Nobody typed in that form, so it is not an unfinished parcel and the new settings win.
+  await openSettings(page);
+  await choice(page, "Town or neighborhood").selectOption({ label: "Dura" });
+  await save(page);
+  await page.goto("/shop/new");
+  await expectForm(page, { ...usual, area: "dura", town: "Dura" });
+
+  // A returning buyer's address still replaces the usual town, once someone picks it.
+  await field(page, "Buyer phone").fill("0569000101");
+  await expect(choice(page, "Area")).toHaveValue("dura");
+  await button(page, "Use this address").click();
+  await expect(choice(page, "Area")).toHaveValue("hebron");
+  await expect(field(page, "Landmark")).toHaveValue("Across from the bakery");
+});
+
+test("a saved draft and an existing parcel never take the usual choices", async ({ page }) => {
+  await start(page, "Sameer");
+  const edit = "/shop/shipments/ABU-1031/edit";
+  const main = page.getByRole("main");
+  const values = () => main.locator("input, select, button[aria-haspopup=dialog]").evaluateAll(items => items.map(item =>
+    item instanceof HTMLButtonElement ? item.innerText : /^(radio|checkbox)$/.test((item as HTMLInputElement).type) ?
+      (item as HTMLInputElement).checked : (item as HTMLInputElement).value));
+  await page.goto(edit);
+  await expect(field(page, "Buyer name")).toHaveValue("Kareem");
+  const before = await values();
+
+  // An earlier version kept a half-typed parcel in this shape.
+  await page.evaluate(() => sessionStorage.setItem("abulogi.draft.shop-shoes.u-shop-shoes.new", JSON.stringify({
+    fields: {
+      name: "Test Buyer", phone: "", areaId: "", locality: "", landmark: "", mapPin: "", stockSku: "",
+      stockQuantity: "1", contents: "", size: "small", invoiceNumber: "", payment: "on_delivery",
+      amountDueAgorot: "", prepaidAgorot: "",
+    },
+    submitKey: "1-2-3-4",
+  })));
+  await openSettings(page);
+  await choice(page, "Size").selectOption({ label: "Medium" });
+  await pickCarOrVan(page);
+  await fragile(page).check();
+  await page.getByRole("radio", { name: "Already paid" }).check();
+  await save(page);
+  await page.goto("/shop/new");
+  await expect(field(page, "Buyer name")).toHaveValue("Test Buyer");
+  await expectForm(page, appDefaults);
+
+  // Picking today's own default is a choice too.
+  await page.evaluate(() => sessionStorage.removeItem("abulogi.draft.shop-shoes.u-shop-shoes.new"));
+  await page.goto("/shop/new");
+  await expect(choice(page, "Size")).toHaveValue("medium");
+  await choice(page, "Size").selectOption({ label: "Small" });
+  await openSettings(page);
+  await expect(choice(page, "Size")).toHaveValue("medium");
+  await page.goto("/shop/new");
+  await expectForm(page, { ...appDefaults, vehicle: "Car or van", fragile: true, payment: "Already paid" });
+
+  await page.goto(edit);
+  await expect(field(page, "Buyer name")).toHaveValue("Kareem");
+  expect(await values()).toEqual(before);
+});
+
+test("a new phone number needs a code, and the office sees who changed it", async ({ page }) => {
+  await start(page, "Sameer");
+  await openSettings(page);
+  const phone = field(page, "Phone");
+  await expect(field(page, "Contact name")).toHaveAttribute("autocomplete", "name");
+  await expect(phone).toHaveAttribute("autocomplete", "tel");
+
+  await phone.fill("123");
+  await button(page, "Save changes").click();
+  await expect(phone).toBeFocused();
+  await expect(phone).toHaveAccessibleDescription(/^Enter a mobile number/);
+
+  await phone.fill("0569000123");
+  const dialog = page.getByRole("dialog", { name: "Pretend code" });
+  // A save that would be refused anyway never asks for a code first.
+  await field(page, "Contact name").fill("");
+  await button(page, "Save changes").click();
+  await expect(field(page, "Contact name")).toBeFocused();
+  await expect(dialog).toBeHidden();
+  await field(page, "Contact name").fill("Sameer");
+  await button(page, "Save changes").click();
+  const code = await dialog.getByText(/^\d{6}$/).innerText();
+  await field(dialog, "6-digit code").fill(code === "000000" ? "111111" : "000000");
+  await button(dialog, "Verify and save").click();
+  await expect(dialog).toContainText("Enter the six digits shown above.");
+  await expect(saved(page)).toBeHidden();
+  await field(dialog, "6-digit code").fill(code);
+  await button(dialog, "Verify and save").click();
+  await expect(dialog).toBeHidden();
+  await expect(saved(page)).toBeVisible();
+  await page.reload();
+  await expect(phone).toHaveValue("0569000123");
+
+  await switchPerson(page, "Rami");
+  await page.goto("/office/history");
+  await button(page, /^Sameer \(Merchant\) updated the settings of shop Khutwa Shoes/).click();
+  await expect(page.getByText(/^Phone 0599000001$/)).toBeVisible();
+  await expect(page.getByText(/^Phone 0569000123$/)).toBeVisible();
+});
+
+test("the look can be changed on the settings page too", async ({ page }) => {
+  await start(page, "Sameer");
+  await openSettings(page);
+  const look = page.getByRole("group", { name: "Appearance" });
+  await expect(button(look, "Same as device")).toHaveAttribute("aria-pressed", "true");
+  await button(look, "Dark").click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.reload();
+  await expect(button(look, "Dark")).toHaveAttribute("aria-pressed", "true");
+});

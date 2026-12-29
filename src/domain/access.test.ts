@@ -94,6 +94,7 @@ function examples(role: Role | "buyer") {
     saveSettings: { type: "saveSettings", settings: s.settings },
     optimizeRoute: { type: "optimizeRoute" },
     saveStock: { type: "saveStock", sku: "ABC", name: "Shoes", quantity: 5, threshold: 1 },
+    saveShopSettings: { type: "saveShopSettings", contactName: "Huda", phone: "0569000123", defaults: { size: "large" } },
     buyerComplaint: { type: "buyerComplaint", note: "Late" }, buyerRating: { type: "buyerRating", stars: 4 },
     buyerSupport: { type: "buyerSupport", note: "Where is it?" },
     sendChat: { type: "sendChat", text: "Hello",
@@ -170,6 +171,13 @@ it("scopes every merchant read and command, including mixed batches and sign-out
       const forged = { ...samples.importOrders, shopId: foreign.shopId };
       const result = execute(s, a, forged, base.env);
       expect(result.ok && result.value.parcels.at(-1)?.shopId).toBe(mine.shopId);
+      continue;
+    }
+    if (type === "saveShopSettings") {
+      const forged = { ...samples.saveShopSettings, id: foreign.shopId, shopId: foreign.shopId };
+      const result = execute(s, a, forged, base.env);
+      const others = (shops: typeof s.shops) => shops.filter(x => x.id !== mine.shopId);
+      expect(result.ok && others(result.value.shops)).toEqual(others(s.shops));
       continue;
     }
     if (type === "createParcel") {

@@ -1,5 +1,7 @@
 import type { AuditEntry, Command, Settings, Text2 } from "@/domain";
+import type { ShopChange } from "@/domain/shopSettings";
 import { w } from "@/features/office/strings";
+import { carryWords } from "@/i18n";
 
 export const words = {
   history: { en: "History", ar: "سجل النشاط" },
@@ -35,6 +37,12 @@ export const settings: Record<keyof Settings, Text2> = {
   companyName: words.company, supportPhone: w.support, openFrom: w.open, openTo: w.shut, workDays: w.days,
   carrierName: words.carrier, sizeSurchargeAgorot: w.surcharges, returnFeeAgorot: w.returnFee,
   maxAmountDueAgorot: w.maxAmount, payoutDueDays: w.dueDays, allowPartPayment: w.allowPart, hub: words.hub,
+};
+
+export const shopChoices: Record<keyof ShopChange, Text2> = {
+  contactName: w.contact, phone: w.phone, size: { en: "Size", ar: "الحجم" },
+  vehicles: carryWords.vehicle, fragile: carryWords.fragile,
+  payment: { en: "Payment", ar: "الدفع" }, town: { en: "Town", ar: "البلدة" },
 };
 
 // Arabic entries put the person beside a short description so they read
@@ -101,6 +109,7 @@ export const sentences: Record<Command["type"], Text2> = {
   saveSettings: { en: "{who} updated company settings", ar: "{who} · عُدّلت إعدادات الشركة" },
   optimizeRoute: { en: "{who} planned a delivery route", ar: "{who} رتّب مسار التوصيل" },
   saveStock: { en: "{who} updated stock for {what}", ar: "{who} حدّث مخزون {what}" },
+  saveShopSettings: { en: "{who} updated the settings of shop {what}", ar: "{who} · عُدّلت إعدادات متجر {what}" },
   buyerComplaint: { en: "{who} filed a complaint for {what}", ar: "{who} قدّم شكوى عن {what}" },
   buyerSupport: { en: "{who} asked for help with {what}", ar: "{who} طلب مساعدة بخصوص {what}" },
   buyerRating: { en: "{who} rated service for {what}", ar: "{who} قيّم الخدمة للطرد {what}" },

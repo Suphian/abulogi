@@ -97,11 +97,14 @@ export function useAction() {
   return { submit, feedback, setError, done, pending: !!pending };
 }
 
-function Verification({ onClose, onVerify }: { onClose: () => void; onVerify: () => void }) {
+// Staff have an authenticator. Shops know this check as the code they sign in with, so they pass their own words.
+export function Verification({ title = w.pretendCode, label = w.code, onClose, onVerify }: {
+  title?: Text2; label?: Text2; onClose: () => void; onVerify: () => void;
+}) {
   const { t } = useLang();
   const [code] = useState(() => String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, "0"));
   const [invalid, setInvalid] = useState(false);
-  return <Dialog open title={t(w.pretendCode)} closeLabel={t(w.back)} onClose={onClose}>
+  return <Dialog open title={t(title)} closeLabel={t(w.back)} onClose={onClose}>
     <form noValidate onSubmit={event => {
       event.preventDefault();
       if (new FormData(event.currentTarget).get("code") === code) onVerify();
@@ -109,7 +112,7 @@ function Verification({ onClose, onVerify }: { onClose: () => void; onVerify: ()
     }}>
       <Stack>
         <Text strong size="title"><Ltr>{code}</Ltr></Text>
-        <Field label={t(w.code)} error={invalid && t(w.wrongCode)}>
+        <Field label={t(label)} error={invalid && t(w.wrongCode)}>
           <CodeInput name="code" required autoFocus onChange={() => setInvalid(false)} />
         </Field>
         <Button type="submit" icon={<Icon name="lock" />}>{t(w.verify)}</Button>

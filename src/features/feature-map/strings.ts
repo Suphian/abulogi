@@ -159,6 +159,7 @@ export const names = {
   "shop.invoice": { en: "Shop invoice number", ar: "رقم فاتورة المتجر" },
   "shop.amount": { en: "Exact amount due", ar: "المبلغ المطلوب بدقة" },
   "shop.payment": { en: "Prepaid or pay on delivery", ar: "دفع مسبق أو عند الاستلام" },
+  "shop.settings": { en: "Fill new parcels from shop settings", ar: "تعبئة الطرد الجديد من إعدادات المتجر" },
   "shop.shipments": { en: "My shipments", ar: "شحناتي" },
   "shop.label": { en: "Show pickup QR codes from your phone", ar: "عرض رموز الاستلام من الجوال" },
   "shop.sales": { en: "View and download sales reports", ar: "عرض تقارير المبيعات وتنزيلها" },

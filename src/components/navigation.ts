@@ -49,6 +49,7 @@ export const destinations: Destination[] = [
   { href: "/shop/inventory", label: "shopInventory", icon: "hub", access: shop },
   { href: "/shop/reports", label: "shopReports", icon: "reports", access: shop },
   { href: "/shop/services", label: "services", icon: "shop", access: shop },
+  { href: "/shop/settings", label: "shopSettings", parent: "shopHome", icon: "settings", access: ["saveShopSettings"] },
   { href: "/shop/returns", label: "returns", parent: "shipments", icon: "returns", access: shop },
   { href: "/shop/new", label: "newParcel", icon: "newParcel", access: shop },
   { href: "/shop/payouts", label: "payouts", icon: "wallet", access: shop },

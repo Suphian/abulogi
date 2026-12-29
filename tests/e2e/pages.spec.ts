@@ -19,6 +19,7 @@ const routes: Route[] = [
   { path: "/shop/inventory", en: "Inventory", ar: "المخزون", allow: shop },
   { path: "/shop/reports", en: "Sales reports", ar: "تقارير المبيعات", allow: shop },
   { path: "/shop/services", en: "Services", ar: "الخدمات", allow: shop },
+  { path: "/shop/settings", en: "Shop settings", ar: "إعدادات المتجر", allow: shop },
   { path: "/shop/new", en: "New parcel", ar: "طرد جديد", allow: shop },
   { path: "/shop/shipments", en: "Shipments", ar: "الشحنات", allow: shop },
   { path: "/shop/shipments/ABU-1031", en: "ABU-1031", ar: "ABU-1031", allow: shop },

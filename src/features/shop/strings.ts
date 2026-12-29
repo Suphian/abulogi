@@ -48,6 +48,12 @@ export const business = {
   download: { en: "Download sales CSV", ar: "تنزيل جدول المبيعات" },
 };
 
+export const settings = {
+  parcels: { en: "Usual delivery", ar: "التوصيل المعتاد" },
+  eachTime: { en: "Choose each time", ar: "تُحدد مع كل طرد" },
+  look: { en: "Appearance", ar: "المظهر" },
+};
+
 export const words = {
   byTown: { en: "Active shipments by destination", ar: "الشحنات الجارية حسب الوجهة" },
   findRoute: { en: "Search by town or parcel ID", ar: "ابحث بالبلدة أو رقم الطرد" },

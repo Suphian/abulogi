@@ -99,6 +99,7 @@ const addresses: [string, string, string[]][] = [
   ["/shop/inventory", "Inventory", merchants],
   ["/shop/reports", "Sales reports", merchants],
   ["/shop/services", "Services", merchants],
+  ["/shop/settings", "Overview", merchants],
   ["/shop/shipments", "Shipments", merchants],
   ["/shop/shipments/ABU-1031", "Shipments", merchants],
   ["/shop/shipments/ABU-1031/edit", "Shipments", merchants],
@@ -121,6 +122,7 @@ describe("bookmarks and permissions", () => {
         if (name === "admin") expect(menu.active).toBe("settings");
       }
     }
+    expect(menuFor("shop-shoes", "/shop/settings")).toMatchObject({ current: { label: "shopSettings" }, tabs: [] });
     expect(menuFor("dispatch", "/office/shops").permitted).toBe(false);
     expect(menuFor("admin", "/dispatch/parcels").permitted).toBe(false);
   });

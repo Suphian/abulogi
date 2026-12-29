@@ -60,7 +60,7 @@ Suphian looked at the first full version and found too many side features, which
 
 - **Week** on Today shows seven days starting Saturday. Choose a day or a driver to see parcels by delivery window. Late work, missing drivers, capacity problems and parcels without a time are visible.
 - **Parcels** has counted views for open, late, unassigned, money to collect and delivered this week. Sort and filter the list, remove one filter or clear them all. The URL keeps the view.
-- **Shop pages** open from a parcel or Settings → Shops. Dispatch, admins and owners see open parcels, requests and past parcels. The balance and Edit follow existing permissions.
+- **Shop pages** open from a parcel or Settings → Shops. Dispatch, admins and owners see open parcels, requests and past parcels. The balance and Edit follow existing permissions. A shop changes its own contact name, phone and usual parcel choices in **Shop settings**, behind the gear. A new parcel opens with those choices filled in. A half-typed parcel keeps what it had, and an existing parcel never changes. A new phone number needs a code.
 - **Invoice numbers** come from AbuLogi (Dec 28): INV-1, INV-2 and so on, one above the shop’s highest. New parcel shows the number as text, not as a field to fill in. “Change” lets a shop type its own, which must be unused. A number never changes once the parcel exists.
 - **Buyer pages** open from a parcel for the same staff. A parcel ID stays in the URL. Matching uses the normalized phone number within the viewer’s area. Staff see first-try deliveries and landmarks.
 - **Messages** groups simulated notices by person. A shop’s questions and dispatch’s answers stay together with links to their parcels. Needs an answer shows open requests.

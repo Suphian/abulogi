@@ -44,7 +44,7 @@ const workspaces = {
     "/dispatch/parcels/ABU-1025", "/dispatch/exceptions", "/dispatch/manifest/u-driver-1", "/dispatch/import",
     "/features", "/messages"],
   Sameer: ["/shop", "/shop/customers", "/shop/reports", "/shop/shipments/ABU-1017", "/shop/shipments/ABU-1031/edit",
-    "/shop/shipments/ABU-1031/label", "/shop/payouts"],
+    "/shop/shipments/ABU-1031/label", "/shop/payouts", "/shop/settings"],
   Karam: ["/driver?view=parcels", "/driver/stops/ABU-1020", "/driver/stops/ABU-1020/complete", "/driver/shift"],
   Nour: ["/office/users", "/office/shops", "/office/shops?shop=shop-shoes", "/office/rates?view=service",
     "/office/money", "/office/settlements", "/office/reports"],

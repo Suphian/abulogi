@@ -1,8 +1,9 @@
 import type { AuditEntry, Lang, Role, Settings, VehicleKind } from "@/domain";
 import { sayText } from "@/domain/demoText";
+import type { ShopChange } from "@/domain/shopSettings";
 import { w, week } from "@/features/office/strings";
-import { formatMoney, parcelSize, role, vehicleKind } from "@/i18n";
-import { settings, words } from "./strings";
+import { formatMoney, parcelSize, paymentType, role, vehicleKind, vehicleList } from "@/i18n";
+import { settings, shopChoices, words } from "./strings";
 
 export const isolate = (value: string) => "\u2066" + value + "\u2069";
 const separator = " · ";
@@ -20,6 +21,21 @@ function setting(key: keyof Settings, value: string, lang: Lang) {
         .map(size => parcelSize[size][lang] + " " + isolate(formatMoney(raw[size], lang))).join(separator);
     default: return isolate(String(raw));
   }
+}
+
+function shopChange(change: ShopChange, lang: Lang) {
+  const { contactName, phone, size, vehicles, fragile, payment, town } = change;
+  const shown = {
+    contactName: contactName && sayText(contactName, lang),
+    phone: phone && isolate(phone),
+    size: size && parcelSize[size][lang],
+    vehicles: vehicles && vehicleList(vehicles, lang),
+    fragile: (fragile ? words.yes : words.no)[lang],
+    payment: payment && paymentType[payment][lang],
+    town: town && town.locality[lang],
+  };
+  return (Object.keys(shopChoices) as (keyof ShopChange)[]).filter(key => key in change)
+    .map(key => shopChoices[key][lang] + " " + (shown[key] || words.unset[lang])).join(separator);
 }
 
 // The log stores short snapshots, not the live record. Never fill in a
@@ -57,5 +73,12 @@ export function describeChange(action: AuditEntry["action"], value: string | und
     }).join(separator);
   }
   if (action === "setVehicle") return (vehicleKind[value as VehicleKind] ?? words.unknown)[lang];
+  if (action === "saveShopSettings") {
+    try {
+      return shopChange(JSON.parse(value), lang);
+    } catch {
+      return words.partial[lang];
+    }
+  }
   return action === "changePhone" ? isolate(value) : sayText(value, lang);
 }

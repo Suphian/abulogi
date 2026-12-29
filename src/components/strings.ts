@@ -32,6 +32,7 @@ export const screens = {
   overview: { en: "Overview", ar: "نظرة عامة" },
   services: { en: "Services", ar: "الخدمات" },
   settings: { en: "Settings", ar: "الإعدادات" },
+  shopSettings: { en: "Shop settings", ar: "إعدادات المتجر" },
   users: { en: "People", ar: "المستخدمون" },
   shops: { en: "Shops", ar: "المتاجر" },
   rates: { en: "Rates", ar: "الأسعار" },

@@ -82,6 +82,19 @@ export interface Shop {
   at?: LatLng;
   status: "active" | "suspended";
   payoutAccount: { bank: string; last4: string; updatedAt: IsoTime };
+  /** The shop's own choices. Missing on shops saved before this existed. */
+  defaults?: ParcelDefaults;
+}
+
+/** What a shop usually sends. A new parcel starts with these. Anything missing keeps the form's own default. */
+export interface ParcelDefaults {
+  size?: ParcelSize;
+  /** What the shop picked. The box can still narrow it, as it does on the form. */
+  vehicles?: VehicleKind[];
+  fragile?: boolean;
+  payment?: PaymentType;
+  /** One choice on screen. A town brings its area along, the same pair a buyer's address holds. */
+  town?: Pick<Buyer, "areaId" | "locality">;
 }
 
 export interface Area {
@@ -671,6 +684,7 @@ export type Command =
   // Buyer, from the private link
   | { type: "optimizeRoute"; expected?: Id[] }
   | { type: "saveStock"; sku: string; name: string; quantity: number; threshold: number; previous?: number }
+  | { type: "saveShopSettings"; contactName: string; phone: string; defaults: ParcelDefaults } // always the sender's own shop
   | { type: "buyerComplaint"; note: string }
   | { type: "buyerSupport"; note: string }
   | { type: "sendChat"; contact: string; text: string }

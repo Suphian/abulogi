@@ -9,6 +9,7 @@ import { storedText } from "@/domain/demoText";
 import { inventoryFor, nextInvoiceFor } from "@/domain/merchant";
 import { lastDropOffFor } from "@/domain/merchantHistory";
 import { mobile } from "@/domain/rules";
+import { parcelDefaultsFor } from "@/domain/shopSettings";
 import { errorText, parcelSize, useLang } from "@/i18n";
 import {
   Button, Divider, EmptyState, Field, Grid, Ltr, MoneyInput, Notice, PhoneInput,
@@ -20,6 +21,7 @@ import { carryDraft } from "./carry/fields";
 import { FragileSwitch } from "./carry/FragileSwitch";
 import { VehicleLine } from "./carry/VehicleLine";
 import { amountFor, fieldsFor, parseMapPin, toDraft, westernDigits, type DraftFields } from "./draft";
+import { fillUsual } from "./prefill";
 import { shipmentPath, useShop } from "./shop";
 import { business, words } from "./strings";
 
@@ -57,7 +59,7 @@ export function ParcelForm({ parcel }: { parcel?: Parcel }) {
   const router = useRouter();
   const run = useRun();
   const storageKey = `abulogi.draft.${shopId}.${user?.id}.${parcel?.id ?? "new"}`;
-  const [initial] = useState(() => loadDraft(storageKey, parcel));
+  const [initial] = useState(() => fillUsual(loadDraft(storageKey, parcel), parcelDefaultsFor(state, actor), parcel));
   const [fields, setFields] = useState<WorkingFields>(initial.fields);
   const [error, setError] = useState<Problem>();
   const toast = useToast();

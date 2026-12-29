@@ -52,4 +52,26 @@ describe("settings history", () => {
     expect(describeChange("saveSettings", 'openFrom="07:00", hub={"name":', "en", new Map()))
       .toContain("Details incomplete");
   });
+
+  it("shows what a shop changed in its own settings, in either language", () => {
+    const f = fixture();
+    f.run(shop, { type: "saveShopSettings", contactName: "عمر", phone: "0569000123", defaults: {
+      size: "medium", vehicles: ["car", "van"], fragile: true, payment: "prepaid",
+      town: { areaId: "hebron", locality: { en: "Ein Sara", ar: "عين سارة" } },
+    } });
+    const [english] = historyRows(f.s, user(owner), "en");
+    expect(english).toMatchObject({ kind: "shop", changed: true });
+    expect(english.sentence).toContain("updated the settings of shop");
+    for (const text of ["Contact name Sameer", "0599000001", "Size Not set", "Fragile No", "Town Not set"]) {
+      expect(english.before).toContain(text);
+    }
+    for (const text of ["Contact name Omar", "0569000123", "Size Medium", "Vehicle Car or van", "Fragile Yes",
+      "Payment Prepaid", "Town Ein Sara"]) {
+      expect(english.after).toContain(text);
+    }
+    const [arabic] = historyRows(f.s, user(owner), "ar");
+    expect(arabic.after).toContain("عين سارة");
+    expect([arabic.sentence, arabic.before, arabic.after].join()).not.toMatch(/[a-z{}]/i);
+    expect(describeChange("saveShopSettings", '{"size":"med', "en", new Map())).toBe("Details incomplete");
+  });
 });
