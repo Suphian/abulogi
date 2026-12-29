@@ -80,7 +80,18 @@ export function returned(ctx: Context, p: Parcel, receivedBy: string, at = ctx.a
   p.hold = null;
   p.returnFeeAgorot = ctx.state.settings.returnFeeAgorot;
   ctx.event(p, "returned", { at, by: courier(ctx, p), place: shopTown(ctx, p), holder: { kind: "shop" } });
-  if (p.returnFeeAgorot) ctx.money(p, "reconciled", -p.returnFeeAgorot);
+  if (p.returnFeeAgorot) {
+    ctx.money(p, "reconciled", -p.returnFeeAgorot);
+    // A signed carrier return earns its fee without a receipt or bank transfer.
+    if (p.assignee?.kind === "carrier") {
+      ctx.state.remittances.push({
+        id: ctx.env.newId(), source: p.assignee, parcelIds: [p.id], entryIds: [],
+        driverFees: [{ parcelId: p.id, amountAgorot: p.returnFeeAgorot }], driverOwedAgorot: p.returnFeeAgorot,
+        expectedAgorot: 0, receivedAgorot: 0, status: "matched",
+        createdAt: ctx.at, day: dayOf(new Date(ctx.at)), createdBy: ctx.by,
+      });
+    }
+  }
   ctx.notify(p, "returned_shop", "shop", { receivedBy, ...ctx.localTime(at) });
 }
 
@@ -109,22 +120,23 @@ export const driver = {
   },
   reportFailure(ctx, c) { failure(ctx, ctx.parcel(c.parcelId), c.reason, c.owner, c.note); },
   handBackReturn(ctx, c) { returned(ctx, ctx.parcel(c.parcelId), c.receivedBy); },
-  recordPayment(ctx, { parcelId, receipt }) {
+  recordPayment(ctx, { parcelId, receipt, partReason }) {
     const p = ctx.parcel(parcelId);
     status(p, "delivered");
-    collect(ctx, p, receipt, true, has(ctx.user, "finance", "owner"));
+    collect(ctx, p, receipt, true, has(ctx.user, "finance", "owner"), partReason);
   },
   endShift(ctx, { countedAgorot, note, carry }) {
     closeCustody(ctx, carry);
     const source = { kind: "driver", userId: ctx.by } as const;
     // Electronic payments went to the bank, not the driver's pocket. Finance matches them on their own.
     const shift = shiftAmounts(ctx.state, ctx.by);
+    let feeBankId;
     if (shift.electronicAgorot) {
-      handOver(ctx, source, ctx.state.parcels, shift.electronicAgorot, undefined, undefined, "electronic",
+      feeBankId = handOver(ctx, source, ctx.state.parcels, shift.electronicAgorot, undefined, undefined, "electronic",
         shift.totalAgorot ? undefined : shift);
     }
     if (shift.totalAgorot || !shift.electronicAgorot) {
-      handOver(ctx, source, ctx.state.parcels, countedAgorot, note, undefined, "cash", shift);
+      handOver(ctx, source, ctx.state.parcels, countedAgorot, note, undefined, "cash", shift, feeBankId);
     } else if (countedAgorot !== 0) fail("nothing_to_hand_over");
     stopSharing(ctx);
     goOffline(ctx.user);

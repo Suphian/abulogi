@@ -195,9 +195,9 @@ export function createSeedState(env: Env): AppState {
   refund(before, 2000, 43);
   refund(full, full.amountDueAgorot, 42);
   batch(prepared, "prepared", 38);
-  batch(approved, "approved", 37);
   sale(phones, "hebron", 0, 35);
   shift(d1, 34);
+  batch(approved, "approved", 33);
   sale(home, "bethlehem", 14200, 33, 0, d2);
   shift(d2, 30, 500);
   sale(shoes, "hebron", 14500, 24);

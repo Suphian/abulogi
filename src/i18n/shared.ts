@@ -65,8 +65,8 @@ export const ledgerKind: Record<LedgerRow["kind"], Text2> = {
   payment: { en: "Buyer payment", ar: "دفعة من المستلم" },
   refund: { en: "Refund", ar: "مبلغ مُعاد للمستلم" },
   fee: { en: "AbuLogi fee", ar: "عمولة أبو لوجي" },
-  driver_payment: { en: "Paid to driver", ar: "دُفع للسائق" },
-  driver_fee: { en: "Driver earnings", ar: "أجرة السائق" },
+  driver_payment: { en: "Fee paid", ar: "أجرة مدفوعة" },
+  driver_fee: { en: "Delivery and return fees", ar: "أجور التوصيل والإرجاع" },
   waived: { en: "Balance waived", ar: "إعفاء من المبلغ المتبقي" },
   handover: { en: "Handover", ar: "تسليم المبلغ للشركة" },
   payout: { en: "Shop payout", ar: "تحويل مستحقات المتجر" },
@@ -264,6 +264,10 @@ export const errorText: Record<ErrorCode, Text2> = {
   amount_mismatch: {
     en: "Enter the total including delivery.",
     ar: "أدخل المجموع مع أجرة التوصيل.",
+  },
+  fee_changed: {
+    en: "The delivery fee changed. Reopen the parcel to review it.",
+    ar: "تغيّرت أجرة التوصيل. افتح الطرد من جديد لمراجعتها.",
   },
   part_payment_off: {
     en: "Part payment is off. Collect the full amount or report a failed delivery.",

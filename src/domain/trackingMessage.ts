@@ -32,7 +32,7 @@ export function sendTracking(ctx: Context, p: Parcel) {
 }
 
 /**
- * Tells the recipient the new total after the shop raises the delivery fee. Call it once the new
+ * Tells the recipient the new total after the shop changes the delivery fee. Call it once the new
  * price is on the parcel. Someone who was never sent tracking hears nothing.
  */
 export function feeChanged(ctx: Context, p: Parcel) {

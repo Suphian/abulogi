@@ -1,6 +1,7 @@
 import { active, assigned, has, managesArea, managesRuns, seesDriver } from "./access";
 import type { DayBoard, DomainApi, PlanStop, RunPoint, RunView } from "./api";
 import { defaultOrigin, estimate, openBy, pickupKey, project, routeTools, type Work } from "./routing";
+import { stopCollection } from "./money";
 import { pickupOf } from "./pickups";
 import { pickupSpot, townPins } from "./places";
 import { forDriver, visible } from "./reads";
@@ -84,7 +85,7 @@ export const runFor: DomainApi["runFor"] = (s, actor, driverId, day, now) => {
       }
     }
     const actionable = current && nextStep(p) !== "decide";
-    if (actionable && p.status !== "returning" && (!p.window || p.window.day <= day)) toCollectAgorot += p.amountDueAgorot;
+    if (actionable && (!p.window || p.window.day <= day)) toCollectAgorot += stopCollection(p);
     if (pickup || actionable) {
       const w = workFor(parcel, shops.get(p.shopId)!, areas.get(p.buyer.areaId)!);
       if (pickup) {

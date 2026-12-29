@@ -1,7 +1,8 @@
 "use client";
 
 import { Money, parcelLine, SimulatedNote, useParcelOptions, When } from "@/components";
-import { driversFor, parcelsFor, type Remittance } from "@/domain";
+import { driversFor, parcelsFor, remittancesFor, type Remittance } from "@/domain";
+import { canSettleFees } from "@/domain/money";
 import { paymentMethod } from "@/i18n";
 import { Button, Facts, Field, GroupedList, Ltr, Row, Stack, StateIcon, Text, TextArea, type LineProps } from "@/ui";
 import { Icon } from "@/ui/icons";
@@ -48,6 +49,11 @@ export function HandoverDetails({ item, editable }: { item?: Remittance; editabl
   if (!item) return <Missing />;
   const difference = item.expectedAgorot - item.receivedAgorot;
   const remittanceId = item.id;
+  const carrier = item.source.kind === "carrier";
+  const markPaid = carrier ? w.markCarrierPaid : w.markPaid;
+  const owed = carrier ? w.owedCarrier : w.owedDriver;
+  const paid = carrier ? w.paidCarrier : w.paidDriver;
+  const ready = canSettleFees(item, remittancesFor(state, actor));
   const lines = parcelsFor(state, actor).flatMap(p => p.entries.filter(e => item.entryIds.includes(e.id)).map(e => ({
     ...parcelLine(p, { ...options, onSelect: () => change({ parcel: p.id }) }), key: e.id,
     title: <><Ltr>{p.id}</Ltr> <Ltr>{e.number}</Ltr></>, note: t(paymentMethod[e.method]),
@@ -57,8 +63,10 @@ export function HandoverDetails({ item, editable }: { item?: Remittance; editabl
     <Row className="justify-between"><Text strong>{source(item.source)}{item.method && <> · {t(paymentMethod[item.method])}</>}</Text><When at={item.createdAt} /></Row>
     {item.reference && <SimulatedNote>{t(w.simulated)} <Ltr>{item.reference}</Ltr></SimulatedNote>}
     <Facts items={[
+      ...(carrier && !item.entryIds.length ? [{ key: "return", label: t(w.returnFee),
+        value: <Ltr>{item.parcelIds[0]}</Ltr> }] : []),
       ...(item.keptAgorot ? [{ key: "kept", label: t(w.kept), value: <Money agorot={item.keptAgorot} /> }] : []),
-      ...(item.driverOwedAgorot ? [{ key: "owed", label: t(item.driverPaid ? w.paidDriver : w.owedDriver),
+      ...(item.driverOwedAgorot ? [{ key: "owed", label: t(item.driverPaid ? paid : owed),
         value: <Money agorot={item.driverOwedAgorot} /> }] : []),
       { key: "expected", label: t(w.expected), value: <Money agorot={item.expectedAgorot} /> },
       { key: "received", label: t(w.received), value: <Money agorot={item.receivedAgorot} /> },
@@ -67,10 +75,11 @@ export function HandoverDetails({ item, editable }: { item?: Remittance; editabl
     ]} />
     {!!item.driverOwedAgorot && item.status === "matched" && <>
       <SimulatedNote>{t(w.simulated)} {item.driverPaid && <When at={item.driverPaid.at} />}</SimulatedNote>
-      {!item.driverPaid && allowed("markDriverPaid") &&
+      {!item.driverPaid && !ready && <Text tone="muted">{t(w.matchBank)}</Text>}
+      {ready && allowed("markDriverPaid") &&
         <Button onClick={() => submit({ type: "markDriverPaid", remittanceId }, {
-          confirm: { title: w.markPaid, detail: <Money agorot={item.driverOwedAgorot!} /> },
-        })}>{t(w.markPaid)}</Button>}
+          confirm: { title: markPaid, detail: <Money agorot={item.driverOwedAgorot!} /> },
+        })}>{t(markPaid)}</Button>}
     </>}
     {item.note && <Text><bdi>{say(item.note)}</bdi></Text>}
     {item.status === "matched" && <Row><Icon name="verified" play={done} /><Text tone="good">{t(w.matched)}</Text>

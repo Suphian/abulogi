@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
-import { create, dispatch, draft, driver, finance, fixture, shop, user, window, conserved } from "./fixtures";
-import { balanceOf, ledgerCsv, manifestCsv, parseCarrierCsv, previewCarrierRows, statementCsv, type CarrierRow } from "./index";
+import { admin, create, dispatch, draft, driver, finance, fixture, shop, user, window, conserved } from "./fixtures";
+import { balanceOf, ledgerCsv, manifestCsv, moneyLedger, overview, runFor, parseCarrierCsv, previewCarrierRows, statementCsv, type CarrierRow } from "./index";
 
 const header = "parcel_id,outcome,amount,receipt_number,method,at,signed_by,reason";
 const first = 'ABU-1,delivered,150.00,"رقم, ""واحد""",cash,2026-12-25T12:00:00+02:00,"سمر, الخليل",';
@@ -66,4 +66,47 @@ it.each(["=1+2", "-1+3", "+123", "@SUM(1,2)", "  =1+1", '="quoted"'])("escapes f
   for (const output of [statementCsv(f.s, user(shop), "shop-shoes"), manifestCsv(f.s, user(dispatch), driver, window.day)]) {
     expect(output).toContain("\"'" + invoiceNumber.trim().replaceAll('"', '""') + '"');
   }
+});
+
+it.each(["delivered", "returned"] as const)("lets finance pay the carrier once for a %s shipment", outcome => {
+  const f = fixture();
+  f.run(admin, { type: "saveSettings", settings: { ...f.s.settings, returnFeeAgorot: 500 } });
+  f.run(shop, create);
+  const parcelIds = [row.parcelId];
+  f.run(dispatch, { type: "assignParcels", parcelIds, assignee: { kind: "carrier" } });
+  if (outcome === "returned") {
+    const noCash = { ...row, receiptNumber: "", amountAgorot: 0 };
+    f.run(dispatch, { type: "importCarrierReport", rows: [{ ...noCash, outcome: "failed", reason: "wrong_address" }] });
+    f.run(dispatch, { type: "startReturn", parcelId: row.parcelId, reason: "Wrong address" });
+    f.run(dispatch, { type: "importCarrierReport", rows: [{ ...noCash, outcome }] });
+  } else {
+    f.run(dispatch, { type: "importCarrierReport", rows: [row] });
+    f.run(finance, { type: "recordCarrierTransfer", parcelIds, receivedAgorot: 15000, reference: "CT" });
+    const remittanceId = f.s.remittances[0].id;
+    f.blocked(finance, { type: "markDriverPaid", remittanceId }, "wrong_status");
+    f.run(finance, { type: "matchRemittance", remittanceId });
+  }
+  const fee = outcome === "returned" ? 500 : 2000;
+  expect(overview(f.s, user(finance), f.now)).toMatchObject({ driverEarningsAgorot: fee, driverOwedAgorot: fee });
+  expect(f.s.remittances).toMatchObject([{ source: { kind: "carrier" }, status: "matched", driverOwedAgorot: fee }]);
+  const mark = { type: "markDriverPaid", remittanceId: f.s.remittances[0].id } as const;
+  f.run(finance, mark);
+  f.blocked(finance, mark, "wrong_status");
+  expect(overview(f.s, user(finance), f.now)?.driverOwedAgorot).toBe(0);
+  expect(moneyLedger(f.s, user(finance), { shopId: f.parcel().shopId }).filter(r => r.kind === "driver_payment"))
+    .toMatchObject([{ amountAgorot: -fee }]);
+  conserved(f.s, f.now);
+});
+
+it("removes the collection from both the trip and the CSV when the buyer refuses", () => {
+  const f = fixture();
+  f.run(shop, create);
+  f.run(dispatch, { type: "assignParcels", parcelIds: ["ABU-1"], assignee: { kind: "driver", userId: driver } });
+  const due = () => runFor(f.s, user(dispatch), driver, window.day, f.now)!.toCollectAgorot;
+  const csv = () => manifestCsv(f.s, user(dispatch), driver, window.day)!.split("\r\n")[1];
+  expect(due()).toBe(15000);
+  expect(csv()).toMatch(/,"150\.00"$/);
+  f.run({ kind: "buyer", token: f.parcel().buyerToken }, { type: "buyerRefuse", reason: "Wrong item" });
+  expect(due()).toBe(0);
+  expect(csv()).toMatch(/,"0\.00"$/);
 });

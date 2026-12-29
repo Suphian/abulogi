@@ -6,7 +6,7 @@ import { buyerKeys } from "./identity";
 import { itemDue, pricesFor } from "./money";
 import { choosePlace } from "./pickups";
 import { dayOf, timeOf, isAmount, nextInvoiceNumber, normalized, validPoint, validWeight } from "./rules";
-import { sendTracking } from "./trackingMessage";
+import { feeChanged, sendTracking } from "./trackingMessage";
 import { newTrackingNumber } from "./trackingNumber";
 import type { Parcel, ParcelDraft } from "./types";
 import { allowedVehicles, releaseMisfit, vehicleKinds } from "./vehicles";
@@ -126,9 +126,12 @@ export const shop = {
     ctx.event(p, "submitted", { place: shopTown(ctx, p), holder: p.holder });
     if (sending) sendTracking(ctx, p);
   },
-  editParcel(ctx, { parcelId, draft, ...choice }) {
+  editParcel(ctx, { parcelId, draft, expectedFeeAgorot, ...choice }) {
     const p = ctx.parcel(parcelId);
     status(p, "submitted", "confirmed");
+    const oldFee = p.feeAgorot;
+    if (p.status === "submitted" && (expectedFeeAgorot !== undefined ? expectedFeeAgorot !== oldFee
+      : p.raisedAt && draft.feeAgorot !== oldFee)) fail("fee_changed", "feeAgorot");
     // Keep trip fields omitted by older forms. Explicit changes still go through the agreement.
     const fields = { pickupAt: p.pickupAt, weightGrams: p.weightGrams, ...draft };
     // Corrections never re-price a confirmed trip.
@@ -147,6 +150,7 @@ export const shop = {
     fileParcel(ctx, p, choice, before);
     p.buyerReply = { state: "waiting" };
     ctx.event(p, "edited");
+    if (p.feeAgorot !== oldFee) feeChanged(ctx, p);
     releaseMisfit(ctx, p);
     if (p.status === "confirmed") ctx.notify(p, "buyer_confirm_request", "buyer");
   },

@@ -67,7 +67,7 @@ function PayoutList() {
   const pending = parcels.filter(p => payable.has(p.id) || p.entries.some(entry =>
     entry.stage !== "settled" && entry.stage !== "in_payout"));
   if (pending.length) {
-    const overdue = new Set(pending.filter(p => isOverdue(p, state.settings, options.now)));
+    const overdue = new Set(pending.filter(p => totals && totals.overdueAgorot > 0 && isOverdue(p, state.settings, options.now)));
     pending.sort((a, b) => Number(overdue.has(b)) - Number(overdue.has(a)));
     groups.push({
       key: "pending", title: t(words.pending), count: pending.length,

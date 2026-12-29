@@ -45,6 +45,8 @@ function loadDraft(key: string, parcel?: Parcel) {
       saved.fields.email ??= fields.email;
       saved.fields.pickupAt ??= fields.pickupAt;
       saved.fields.weightGrams ??= fields.weightGrams;
+      // A draft from before a fee change can restore the other edits only.
+      if (parcel && saved.expectedFeeAgorot !== parcel.feeAgorot) saved.fields.feeAgorot = fields.feeAgorot;
       saved.fields.feeAgorot ??= fields.feeAgorot;
       saved.fields.prepaidAgorot ??= fields.prepaidAgorot;
       saved.fields.vehicles ??= fields.vehicles;
@@ -77,6 +79,7 @@ export function ParcelForm({ parcel, customer }: { parcel?: Parcel; customer?: C
   const draftId = parcel?.id ?? (customer ? `new.${customer.id}.${customer.updatedAt}` : "new");
   const storageKey = `abulogi.draft.${shopId}.${user?.id}.${draftId}`;
   const usual = parcelDefaultsFor(state, actor);
+  const [expectedFeeAgorot] = useState(parcel?.feeAgorot);
   const [initial] = useState(() => fillUsual(loadDraft(storageKey, parcel), usual, parcel,
     customer && customerFields(customer, state.areas, usual)));
   const [fields, setFields] = useState<WorkingFields>(initial.fields);
@@ -123,12 +126,12 @@ export function ParcelForm({ parcel, customer }: { parcel?: Parcel; customer?: C
   useEffect(() => {
     if (sent.current || fields === initial.fields) return;
     try {
-      sessionStorage.setItem(storageKey, JSON.stringify({ fields, submitKey: initial.submitKey }));
+      sessionStorage.setItem(storageKey, JSON.stringify({ fields, submitKey: initial.submitKey, expectedFeeAgorot }));
     } catch {
       if (!warned.current) toast(t(words.notSaved), "warn");
       warned.current = true;
     }
-  }, [storageKey, fields, initial, t, toast]);
+  }, [storageKey, fields, initial, expectedFeeAgorot, t, toast]);
 
   if (!allowed(parcel ? "editParcel" : "createParcel")) return <EmptyState title={t(errorText.not_allowed)} />;
   if (!areas.some(item => !item.paused && item.localities.length)) return <EmptyState title={t(words.noAreas)} />;
@@ -194,7 +197,7 @@ export function ParcelForm({ parcel, customer }: { parcel?: Parcel; customer?: C
     }
     const choice = { customerId: fields.customerId, updateCustomer: fields.updateCustomer };
     const result = run(parcel
-      ? { type: "editParcel", parcelId: parcel.id, draft, ...choice }
+      ? { type: "editParcel", parcelId: parcel.id, draft, expectedFeeAgorot, ...choice }
       : { type: "createParcel", submitKey: initial.submitKey, draft, ...choice, sendTracking: fields.tracking === "yes" },
     { success: parcel && words.saved });
     if (!result.ok) {

@@ -83,6 +83,9 @@ export class Context {
   writeAudit(action = this.action, subject = this.subject) {
     if (action === "passOffer") return;
     if (action === "acceptOffer") action = "assignParcels";
+    if (action === "confirmPayoutSent" && this.state.payouts.some(b => b.id === subject?.id && b.status === "rejected")) {
+      action = "rejectPayout";
+    }
     if (!subject) throw new Error("Missing audit subject for " + action);
     this.state.audit.push({ id: this.env.newId(), at: this.at, by: this.by, action,
       subject, before: this.before, after: this.after });

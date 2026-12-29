@@ -1,6 +1,6 @@
 import type { Balance, TrackEvent } from "./api";
-import type { Agorot, AppState, MoneyEntry, MoneyStatus, Parcel, Payout, PayoutLine, Settings } from "./types";
-import { dayOf } from "./rules";
+import type { Agorot, AppState, MoneyEntry, MoneyStatus, Parcel, Payout, PayoutLine, Remittance, Settings } from "./types";
+import { dayOf, nextStep } from "./rules";
 
 // Round the cumulative amount once. Splitting a receipt must not create extra agorot.
 function serviceCharge(amount: Agorot, bps: number) {
@@ -36,6 +36,12 @@ export function balanceOf(p: Parcel): Balance {
   const closed = ["cancelled", "returning", "returned"].includes(p.status);
   const balanceAgorot = closed ? 0 : p.collectionBalanceAgorot ?? Math.max(0, dueAgorot - paidAgorot - waivedAgorot);
   return { dueAgorot, paidAgorot, refundedAgorot, waivedAgorot, balanceAgorot };
+}
+
+/** Amount to collect at an active stop. Holds, decisions and returns have no collection. */
+export function stopCollection(p: Parcel) {
+  const step = nextStep(p);
+  return step === "pick_up" || step === "start_delivery" || step === "deliver" ? balanceOf(p).balanceAgorot : 0;
 }
 
 /** What the buyer paid is independent of reconciliation and shop payouts. */
@@ -192,9 +198,29 @@ export function shiftAmounts(state: AppState, driverId: string) {
     handOverAgorot: totalAgorot - keepAgorot, driverOwedAgorot: earnedAgorot - keepAgorot };
 }
 
+export function canSettleFees(r: Remittance, remittances: Remittance[]) {
+  return !!r.driverOwedAgorot && !r.driverPaid && r.status === "matched" &&
+    (!r.feeBankId || remittances.some(bank => bank.id === r.feeBankId && bank.status === "matched"));
+}
+
 export function isOverdue(p: Parcel, settings: Settings, now: Date) {
   if (!p.deliveredAt || p.status !== "delivered" || outstanding(p) <= 0) return false;
   // Calendar days survive local clock changes.
   const days = (Date.parse(dayOf(now)) - Date.parse(dayOf(new Date(p.deliveredAt)))) / 86400000;
   return days > settings.payoutDueDays;
+}
+
+/** Only late proceeds count as overdue, but outstanding deductions apply at any age. */
+export function overdueByShop(parcels: Parcel[], settings: Settings, now: Date) {
+  const shops = new Map<string, { parcelIds: string[]; amountAgorot: number }>();
+  for (const p of parcels) {
+    const amount = outstanding(p);
+    if (!amount || (amount > 0 && !isOverdue(p, settings, now))) continue;
+    const due = shops.get(p.shopId) ?? { parcelIds: [], amountAgorot: 0 };
+    due.amountAgorot += amount;
+    if (amount > 0) due.parcelIds.push(p.id);
+    shops.set(p.shopId, due);
+  }
+  for (const [id, due] of shops) if (due.amountAgorot <= 0) shops.delete(id);
+  return shops;
 }

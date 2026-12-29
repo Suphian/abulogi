@@ -149,3 +149,29 @@ describe("what the shop needs to send it again", () => {
     expect(read().number).toBe(before.number);
   });
 });
+
+it("notifies once for an edited fee", () => {
+  const f = fixture();
+  f.run(shop, { ...create, sendTracking: true });
+  const parcelId = f.parcel().id;
+  const edit = { type: "editParcel", parcelId, draft: { ...draft, feeAgorot: 2500 } } as const;
+  const totals = () => f.s.messages.filter(m => m.template === "fee_changed_buyer").map(m => m.values.amount);
+  f.run(shop, { ...edit, expectedFeeAgorot: 2000 });
+  f.run(shop, { ...edit, expectedFeeAgorot: 2500 });
+  expect(totals()).toEqual(["15500"]);
+  f.run(shop, { type: "raiseFee", parcelId, feeAgorot: 3000 });
+  expect(f.parcel().feeAgorot).toBe(3000);
+  expect(totals()).toEqual(["15500", "16000"]);
+});
+
+it("rejects a draft opened before a raise, even when the old fee is untouched", () => {
+  const f = fixture();
+  f.run(shop, sending);
+  const parcelId = f.parcel().id;
+  const stale = { type: "editParcel", parcelId, draft: { ...draft, contents: "Book" } } as const;
+  f.run(shop, { type: "raiseFee", parcelId, feeAgorot: 2500 });
+  f.blocked(shop, { ...stale, expectedFeeAgorot: 2000 }, "fee_changed");
+  f.blocked(shop, stale, "fee_changed");
+  expect(f.parcel().feeAgorot).toBe(2500);
+  expect(f.s.messages.filter(m => m.template === "fee_changed_buyer")).toHaveLength(1);
+});

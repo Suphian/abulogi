@@ -14,6 +14,10 @@ export const w = {
   carrierTransfer: { en: "Carrier transfer", ar: "تحويل الشركة" },
   pending: { en: "Open", ar: "مفتوحة" },
   waitingDaily: { en: "Today’s flow", ar: "حركة اليوم" },
+  changedPayout: {
+    en: "The amount changed, so prepare the payout again and get a new approval.",
+    ar: "تغيّر المبلغ، فحضّر الدفعة من جديد واطلب الموافقة عليها مرة أخرى.",
+  },
   settlements: { en: "Payouts", ar: "الدفعات" },
   reports: { en: "Reports", ar: "التقارير" },
   all: { en: "All", ar: "الكل" },
@@ -85,6 +89,11 @@ export const w = {
   kept: { en: "Driver kept", ar: "احتفظ السائق" },
   owedDriver: { en: "Owed to driver", ar: "مستحق للسائق" },
   paidDriver: { en: "Paid to driver", ar: "دُفع للسائق" },
+  feesDue: { en: "Fees to pay", ar: "أجور مستحقة" },
+  matchBank: { en: "Match the bank receipts first.", ar: "طابق إيصالات البنك أولًا." },
+  owedCarrier: { en: "Owed to carrier", ar: "مستحق لشركة النقل" },
+  paidCarrier: { en: "Paid to carrier", ar: "دُفع لشركة النقل" },
+  markCarrierPaid: { en: "Mark carrier paid", ar: "تأكيد الدفع لشركة النقل" },
   markPaid: { en: "Mark driver paid", ar: "تأكيد الدفع للسائق" },
   fees: { en: "Fees", ar: "الأجور" },
   collected: { en: "Collected", ar: "المحصّل" },
@@ -227,8 +236,8 @@ export const places = {
   paidToShopsAgorot: { en: "Paid to shops", ar: "دُفع للمتاجر" },
   refundedAgorot: { en: "Refunded", ar: "أُعيد للمستلمين" },
   feesEarnedAgorot: { en: "AbuLogi earned", ar: "دخل أبو لوجي" },
-  driverEarningsAgorot: { en: "Driver earnings", ar: "أجور السائقين" },
-  driverOwedAgorot: { en: "Owed to drivers", ar: "مستحقات السائقين" },
+  driverEarningsAgorot: { en: "Driver and carrier fees", ar: "أجور السائقين وشركة النقل" },
+  driverOwedAgorot: w.feesDue,
 };
 
 export const batches = {

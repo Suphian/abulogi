@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Money, parcelLine, SimulatedNote, useParcelOptions } from "@/components";
 import { parcelsFor, parseShekels, remittancesFor, type Parcel } from "@/domain";
+import { canSettleFees } from "@/domain/money";
 import { errorText } from "@/i18n";
 import { Button, Chips, EmptyState, Field, GroupedList, Ltr, MoneyInput, Row, Stack, Text, TextInput, type LineGroup } from "@/ui";
 import { change, Office, Save, useAction, useOffice } from "./common";
@@ -35,9 +36,9 @@ function DailyClose() {
       lines, count: lines.length }] : [];
   });
   if (filter === "open") {
-    const lines = handovers.filter(r => r.status === "matched" && r.driverOwedAgorot && !r.driverPaid)
+    const lines = handovers.filter(r => canSettleFees(r, handovers))
       .map(r => makeLine(r, () => change({ handover: r.id, parcel: null }), "driverOwedAgorot"));
-    if (lines.length) groups.push({ key: "owed", title: t(w.owedDriver), lines, count: lines.length });
+    if (lines.length) groups.push({ key: "owed", title: t(w.feesDue), lines, count: lines.length });
   }
   return <Workspace title={t(w.closeDay)} side={side}
     actions={allowed("recordCarrierTransfer") && <Button variant={side ? "secondary" : "primary"}

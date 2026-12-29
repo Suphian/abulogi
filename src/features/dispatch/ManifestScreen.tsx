@@ -4,9 +4,10 @@ import { Suspense } from "react";
 import { Money } from "@/components";
 import { placeLabel, placeText } from "@/components/PickupPlace";
 import { placeWords } from "@/components/PickupPlace/strings";
-import { balanceOf, manifestCsv, shopsFor, type Parcel } from "@/domain";
+import { manifestCsv, shopsFor, type Parcel } from "@/domain";
 import { windowText } from "@/domain/context";
 import { contactText } from "@/domain/identity";
+import { stopCollection } from "@/domain/money";
 import { pickupOf, placeTitle } from "@/domain/pickups";
 import { csv } from "@/i18n/csv";
 import { formatDay, parcelStatus, shopLabelText } from "@/i18n";
@@ -43,10 +44,9 @@ function Manifest({ driverId }: { driverId: string }) {
   const download = csv([
     [s.stop, s.parcel, s.window, s.buyer, s.phone, s.town, s.landmark, fileWords.due, placeWords.place].map(text => t(text)),
     ...stops.map(p => [p.stopOrder ?? "", p.id, windowText(p.window), say(p.buyer.name), contactText(p.buyer),
-      t(p.buyer.locality), say(p.buyer.landmark), (balanceOf(p).balanceAgorot / 100).toFixed(2), shopEnd(p)]),
+      t(p.buyer.locality), say(p.buyer.landmark), (stopCollection(p) / 100).toFixed(2), shopEnd(p)]),
   ]);
-  const active = new Set([...run.pickups.flatMap(group => group.parcels), ...run.deliveries].map(p => p.id));
-  const total = stops.reduce((sum, p) => sum + (active.has(p.id) ? p.amountDueAgorot : 0), 0);
+  const total = stops.reduce((sum, p) => sum + stopCollection(p), 0);
   const columns: Column<Parcel>[] = [
     { key: "stop", header: t(s.stop), cell: p => p.stopOrder },
     { key: "parcel", header: t(s.parcel), primary: true, cell: p => {
@@ -59,7 +59,7 @@ function Manifest({ driverId }: { driverId: string }) {
     { key: "phone", header: t(s.phone), cell: p => <PhoneNumber value={contactText(p.buyer)} /> },
     { key: "town", header: t(s.town), cell: p => t(p.buyer.locality) },
     { key: "landmark", header: t(s.landmark), cell: p => <bdi>{say(p.buyer.landmark)}</bdi> },
-    { key: "collect", header: t(s.collect), cell: p => active.has(p.id) ? <Money agorot={p.amountDueAgorot} />
+    { key: "collect", header: t(s.collect), cell: p => stopCollection(p) ? <Money agorot={stopCollection(p)} />
       : t(p.hold ? shopLabelText.on_hold : parcelStatus[p.status]) },
     { key: "sign", header: t(s.signature), cell: () => <Ltr>{"__________"}</Ltr> },
   ];

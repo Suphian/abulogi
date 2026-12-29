@@ -7,7 +7,7 @@ import {
 } from "@/domain";
 import { hasPayoutAccount } from "@/domain/signup";
 import { errorText } from "@/i18n";
-import { Button, EmptyState, Facts, Field, GroupedList, Ltr, Row, Stack, Text, TextArea, TextInput } from "@/ui";
+import { Button, EmptyState, Facts, Field, GroupedList, Ltr, Notice, Row, Stack, Text, TextArea, TextInput } from "@/ui";
 import { Icon } from "@/ui/icons";
 import { change, download, Missing, Save, useAction, useOffice } from "./common";
 import { lineAmounts, totals, value } from "./helpers";
@@ -61,7 +61,7 @@ export function ShopDetails({ shop, editable }: { shop?: Shop; editable?: boolea
   const net = lines.reduce((sum, item) => sum + item.line.netAgorot, 0);
   const summary = shopTotals(state, actor, shop.id, now);
   const overdue = params.get("status") === "overdue" || params.get("place") === "overdue";
-  const due = overdue ? parcelsFor(state, actor).filter(p => p.shopId === shop.id && isOverdue(p, state.settings, now)) : [];
+  const due = overdue && summary?.overdueAgorot ? parcelsFor(state, actor).filter(p => p.shopId === shop.id && isOverdue(p, state.settings, now)) : [];
   return <>
     <Row className="justify-between"><Text strong>{t(shop.name)}</Text>
       <Text tone="muted">{hasPayoutAccount(shop) ? <><bdi>{say(shop.payoutAccount.bank)}</bdi> <Ltr>{shop.payoutAccount.last4}</Ltr></>
@@ -118,7 +118,8 @@ export function PayoutDetails({ batch, editable }: { batch?: Payout; editable?: 
       ...(batch.approvedBy ? [{ key: "approved", label: t(w.approvedBy), value: name(batch.approvedBy) }] : []),
       ...(batch.reference ? [{ key: "ref", label: t(w.reference), value: <Ltr>{batch.reference}</Ltr> }] : []),
     ]} />
-    {batch.rejection && <Text><bdi>{say(batch.rejection.note)}</bdi></Text>}
+    {batch.rejection && (batch.rejection.note === null ? <Notice tone="warn" title={t(w.changedPayout)} />
+      : <Text><bdi>{say(batch.rejection.note)}</bdi></Text>)}
     {batch.paidAt && <SimulatedNote>{t(w.simulated)} <When at={batch.paidAt} /></SimulatedNote>}
     <Lines lines={lines} batch={batch} />
     {editable ? <BatchActions batch={batch} payable={hasPayoutAccount(shop)} /> : (allowed("preparePayout") || allowed("approvePayout")) &&

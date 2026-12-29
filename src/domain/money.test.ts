@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { admin, approver, conserved, dispatch, draft, driver, finance, fixture, other, owner, proof,
   receipt, shop, user } from "./fixtures";
-import { balanceOf, cashInHand, driverLocationsFor, moneyLedger, overview, payableParcels, payoutLineFor,
+import { balanceOf, cashInHand, driverLocationsFor, ledgerCsv, moneyLedger, overview, payableParcels, payoutLineFor,
   shopLabel, shopTotals, type Command } from "./index";
 import { moneyStatus, pricesFor, sharesFor } from "./money";
 import { driverEarnings } from "./reads";
@@ -392,5 +392,120 @@ it("deducts only the driver's remaining fees across a mixed shift and a later sh
   expect(cashInHand(f.s, driver)).toMatchObject({ keepAgorot: 1899, handOverAgorot: 13000, driverOwedAgorot: 0 });
   match(f, 13000);
   expect(overview(f.s, user(finance), f.now)?.driverOwedAgorot).toBe(2000);
+  conserved(f.s, f.now);
+});
+
+it.each(["refund", "prepaid"])("releases an approved payout after a new %s instead of sending it", change => {
+  const f = fixture();
+  sale(f);
+  f.run(finance, prepare);
+  const payoutId = f.s.payouts[0].id;
+  f.run(approver, { type: "approvePayout", payoutId });
+  if (change === "refund") f.run(finance, { ...refund, amountAgorot: 15000 });
+  else {
+    const prepaid = f.out({ ...draft, invoiceNumber: "P", payment: "prepaid", itemAgorot: 0 });
+    f.run(driver, { ...full, parcelId: prepaid, receipt: { ...receipt, number: "P", amountAgorot: 2000 } });
+    match(f, 0);
+  }
+  const confirm = { type: "confirmPayoutSent", payoutId, reference: "TX1" } as const;
+  f.run(finance, confirm);
+  expect(f.s.payouts[0].status).toBe("rejected");
+  expect(f.s.payouts[0].reference).toBeUndefined();
+  expect(f.s.messages.some(m => m.template === "payout_paid")).toBe(false);
+  expect(f.s.audit.at(-1)?.action).toBe("rejectPayout");
+  expect(f.parcel().entries[0].stage).toBe("reconciled");
+  f.blocked(finance, confirm, "wrong_status");
+  if (change === "refund") {
+    expect(shopTotals(f.s, user(shop), shopId, f.now)?.owedAgorot).toBe(-2375);
+    f.blocked(finance, prepare, "payout_not_positive");
+  } else {
+    f.run(finance, prepare);
+    expect(f.s.payouts[1]).toMatchObject({ status: "prepared", netAgorot: 12575 });
+    f.blocked(finance, { ...confirm, payoutId: f.s.payouts[1].id }, "wrong_status");
+    send(f);
+  }
+  conserved(f.s, f.now);
+});
+
+it("requires the bank match before paying a mixed shift's outstanding fee", () => {
+  const f = fixture();
+  f.out();
+  f.run(driver, { ...full, receipt: { ...receipt, method: "electronic" } });
+  const prepaid = f.out({ ...draft, invoiceNumber: "P", payment: "prepaid", itemAgorot: 0 });
+  f.run(driver, { ...full, parcelId: prepaid, receipt: { ...receipt, number: "P", amountAgorot: 2000 } });
+  const cash = match(f, 0);
+  const mark = { type: "markDriverPaid", remittanceId: cash } as const;
+  expect(f.s.remittances.at(-1)).toMatchObject({ keptAgorot: 2000, driverOwedAgorot: 2000 });
+  f.blocked(finance, mark, "wrong_status");
+  f.run(finance, { type: "matchRemittance", remittanceId: f.s.remittances[0].id });
+  f.run(finance, mark);
+  f.blocked(finance, mark, "wrong_status");
+  conserved(f.s, f.now);
+});
+
+it.each([13000, 12999])("reports the same retained fee and counted handover of %i with a shop filter", counted => {
+  const f = fixture();
+  f.out();
+  f.run(driver, full);
+  match(f, counted, "Counted");
+  const rows = moneyLedger(f.s, user(finance), { shopId });
+  expect(rows.find(r => r.kind === "handover")?.amountAgorot).toBe(counted);
+  expect(rows.filter(r => r.kind === "driver_payment")).toMatchObject([{ amountAgorot: -2000 }]);
+  expect(ledgerCsv(f.s, user(finance), { shopId })).toContain('"driver_payment","shop-shoes","",-20,');
+  conserved(f.s, f.now);
+});
+
+it("checks later driver installments against both the reason and the current setting", () => {
+  const f = fixture();
+  f.out({ ...draft, itemAgorot: 0, payment: "prepaid" });
+  f.run(driver, { ...partial, receipt: { ...receipt, amountAgorot: 500 } });
+  const next = { ...later, receipt: { ...later.receipt, amountAgorot: 500 } };
+  f.blocked(driver, next, "part_reason_required");
+  f.run(driver, { ...next, partReason: "Rest tomorrow" });
+  expect(f.parcel().entries.at(-1)?.note).toBe("Rest tomorrow");
+  f.run(admin, { type: "saveSettings", settings: { ...f.s.settings, allowPartPayment: false } });
+  const last = { ...next, receipt: { ...next.receipt, number: "FINAL" } };
+  f.blocked(driver, { ...last, partReason: "Later" }, "part_payment_off");
+  f.run(driver, { ...last, receipt: { ...last.receipt, amountAgorot: 1000 } });
+  expect(balanceOf(f.parcel()).balanceAgorot).toBe(0);
+});
+
+it.each([[100, 0], [200, 95]])("nets prepaid deductions against late proceeds on a %i-agora sale", (itemAgorot, due) => {
+  const f = fixture();
+  f.out({ ...draft, itemAgorot });
+  f.run(driver, { ...full, receipt: { ...receipt, amountAgorot: itemAgorot + 2000 } });
+  match(f, itemAgorot);
+  f.now.setUTCDate(29);
+  const prepaid = f.out({ ...draft, invoiceNumber: "P", payment: "prepaid", itemAgorot: 0 });
+  f.run(driver, { ...full, parcelId: prepaid, receipt: { ...receipt, number: "P", amountAgorot: 2000 } });
+  match(f, 0);
+  f.run(finance, { type: "sendOverdueNotices" });
+  const notices = f.s.messages.filter(m => m.template.startsWith("payout_overdue"));
+  expect(notices.map(m => m.values.amount)).toEqual(due ? [String(due), String(due)] : []);
+  expect(shopTotals(f.s, user(shop), shopId, f.now)?.overdueAgorot).toBe(due);
+  expect(overview(f.s, user(finance), f.now)?.overdueShops).toBe(due ? 1 : 0);
+});
+
+it("attributes retained and paid fees to their shipments across shops and payment methods", () => {
+  const f = fixture();
+  f.out();
+  f.run(driver, { ...full, receipt: { ...receipt, method: "electronic" } });
+  const second = "ABU-2";
+  f.run("u-shop-phones", { type: "createParcel", submitKey: second, draft: { ...draft, payment: "prepaid", itemAgorot: 0 } });
+  f.run(dispatch, { type: "assignParcels", parcelIds: [second], assignee: { kind: "driver", userId: driver } });
+  f.run(driver, { type: "markPickedUp", parcelId: second });
+  f.run(driver, { type: "startDelivery", parcelIds: [second] });
+  f.run(driver, { ...full, parcelId: second, receipt: { ...receipt, amountAgorot: 2000, number: "P" } });
+  const cash = match(f, 0);
+  f.run(finance, { type: "matchRemittance", remittanceId: f.s.remittances[0].id });
+  const rows = (id: string) => moneyLedger(f.s, user(finance), { shopId: id });
+  const paid = (id: string) => rows(id).filter(r => r.kind === "driver_payment").map(r => r.amountAgorot);
+  expect(paid("shop-phones")).toEqual([-2000]);
+  expect(paid(shopId)).toEqual([]);
+  f.run(finance, { type: "markDriverPaid", remittanceId: cash });
+  expect(paid(shopId)).toEqual([-2000]);
+  for (const id of [shopId, "shop-phones"]) {
+    expect(rows(id).filter(r => r.kind === "handover").map(r => r.amountAgorot)).toEqual([id === shopId ? 15000 : 0]);
+  }
   conserved(f.s, f.now);
 });

@@ -1,7 +1,7 @@
 import { active, has, seesShopMoney } from "./access";
 import type { DomainApi, LedgerRow, Overview } from "./api";
-import { balanceOf, receiptShare, sharesFor, isOverdue, outstanding, payable, payoutLineFor, signed } from "./money";
-import type { Parcel } from "./types";
+import { balanceOf, receiptShare, sharesFor, overdueByShop, payable, payoutLineFor, signed } from "./money";
+import type { Parcel, Remittance } from "./types";
 import { areaLoad, dayOf, timeOf } from "./rules";
 
 export const shopTotals: DomainApi["shopTotals"] = (s, a, shopId, now) => {
@@ -9,13 +9,13 @@ export const shopTotals: DomainApi["shopTotals"] = (s, a, shopId, now) => {
   const parcels = s.parcels.filter(p => p.shopId === shopId);
   const paidAgorot = s.payouts.reduce((sum, b) =>
     b.shopId === shopId && b.status === "paid" ? sum + b.netAgorot : sum, 0);
-  let collectedAgorot = 0, driverFeesAgorot = 0, serviceFeesAgorot = 0, overdueAgorot = 0;
+  let collectedAgorot = 0, driverFeesAgorot = 0, serviceFeesAgorot = 0;
+  const overdueAgorot = overdueByShop(parcels, s.settings, now).get(shopId)?.amountAgorot ?? 0;
   for (const p of parcels) {
     const amounts = sharesFor(p);
     collectedAgorot += amounts.collectedAgorot;
     driverFeesAgorot += amounts.feeAgorot;
     serviceFeesAgorot += amounts.serviceFeeAgorot;
-    if (isOverdue(p, s.settings, now)) overdueAgorot += outstanding(p);
   }
   const feesAgorot = driverFeesAgorot + serviceFeesAgorot;
   return { driverFeesAgorot, serviceFeesAgorot, deliveredCount: parcels.filter(p => p.status === "delivered").length,
@@ -37,7 +37,6 @@ export const overview: DomainApi["overview"] = (s, a, now) => {
     shortAgorot: 0, readyForShopsAgorot: 0, inPayoutsAgorot: 0, paidToShopsAgorot: 0,
     refundedAgorot: 0, feesEarnedAgorot: 0, driverEarningsAgorot: 0, driverOwedAgorot: 0, overdueShops: 0,
   };
-  const overdue = new Set<string>();
   for (const p of s.parcels) {
     totals.parcelsByStatus[p.status]++;
     if (p.hold) totals.onHold++;
@@ -54,9 +53,8 @@ export const overview: DomainApi["overview"] = (s, a, now) => {
     totals.feesEarnedAgorot += matched.serviceFeeAgorot;
     totals.driverEarningsAgorot += matched.feeAgorot;
     if (payable(p)) totals.readyForShopsAgorot += payoutLineFor(p).netAgorot;
-    if (isOverdue(p, s.settings, now)) overdue.add(p.shopId);
   }
-  totals.overdueShops = overdue.size;
+  totals.overdueShops = overdueByShop(s.parcels, s.settings, now).size;
   for (const r of s.remittances) {
     if (!r.driverPaid) totals.driverOwedAgorot += r.driverOwedAgorot ?? 0;
     // Receipts waiting for reconciliation include the portion retained at close.
@@ -74,6 +72,42 @@ export const overview: DomainApi["overview"] = (s, a, now) => {
   }
   return totals;
 };
+
+function shopRemittance(r: Remittance, parcels: Map<string, Parcel>, shopId: string) {
+  type Part = { receipts: number; fees: number };
+  const shops = new Map<string, Part>();
+  function share(p: Parcel) {
+    const amounts = shops.get(p.shopId) ?? { receipts: 0, fees: 0 };
+    shops.set(p.shopId, amounts);
+    return amounts;
+  }
+  for (const id of r.parcelIds) {
+    const p = parcels.get(id)!;
+    for (const e of p.entries) if (e.remittanceId === r.id) share(p).receipts += e.amountAgorot;
+  }
+  for (const fee of r.driverFees ?? []) share(parcels.get(fee.parcelId)!).fees += fee.amountAgorot;
+  const own = shops.get(shopId);
+  if (!own) return null;
+
+  // Cover each shop's fees from its own cash first. Split any pooled cash and
+  // count differences proportionally, rounding running totals to keep every agora.
+  const entries = [...shops.values()];
+  const portion = (total: number, weight: (part: Part) => number) => {
+    const sum = entries.reduce((n, part) => n + weight(part), 0);
+    if (!sum || !total) return 0;
+    let before = 0;
+    for (const part of entries) {
+      if (part === own) break;
+      before += weight(part);
+    }
+    return Math.round(total * (before + weight(own)) / sum) - Math.round(total * before / sum);
+  };
+  const retained = entries.reduce((sum, part) => sum + Math.min(part.fees, part.receipts), 0);
+  const kept = r.keptAgorot ? Math.min(own.fees, own.receipts) + portion(r.keptAgorot - retained,
+    part => Math.max(0, part.fees - part.receipts)) : 0;
+  const received = portion(r.receivedAgorot, part => r.keptAgorot && r.expectedAgorot ? Math.max(0, part.receipts - part.fees) : part.receipts);
+  return { keptAgorot: kept, driverOwedAgorot: own.fees - kept, receivedAgorot: own.receipts ? received : undefined };
+}
 
 export const moneyLedger: DomainApi["moneyLedger"] = (s, a, filter = {}) => {
   if (!has(active(s, a), "owner", "admin", "finance")) return [];
@@ -100,21 +134,20 @@ export const moneyLedger: DomainApi["moneyLedger"] = (s, a, filter = {}) => {
         movesCash: false, part: false, at: p.returnedTo.at, by: event?.by ?? p.shopId, payoutId: p.feePayoutId });
     }
   }
+  const parcels = new Map(s.parcels.map(p => [p.id, p]));
+  const { shopId } = filter;
   for (const r of s.remittances) {
+    const amounts = shopId ? shopRemittance(r, parcels, shopId) : r;
+    if (!amounts) continue;
+    const { keptAgorot, driverOwedAgorot, receivedAgorot } = amounts;
+    if (keptAgorot) rows.push({ id: r.id + "-kept", kind: "driver_payment", remittanceId: r.id, shopId,
+      at: r.createdAt, by: r.createdBy, amountAgorot: -keptAgorot, movesCash: true, part: false });
+    if (r.driverPaid && driverOwedAgorot) rows.push({ id: r.id + "-paid", kind: "driver_payment", remittanceId: r.id, shopId,
+      at: r.driverPaid.at, by: r.driverPaid.by, amountAgorot: -driverOwedAgorot, movesCash: true, part: false });
     // Handovers move existing money internally. Never count them as new receipts.
-    if (!filter.shopId) {
-      if (r.keptAgorot) rows.push({ id: r.id + "-kept", kind: "driver_payment", remittanceId: r.id,
-        at: r.createdAt, by: r.createdBy, amountAgorot: -r.keptAgorot, movesCash: true, part: false });
-      if (r.driverPaid && r.driverOwedAgorot) rows.push({ id: r.id + "-paid", kind: "driver_payment", remittanceId: r.id,
-        at: r.driverPaid.at, by: r.driverPaid.by, amountAgorot: -r.driverOwedAgorot, movesCash: true, part: false });
-      rows.push({ id: r.id, kind: "handover", remittanceId: r.id, amountAgorot: r.receivedAgorot,
-        at: r.createdAt, by: r.createdBy, movesCash: false, part: false, number: r.reference, note: r.note });
-    } else {
-      const amount = rows.reduce((n, row) => row.kind === "payment" && row.shopId === filter.shopId &&
-        row.remittanceId === r.id ? n + row.amountAgorot : n, 0);
-      if (amount) rows.push({ id: r.id, shopId: filter.shopId, kind: "handover", remittanceId: r.id,
-        amountAgorot: amount, at: r.createdAt, by: r.createdBy, movesCash: false, part: false, number: r.reference });
-    }
+    if (receivedAgorot !== undefined) rows.push({ id: r.id, kind: "handover", remittanceId: r.id, shopId,
+      amountAgorot: receivedAgorot, at: r.createdAt, by: r.createdBy, movesCash: false, part: false,
+      number: r.reference, note: r.note });
   }
   for (const b of s.payouts) {
     if (b.status === "paid") rows.push({ id: b.id, shopId: b.shopId, at: b.paidAt!, kind: "payout",
