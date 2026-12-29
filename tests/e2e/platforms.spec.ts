@@ -24,7 +24,7 @@ test("find the COD order, and scan the merchant’s screen as the assigned drive
   const qr = page.getByRole("img", { name: "Parcel QR code" });
   await expect(qr).toBeVisible();
   const screenshot = await qr.screenshot();
-  await expect(page.getByRole("main")).not.toContainText(/Sample Buyer|0569000999|Opposite the sample shop|₪180/);
+  await expect(page.getByRole("main")).not.toContainText(/Sample Buyer|56 ?900 ?0999|Opposite the sample shop|₪180/);
   const merchant = await context.newPage();
   await start(merchant, "Sameer");
   await merchant.goto("/shop/shipments/" + id + "/label");

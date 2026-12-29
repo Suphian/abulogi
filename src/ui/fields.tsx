@@ -5,7 +5,7 @@ import { clsx } from "clsx";
 import { FileUp, Search } from "lucide-react";
 import type {
   CheckboxProps, CodeInputProps, DayInputProps, FieldProps, FileDropProps,
-  MoneyInputProps, PasswordInputProps, PhoneInputProps, RadioCardsProps,
+  MoneyInputProps, PasswordInputProps, RadioCardsProps,
   SearchInputProps, SelectProps, TextAreaProps, TextInputProps, TimeInputProps,
 } from "./types";
 
@@ -29,7 +29,7 @@ export function Field({ label, optional, hint, error, children, className }: Fie
       {group ? (
         <span className="ui-field-caption" id={`${id}-label`}>{caption}</span>
       ) : (
-        <label className="ui-field-caption" htmlFor={id}>{caption}</label>
+        <label className="ui-field-caption" id={`${id}-label`} htmlFor={id}>{caption}</label>
       )}
       {cloneElement(children, {
         id,
@@ -77,10 +77,6 @@ export function MoneyInput({ className, ...props }: MoneyInputProps) {
       />
     </span>
   );
-}
-
-export function PhoneInput(props: PhoneInputProps) {
-  return <TextInput autoComplete="tel" {...props} type="tel" dir="ltr" inputMode="tel" />;
 }
 
 export function DayInput(props: DayInputProps) {

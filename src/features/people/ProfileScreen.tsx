@@ -1,6 +1,6 @@
 "use client";
 
-import { Money, PhoneLink, useParcelOptions } from "@/components";
+import { ContactLinks, Money, useParcelOptions } from "@/components";
 import { screens } from "@/components/strings";
 import type { Parcel } from "@/domain";
 import { questionId } from "@/domain/conversations";
@@ -28,7 +28,6 @@ export function ProfileScreen(target: Target) {
 
   const name = profile.kind === "shop" ? t(profile.shop.name) : say(profile.buyer.name);
   const place = profile.kind === "shop" ? t(profile.shop.address) : t(profile.buyer.locality);
-  const phone = profile.kind === "shop" ? profile.shop.phone : profile.buyer.phone;
   const editable = profile.kind === "shop" && profile.editable;
   const close = () => change({ edit: null }, true);
   const side = editable && params.has("edit")
@@ -45,7 +44,7 @@ export function ProfileScreen(target: Target) {
           </Stack>
           {profile.kind === "shop" && profile.shop.status === "suspended" && <Tag tone="warn">{t(userStatus.suspended)}</Tag>}
         </Row>
-        <PhoneLink phone={phone} />
+        <Row gap={2}><ContactLinks contact={profile.kind === "shop" ? profile.shop : profile.buyer} /></Row>
       </Row>
       {profile.kind === "shop" && profile.owedAgorot !== undefined &&
         <Row gap={2}>

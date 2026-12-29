@@ -4,9 +4,10 @@ import { Suspense } from "react";
 import { Money } from "@/components";
 import { manifestCsv, type Parcel } from "@/domain";
 import { windowText } from "@/domain/context";
+import { contactText } from "@/domain/identity";
 import { csv } from "@/i18n/csv";
 import { formatDay, parcelStatus, shopLabelText } from "@/i18n";
-import { Button, DataTable, EmptyState, Ltr, Row, Skeleton, Text, Workspace, type Column } from "@/ui";
+import { Button, DataTable, EmptyState, Ltr, PhoneNumber, Row, Skeleton, Text, Workspace, type Column } from "@/ui";
 import { Icon } from "@/ui/icons";
 import { CsvDownload } from "./CsvDownload";
 import { boardParcels, manifestStops, driverKey } from "./model";
@@ -30,7 +31,7 @@ function Manifest({ driverId }: { driverId: string }) {
   // The export lists the original amount due. Only active deliveries and pickups need collection.
   const download = csv([
     [s.stop, s.parcel, s.window, s.buyer, s.phone, s.town, s.landmark, fileWords.due].map(text => t(text)),
-    ...stops.map(p => [p.stopOrder ?? "", p.id, windowText(p.window), say(p.buyer.name), p.buyer.phone,
+    ...stops.map(p => [p.stopOrder ?? "", p.id, windowText(p.window), say(p.buyer.name), contactText(p.buyer),
       t(p.buyer.locality), say(p.buyer.landmark), (p.amountDueAgorot / 100).toFixed(2)]),
   ]);
   const active = new Set([...run.pickups.flatMap(group => group.parcels), ...run.deliveries].map(p => p.id));
@@ -39,7 +40,7 @@ function Manifest({ driverId }: { driverId: string }) {
     { key: "stop", header: t(s.stop), cell: p => p.stopOrder },
     { key: "parcel", header: t(s.parcel), primary: true, cell: p => <Ltr>{p.id}</Ltr> },
     { key: "buyer", header: t(s.buyer), cell: p => <bdi>{say(p.buyer.name)}</bdi> },
-    { key: "phone", header: t(s.phone), cell: p => <Ltr>{p.buyer.phone}</Ltr> },
+    { key: "phone", header: t(s.phone), cell: p => <PhoneNumber value={contactText(p.buyer)} /> },
     { key: "town", header: t(s.town), cell: p => t(p.buyer.locality) },
     { key: "landmark", header: t(s.landmark), cell: p => <bdi>{say(p.buyer.landmark)}</bdi> },
     { key: "collect", header: t(s.collect), cell: p => active.has(p.id) ? <Money agorot={p.amountDueAgorot} />

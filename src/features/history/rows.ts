@@ -3,6 +3,7 @@ import {
   type Actor, type AppState, type AuditEntry, type Lang,
 } from "@/domain";
 import { sayText } from "@/domain/demoText";
+import { phoneMatches } from "@/domain/phone";
 import { csv, matches } from "@/features/office/helpers";
 import { w } from "@/features/office/strings";
 import { buyerUrl, parcelLink, shopUrl } from "@/features/people/links";
@@ -12,6 +13,7 @@ import { kinds, sentences, words } from "./strings";
 
 const userLink = (id: string) => "/office/users?user=" + encodeURIComponent(id);
 const plain = (value: string) => value.replace(/[\u2066\u2069]/g, "");
+const isolated = (value: string) => value.match(/\u2066.*?\u2069/g) ?? [];
 
 export function historyRows(state: AppState, actor: Actor | null, lang: Lang) {
   const entries = actor && auditFor(state, actor);
@@ -63,7 +65,8 @@ type HistoryRow = ReturnType<typeof historyRows>[number];
 
 export function filterRows(rows: HistoryRow[], person: string, kind: string, query: string, lang: Lang) {
   return rows.filter(r => (!person || r.personId === person) && (!kind || r.kind === kind) &&
-    matches(query, plain(r.sentence), r.day, kinds[r.kind][lang], plain(r.before), plain(r.after)));
+    (matches(query, plain(r.sentence), r.day, kinds[r.kind][lang], plain(r.before), plain(r.after)) ||
+      phoneMatches(query, ...isolated(r.before), ...isolated(r.after))));
 }
 
 export function historyCsv(rows: HistoryRow[], lang: Lang) {

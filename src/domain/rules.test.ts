@@ -23,7 +23,9 @@ it("deduplicates per shop, ignores cancelled invoices and recalculates edited fe
 });
 
 it.each([["0599000001", "0599000001"], ["0569000001", "0569000001"],
-  ["+970 59 900 0001", "0599000001"], ["+972569000001", "0569000001"]])("normalizes %s", (phone, expected) => {
+  ["+970 59 900 0001", "0599000001"], ["+972569000001", "0569000001"],
+  // Israeli SIMs are common in the West Bank, so their mobile numbers are accepted on purpose.
+  ["0529000001", "0529000001"], ["+972 52 900 0001", "0529000001"]])("normalizes %s", (phone, expected) => {
   const f = fixture();
   f.run(shop, { ...create, draft: { ...draft, buyer: { ...draft.buyer, phone } } });
   expect(f.parcel().buyer.phone).toBe(expected);
@@ -31,7 +33,7 @@ it.each([["0599000001", "0599000001"], ["0569000001", "0569000001"],
 
 it("validates mobile, payment type, limit and whole agorot", () => {
   const f = fixture();
-  for (const phone of ["0529000001", "05990001", "+965599000001", ""]) {
+  for (const phone of ["0579000001", "+970529000001", "05990001", "+965599000001", ""]) {
     f.blocked(shop, { ...create, draft: { ...draft, buyer: { ...draft.buyer, phone } } }, "bad_phone");
   }
   for (const amountDueAgorot of [0, -5, 1.1, Infinity]) {

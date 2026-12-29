@@ -7,7 +7,7 @@ import { Office, useOffice } from "@/features/office/common";
 import { OfficeWorkspace } from "@/features/office/OfficeWorkspace";
 import { w } from "@/features/office/strings";
 import { formatDay, formatTime } from "@/i18n";
-import { Button, EmptyState, GroupedList, Ltr, SearchInput, Select, Stack, Text, type LineGroup } from "@/ui";
+import { Button, EmptyState, GroupedList, Ltr, PhoneNumber, SearchInput, Select, Stack, Text, type LineGroup } from "@/ui";
 import { Icon } from "@/ui/icons";
 import { filterRows, historyCsv, historyRows } from "./rows";
 import { kinds, words } from "./strings";
@@ -17,7 +17,7 @@ export function HistoryScreen() {
 }
 
 function Isolated({ text }: { text: string }) {
-  return text.split(/\u2066(.*?)\u2069/g).map((piece, index) => index % 2 ? <Ltr key={index}>{piece}</Ltr> : piece);
+  return text.split(/\u2066(.*?)\u2069/g).map((piece, index) => index % 2 ? <PhoneNumber key={index} value={piece} /> : piece);
 }
 
 function History() {

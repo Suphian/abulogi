@@ -1,5 +1,6 @@
 import { emailFor } from "./identity";
 import { assigned, has } from "./access";
+import { accountNumbers } from "./contact";
 import { fail, required, type Context, type Handlers } from "./context";
 import { isAmount, isTime, mobile, validPoint } from "./rules";
 import type { Role, Text2, User } from "./types";
@@ -43,8 +44,9 @@ function name(value: Text2) {
   required(value?.ar, "name");
 }
 
-function phone(value: string) {
-  return mobile(value) ?? fail("bad_phone", "phone");
+/** For the history. The shop's entry is split on spaces, so this has none. */
+function numbers(person?: Pick<User, "phone" | "whatsapp">) {
+  return [person?.phone, person?.whatsapp].filter(Boolean).join("/");
 }
 
 /** A phone's position must not outlive the sign-in that shared it. The screen
@@ -58,13 +60,13 @@ export const admin = {
   inviteUser(ctx, c) {
     name(c.name);
     const access = grants(ctx, c.roles, c.shopId, c.areaIds);
-    const number = phone(required(c.phone, "phone"));
+    const contact = accountNumbers(required(c.phone, "phone"), c.whatsapp);
     const email = emailFor(required(c.email, "email")) ?? fail("bad_email", "email");
-    if (ctx.state.users.some(u => u.phone && mobile(u.phone) === number)) fail("contact_taken", "phone");
+    if (ctx.state.users.some(u => u.phone && mobile(u.phone) === contact.phone)) fail("contact_taken", "phone");
     if (ctx.state.users.some(u => u.email && emailFor(u.email) === email)) fail("contact_taken", "email");
     if (c.maxStops !== undefined && !isAmount(c.maxStops)) fail("bad_amount", "maxStops");
     const user: User = { ...access, id: ctx.env.newId(), name: c.name, status: "invited",
-      phone: number, email, maxStops: c.maxStops, sessions: [],
+      ...contact, email, maxStops: c.maxStops, sessions: [],
       vehicle: c.vehicle && c.roles.includes("driver") ? checkedVehicle(c.vehicle) : undefined };
     ctx.state.users.push(user);
     sendInvite(ctx, user);
@@ -93,14 +95,15 @@ export const admin = {
     endSessions(ctx, u);
     if (!has(u, "driver")) ctx.state.driverLocations = ctx.state.driverLocations.filter(l => l.userId !== u.id);
   },
-  changePhone(ctx, { userId, phone: value, verifiedWith }) {
+  changePhone(ctx, { userId, phone, whatsapp, verifiedWith }) {
     const u = target(ctx, userId);
     required(verifiedWith, "verifiedWith");
-    const next = phone(value);
-    if (ctx.state.users.some(other => other !== u && other.phone && mobile(other.phone) === next)) fail("contact_taken", "phone");
-    ctx.audit("user", userId, u.phone ?? "", next);
-    u.phone = next;
-    endSessions(ctx, u);
+    const next = accountNumbers(phone, whatsapp);
+    if (ctx.state.users.some(other => other !== u && other.phone && mobile(other.phone) === next.phone)) fail("contact_taken", "phone");
+    ctx.audit("user", userId, numbers(u), numbers(next));
+    // A new sign-in number ends every session. A new WhatsApp number does not.
+    if (u.phone !== next.phone) endSessions(ctx, u);
+    Object.assign(u, next);
   },
   setVehicle(ctx, { userId, vehicle }) {
     const u = target(ctx, userId);
@@ -142,9 +145,9 @@ export const admin = {
     if (!/^\d{4}$/.test(last4)) fail("missing_field", "last4");
     const old = current?.payoutAccount;
     const updatedAt = old && old.bank === bank && old.last4 === last4 ? old.updatedAt : ctx.at;
-    const next = { ...shop, phone: phone(shop.phone), id, payoutAccount: { bank, last4, updatedAt } };
-    ctx.audit("shop", id, old ? [current?.phone, old.bank, old.last4].join(" ") : "",
-      [next.phone, bank, last4].join(" "));
+    const next = { ...shop, ...accountNumbers(shop.phone, shop.whatsapp), id, payoutAccount: { bank, last4, updatedAt } };
+    ctx.audit("shop", id, old ? [numbers(current), old.bank, old.last4].join(" ") : "",
+      [numbers(next), bank, last4].join(" "));
     if (current) Object.assign(current, next);
     else ctx.state.shops.push(next);
   },

@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Money } from "@/components";
+import { ContactFields, Money } from "@/components";
 import { useRun } from "@/data";
 import { feeFor, parcelsFor, type Parcel, type ParcelSize, type Text2 } from "@/domain";
 import { storedText } from "@/domain/demoText";
@@ -35,6 +35,8 @@ function loadDraft(key: string, parcel?: Parcel) {
     const saved = raw && JSON.parse(raw);
     // Keep older drafts usable when optional fields are added.
     if (saved?.fields && typeof saved.fields === "object") {
+      saved.fields.whatsapp ??= fields.whatsapp;
+      saved.fields.email ??= fields.email;
       saved.fields.prepaidAgorot ??= fields.prepaidAgorot;
       saved.fields.vehicles ??= fields.vehicles;
       saved.fields.fragile ??= fields.fragile;
@@ -113,14 +115,18 @@ export function ParcelForm({ parcel }: { parcel?: Parcel }) {
       key === "contents" || key === "name" || key === "landmark" ? initial.fields[key] : undefined;
     const value = fields[key] === original ? say(original) : fields[key];
     return {
-      name: key, value, required: key !== "mapPin",
+      name: key, value, required: !["mapPin", "whatsapp", "email"].includes(key),
       onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
         change({ [key]: storedText(westernDigits(event.currentTarget.value), original) }),
     };
   }
 
-  function label(key: keyof DraftFields) {
-    return { label: t(words[key]), error: error?.field === key && t(error.message) };
+  function problem(key: keyof DraftFields) {
+    return error?.field === key && t(error.message);
+  }
+
+  function label(key: keyof DraftFields & keyof typeof words) {
+    return { label: t(words[key]), error: problem(key) };
   }
 
   function locate() {
@@ -179,9 +185,16 @@ export function ParcelForm({ parcel }: { parcel?: Parcel }) {
   return (
     <form onSubmit={submit} noValidate autoComplete="off" inert={!!destination}>
       <Stack gap={4}>
-        <Grid gap={3}>
+        <Grid gap={3} className="items-start">
           <Field {...label("name")}><TextInput {...input("name")} dir="auto" /></Field>
-          <Field {...label("phone")}><PhoneInput {...input("phone")} autoComplete="off" /></Field>
+          {/* Any one of the three is enough. */}
+          <Stack gap={2}>
+            <Field {...label("phone")}>
+              <PhoneInput {...input("phone")} required={!fields.whatsapp && !fields.email} autoComplete="off" />
+            </Field>
+            <ContactFields whatsapp={{ ...input("whatsapp"), error: problem("whatsapp") }}
+              email={{ ...input("email"), error: problem("email") }} />
+          </Stack>
         </Grid>
         {last && <Row gap={2} className="justify-between" aria-live="polite">
           {fields.addressPhone === last.phone ? <Text tone="muted">{t(address.applied)}</Text> : <>

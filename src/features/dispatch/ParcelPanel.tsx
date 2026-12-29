@@ -1,11 +1,14 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { FragileMark, MapLink, Money, NextStepText, ParcelStatusPill, PhoneLink } from "@/components";
+import {
+  ContactLinks, FragileMark, MapLink, Money, NextStepText, ParcelStatusPill, type Contact,
+} from "@/components";
 import { PackagePhoto, PackagePhotoTrack } from "@/components/PackagePhoto";
 import { updateText } from "@/components/ParcelTrack";
-import { paymentWords, words } from "@/components/strings";
+import { paymentWords } from "@/components/strings";
 import { driversFor, exceptionsFor, shopsFor, type LatLng, type Parcel } from "@/domain";
+import { contactText } from "@/domain/identity";
 import { buyerPayment } from "@/domain/money";
 import { buyerUrl, shopUrl } from "@/features/people/links";
 import { formatRelative, runTiming, useLang } from "@/i18n";
@@ -70,26 +73,24 @@ function ParcelFacts({ view, children }: { view: ParcelView; children?: ReactNod
   );
 }
 
-function Person({ label, name, place, phone, map, href, onSelect }: {
-  label: string; name: string; place?: string; phone?: string; href?: string; onSelect?: () => void;
+function Person({ label, name, place, contact = {}, map, href, onSelect }: {
+  label: string; name: string; place?: string; contact?: Contact; href?: string; onSelect?: () => void;
   map?: { pin?: LatLng; place: string };
 }) {
   const { t } = useLang();
   const [open, setOpen] = useState(false);
-  const contact = t(w.contact, { name });
-  const number = phone?.replace(/[^+0-9]/g, "").replace(/^(?:\+|00)/, "").replace(/^0/, "970");
+  const title = t(w.contact, { name });
+  const reachable = !!contactText(contact);
   return (
     <>
       <Line stacked icon={<Text tone="muted">{label}</Text>}
         title={<bdi>{name}</bdi>} note={place && <bdi>{place}</bdi>}
         href={href} onSelect={onSelect}
-        action={phone && <IconButton icon={<Icon name="message" />} label={contact}
+        action={reachable && <IconButton icon={<Icon name="message" />} label={title}
           aria-haspopup="dialog" onClick={() => setOpen(true)} />} />
-      {open && phone && <Dialog open title={contact} closeLabel={t(s.close)} onClose={() => setOpen(false)}>
+      {open && reachable && <Dialog open title={title} closeLabel={t(s.close)} onClose={() => setOpen(false)}>
         <Stack gap={2}>
-          <PhoneLink phone={phone}>{t(words.call)} <Ltr>{phone}</Ltr></PhoneLink>
-          <Button variant="secondary" href={`https://wa.me/${number}`} target="_blank"
-            rel="noopener noreferrer" icon={<Icon name="message" />}>{t(words.whatsapp)}</Button>
+          <ContactLinks contact={contact} chat />
           {map && <MapLink {...map} />}
         </Stack>
       </Dialog>}
@@ -172,14 +173,14 @@ export function ParcelSections({ view, onDriver, buyerDetails, shopDetails, chil
       <Section compact title={t(w.people)}>
         <Stack gap={0}>
           <Person label={t(s.driver)} name={assigned ? t(driver?.name ?? state.settings.carrierName) : t(w.unassigned)}
-            phone={driver?.phone} place={assigned ? route : undefined}
+            contact={driver && { phone: driver.phone, whatsapp: driver.whatsapp }} place={assigned ? route : undefined}
             href={assigned && !onDriver ? "/dispatch?driver=" + encodeURIComponent(key) : undefined}
             onSelect={assigned && onDriver ? () => onDriver(key) : undefined} />
-          <Person label={t(s.buyer)} name={say(buyer.name) || t(w.notSet)} href={buyerUrl(p.id)} phone={buyer.phone}
+          <Person label={t(s.buyer)} name={say(buyer.name) || t(w.notSet)} href={buyerUrl(p.id)} contact={buyer}
             place={buyerDetails ? undefined : place} map={{ pin: buyer.mapPin, place }} />
           {buyerDetails}
           <Person label={t(s.shop)} name={t(shop?.name ?? w.notSet)} href={shop && shopUrl(shop.id)}
-            phone={shop?.phone} place={shop && !shopDetails ? t(shop.address) : undefined} />
+            contact={shop} place={shop && !shopDetails ? t(shop.address) : undefined} />
           {shopDetails}
         </Stack>
       </Section>

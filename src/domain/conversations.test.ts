@@ -80,7 +80,7 @@ describe("conversations", () => {
     const f = fixture(true);
     const one = f.parcel("ABU-1020");
     const two = f.parcel("ABU-1021");
-    two.buyer.phone = "+970 " + one.buyer.phone.slice(1);
+    two.buyer.phone = "+970 " + one.buyer.phone!.slice(1);
     for (const message of f.s.messages) {
       if (message.parcelId === two.id && message.to.kind === "buyer") message.to.address = two.buyer.phone;
     }

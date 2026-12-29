@@ -247,8 +247,8 @@ export const errorText: Record<ErrorCode, Text2> = {
   bad_email: { en: "Enter a valid email address.", ar: "أدخل بريدًا إلكترونيًا صحيحًا." },
   contact_taken: { en: "Another account uses this contact.", ar: "بيانات الاتصال مستخدمة في حساب آخر." },
   bad_phone: {
-    en: "Enter a mobile number starting with 059 or 056, or use +970 or +972.",
-    ar: "أدخل رقم جوال يبدأ بـ 059 أو 056، أو استخدم مقدمة ‎+970 أو ‎+972.",
+    en: "Enter a valid mobile number.",
+    ar: "أدخل رقم جوال صحيحًا.",
   },
   bad_amount: {
     en: "Check the amount in shekels. Use up to two decimal places.",

@@ -1,11 +1,11 @@
 import { active, shopOf } from "./access";
+import { accountNumbers } from "./contact";
 import { fail, required, type Handlers } from "./context";
-import { mobile } from "./rules";
 import type { Actor, AppState, ParcelDefaults, Shop } from "./types";
 import { vehicleKinds } from "./vehicles";
 
 type Town = ParcelDefaults["town"];
-type Saved = Pick<Shop, "contactName" | "phone"> & { defaults: ParcelDefaults };
+type Saved = Pick<Shop, "contactName" | "phone" | "whatsapp"> & { defaults: ParcelDefaults };
 
 // Read the town from its area again, so one that was renamed or removed never comes back from an old setting.
 function served(state: AppState, town: Town): Town {
@@ -23,9 +23,9 @@ function ownShop(state: AppState, actor: Actor) {
 export function shopSettingsFor(state: AppState, actor: Actor): Saved | null {
   const shop = ownShop(state, actor);
   if (!shop) return null;
-  const { contactName, phone, defaults } = shop;
+  const { contactName, phone, whatsapp, defaults } = shop;
   const town = served(state, defaults?.town);
-  return { contactName, phone, defaults: { ...defaults, town } };
+  return { contactName, phone, whatsapp, defaults: { ...defaults, town } };
 }
 
 /**
@@ -43,7 +43,7 @@ type Choices = Omit<Saved, "defaults"> & ParcelDefaults;
 export type ShopChange = { [K in keyof Choices]?: Choices[K] | null };
 
 function changes(before: Choices, after: Choices) {
-  const keys = (["contactName", "phone", "size", "vehicles", "fragile", "payment", "town"] as const)
+  const keys = (["contactName", "phone", "whatsapp", "size", "vehicles", "fragile", "payment", "town"] as const)
     .filter(key => JSON.stringify(before[key]) !== JSON.stringify(after[key]));
   const text = (saved: Choices) => JSON.stringify(Object.fromEntries(keys.map(key => [key, saved[key] ?? null])));
   return keys.length ? [text(before), text(after)] : null;
@@ -52,23 +52,20 @@ function changes(before: Choices, after: Choices) {
 export const shopSettings = {
   // The command names no shop, and only these fields are ever read from it. Rates, payout details and
   // status stay with staff.
-  saveShopSettings(ctx, { contactName, phone, defaults }) {
+  saveShopSettings(ctx, { contactName, phone, whatsapp, defaults }) {
     const shop = shopOf(ctx.state, ctx.user) ?? fail("not_allowed");
     const { size, vehicles = [], fragile, payment, town } = defaults;
     if (size !== undefined && !["small", "medium", "large"].includes(size)) fail("missing_field", "size");
     if (payment !== undefined && !["prepaid", "on_delivery"].includes(payment)) fail("missing_field", "payment");
     if (vehicles.some(kind => !vehicleKinds.includes(kind))) fail("missing_field", "vehicles");
-    const contact = {
-      contactName: required(contactName, "contactName"),
-      phone: mobile(phone) ?? fail("bad_phone", "phone"),
-    };
+    const contact = { contactName: required(contactName, "contactName"), ...accountNumbers(phone, whatsapp) };
     const usual: ParcelDefaults = {
       ...(size && { size }),
       ...(vehicles.length > 0 && { vehicles: vehicleKinds.filter(kind => vehicles.includes(kind)) }),
       ...(fragile && { fragile: true }), ...(payment && { payment }),
       ...(town && { town: served(ctx.state, town) ?? fail("area_unavailable", "town") }),
     };
-    const changed = changes({ contactName: shop.contactName, phone: shop.phone, ...shop.defaults }, { ...contact, ...usual });
+    const changed = changes({ ...shop, ...shop.defaults }, { ...contact, ...usual });
     if (!changed) {
       ctx.ignored = true;
       return;

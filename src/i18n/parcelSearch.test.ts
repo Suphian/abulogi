@@ -20,7 +20,7 @@ describe("parcel search", () => {
   it("supports fragments and existing phone and invoice searches in either storage language", () => {
     const copy = structuredClone(state);
     copy.parcels[0].buyer.name = "Huda";
-    for (const query of ["HUD", "هد", "INV-201", copy.parcels[0].buyer.phone]) {
+    for (const query of ["HUD", "هد", "INV-201", copy.parcels[0].buyer.phone!]) {
       expect(searchLocalizedParcels(copy, dispatch, query).map(p => p.id)).toContain("ABU-1001");
     }
   });

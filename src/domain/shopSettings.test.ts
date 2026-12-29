@@ -25,6 +25,27 @@ describe("shop settings", () => {
     expect(parcelDefaultsFor(f.s, user(shop))).toEqual(defaults);
   });
 
+  it("keeps a WhatsApp number only while it differs from the phone", () => {
+    const f = fixture();
+    function kept(typed: { phone?: string; whatsapp?: string }) {
+      f.run(shop, { ...save, ...typed });
+      const { phone, whatsapp } = own(f);
+      expect(shopSettingsFor(f.s, user(shop))).toEqual({ contactName: "Huda", phone, whatsapp, defaults });
+      return { phone, whatsapp };
+    }
+    const phone = "0569000123";
+    expect(kept({ whatsapp: "00962 79 000 0088" })).toEqual({ phone, whatsapp: "+962790000088" });
+    expect(kept({ whatsapp: "056-900-0123" })).toEqual({ phone });
+    expect(kept({ whatsapp: "+972 56 900 0123" })).toEqual({ phone, whatsapp: "+972569000123" });
+    expect(kept({ whatsapp: " " })).toEqual({ phone });
+    // The other code can also be picked in the phone field itself.
+    expect(kept({ phone: "+972 56 900 0123" })).toEqual({ phone, whatsapp: "+972569000123" });
+    expect(kept({})).toEqual({ phone });
+    expect(f.s.audit.slice(-2).map(entry => [entry.before, entry.after])).toEqual([
+      ['{"whatsapp":null}', '{"whatsapp":"+972569000123"}'], ['{"whatsapp":"+972569000123"}', '{"whatsapp":null}'],
+    ]);
+  });
+
   it("changes only the signed-in shop, and nothing staff control", () => {
     const f = fixture();
     const before = f.s;
@@ -64,6 +85,7 @@ describe("shop settings", () => {
   it.each<[string, Partial<Extract<Command, { type: "saveShopSettings" }>>, Parameters<ReturnType<typeof fixture>["blocked"]>[2]]>([
     ["no contact name", { contactName: "  " }, "missing_field"],
     ["a bad phone", { phone: "0591234" }, "bad_phone"],
+    ["a bad WhatsApp number", { whatsapp: "0591234" }, "bad_phone"],
     ["an unknown size", { defaults: { size: "huge" as "large" } }, "missing_field"],
     ["an unknown payment type", { defaults: { payment: "later" as "prepaid" } }, "missing_field"],
     ["an unknown vehicle", { defaults: { vehicles: ["car", "horse" as VehicleKind] } }, "missing_field"],
@@ -107,13 +129,13 @@ describe("shop settings", () => {
 
   it("survives staff editing the same shop", () => {
     const f = fixture();
-    f.run(shop, save);
+    f.run(shop, { ...save, whatsapp: "+962790000088" });
     // The staff form sends these fields and no others.
-    const { id, name, address, contactName, phone, at, status, payoutAccount } = own(f);
-    f.run(admin, { type: "saveShop", shop: { id, name, address, contactName, phone, at, status,
+    const { id, name, address, contactName, phone, whatsapp, at, status, payoutAccount } = own(f);
+    f.run(admin, { type: "saveShop", shop: { id, name, address, contactName, phone, whatsapp, at, status,
       payoutAccount: { ...payoutAccount, last4: "0009" } } });
     expect(own(f).payoutAccount.last4).toBe("0009");
-    expect(own(f).defaults).toEqual(defaults);
+    expect(own(f)).toMatchObject({ whatsapp: "+962790000088", defaults });
   });
 });
 

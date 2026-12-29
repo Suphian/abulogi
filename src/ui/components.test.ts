@@ -5,6 +5,8 @@ import { Button } from "./button";
 import { Field, TextInput } from "./fields";
 import { Grid, Stack } from "./layout";
 import { DataTable } from "./list";
+import { PhoneInput } from "./phone-input";
+import { PhoneNumber } from "./phone-number";
 import { BarList } from "./status";
 
 it("associates a control with its label, existing description, hint and error", () => {
@@ -17,6 +19,41 @@ it("associates a control with its label, existing description, hint and error", 
   expect(html).toContain('aria-invalid="true"');
   expect(html).toContain('id="example-hint"');
   expect(html).toContain('id="example-error"');
+});
+
+it("shows a phone grouped behind its flag and code, and names both parts", () => {
+  const html = render(h(Field, {
+    label: "Phone", error: "Error",
+    children: h(PhoneInput, { id: "phone", name: "phone", required: true, defaultValue: "+972599000001" }),
+  }));
+  const input = html.match(/<input[^>]*>/)![0];
+  for (const part of ['value="59 900 0001"', 'type="tel"', 'name="phone"', 'id="phone"', 'autoComplete="tel"',
+    'required=""', 'aria-invalid="true"', 'aria-describedby="phone-error"', 'dir="ltr"']) expect(input).toContain(part);
+  const [picker, ...countries] = html.match(/<button.*?<\/button>/g)!;
+  // The button is named by its flag and code, and by the field it belongs to.
+  const [, own] = picker.match(/aria-labelledby="(\S+) phone-label"/)!;
+  expect(picker).toContain(`id="${own}"`);
+  expect(html).toContain('id="phone-label"');
+  for (const part of ["Country code", "رمز الدولة", "Israel", "إسرائيل", "+972", "<svg"]) expect(picker).toContain(part);
+  expect(countries.map(row => [/Palestine.*فلسطين.*\+970/, /Israel.*إسرائيل.*\+972/].map(name => name.test(row))))
+    .toEqual([[true, false], [false, true]]);
+  expect(countries.map(row => row.match(/aria-checked="(\w+)"/)![1])).toEqual(["false", "true"]);
+  for (const row of countries) expect(row).toContain("<svg");
+});
+
+it("shows no code in a box for an email or a phone until a phone is there", () => {
+  const box = (defaultValue?: string) => render(h(PhoneInput, { orEmail: true, name: "identity", defaultValue }));
+  expect(box()).not.toContain("<button");
+  expect(box()).toContain('type="text"');
+  expect(box("sameer@abulogi.example")).not.toContain("<button");
+  expect(box("0599000001")).toContain("+970");
+});
+
+it("shows every number the same way, in one piece, and leaves an email alone", () => {
+  const shown = (value: string) => render(h(PhoneNumber, { value }));
+  expect(shown("0599000001")).toBe('<bdi class="ui-nowrap" dir="ltr">+970 59 900 0001</bdi>');
+  expect(shown("+972520000001")).toContain(">+972 52 000 0001<");
+  expect(shown("buyer@example.test")).toBe('<bdi dir="ltr">buyer@example.test</bdi>');
 });
 
 it("defaults to a non-submitting button and makes busy links inactive", () => {

@@ -96,9 +96,12 @@
   text-align: end;
   max-inline-size: 38%;
 }
+/* A phone number stays whole. The words beside it give way. */
+.ui-line-tail:has(.ui-nowrap) { flex: none; max-inline-size: none; }
 @media (width < 64rem) {
   .ui-line-tail { align-items: flex-end; }
   .ui-line-tail > bdi { max-inline-size: 100%; }
+  .ui-line-note:has(.ui-nowrap) { white-space: normal; }
 }
 .ui-line-check {
   display: grid;

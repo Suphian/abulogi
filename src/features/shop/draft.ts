@@ -1,4 +1,5 @@
 import { parseShekels, type Area, type LatLng, type Parcel, type ParcelDraft, type ParcelSize, type PaymentType } from "@/domain";
+import { contactFields } from "@/domain/phone";
 import { carryDraft, carryFields, type CarryFields } from "./carry/fields";
 
 const number = "([+-]?\\d{1,3}(?:\\.\\d+)?)";
@@ -42,6 +43,8 @@ export function parseMapPin(input: string): LatLng | null {
 export interface DraftFields extends CarryFields {
   name: string;
   phone: string;
+  whatsapp: string;
+  email: string;
   areaId: string;
   locality: string;
   landmark: string;
@@ -58,7 +61,7 @@ export function fieldsFor(parcel?: Parcel): DraftFields {
   const buyer = parcel?.buyer;
   const pin = buyer?.mapPin;
   return {
-    name: buyer?.name ?? "", phone: buyer?.phone ?? "", areaId: buyer?.areaId ?? "",
+    name: buyer?.name ?? "", ...contactFields(buyer ?? {}), email: buyer?.email ?? "", areaId: buyer?.areaId ?? "",
     locality: buyer?.locality.en ?? "", landmark: buyer?.landmark ?? "",
     mapPin: pin ? `${pin.lat}, ${pin.lng}` : "",
     contents: parcel?.contents ?? "", size: parcel?.size ?? "small", invoiceNumber: parcel?.invoiceNumber ?? "",
@@ -74,7 +77,7 @@ export function amountFor(fields: DraftFields) {
 }
 
 export function toDraft(fields: DraftFields, area?: Area): ParcelDraft {
-  const { name, phone, areaId, landmark, contents, size, invoiceNumber, payment } = fields;
+  const { name, phone, whatsapp, email, areaId, landmark, contents, size, invoiceNumber, payment } = fields;
   const locality = area?.localities.find(item => item.en === fields.locality);
   return {
     contents, size, invoiceNumber, payment, amountDueAgorot: amountFor(fields) ?? 0,
@@ -82,7 +85,8 @@ export function toDraft(fields: DraftFields, area?: Area): ParcelDraft {
       ? parseShekels(fields.prepaidAgorot) ?? NaN : undefined,
     ...carryDraft(fields),
     buyer: {
-      name, phone, areaId, landmark, locality: locality ?? { en: "", ar: "" },
+      name, phone: phone || undefined, whatsapp: whatsapp || undefined, email: email || undefined,
+      areaId, landmark, locality: locality ?? { en: "", ar: "" },
       mapPin: parseMapPin(fields.mapPin) ?? undefined,
     },
   };

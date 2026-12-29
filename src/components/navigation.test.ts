@@ -191,7 +191,7 @@ describe("work waiting for this person", () => {
     const actor = { kind: "user", userId: shop.id } as const;
     const [parcel] = searchParcels(state, actor, "ABU");
     const menu = workspaceFor(state, shop, "/shop", now);
-    for (const query of [parcel.id, parcel.buyer.name, parcel.buyer.phone, parcel.invoiceNumber]) {
+    for (const query of [parcel.id, parcel.buyer.name, parcel.buyer.phone!, parcel.invoiceNumber]) {
       expect(searchParcels(state, actor, query).some(p => p.id === parcel.id)).toBe(true);
     }
     const other = { kind: "user", userId: user("shop-home").id } as const;

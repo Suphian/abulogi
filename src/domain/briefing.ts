@@ -1,7 +1,8 @@
 import { active, dispatchScope } from "./access";
 import { affectedStops, roadReport } from "./disruptions";
+import { buyerKey } from "./identity";
 import { suggestPlan } from "./planner";
-import { activeDriverUpdate, dayOf, mobile, nextStep, windowEnd } from "./rules";
+import { activeDriverUpdate, dayOf, nextStep, windowEnd } from "./rules";
 import { dayBoard } from "./runs";
 import type { Actor, AppState, Day, Parcel } from "./types";
 
@@ -20,7 +21,7 @@ function readiness(p: Parcel) {
     if (p.buyerReply.state === "waiting") checks.push("reply");
     if (p.buyerReply.state === "reschedule_requested") checks.push("newDay");
   }
-  if (!mobile(p.buyer.phone)) checks.push("phone");
+  if (!buyerKey(p.buyer)) checks.push("phone");
   if (!p.buyer.landmark.trim() && !p.buyer.mapPin) checks.push("directions");
   return checks;
 }

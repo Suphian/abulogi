@@ -1,7 +1,8 @@
 export { Money, When, WindowText } from "./format";
 export { ParcelStatusPill, MoneyStatusPill, ShopStatusPill, HoldPill } from "./status";
 export { FragileMark, FragileNote } from "./Fragile";
-export { PhoneLink, MapLink, PersonLinks } from "./links";
+export { ContactLinks, PhoneLink, MapLink, PersonLinks, type Contact } from "./links";
+export { ContactFields, WhatsAppField } from "./ContactFields";
 export { BalanceLine, MoneyTimeline, ParcelRow, HolderText, NextStepText } from "./parcels";
 export { parcelGroups, parcelLine, ParcelStateIcon, useParcelOptions, type ParcelLineOptions } from "./parcelLine";
 export { ParcelTrack, trackGroups } from "./ParcelTrack";

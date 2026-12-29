@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Money } from "@/components";
+import { ContactLinks, Money } from "@/components";
 import { dayOf, nextStep, type Parcel } from "@/domain";
 import { briefingFor, type Briefing, type BriefingRow } from "@/domain/briefing";
 import { formatDay, formatTime, formatWindow, useLang } from "@/i18n";
@@ -98,8 +98,9 @@ function DetailRows({ view, data, open, roads }: {
           {row.canAct && action && <Button variant="secondary" onClick={() => open(p, action)}>
             {t(action === "confirmParcel" ? s.confirm : action === "assignParcels" ? s.assign : s.change)}
           </Button>}
-          {row.canAct && row.checks.includes("reply") && !row.checks.includes("phone") &&
-            <Button variant="quiet" href={"tel:" + p.buyer.phone}>{t(b.call)}</Button>}
+          {row.canAct && row.checks.includes("reply") && !row.checks.includes("phone") && (p.buyer.phone
+            ? <Button variant="quiet" href={"tel:" + p.buyer.phone}>{t(b.call)}</Button>
+            : <ContactLinks contact={p.buyer} />)}
         </Row>}
       </Stack>;
     })}

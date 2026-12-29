@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { PhoneLink } from "@/components";
+import { ContactLinks } from "@/components";
 import { dayOf, type Parcel } from "@/domain";
 import { balanceFollowUpsFor, collectorsFor } from "@/domain/balanceFollowUps";
 import { formatDay } from "@/i18n";
@@ -20,7 +20,7 @@ export function BalanceFollowUp({ parcel }: { parcel: Parcel }) {
   return <Stack gap={2}>
     <Row gap={2} className="justify-between">
       <Text strong><bdi>{say(parcel.buyer.name)}</bdi></Text>
-      <PhoneLink phone={parcel.buyer.phone} />
+      <Row gap={2}><ContactLinks contact={parcel.buyer} /></Row>
     </Row>
     <Row gap={2}>
       <Text tone={item.stage === "overdue" ? "bad" : "muted"}>{t(f[item.stage])}</Text>

@@ -53,12 +53,6 @@ export function Commands({ menu, user, onClose, onSwitch, onParcel }: Props) {
   }
   pages.push(page("/messages", "messages", "messages"), page("/features", "featureMap", "featureMap"));
   const matches = search ? searchLocalizedParcels(state, actor, search) : [];
-  // Try a formatted phone only after an exact invoice or ID lookup.
-  if (!matches.length && /^\+?[\d٠-٩۰-۹ ()-]+$/.test(search)) {
-    const phone = search.replace(/[٠-٩۰-۹]/g, d => String(d.charCodeAt(0) % 16))
-      .replace(/[() -]/g, "").replace(/^0097/, "+97");
-    if (phone && phone !== search) matches.push(...searchLocalizedParcels(state, actor, phone));
-  }
   const parcels = matches.flatMap<CommandItem>(parcel => {
     const href = parcelHref(parcel, user, menu);
     const ref = "\u2066" + parcel.id + "\u2069";

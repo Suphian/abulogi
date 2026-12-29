@@ -7,7 +7,7 @@ import { parcelFor, type Lang, type Message, type Text2 } from "@/domain";
 import { answerId, type Conversation, type ConversationEntry } from "@/domain/conversations";
 import { parcelLink } from "@/features/people/links";
 import { errorText, useLang } from "@/i18n";
-import { Button, Field, Ltr, Row, Stack, Tag, Text, TextArea } from "@/ui";
+import { Button, Field, Ltr, PhoneNumber, Row, Stack, Tag, Text, TextArea } from "@/ui";
 import { ProfileLink } from "@/ui/profile";
 import { Thread } from "@/ui/thread";
 import { channels, recipients, words } from "./strings";
@@ -28,7 +28,7 @@ export function MessageText({ message, language, links }: { message: Message; la
     .map((part, i) => {
       if (i % 2 === 0) return part;
       const ids = part.split(", ");
-      if (!links || !ids.some(id => links.has(id))) return <Ltr key={i}>{part}</Ltr>;
+      if (!links || !ids.some(id => links.has(id))) return <PhoneNumber key={i} value={part} />;
       return <Ltr key={i}>{ids.map((id, index) => {
         const href = links.get(id);
         return <Fragment key={id}>{index > 0 && words.separator[language]}

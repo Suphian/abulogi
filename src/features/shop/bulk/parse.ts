@@ -30,10 +30,10 @@ export function orders(rows: SheetRow[], areas: Area[]) {
     const cod = ["cod", "on_delivery", "عند الاستلام"].includes(pay);
     const prepaid = ["prepaid", "مدفوع"].includes(pay);
     const amount = parseShekels(westernDigits(get("amount"))) ?? NaN;
-    const phone = westernDigits(get("phone")).replace(/^5([69]\d{7})$/, "05$1");
     const draft: ParcelDraft = {
       invoiceNumber: get("invoice"), contents: get("contents"), size,
-      buyer: { name: get("name"), phone, areaId: area?.id ?? "", landmark: get("landmark"),
+      // Read like the form's number, so one that lost its 0 or + in Excel still works.
+      buyer: { name: get("name"), phone: get("phone"), areaId: area?.id ?? "", landmark: get("landmark"),
         locality: town ?? { en: "", ar: "" } },
       payment: cod ? "on_delivery" : "prepaid", amountDueAgorot: cod ? amount : 0,
       prepaidAgorot: prepaid ? amount : undefined,

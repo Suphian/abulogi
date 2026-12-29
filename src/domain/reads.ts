@@ -2,6 +2,7 @@ import { active, assigned, dispatchScope, has, inArea, seesDriver, seesParcel, s
 import type { BuyerView, DomainApi, ExceptionItem, TrackEvent } from "./api";
 import { canReply } from "./buyer";
 import { balanceOf, payable, paymentSteps } from "./money";
+import { phoneMatches } from "./phone";
 import { isOpen, lateSince, nextStep, normalized } from "./rules";
 import type { Actor, AppState, MoneyEntry, Parcel, User } from "./types";
 
@@ -20,6 +21,9 @@ export function forDriver(p: Parcel, driverId: string): Parcel {
   };
   delete result.feePayoutId;
   delete result.prepaidAgorot;
+  result.buyer = { ...p.buyer };
+  delete result.buyer.whatsapp;
+  delete result.buyer.email;
   if (!needsBuyer) {
     result.buyer = { name: "", phone: "", landmark: "", areaId: p.buyer.areaId, locality: p.buyer.locality };
     result.buyerReply = { state: "waiting" };
@@ -69,9 +73,10 @@ export const parcelFor: DomainApi["parcelFor"] = (s, a, id) => {
 };
 
 export const searchParcels: DomainApi["searchParcels"] = (s, a, query) => {
-  const q = normalized(query).replace(/^\+97[02]0?/, "0");
-  return parcelsFor(s, a).filter(p => [p.id, p.buyer.phone, p.buyer.name, p.invoiceNumber]
-    .some(value => normalized(value).includes(q)));
+  const text = normalized(query);
+  return parcelsFor(s, a).filter(({ id, invoiceNumber, buyer }) =>
+    [id, invoiceNumber, buyer.name, buyer.phone, buyer.email].some(value => value && normalized(value).includes(text)) ||
+    phoneMatches(query, buyer.phone, buyer.whatsapp));
 };
 
 function track(p: Parcel, canForecast = true): TrackEvent[] {

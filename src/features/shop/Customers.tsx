@@ -1,9 +1,12 @@
 import { useState } from "react";
-import { ParcelStateIcon, PhoneLink, ShopStatusPill, WindowText } from "@/components";
+import { ContactLinks, ParcelStateIcon, PhoneLink, ShopStatusPill, WindowText } from "@/components";
 import { screens, words as shared } from "@/components/strings";
+import { contactText } from "@/domain/identity";
 import { customersFor } from "@/domain/merchant";
 import { formatDay, useLang } from "@/i18n";
-import { Avatar, Button, Chips, EmptyState, List, ListRow, Ltr, SearchInput, Stack, Text, Workspace } from "@/ui";
+import {
+  Avatar, Button, Chips, EmptyState, List, ListRow, Ltr, PhoneNumber, Row, SearchInput, Stack, Text, Workspace,
+} from "@/ui";
 import { Icon } from "@/ui/icons";
 import "@/ui/customers.css";
 import { customers } from "./customers/strings";
@@ -55,7 +58,7 @@ export function Customers() {
                   <span aria-hidden="true"><Avatar name={name} size="large" /></span>
                   <span className="grid min-w-0">
                     <Text strong><bdi>{name}</bdi></Text>
-                    <Text size="small" tone="muted"><Ltr>{buyer.phone}</Ltr></Text>
+                    <Text size="small" tone="muted"><PhoneNumber value={contactText(buyer)} /></Text>
                   </span>
                 </span>
                 <bdi className="ui-customer-town">{t(buyer.locality)}</bdi>
@@ -67,13 +70,14 @@ export function Customers() {
                   <span aria-hidden="true"><ParcelStateIcon parcel={latest} /></span>{t(words[bucket(latest)])}
                 </span>
               </summary>
+              {(buyer.whatsapp || buyer.email) && <Row gap={2} className="p-3"><ContactLinks contact={buyer} /></Row>}
               <List>{parcels.map(p => <ListRow key={p.id} href={shipmentPath(p.id)}
                 title={<Ltr>{p.id}</Ltr>}
                 detail={<Stack gap={1}><bdi>{t(p.buyer.locality)}</bdi><WindowText window={p.window} /></Stack>}
                 trailing={<ShopStatusPill parcel={p} />} />)}</List>
             </details>
             <PhoneLink phone={buyer.phone}>
-              <span className="sr-only">{t(shared.call)} <bdi>{name}</bdi> <Ltr>{buyer.phone}</Ltr></span>
+              <span className="sr-only">{t(shared.call)} <bdi>{name}</bdi> <PhoneNumber value={buyer.phone ?? ""} /></span>
             </PhoneLink>
           </li>;
         })}</List>

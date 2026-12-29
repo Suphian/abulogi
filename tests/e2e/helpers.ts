@@ -87,6 +87,30 @@ export async function unfold(page: Page) {
   }
 }
 
+// Phone numbers painted without their end, or split over two lines. The page's own words look right in both cases.
+export function brokenNumbers(page: Page) {
+  return page.evaluate(async () => {
+    await document.fonts.ready;
+    const broken: string[] = [];
+    const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let text = texts.nextNode(); text; text = texts.nextNode()) {
+      if (!/\+\d{3} \d/.test(text.nodeValue!)) continue;
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      const lines = Array.from(range.getClientRects());
+      const edges: DOMRect[] = [];
+      for (let box = text.parentElement; box; box = box.parentElement) {
+        if (/hidden|clip/.test(getComputedStyle(box).overflowX)) edges.push(box.getBoundingClientRect());
+      }
+      // Words that are only for screen readers sit in a box of one pixel.
+      if (edges.some(edge => edge.width <= 1)) continue;
+      const cut = lines.some(line => edges.some(edge => line.left < edge.left - 1 || line.right > edge.right + 1));
+      if (cut || lines.some(line => Math.abs(line.top - lines[0].top) > 1)) broken.push(text.nodeValue!);
+    }
+    return broken;
+  });
+}
+
 // Everything a merchant has to fill in. The invoice number is not part of it.
 export async function fillOrder(page: Page) {
   await page.goto("/shop/new");

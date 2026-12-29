@@ -57,11 +57,7 @@ export function nextInvoiceNumber(parcels: Parcel[], shopId: string) {
   return "INV-" + next;
 }
 
-export function mobile(value: string) {
-  const local = value.replace(/[٠-٩۰-۹]/g, digit => String(digit.charCodeAt(0) % 16))
-    .replace(/[\s()-]/g, "").replace(/^(\+|00)97[02]0?/, "0");
-  return /^05[69]\d{7}$/.test(local) ? local : null;
-}
+export { mobile } from "./phone";
 
 export function parseShekels(input: string): number | null {
   const text = input.trim()

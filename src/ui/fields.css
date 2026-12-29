@@ -83,6 +83,44 @@
   padding-inline-start: 38px;
 }
 
+/* One box holds the flag, the code and the number, left to right in both languages. */
+.ui-phone {
+  display: flex;
+  padding: 0;
+}
+.ui-phone > input {
+  flex: 1;
+  min-inline-size: 0;
+  padding-inline: 10px;
+  font-size: inherit;
+  outline: none;
+}
+.ui-phone > .ui-menu-trigger { flex: none; padding-inline: 10px 4px; min-block-size: 0; }
+.ui-phone > .ui-menu-trigger + .ui-menu + input { padding-inline-start: 4px; }
+.ui-phone > .ui-menu-trigger:focus-visible { outline-offset: -2px; }
+.ui-phone:has(> input:focus) {
+  border-color: var(--color-accent);
+  outline: var(--outline-focus);
+  outline-offset: 3px;
+}
+.ui-phone:has([aria-invalid="true"]) { border-color: var(--color-bad); }
+.ui-phone:has(> :disabled) { background: var(--color-canvas); color: var(--color-muted); cursor: not-allowed; }
+.ui-phone-code { display: flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+.ui-phone-code > .ui-icon { color: var(--color-muted); margin-inline-start: -2px; }
+.ui-phone-country { flex: 1; }
+.ui-phone .ui-menu bdi { color: var(--color-muted); }
+/* Leaves room for the check, so the codes line up. */
+.ui-phone .ui-menu button[aria-checked="false"] { padding-inline-end: calc(17px + var(--icon-size)); }
+.ui-phone:lang(ar) .ui-menu > button { direction: rtl; }
+.ui-phone:lang(ar) .ui-en, .ui-phone:not(:lang(ar)) .ui-ar { display: none; }
+.ui-flag {
+  flex: none;
+  inline-size: 21px;
+  block-size: 14px;
+  border-radius: 2px;
+  outline: var(--border-width-ui) solid var(--color-line);
+}
+
 .ui-code-input {
   letter-spacing: 0.2em;
   font-variant-numeric: tabular-nums;

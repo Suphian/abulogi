@@ -1,6 +1,8 @@
 import { inArea, shopOf } from "./access";
+import { buyerContact } from "./contact";
 import { checkWindow, fail, required, status, type Context, type Handlers } from "./context";
-import { feeFor, isAmount, mobile, nextInvoiceNumber, normalized, validPoint } from "./rules";
+import { buyerKeys } from "./identity";
+import { feeFor, isAmount, nextInvoiceNumber, normalized, validPoint } from "./rules";
 import type { Parcel, ParcelDraft } from "./types";
 import { allowedVehicles, releaseMisfit, vehicleKinds } from "./vehicles";
 
@@ -14,7 +16,7 @@ function order(ctx: Context, draft: ParcelDraft, shopId: string, editing?: Parce
   const { buyer, size, payment, amountDueAgorot } = draft;
   const area = state.areas.find(a => a.id === buyer.areaId);
   if (!area?.active || area.paused) fail("area_unavailable", "areaId");
-  const phone = mobile(buyer.phone) ?? fail("bad_phone", "phone");
+  const contact = buyerContact(buyer);
   const name = required(buyer.name, "name");
   const landmark = required(buyer.landmark, "landmark");
   required(buyer.locality?.en, "locality");
@@ -41,7 +43,7 @@ function order(ctx: Context, draft: ParcelDraft, shopId: string, editing?: Parce
   return { shopId, invoiceNumber, contents: required(draft.contents, "contents"), size,
     vehicles: allowedVehicles(draft.vehicles, size, false), fragile: draft.fragile || undefined,
     prepaidAgorot: draft.prepaidAgorot,
-    buyer: { ...buyer, phone, name, landmark }, payment, amountDueAgorot,
+    buyer: { ...buyer, ...contact, name, landmark }, payment, amountDueAgorot,
     feeAgorot: feeFor(area, size, state.settings) };
 }
 
@@ -83,7 +85,9 @@ export const shop = {
     const p = ctx.parcel(parcelId);
     status(p, "submitted", "confirmed");
     const next = order(ctx, draft, p.shopId, p);
-    if (next.buyer.phone !== p.buyer.phone) p.buyerToken = ctx.env.newId();
+    // Whoever had a contact that was corrected or removed must lose the private link.
+    const kept = buyerKeys(next.buyer);
+    if (buyerKeys(p.buyer).some(key => !kept.includes(key))) p.buyerToken = ctx.env.newId();
     Object.assign(p, next);
     p.buyerReply = { state: "waiting" };
     ctx.event(p, "edited");

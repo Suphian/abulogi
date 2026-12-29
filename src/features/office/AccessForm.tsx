@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { SimulatedNote } from "@/components";
+import { SimulatedNote, WhatsAppField } from "@/components";
 import type { Role, User } from "@/domain";
+import { contactFields } from "@/domain/phone";
 import { errorText, role, useLang } from "@/i18n";
 import { Checkbox, Field, PhoneInput, Select, Stack, Text, TextInput } from "@/ui";
 import { Names, NumericInput, Save, useAction, useOffice } from "./common";
@@ -13,15 +14,18 @@ import { VehicleFields, vehicleFrom } from "./vehicle/VehicleForm";
 export function PhoneForm({ person, close }: { person: User; close: () => void }) {
   const { t } = useLang();
   const { submit, feedback, pending } = useAction();
+  const { phone, whatsapp } = contactFields(person);
   return <><form onSubmit={event => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    submit({ type: "changePhone", userId: person.id, phone: value(data, "phone"), verifiedWith: value(data, "verified") },
-      { verify: true, after: close });
+    submit({ type: "changePhone", userId: person.id, phone: value(data, "phone"), whatsapp: value(data, "whatsapp"),
+      verifiedWith: value(data, "verified") }, { verify: true, after: close });
   }}>
     <Stack>
       <Text strong>{t(person.name)}</Text>
-      <Field label={t(w.phone)}><PhoneInput required name="phone" defaultValue={person.phone} /></Field>
+      <Field label={t(w.phone)}><PhoneInput required name="phone" defaultValue={phone} /></Field>
+      {/* Dispatch only messages drivers there. */}
+      {(whatsapp || person.roles.includes("driver")) && <WhatsAppField defaultValue={whatsapp} />}
       <Field label={t(w.verifiedWith)}><TextInput required dir="auto" name="verified" /></Field>
       <Save secondary={pending} />
     </Stack>
@@ -48,6 +52,7 @@ export function AccessForm({ person, close }: { person?: User; close: () => void
     } else {
       submit({
         type: "inviteUser", roles, name: names(data), phone: value(data, "phone") || undefined,
+        whatsapp: value(data, "whatsapp") || undefined,
         email: value(data, "email") || undefined, shopId, areaIds,
         maxStops: driver && value(data, "limit") ? Number(value(data, "limit")) : undefined,
         vehicle: driver ? vehicleFrom(data) : undefined,
@@ -68,6 +73,7 @@ export function AccessForm({ person, close }: { person?: User; close: () => void
       </fieldset></Field>
       {lastOwner && <Text tone="muted">{t(errorText.last_owner)}</Text>}
       {!person && <Field label={t(w.phone)}><PhoneInput name="phone" required /></Field>}
+      {!person && driver && <WhatsAppField />}
       {!person && <Field label={t(w.email)}><TextInput type="email" dir="ltr" name="email" required /></Field>}
       {merchant && <Field label={t(w.shop)}>
         <Select name="shop" required defaultValue={person?.shopId ?? ""} options={[

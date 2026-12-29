@@ -92,7 +92,7 @@ describe("return inspection", () => {
 it("offers only the latest successful drop-off for that shop and exact normalized phone", () => {
   const f = fixture();
   f.out();
-  const phone = draft.buyer.phone;
+  const phone = draft.buyer.phone!;
   expect(lastDropOffFor(f.s, merchant, phone)).toBeUndefined();
   f.run(driver, { type: "completeDelivery", parcelId, ...proof, receipt });
   const mapPin = { lat: 31.54, lng: 35.08 };
@@ -101,10 +101,10 @@ it("offers only the latest successful drop-off for that shop and exact normalize
   f.now.setMinutes(f.now.getMinutes() + 1);
   f.run(driver, { type: "completeDelivery", parcelId: second, ...proof, receipt: { ...receipt, number: "C-02" } });
   f.out({ ...draft, invoiceNumber: "S-152" });
-  for (const value of [phone, "+972 59-900-0099", "٠٥٩٩٠٠٠٠٩٩", "00970(0)599000099"]) {
+  for (const value of [phone, "599000099", "+972 59-900-0099", "٠٥٩٩٠٠٠٠٩٩", "00970(0)599000099"]) {
     expect(lastDropOffFor(f.s, merchant, value)).toMatchObject({ landmark: "Green gate", mapPin });
   }
-  for (const value of ["", "599000099", "059900009", "0599000091"]) {
+  for (const value of ["", "059900009", "0599000091"]) {
     expect(lastDropOffFor(f.s, merchant, value)).toBeUndefined();
   }
   for (const actor of [user(other), user(dispatch), user(driver), user(finance)]) {

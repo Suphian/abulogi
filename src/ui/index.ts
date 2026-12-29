@@ -3,10 +3,12 @@ export type * from "./types";
 export { Text, Ltr } from "./text";
 export { Button, IconButton } from "./button";
 export {
-  Field, TextInput, TextArea, Select, MoneyInput, PhoneInput, DayInput,
+  Field, TextInput, TextArea, Select, MoneyInput, DayInput,
   TimeInput, CodeInput, PasswordInput, Checkbox, RadioCards, FileDrop, SearchInput,
 } from "./fields";
 export { ChoiceLine, Switch } from "./form-line";
+export { PhoneInput } from "./phone-input";
+export { PhoneNumber } from "./phone-number";
 export { PageHeader, Section, Card, Stack, Row, Grid, Divider, Welcome } from "./layout";
 export { List, ListRow, DataTable } from "./list";
 export { Pill, Stat, BarList, Timeline, Notice, EmptyState, Skeleton } from "./status";

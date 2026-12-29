@@ -1,3 +1,4 @@
+import { words as common } from "@/components/strings";
 import type { AuditEntry, Command, Settings, Text2 } from "@/domain";
 import type { ShopChange } from "@/domain/shopSettings";
 import { w } from "@/features/office/strings";
@@ -40,7 +41,7 @@ export const settings: Record<keyof Settings, Text2> = {
 };
 
 export const shopChoices: Record<keyof ShopChange, Text2> = {
-  contactName: w.contact, phone: w.phone, size: { en: "Size", ar: "الحجم" },
+  contactName: w.contact, phone: w.phone, whatsapp: common.whatsappName, size: { en: "Size", ar: "الحجم" },
   vehicles: carryWords.vehicle, fragile: carryWords.fragile,
   payment: { en: "Payment", ar: "الدفع" }, town: { en: "Town", ar: "البلدة" },
 };

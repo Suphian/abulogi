@@ -57,6 +57,20 @@ describe("form data", () => {
     expect(toDraft(fields, state.areas.find(item => item !== area)).buyer.locality.en).toBe("");
   });
 
+  it("round trips every way to reach the buyer, and shows one number under one code once", () => {
+    const { phone, ...buyer } = submitted.buyer;
+    const contact = (saved: object) => {
+      const fields = fieldsFor({ ...submitted, buyer: { ...buyer, ...saved } });
+      const again = toDraft(fields).buyer;
+      return [fields.phone, fields.whatsapp, fields.email, again.phone, again.whatsapp, again.email];
+    };
+    expect(contact({ phone })).toEqual([phone, "", "", phone, undefined, undefined]);
+    expect(contact({ phone, whatsapp: "+972520000001" })).toEqual([phone, "+972520000001", "", phone, "+972520000001", undefined]);
+    expect(contact({ email: "a@example.test" })).toEqual(["", "", "a@example.test", undefined, undefined, "a@example.test"]);
+    const other = "+972" + phone!.slice(1);
+    expect(contact({ phone, whatsapp: other })).toEqual([other, "", "", other, undefined, undefined]);
+  });
+
   it("uses the selected payment method, including a switch back from prepaid", () => {
     const fields = { ...fieldsFor(), amountDueAgorot: "١٥٠٫٢٥" };
     expect(amountFor(fields)).toBe(15025);

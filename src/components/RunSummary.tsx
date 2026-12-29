@@ -54,7 +54,7 @@ export function RunSummary({ run, actions }: { run: RunView; actions?: ReactNode
             {last ? t(words.updated, { time: formatRelative(last, now, lang, "short") }) : t(words.noUpdate)}
           </Text>
         </Stack>
-        {driver?.phone && <PersonLinks phone={driver.phone} />}
+        {driver?.phone && <PersonLinks phone={driver.phone} whatsapp={driver.whatsapp} />}
       </Row>
       <Progress label={t(words.runProgress)} value={progress} moving={!!startedAt && timing !== "finished"}
         start={startedAt ? formatTime(startedAt, lang) : fallback}

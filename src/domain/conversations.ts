@@ -1,6 +1,6 @@
 import { active, assigned, currentBuyerIssue, dispatchScope, has, managesArea, seesShopMoney, shopOf } from "./access";
+import { buyerKey, buyerKeys, contactKey } from "./identity";
 import { issuesFor, parcelsFor } from "./reads";
-import { mobile } from "./rules";
 import type { Actor, AppState, Id, Issue, Message, Parcel, Text2, User } from "./types";
 
 type Participant = { kind: Message["to"]["kind"]; name?: Text2 | string };
@@ -61,11 +61,11 @@ export function conversationsFor(state: AppState, actor: Actor | null): Conversa
     switch (to.kind) {
       case "buyer": {
         if (!parcel || !managesArea(user, parcel.buyer.areaId)) break;
-        const phone = mobile(to.address);
-        if (!phone || phone !== mobile(parcel.buyer.phone)) break;
+        const sentTo = contactKey(to.address);
+        if (!sentTo || !buyerKeys(parcel.buyer).includes(sentTo)) break;
         // Only dispatch with access to this specific parcel can open its private link.
         const link = parcel.buyerToken ? "/b/" + encodeURIComponent(parcel.buyerToken) : undefined;
-        add("buyer-" + phone, { kind: "buyer", name: parcel.buyer.name }, {
+        add("buyer-" + buyerKey(parcel.buyer), { kind: "buyer", name: parcel.buyer.name }, {
           ...entry, message: { ...message, link },
         });
         break;
@@ -129,7 +129,7 @@ export function conversationsFor(state: AppState, actor: Actor | null): Conversa
     const buyer = issue.openedBy === "buyer";
     if (buyer && !currentBuyerIssue(state, issue)) continue;
     const append = (entry: Entry) => buyer
-      ? add("buyer-" + mobile(parcel.buyer.phone), { kind: "buyer", name: parcel.buyer.name }, entry)
+      ? add("buyer-" + (buyerKey(parcel.buyer) ?? parcel.id), { kind: "buyer", name: parcel.buyer.name }, entry)
       : addShop(parcel.shopId, entry);
     append(question(issue, user, parcel, author?.shopId === parcel.shopId));
     if (issue.status === "resolved" && issue.resolution && issue.resolvedAt) {

@@ -52,6 +52,8 @@ export interface User {
   status: UserStatus;
   /** Merchants and drivers sign in by phone. */
   phone?: string;
+  /** With its code, like "+972599000001". Missing means it is the same as the phone. */
+  whatsapp?: string;
   /** Staff sign in by email, password and authenticator code. */
   email?: string;
   /** Merchants belong to exactly one shop. */
@@ -77,6 +79,8 @@ export interface Shop {
   name: Text2;
   contactName: string;
   phone: string;
+  /** Missing means it is the same as the phone. */
+  whatsapp?: string;
   address: Text2;
   /** Where drivers pick up. Missing means dispatch only has the address. */
   at?: LatLng;
@@ -188,7 +192,11 @@ export interface DeliveryWindow {
 
 export interface Buyer {
   name: string;
-  phone: string;
+  /** At least one of the next three is set. Buyers are matched by the first one present. */
+  phone?: string;
+  /** With its code. Missing means it is the same as the phone. */
+  whatsapp?: string;
+  email?: string;
   areaId: Id;
   locality: Text2;
   landmark: string;
@@ -657,6 +665,7 @@ export type Command =
       name: Text2;
       roles: Role[];
       phone?: string;
+      whatsapp?: string;
       email?: string;
       shopId?: Id;
       areaIds?: Id[];
@@ -667,7 +676,7 @@ export type Command =
   | { type: "resendInvite"; userId: Id }
   | { type: "acceptInvite"; userId: Id }
   | { type: "changeRoles"; userId: Id; roles: Role[]; shopId?: Id; areaIds?: Id[] }
-  | { type: "changePhone"; userId: Id; phone: string; verifiedWith: string }
+  | { type: "changePhone"; userId: Id; phone: string; whatsapp?: string; verifiedWith: string }
   | { type: "suspendUser"; userId: Id }
   | { type: "reactivateUser"; userId: Id }
   | { type: "signOutDevice"; userId: Id; sessionId: Id }
@@ -677,7 +686,7 @@ export type Command =
   | { type: "saveSettings"; settings: Settings }
   // Buyer, from the private link
   | { type: "optimizeRoute"; expected?: Id[] }
-  | { type: "saveShopSettings"; contactName: string; phone: string; defaults: ParcelDefaults } // always the sender's own shop
+  | { type: "saveShopSettings"; contactName: string; phone: string; whatsapp?: string; defaults: ParcelDefaults } // always the sender's own shop
   | { type: "buyerComplaint"; note: string }
   | { type: "buyerSupport"; note: string }
   | { type: "sendChat"; contact: string; text: string }

@@ -35,7 +35,7 @@ test("import a real workbook, request pickup and show one QR per parcel", async 
   await button(page, "Next").click();
   await expect(main.getByText("2 of 2")).toBeVisible();
   await expect(main.getByText(first!, { exact: true })).toHaveCount(0);
-  await expect(main).not.toContainText("0599000011");
+  await expect(main).not.toContainText(/59 ?900 ?0011/);
 });
 
 test("a bad CSV row blocks the batch and lets the merchant replace it", async ({ page }) => {

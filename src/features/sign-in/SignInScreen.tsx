@@ -6,8 +6,8 @@ import { signIn, useAppState } from "@/data";
 import type { Text2 } from "@/domain";
 import { errorText, useLang } from "@/i18n";
 import {
-  Button, Card, Dialog, Field, Ltr, Notice, PageHeader, PasswordInput,
-  Row, Stack, Text, TextInput,
+  Button, Card, Dialog, Field, Notice, PageHeader, PasswordInput, PhoneInput, PhoneNumber,
+  Row, Stack, Text,
 } from "@/ui";
 import { EntryLayout } from "@/ui/identity";
 import { CodeForm } from "./CodeForm";
@@ -95,7 +95,7 @@ function DetailsForm({ onStart }: { onStart: (identity: string) => void }) {
     <form noValidate onSubmit={submit} onChange={() => setError(undefined)}>
       <Stack>
         <Field label={t(words.identity)} error={error === "badIdentity" && t(words.badIdentity)}>
-          <TextInput name="identity" dir="ltr" autoComplete="username" autoCapitalize="none" spellCheck={false} required />
+          <PhoneInput orEmail name="identity" autoComplete="username" autoCapitalize="none" spellCheck={false} required />
         </Field>
         <Field label={t(words.password)} hint={t(words.pretendPassword)}
           error={error === "badPassword" && t(words.badPassword)}>
@@ -125,7 +125,7 @@ function Recovery() {
       >
         <Stack>
           <Text as="p">{t(selected.detail)}</Text>
-          {topic === "support" && <Ltr>{settings.supportPhone}</Ltr>}
+          {topic === "support" && <PhoneNumber value={settings.supportPhone} />}
         </Stack>
       </Dialog>
     </Row>

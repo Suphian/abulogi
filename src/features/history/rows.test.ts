@@ -62,17 +62,17 @@ describe("settings history", () => {
 
   it("shows what a shop changed in its own settings, in either language", () => {
     const f = fixture();
-    f.run(shop, { type: "saveShopSettings", contactName: "عمر", phone: "0569000123", defaults: {
+    f.run(shop, { type: "saveShopSettings", contactName: "عمر", phone: "0569000123", whatsapp: "+962790000088", defaults: {
       size: "medium", vehicles: ["car", "van"], fragile: true, payment: "prepaid",
       town: { areaId: "hebron", locality: { en: "Ein Sara", ar: "عين سارة" } },
     } });
     const [english] = historyRows(f.s, user(owner), "en");
     expect(english).toMatchObject({ kind: "shop", changed: true });
     expect(english.sentence).toContain("updated the settings of shop");
-    for (const text of ["Contact name Sameer", "0599000001", "Size Not set", "Fragile No", "Town Not set"]) {
+    for (const text of ["Contact name Sameer", "0599000001", "WhatsApp Not set", "Size Not set", "Fragile No", "Town Not set"]) {
       expect(english.before).toContain(text);
     }
-    for (const text of ["Contact name Omar", "0569000123", "Size Medium", "Vehicle Car or van", "Fragile Yes",
+    for (const text of ["Contact name Omar", "0569000123", "+962790000088", "Size Medium", "Vehicle Car or van", "Fragile Yes",
       "Payment Prepaid", "Town Ein Sara"]) {
       expect(english.after).toContain(text);
     }

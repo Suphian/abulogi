@@ -3,6 +3,7 @@ import type {
   ComponentPropsWithRef, ComponentPropsWithoutRef, Key, MouseEventHandler,
   ReactElement, ReactNode,
 } from "react";
+import type { PhoneCode } from "./phone";
 
 export type Tone = "neutral" | "info" | "good" | "warn" | "bad";
 export type TextTone = "ink" | "muted" | "good" | "warn" | "bad";
@@ -43,7 +44,12 @@ export type SelectProps = ComponentPropsWithRef<"select"> & {
   options: readonly SelectOption[];
 };
 export type MoneyInputProps = TextInputProps;
-export type PhoneInputProps = TextInputProps;
+export type PhoneInputProps = TextInputProps & {
+  /** Codes to offer, the usual one first. The default is +970 and +972. */
+  codes?: readonly PhoneCode[];
+  /** For a box that takes an email too. The code appears once a phone is typed. */
+  orEmail?: boolean;
+};
 export type DayInputProps = TextInputProps;
 export type TimeInputProps = TextInputProps;
 export type CodeInputProps = TextInputProps;
@@ -281,8 +287,10 @@ export type CommandMenuProps = {
   query: string; onQuery: (query: string) => void;
 };
 export type MenuProps = {
-  label: string; trigger: ReactNode;
-  items: readonly { key: string; title: string; icon?: ReactNode; onChoose: () => void; danger?: boolean; checked?: boolean }[];
+  label?: string; trigger: ReactNode; disabled?: boolean;
+  /** Instead of label: the ids of text that is already on the page. */
+  labelledBy?: string;
+  items: readonly { key: string; title: ReactNode; icon?: ReactNode; onChoose: () => void; danger?: boolean; checked?: boolean }[];
 };
 
 export type NavItem = {

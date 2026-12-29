@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Disclosure, FragileMark, HolderText, MapLink, Money, MoneyTimeline, NextStepText, PhoneLink,
+  ContactLinks, Disclosure, FragileMark, HolderText, MapLink, Money, MoneyTimeline, NextStepText,
   ShopStatusPill, When, WindowText,
 } from "@/components";
 import { PackagePhoto, PackagePhotoTrack } from "@/components/PackagePhoto";
@@ -54,7 +54,7 @@ export function ShipmentDetails({ parcel, panel }: Props) {
             {!panel && <Text tone="muted"><bdi>{address.join(" · ")}</bdi></Text>}
           </Stack>
           <Row gap={2}>
-            <PhoneLink phone={buyer.phone} />
+            <ContactLinks contact={buyer} />
             {!panel && <MapLink pin={buyer.mapPin} place={address.join(", ")}>{t(words.openMap)}</MapLink>}
           </Row>
         </Row>

@@ -1,11 +1,12 @@
 "use client";
 
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { WhatsAppField } from "@/components";
 import { screens, words as common } from "@/components/strings";
 import { useRun } from "@/data";
 import type { Command, ParcelSize, PaymentType, Text2, VehicleKind } from "@/domain";
 import { storedText } from "@/domain/demoText";
-import { mobile } from "@/domain/rules";
+import { contactFields, mobile, whatsappFor } from "@/domain/phone";
 import { shopSettingsFor } from "@/domain/shopSettings";
 import { Verification } from "@/features/office/common";
 import { w } from "@/features/office/strings";
@@ -18,14 +19,14 @@ import {
 import { Icon } from "@/ui/icons";
 import { FragileSwitch } from "./carry/FragileSwitch";
 import { VehicleLine } from "./carry/VehicleLine";
-import { fieldsFor, westernDigits } from "./draft";
+import { fieldsFor } from "./draft";
 import { useShop } from "./shop";
 import { settings, words } from "./strings";
 
 type Saved = NonNullable<ReturnType<typeof shopSettingsFor>>;
 type Values = {
-  contactName: string; phone: string; town: string; size: ParcelSize; vehicles: VehicleKind[]; fragile: boolean;
-  payment: PaymentType;
+  contactName: string; phone: string; whatsapp: string; town: string; size: ParcelSize; vehicles: VehicleKind[];
+  fragile: boolean; payment: PaymentType;
 };
 
 const townKey = (town: { areaId: string; locality: Text2 }) => town.areaId + "/" + town.locality.en;
@@ -65,10 +66,10 @@ function SettingsForm({ saved }: { saved: Saved }) {
   const [problem, setProblem] = useState<{ field?: string; message: Text2 }>();
   const [done, setDone] = useState(false);
   const [checking, setChecking] = useState<Command>();
-  const { contactName, phone, defaults } = saved;
+  const { contactName, defaults } = saved;
   const { size, payment } = { ...fieldsFor(), ...defaults };
   const values: Values = {
-    contactName: say(contactName), phone, size, payment, town: defaults.town ? townKey(defaults.town) : "",
+    contactName: say(contactName), ...contactFields(saved), size, payment, town: defaults.town ? townKey(defaults.town) : "",
     vehicles: defaults.vehicles ?? [], fragile: !!defaults.fragile,
     ...touched,
   };
@@ -114,7 +115,8 @@ function SettingsForm({ saved }: { saved: Saved }) {
     setProblem(undefined);
     setDone(false);
     const command: Command = {
-      type: "saveShopSettings", contactName: storedText(values.contactName, contactName), phone: values.phone,
+      type: "saveShopSettings", contactName: storedText(values.contactName, contactName),
+      phone: values.phone, whatsapp: values.whatsapp,
       defaults: {
         // A choice nobody touched stays unset, so it keeps following the app's own default.
         size: touched.size ?? defaults.size, payment: touched.payment ?? defaults.payment,
@@ -122,10 +124,11 @@ function SettingsForm({ saved }: { saved: Saved }) {
         town: towns.find(item => item.value === values.town)?.town,
       },
     };
-    // Payout notices go to this number, so a new one needs a code, as it does for staff. Never ask for a
-    // code when the save would be refused anyway.
-    const next = mobile(values.phone);
-    if (values.contactName.trim() && next && next !== mobile(phone)) setChecking(command);
+    // Payout notices go to the phone and staff write to the WhatsApp number, so a new one needs a code, as it
+    // does for staff. Never ask for a code when the save would be refused anyway.
+    const phone = mobile(values.phone), whatsapp = whatsappFor(values);
+    const changed = phone !== mobile(saved.phone) || whatsapp !== whatsappFor(saved);
+    if (values.contactName.trim() && phone && whatsapp && changed) setChecking(command);
     else commit(command);
   }
 
@@ -137,10 +140,14 @@ function SettingsForm({ saved }: { saved: Saved }) {
             <TextInput name="contactName" autoComplete="name" dir="auto" required value={values.contactName}
               onChange={event => change({ contactName: event.currentTarget.value })} />
           </Field>
-          <Field {...field("phone", w.phone)}>
-            <PhoneInput name="phone" autoComplete="tel" required value={values.phone}
-              onChange={event => change({ phone: westernDigits(event.currentTarget.value) })} />
-          </Field>
+          <Stack gap={2}>
+            <Field {...field("phone", w.phone)}>
+              <PhoneInput name="phone" required value={values.phone}
+                onChange={event => change({ phone: event.currentTarget.value })} />
+            </Field>
+            <WhatsAppField value={values.whatsapp} error={field("whatsapp", common.whatsappName).error}
+              onChange={event => change({ whatsapp: event.currentTarget.value })} />
+          </Stack>
         </Grid>
         <Group title={settings.parcels}>
           <Grid gap={3} className="items-start">

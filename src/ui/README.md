@@ -7,7 +7,8 @@ Import from `@/ui`. The [exports](index.ts) and [prop types](types.ts) are the c
 | Component | Props |
 | --- | --- |
 | `Text` | `as?` (defaults to span), `size?` (small, body, lead, title, display), `tone?` (ink, muted, good, warn, bad), `strong?`, `className?`, children |
-| `Ltr` | children, native bdi props. Keeps phone numbers, IDs and references in order. |
+| `Ltr` | children, native bdi props. Keeps IDs and references in order. |
+| `PhoneNumber` | `value`. The only way to print a mobile number: +970 59 900 0001, on one line. Emails pass through unchanged. It copies without spaces. |
 | `Button` | `variant?` (primary, secondary, quiet, danger), `size?` (normal, large), `full?`, `busy?`, `icon?`, children. Defaults to `type="button"`. Use `type="submit"` for a form or `href` for a link. Accepts native props for the selected element. |
 | `IconButton` | `label`, `icon`, Button props. Defaults to quiet. |
 | `PageHeader` | `title`, `detail?`, `back?: { href, label }`, `actions?` |
@@ -52,7 +53,7 @@ Import from `@/ui`. The [exports](index.ts) and [prop types](types.ts) are the c
 
 `CommandMenu` is controlled. Supply `open`, `onClose`, `query`, `onQuery`, `label`, `placeholder`, `empty` and `groups` of `{ key, title, items }`. An item has `key`, `title`, `onChoose()` and optional `note`, `icon` and `find`. Put translated aliases in `find`. All query words must occur across the title, note and aliases. Arabic marks and common alef and ya variants are ignored. The screen owns the shortcut, permitted results and what happens on selection. In `onChoose`, close the menu or replace it with another view.
 
-`Menu` takes `label`, `trigger` and `items` of `{ key, title, icon?, checked?, danger?, onChoose }`. Pass the contents of the trigger, since the component supplies the button. Set `checked` to a boolean for a toggle. Omit it for ordinary actions.
+`Menu` takes `label` or `labelledBy`, `trigger`, optional `disabled` and `items` of `{ key, title, icon?, checked?, danger?, onChoose }`. Pass the contents of the trigger, since the component supplies the button. Set `checked` to a boolean for a toggle. Omit it for ordinary actions.
 
 ## Theme and map
 
@@ -63,7 +64,8 @@ Set `data-theme` on the document element to `light` or `dark`. Remove it to foll
 | Component | Props |
 | --- | --- |
 | `Field` | `label`, `hint?`, `error?`, `optional?` (translated text), one direct control as the child |
-| `TextInput`, `TextArea`, `PhoneInput`, `PasswordInput`, `DayInput`, `TimeInput`, `MoneyInput`, `CodeInput` | Native props and change events. Read `event.currentTarget.value`. Money stays a string until the screen parses it. Code accepts six digits. |
+| `TextInput`, `TextArea`, `PasswordInput`, `DayInput`, `TimeInput`, `MoneyInput`, `CodeInput` | Native props and change events. Read `event.currentTarget.value`. Money stays a string until the screen parses it. Code accepts six digits. |
+| `PhoneInput` | Native input props. A flag and code open a short list, and the number groups itself. Callers and forms get the plain number: `0599000001`, or `+972599000001` for another code. `codes` changes the list. `orEmail` also takes an email. |
 | `SearchInput`, `Checkbox` | Native input props and `label?`. Checkbox also accepts children and uses `checked`. |
 | `Select` | Native select props and `options: { value, label, disabled? }[]` |
 | `ChoiceLine` | `label`, `value` in words, native button props. One line that opens a dialog with several choices. |

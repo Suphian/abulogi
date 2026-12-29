@@ -1,11 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import { WhatsAppField } from "@/components";
 import type { Shop } from "@/domain";
 import { sayText } from "@/domain/demoText";
+import { contactFields, mobile, phoneMatches, whatsappFor } from "@/domain/phone";
 import { shopUrl } from "@/features/people/links";
 import { userStatus, useStoredField } from "@/i18n";
-import { Button, Chips, EmptyState, Field, GroupedList, Ltr, PhoneInput, SearchInput, Select, Stack, StateIcon, TextInput } from "@/ui";
+import { Button, Chips, EmptyState, Field, GroupedList, Ltr, PhoneInput, PhoneNumber, SearchInput, Select, Stack, StateIcon, TextInput } from "@/ui";
 import { Icon } from "@/ui/icons";
 import { change, Disclosure, Missing, Names, NumericInput, Office, Save, useAction, useOffice } from "./common";
 import { matches, names, value } from "./helpers";
@@ -28,12 +30,12 @@ function Shops() {
   const filtered = !!(query || status);
   const groups = (["active", "suspended"] as const).flatMap(key => {
     if (status && status !== key) return [];
-    const lines = shops.filter(s => s.status === key && matches(query, s.name.ar, s.name.en, s.phone, s.address.ar, s.address.en,
+    const lines = shops.filter(s => s.status === key && (matches(query, s.name.ar, s.name.en, s.phone, s.address.ar, s.address.en,
       sayText(s.contactName, "en"), sayText(s.contactName, "ar"), s.payoutAccount.last4,
-      sayText(s.payoutAccount.bank, "en"), sayText(s.payoutAccount.bank, "ar"))).map(s => ({
+      sayText(s.payoutAccount.bank, "en"), sayText(s.payoutAccount.bank, "ar")) || phoneMatches(query, s.phone, s.whatsapp))).map(s => ({
       key: s.id, title: t(s.name), note: <bdi>{say(s.contactName)}</bdi>,
       icon: <StateIcon shape={key === "active" ? "done" : "closed"} />,
-      meta: [{ key: "phone", value: <Ltr>{s.phone}</Ltr>, width: 120, phone: true },
+      meta: [{ key: "phone", value: <PhoneNumber value={contactFields(s).phone} />, width: 140, phone: true },
         { key: "address", value: t(s.address), width: 165 }],
       endNote: <bdi>{say(s.payoutAccount.bank)}</bdi>, end: <Ltr>{s.payoutAccount.last4}</Ltr>,
       selected: s.id === id, href: shopUrl(s.id),
@@ -62,23 +64,27 @@ export function ShopForm({ shop, close }: { shop?: Shop; close: () => void }) {
   const { input: bankInput, raw: bank } = useStoredField(shop?.payoutAccount.bank);
   const { input: contactInput, raw: contactName } = useStoredField(shop?.contactName);
   const { submit, feedback, pending } = useAction();
+  const numbers = contactFields(shop ?? {});
   return <><form onSubmit={event => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const last4 = value(data, "last4");
     const phone = value(data, "phone");
+    const whatsapp = value(data, "whatsapp");
     submit({ type: "saveShop", shop: {
-      id: shop?.id, name: names(data), address: names(data, "address"), contactName, phone,
+      id: shop?.id, name: names(data), address: names(data, "address"), contactName, phone, whatsapp,
       at: shop?.at, status: value(data, "status") === "active" ? "active" : "suspended", payoutAccount: { bank, last4 },
     } }, {
-      verify: bank !== shop?.payoutAccount.bank || last4 !== shop?.payoutAccount.last4 || phone !== shop?.phone,
+      verify: bank !== shop?.payoutAccount.bank || last4 !== shop?.payoutAccount.last4 ||
+        mobile(phone) !== mobile(shop?.phone ?? "") || whatsappFor({ phone, whatsapp }) !== whatsappFor(shop ?? {}),
       after: close,
     });
   }}>
     <Stack>
       <Names value={shop?.name} />
       <Field label={t(w.contact)}><TextInput required name="contact" dir="auto" {...contactInput} /></Field>
-      <Field label={t(w.phone)}><PhoneInput required name="phone" defaultValue={shop?.phone} /></Field>
+      <Field label={t(w.phone)}><PhoneInput required name="phone" defaultValue={numbers.phone} /></Field>
+      <WhatsAppField defaultValue={numbers.whatsapp} />
       <Names value={shop?.address} field="address" en={w.addressEn} ar={w.addressAr} />
       <Field label={t(w.status)}><Select name="status" defaultValue={shop?.status}
         options={["active", "suspended"].map(value => ({ value, label: t(value === "active" ? w.active : userStatus.suspended) }))} /></Field>

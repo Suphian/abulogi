@@ -1,6 +1,7 @@
 import { active, assigned, dispatchScope, has, seesShopMoney } from "./access";
 import type { DomainApi } from "./api";
 import { windowText } from "./context";
+import { contactText } from "./identity";
 import { balanceOf, feeDue } from "./money";
 import { parcelsFor } from "./reads";
 import { moneyLedger } from "./reports";
@@ -46,6 +47,6 @@ export const manifestCsv: DomainApi["manifestCsv"] = (s, a, driverId, day) => {
   const stops = parcelsFor(s, a).filter(p => dispatchScope(u, p.buyer.areaId) && isOpen(p) &&
     assigned(p, driverId) && p.window?.day === day).sort((x, y) => (x.stopOrder ?? 0) - (y.stopOrder ?? 0));
   return csv([["Stop", "Parcel", "Window", "Buyer", "Phone", "Locality", "Landmark", "Due ILS"],
-    ...stops.map(p => [p.stopOrder ?? "", p.id, windowText(p.window), p.buyer.name, p.buyer.phone,
+    ...stops.map(p => [p.stopOrder ?? "", p.id, windowText(p.window), p.buyer.name, contactText(p.buyer),
       p.buyer.locality.ar, p.buyer.landmark, shekels(p.amountDueAgorot)])]);
 };

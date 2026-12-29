@@ -113,7 +113,7 @@ function Commands({ label, placeholder, groups, empty, query, onQuery, onClose }
   );
 }
 
-export function Menu({ label, items, trigger }: MenuProps) {
+export function Menu({ label, labelledBy, items, trigger, disabled }: MenuProps) {
   const uid = useId();
   const button = useRef<HTMLButtonElement>(null);
   const popup = useRef<HTMLDivElement>(null);
@@ -162,8 +162,8 @@ export function Menu({ label, items, trigger }: MenuProps) {
 
   return (
     <>
-      <button type="button" ref={button} aria-haspopup="menu" aria-label={label} aria-expanded={open}
-        aria-controls={uid} className="ui-menu-trigger" disabled={!items.length}
+      <button type="button" ref={button} aria-haspopup="menu" aria-label={label} aria-labelledby={labelledBy}
+        aria-expanded={open} aria-controls={uid} className="ui-menu-trigger" disabled={disabled || !items.length}
         onClick={() => setFirst(open ? null : 0)}
         onKeyDown={event => {
           if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -173,7 +173,7 @@ export function Menu({ label, items, trigger }: MenuProps) {
         }}>
         {trigger}
       </button>
-      <div ref={popup} popover="manual" role="menu" id={uid} className="ui-menu" aria-label={label}
+      <div ref={popup} popover="manual" role="menu" id={uid} className="ui-menu" aria-label={label} aria-labelledby={labelledBy}
         onKeyDown={event => {
           if (event.key === "Escape") {
             event.preventDefault();

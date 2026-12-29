@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 import { SimulatedNote, When } from "@/components";
+import { words } from "@/components/strings";
 import { auditFor, type User } from "@/domain";
+import { contactFields, phoneMatches } from "@/domain/phone";
 import { carryWords, errorText, role, userStatus } from "@/i18n";
 import {
-  Avatar, Button, Chips, Divider, EmptyState, Facts, GroupedList, Ltr, Row, SearchInput,
+  Avatar, Button, Chips, Divider, EmptyState, Facts, GroupedList, Ltr, PhoneNumber, Row, SearchInput,
   Select, Stack, Text, Timeline,
 } from "@/ui";
 import { Icon } from "@/ui/icons";
@@ -56,12 +58,12 @@ function People() {
   const groups = order.flatMap(key => {
     if (status && status !== key && status !== "expiring") return [];
     const lines = users.filter(u => u.status === key && (status !== "expiring" || expiring(u, now)) &&
-      (!grant || u.roles.some(r => r === grant)) && matches(query, u.name.en, u.name.ar, u.email, u.phone, scope(u),
-        ...u.roles.map(r => t(role[r])))).map(u => ({
+      (!grant || u.roles.some(r => r === grant)) && (matches(query, u.name.en, u.name.ar, u.email, u.phone, scope(u),
+        ...u.roles.map(r => t(role[r]))) || phoneMatches(query, u.phone, u.whatsapp))).map(u => ({
       key: u.id, icon: <Avatar size="small" name={t(u.name)} />, title: t(u.name),
       note: u.roles.map(r => t(role[r])).join(t(w.separator)),
       meta: scope(u) ? [{ key: "scope", value: scope(u), width: 205, phone: true }] : [],
-      end: u.phone ? <Ltr>{u.phone}</Ltr> : <Ltr className="hidden lg:inline">{u.email}</Ltr>,
+      end: u.phone ? <PhoneNumber value={contactFields(u).phone} /> : <Ltr className="hidden lg:inline">{u.email}</Ltr>,
       endNote: expired(u) ? t(w.expired) : expiring(u, now) ? t(w.expiresSoon) : null,
       selected: id === u.id, onSelect: () => change({ user: u.id, edit: null }),
     }));
@@ -91,10 +93,14 @@ function People() {
   </Workspace>;
 }
 
+// The log keeps a phone and a different WhatsApp number together.
+const numbers = (saved = "") => saved.split("/").map(value => <PhoneNumber key={value} value={value} />);
+
 function Profile({ person }: { person: User }) {
   const { t, self, users, allowed, state, actor, now, say } = useOffice();
   const { submit, feedback, done } = useAction();
   const scope = useScope();
+  const { phone, whatsapp } = contactFields(person);
   const userId = person.id;
   const own = userId === self.id;
   const lastOwner = person.status === "active" && person.roles.includes("owner") &&
@@ -110,7 +116,8 @@ function Profile({ person }: { person: User }) {
       ...(person.roles.includes("driver") ? [{ key: "vehicle", label: t(carryWords.vehicle), value: <VehicleText vehicle={person.vehicle} /> }] : []),
       ...(person.roles.includes("driver") && person.maxStops != null ? [{ key: "limit", label: t(w.limit), value: person.maxStops }] : []),
       ...(person.email ? [{ key: "email", label: t(w.email), value: <Ltr>{person.email}</Ltr> }] : []),
-      ...(person.phone ? [{ key: "phone", label: t(w.phone), value: <Ltr>{person.phone}</Ltr> }] : []),
+      ...(phone ? [{ key: "phone", label: t(w.phone), value: <PhoneNumber value={phone} /> }] : []),
+      ...(whatsapp ? [{ key: "whatsapp", label: t(words.whatsappName), value: <PhoneNumber value={whatsapp} /> }] : []),
       ...(person.inviteExpiresAt ? [{ key: "expires", label: t(Date.parse(person.inviteExpiresAt) <= now.getTime() ? w.expired : w.expires),
         value: <When at={person.inviteExpiresAt} /> }] : []),
     ]} />
@@ -145,7 +152,7 @@ function Profile({ person }: { person: User }) {
         const by = users.find(u => u.id === entry.by);
         return { title: t(accessEvents[entry.action as keyof typeof accessEvents]), time: <When at={entry.at} />,
           detail: <Row>{by ? t(by.name) : <Ltr>{entry.by}</Ltr>}
-            {entry.action === "changePhone" && <><Ltr>{entry.before}</Ltr><Icon name="forward" /><Ltr>{entry.after}</Ltr></>}
+            {entry.action === "changePhone" && <>{numbers(entry.before)}<Icon name="forward" />{numbers(entry.after)}</>}
           </Row> };
       })} /> : <Text tone="muted">{t(w.noHistory)}</Text>}
     </Disclosure>

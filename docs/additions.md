@@ -60,7 +60,7 @@ Suphian looked at the first full version and found too many side features, which
 
 - **Week** on Today shows seven days starting Saturday. Choose a day or a driver to see parcels by delivery window. Late work, missing drivers, capacity problems and parcels without a time are visible.
 - **Parcels** has counted views for open, late, unassigned, money to collect and delivered this week. Sort and filter the list, remove one filter or clear them all. The URL keeps the view.
-- **Shop pages** open from a parcel or Settings → Shops. Dispatch, admins and owners see open parcels, requests and past parcels. The balance and Edit follow existing permissions. A shop changes its own contact name, phone and usual parcel choices in **Shop settings**, behind the gear. A new parcel opens with those choices filled in. A half-typed parcel keeps what it had, and an existing parcel never changes. A new phone number needs a code.
+- **Shop pages** open from a parcel or Settings → Shops. Dispatch, admins and owners see open parcels, requests and past parcels. The balance and Edit follow existing permissions. A shop changes its own contact name, phone, WhatsApp and usual parcel choices in **Shop settings**, behind the gear. A new parcel opens with those choices filled in. A half-typed parcel keeps what it had, and an existing parcel never changes. A new phone or WhatsApp number needs a code.
 - **Invoice numbers** come from AbuLogi (Dec 28): INV-1, INV-2 and so on, one above the shop’s highest. New parcel shows the number as text, not as a field to fill in. “Change” lets a shop type its own, which must be unused. A number never changes once the parcel exists.
 - **Buyer pages** open from a parcel for the same staff. A parcel ID stays in the URL. Matching uses the normalized phone number within the viewer’s area. Staff see first-try deliveries and landmarks.
 - **Messages** groups simulated notices by person. A shop’s questions and dispatch’s answers stay together with links to their parcels. Needs an answer shows open requests.
@@ -86,3 +86,10 @@ Suphian looked at the first full version and found too many side features, which
 - **The limit is real.** `fits(driver, parcel)` in `src/domain/vehicles.ts` is the one rule. Dispatch sees which drivers fit, Plan day follows it, and the screen says when nobody does. It adds to the area rule. A driver with no vehicle on file gets only parcels anyone may carry. The outside carrier is not limited.
 - **A change before pickup** that rules out the chosen driver takes them off the parcel, and the history says so. A parcel already with a driver stays there.
 - **Staff set a driver’s vehicle** when they invite the driver, or later in Settings → People.
+
+## Phone numbers and contacts (Dec 28, 2026)
+
+- **One field** for every mobile number: a flag and code, then the number, which groups itself: +970 59 900 0001. It takes any common form, typed or pasted. Lists, details and messages print the same form. Saved values, search, CSV files and copied numbers stay plain.
+- **056 and 059** work under +970 and +972, and are the same person under both. 050 to 055 and 058 only work under +972. Sources: [Israel’s numbering plan](https://data.gov.il/dataset/israel-numbering-plan) and Jordan’s notices to the ITU.
+- **WhatsApp** is the phone unless the person gives another number, which can also be Jordanian (+962). WhatsApp buttons open the number with its own code.
+- **A buyer** needs a phone, a WhatsApp number or an email. Any one is enough. Matching uses the phone first, then WhatsApp, then the email.

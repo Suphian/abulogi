@@ -20,7 +20,7 @@ export function lastDropOffFor(state: AppState, actor: Actor, phone: string) {
   const number = mobile(phone);
   if (!shop || !number) return;
   const latest = state.parcels.filter(p => p.shopId === shop && p.status === "delivered" &&
-    p.deliveredAt && mobile(p.buyer.phone) === number)
+    p.deliveredAt && mobile(p.buyer.phone ?? "") === number)
     .sort((a, b) => Date.parse(b.deliveredAt!) - Date.parse(a.deliveredAt!))[0];
   if (!latest) return;
   const { areaId, locality, landmark, mapPin, name } = latest.buyer;

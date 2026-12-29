@@ -113,7 +113,7 @@ export function RunPanel({ run, board, onAll, onSelect }: PanelProps) {
             </Stack>
           </Row>
           <Row gap={1}>
-            {driver?.phone && <PersonLinks phone={driver.phone} />}
+            {driver?.phone && <PersonLinks phone={driver.phone} whatsapp={driver.whatsapp} />}
             <Menu label={t(s.moreActions)} trigger={<Icon name="more" />} items={menu} />
           </Row>
         </Row>

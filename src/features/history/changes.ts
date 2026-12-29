@@ -7,6 +7,8 @@ import { settings, shopChoices, words } from "./strings";
 
 export const isolate = (value: string) => "\u2066" + value + "\u2069";
 const separator = " · ";
+// The log keeps a phone and a different WhatsApp number together.
+const numbers = (value: string) => value.split("/").map(isolate).join(separator);
 
 function setting(key: keyof Settings, value: string, lang: Lang) {
   const raw = JSON.parse(value);
@@ -24,10 +26,11 @@ function setting(key: keyof Settings, value: string, lang: Lang) {
 }
 
 function shopChange(change: ShopChange, lang: Lang) {
-  const { contactName, phone, size, vehicles, fragile, payment, town } = change;
+  const { contactName, phone, whatsapp, size, vehicles, fragile, payment, town } = change;
   const shown = {
     contactName: contactName && sayText(contactName, lang),
     phone: phone && isolate(phone),
+    whatsapp: whatsapp && isolate(whatsapp),
     size: size && parcelSize[size][lang],
     vehicles: vehicles && vehicleList(vehicles, lang),
     fragile: (fragile ? words.yes : words.no)[lang],
@@ -50,7 +53,7 @@ export function describeChange(action: AuditEntry["action"], value: string | und
   }
   if (action === "saveShop") {
     const match = value.match(/^(\S+) (.+) (\d{4})$/);
-    return match ? [isolate(match[1]), sayText(match[2], lang), isolate(match[3])].join(separator) : words.partial[lang];
+    return match ? [numbers(match[1]), sayText(match[2], lang), isolate(match[3])].join(separator) : words.partial[lang];
   }
   if (action === "saveArea") {
     const [fee, cost, limit, cutoff, active] = value.split(" ");
@@ -80,5 +83,5 @@ export function describeChange(action: AuditEntry["action"], value: string | und
       return words.partial[lang];
     }
   }
-  return action === "changePhone" ? isolate(value) : sayText(value, lang);
+  return action === "changePhone" ? numbers(value) : sayText(value, lang);
 }

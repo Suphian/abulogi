@@ -116,13 +116,14 @@ export class Context {
   send(template: Message["template"], to: Message["to"], values: Message["values"],
        details: Partial<Message> = {}) {
     this.state.messages.push({ id: this.env.newId(), template, at: this.at, to,
-      channel: to.kind === "buyer" ? "whatsapp" : "app", values, ...details });
+      channel: to.kind !== "buyer" ? "app" : to.address.includes("@") ? "email" : "whatsapp", values, ...details });
   }
 
   notify(p: Parcel, template: Message["template"], kind: "buyer" | "shop" | "dispatch",
          values: Message["values"] = {}) {
     const shop = this.state.shops.find(s => s.id === p.shopId)!;
-    const to = kind === "buyer" ? { kind, name: p.buyer.name, address: p.buyer.phone }
+    const { name, phone, whatsapp, email } = p.buyer;
+    const to = kind === "buyer" ? { kind, name, address: whatsapp || phone || email || "" }
       : kind === "shop" ? { kind, name: shop.name.en, address: shop.phone }
       : { kind, name: "dispatch", address: "dispatch" };
     this.send(template, to, { parcelId: p.id, shop: shop.name.en, shopAr: shop.name.ar,

@@ -19,6 +19,7 @@ export const batch = {
   sample: { en: "Preview sample orders", ar: "معاينة طلبات تجريبية" },
   list: { en: "Options", ar: "الخيارات" },
   sheet: { en: "Orders", ar: "الطلبات" },
+  phone: { en: "0599000088 or +970599000088", ar: "0599000088 أو ‎+970599000088" },
   size: { en: "Small, medium, large", ar: "صغير، متوسط، كبير" },
   methods: { en: "COD, prepaid", ar: "عند الاستلام، مدفوع" },
   amount: { en: "Order value in shekels", ar: "قيمة الطلب بالشيكل" },

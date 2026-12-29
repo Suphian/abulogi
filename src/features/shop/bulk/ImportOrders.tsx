@@ -71,7 +71,8 @@ export function ImportOrders() {
     const { workbook } = await import("./workbook");
     const places = areas.flatMap(a => a.localities.map(l => [t(a.name), t(l)]));
     workbook([t(w.sheet), t(w.list)], columns, [
-      [t(headers.size), t(w.size)], [t(headers.payment), t(w.methods)], [t(headers.amount), t(w.amount)],
+      [t(headers.phone), t(w.phone)], [t(headers.size), t(w.size)], [t(headers.payment), t(w.methods)],
+      [t(headers.amount), t(w.amount)],
       [], [t(headers.area), t(headers.town)], ...places,
     ], lang === "ar");
   }

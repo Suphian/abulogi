@@ -8,6 +8,7 @@
 [data-tone="muted"] { --ui-fg: var(--color-muted); }
 
 .ui-text { overflow-wrap: anywhere; }
+.ui-nowrap { white-space: nowrap; }
 .ui-text[data-tone] { color: var(--ui-fg); }
 .ui-small { font-size: var(--text-small); line-height: var(--leading-compact); }
 .ui-body { font-size: var(--text-body); line-height: var(--leading-body); }

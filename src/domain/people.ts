@@ -1,7 +1,8 @@
 import { active, can, managesArea, managesRuns } from "./access";
+import { buyerKey } from "./identity";
 import { issuesFor, parcelsFor, shopsFor } from "./reads";
 import { shopTotals } from "./reports";
-import { isOpen, lateSince, mobile } from "./rules";
+import { isOpen, lateSince } from "./rules";
 import type { Actor, AppState, Id, Parcel } from "./types";
 
 // An additional finance or driver grant must not extend a dispatcher's area.
@@ -50,14 +51,14 @@ export function shopProfileFor(state: AppState, actor: Actor | null, shopId: Id,
   };
 }
 
-// Resolve the anchor inside the visible set before matching a phone. Never
-// group missing or invalid numbers together, even on older browser data.
+// Resolve the anchor inside the visible set before matching a contact. Never
+// group missing or invalid ones together, even on older browser data.
 export function buyerProfileFor(state: AppState, actor: Actor | null, parcelId: Id, now: Date) {
   const visible = profileParcels(state, actor);
   const anchor = visible?.find(p => p.id === parcelId);
-  const phone = anchor && mobile(anchor.buyer.phone);
-  if (!actor || !visible || !anchor || !phone) return null;
-  const parcels = visible.filter(p => mobile(p.buyer.phone) === phone);
+  const key = anchor && buyerKey(anchor.buyer);
+  if (!actor || !visible || !anchor || !key) return null;
+  const parcels = visible.filter(p => buyerKey(p.buyer) === key);
   const delivered = parcels.filter(p => p.status === "delivered");
   return {
     kind: "buyer" as const, buyer: anchor.buyer,

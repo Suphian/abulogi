@@ -161,6 +161,7 @@ export const s = {
   buyerLink: { en: "Buyer page", ar: "صفحة المستلم" },
   openLink: { en: "Open", ar: "فتح" },
   contactPerson: { en: "Contact person", ar: "جهة الاتصال" },
+  contacts: { en: "Contact", ar: "التواصل" },
   attempts: { en: "Attempts", ar: "محاولات التوصيل" },
   calls: { en: "Calls", ar: "المكالمات" },
   type: { en: "Type", ar: "النوع" },

@@ -1,9 +1,11 @@
 import { active, shopOf } from "./access";
 import { csv } from "./csv";
 import { sayText } from "./demoText";
+import { buyerKey } from "./identity";
 import { balanceOf } from "./money";
+import { phoneMatches } from "./phone";
 import { parcelsFor } from "./reads";
-import { dayOf, isOpen, mobile, nextInvoiceNumber, normalized } from "./rules";
+import { dayOf, isOpen, nextInvoiceNumber, normalized } from "./rules";
 import type { Actor, AppState, Parcel } from "./types";
 
 function ownShop(state: AppState, actor: Actor) {
@@ -23,8 +25,7 @@ function shipmentGroups(state: AppState, actor: Actor) {
   if (!shop) return [];
   for (const p of parcelsFor(state, actor)) {
     if (p.shopId !== shop) continue;
-    const { phone, name } = p.buyer;
-    const key = JSON.stringify([mobile(phone) ?? phone, name.trim().toLowerCase()]);
+    const key = JSON.stringify([buyerKey(p.buyer), p.buyer.name.trim().toLowerCase()]);
     const group = groups.get(key) ?? [];
     group.push(p);
     groups.set(key, group);
@@ -35,13 +36,13 @@ function shipmentGroups(state: AppState, actor: Actor) {
 }
 
 export function customersFor(state: AppState, actor: Actor, query = "") {
-  const term = mobile(query) ?? normalized(query);
+  const term = normalized(query);
   // A match on a past shipment should still open the customer's full shop history.
   const all = shipmentGroups(state, actor)
     .filter(({ parcels }) => !term || parcels.some(({ buyer, id, invoiceNumber }) => [
       sayText(buyer.name, "en"), sayText(buyer.name, "ar"), buyer.locality.en, buyer.locality.ar,
-      mobile(buyer.phone) ?? buyer.phone, id, invoiceNumber,
-    ].some(field => normalized(field).includes(term))))
+      buyer.phone, buyer.email, id, invoiceNumber,
+    ].some(field => field && normalized(field).includes(term)) || phoneMatches(query, buyer.phone, buyer.whatsapp)))
     .map(group => ({ ...group, latest: group.parcels[0] }));
   const active = all.flatMap(group => {
     const latest = group.parcels.find(isOpen);

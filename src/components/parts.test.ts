@@ -3,8 +3,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { createSeedState, driversFor, parcelsFor, type Actor } from "@/domain";
 import { LanguageProvider } from "@/i18n";
+import { ContactFields, WhatsAppField } from "./ContactFields";
 import { Money, When } from "./format";
-import { PhoneLink, MapLink, PersonLinks } from "./links";
+import { ContactLinks, MapLink, PersonLinks, PhoneLink, type Contact } from "./links";
 import { BalanceLine, HolderText, MoneyTimeline, NextStepText } from "./parcels";
 import { ShopStatusPill } from "./status";
 
@@ -25,7 +26,7 @@ describe("shared parcel components", () => {
   it("isolates phone numbers and amounts and uses the Hebron clock", () => {
     const phone = render(createElement(PhoneLink, { phone: "059 900 0001" }));
     expect(phone).toContain('href="tel:0599000001"');
-    expect(phone).toContain('<bdi dir="ltr">059 900 0001</bdi>');
+    expect(phone).toContain('dir="ltr">+970 59 900 0001</bdi>');
     expect(render(createElement(Money, { agorot: 15050 }))).toBe('<bdi dir="ltr">₪150.50</bdi>');
     const time = render(createElement(When, { at: "2026-12-26T08:00:00Z", relative: true }));
     expect(time).toContain('title="Sat 26 Dec, 10:00"');
@@ -45,6 +46,56 @@ describe("shared parcel components", () => {
     const links = render(createElement(PersonLinks, { phone: "059 900 0001" }));
     expect(links).toContain('href="tel:0599000001"');
     expect(links).toContain('href="https://wa.me/970599000001"');
+  });
+
+  it("opens the WhatsApp number a person gave, with its own code", () => {
+    const chat = (whatsapp?: string, phone = "0599000001") =>
+      render(createElement(PersonLinks, { phone, whatsapp })).match(/wa\.me\/(\d+)/)?.[1];
+    expect(chat("+972599000001")).toBe("972599000001");
+    expect(chat("+972520000001")).toBe("972520000001");
+    expect(chat("+962790000001")).toBe("962790000001");
+    expect(chat(undefined, "0520000001")).toBe("972520000001");
+    expect(chat(undefined, "022220000")).toBeUndefined();
+  });
+
+  it("gives each contact its own button and shows nothing for a missing one", () => {
+    const links = (contact: Contact, chat?: boolean) =>
+      [...render(createElement(ContactLinks, { contact, chat })).matchAll(/href="([^"]+)".*?<bdi[^>]*>([^<]+)/g)]
+        .map(([, href, text]) => [href, text]);
+    const phone = ["tel:0599000001", "+970 59 900 0001"];
+    expect(links({ phone: "0599000001" })).toEqual([phone]);
+    expect(links({ phone: "0599000001", whatsapp: "+972520000001", email: "buyer@example.test" })).toEqual([
+      phone, ["https://wa.me/972520000001", "+972 52 000 0001"], ["mailto:buyer@example.test", "buyer@example.test"],
+    ]);
+    // The same number under +972 is one number, shown with the code that was picked.
+    expect(links({ phone: "0599000001", whatsapp: "+972599000001" })).toEqual([["tel:+972599000001", "+972 59 900 0001"]]);
+    expect(links({ whatsapp: "+970569000002" })).toEqual([["https://wa.me/970569000002", "+970 56 900 0002"]]);
+    expect(links({ email: "a?cc=b@example.test" })).toEqual([["mailto:a%3Fcc%3Db@example.test", "a?cc=b@example.test"]]);
+    expect(links({})).toEqual([]);
+    expect(render(createElement(PhoneLink, {}))).toBe("");
+  });
+
+  it("can offer WhatsApp for the phone itself", () => {
+    const links = render(createElement(ContactLinks, { contact: { phone: "0599000001" }, chat: true }));
+    expect(links).toContain("https://wa.me/970599000001");
+    expect(links).toContain("Message on WhatsApp");
+    expect(render(createElement(ContactLinks, { contact: { email: "buyer@example.test" }, chat: true }))).not.toContain("wa.me");
+  });
+
+  it("asks for a second WhatsApp number or an email only when there is one or somebody wants it", () => {
+    const closed = render(createElement(ContactFields, { whatsapp: {}, email: {} }));
+    for (const name of ["Different WhatsApp", "Email"]) expect(closed).toContain(name);
+    expect(closed).not.toContain("<input");
+    expect(render(createElement(WhatsAppField, { defaultValue: "" }))).not.toContain("Email");
+
+    const open = render(createElement(WhatsAppField, { defaultValue: "+962790000001" }));
+    expect(open).toMatch(/<input[^>]*name="whatsapp"[^>]*value="79 000 0001"/);
+    expect(open).toMatch(/aria-checked="true"[^>]*>.*Jordan.*\+962/);
+    expect(open).not.toContain("Different WhatsApp");
+
+    const email = render(createElement(ContactFields, { email: { value: "buyer", onChange: () => {}, error: "Wrong" } }));
+    expect(email).toMatch(/<input[^>]*type="email"[^>]*aria-invalid="true"[^>]*value="buyer"/);
+    expect(email).not.toContain("autofocus");
   });
 
   it("keeps parcel events out of the money timeline when the payout is pending", () => {

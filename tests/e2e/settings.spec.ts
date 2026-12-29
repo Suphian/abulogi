@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { button, createOrder, field, start, switchPerson } from "./helpers";
+import { brokenNumbers, button, createOrder, field, start, switchPerson } from "./helpers";
 
 const choice = (page: Page, name: string) => page.getByRole("combobox", { name, exact: true });
 const fragile = (page: Page) => page.getByRole("switch", { name: "Fragile" });
@@ -16,6 +16,16 @@ async function openSettings(page: Page) {
 
 async function save(page: Page) {
   await button(page, "Save changes").click();
+  await expect(saved(page)).toBeVisible();
+}
+
+// New numbers are only saved after the code.
+async function saveNumbers(page: Page) {
+  await button(page, "Save changes").click();
+  const dialog = page.getByRole("dialog", { name: "Pretend code" });
+  await field(dialog, "6-digit code").fill(await dialog.getByText(/^\d{6}$/).innerText());
+  await expect(saved(page)).toBeHidden();
+  await button(dialog, "Verify and save").click();
   await expect(saved(page)).toBeVisible();
 }
 
@@ -156,7 +166,7 @@ test("a new phone number needs a code, and the office sees who changed it", asyn
   await phone.fill("123");
   await button(page, "Save changes").click();
   await expect(phone).toBeFocused();
-  await expect(phone).toHaveAccessibleDescription(/^Enter a mobile number/);
+  await expect(phone).toHaveAccessibleDescription("Enter a valid mobile number.");
 
   await phone.fill("0569000123");
   const dialog = page.getByRole("dialog", { name: "Pretend code" });
@@ -177,13 +187,55 @@ test("a new phone number needs a code, and the office sees who changed it", asyn
   await expect(dialog).toBeHidden();
   await expect(saved(page)).toBeVisible();
   await page.reload();
-  await expect(phone).toHaveValue("0569000123");
+  await expect(phone).toHaveValue("56 900 0123");
 
   await switchPerson(page, "Rami");
   await page.goto("/office/history");
   await button(page, /^Sameer \(Merchant\) updated the settings of shop Khutwa Shoes/).click();
-  await expect(page.getByText(/^Phone 0599000001$/)).toBeVisible();
-  await expect(page.getByText(/^Phone 0569000123$/)).toBeVisible();
+  await expect(page.getByText("Phone +970 59 900 0001", { exact: true })).toBeVisible();
+  await expect(page.getByText("Phone +970 56 900 0123", { exact: true })).toBeVisible();
+});
+
+test("WhatsApp can be another number, and staff reach the shop on it", async ({ page }) => {
+  await start(page, "Sameer");
+  await openSettings(page);
+  const main = page.getByRole("main");
+  const whatsapp = field(page, "WhatsApp");
+  await button(page, "Different WhatsApp").click();
+  await whatsapp.fill("0591234");
+  await button(page, "Save changes").click();
+  await expect(whatsapp).toBeFocused();
+  await expect(whatsapp).toHaveAccessibleDescription("Enter a valid mobile number.");
+
+  // The phone's own number is not another one, so there is nothing to confirm.
+  await whatsapp.fill("0599 000 001");
+  await save(page);
+  await whatsapp.fill("00962 79 000 0088");
+  await field(page, "Contact name").fill("Sameer from the shoe shop");
+  await saveNumbers(page);
+  await page.reload();
+  await expect(field(page, "Phone")).toHaveValue("59 900 0001");
+  await expect(whatsapp).toHaveValue("79 000 0088");
+  await choice(page, "Size").selectOption({ label: "Large" });
+  await save(page);
+
+  await switchPerson(page, "Rami");
+  if (page.viewportSize()!.width < 600) await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto("/office/shops");
+  await expect(main.getByText("Sameer from the shoe shop").first()).toBeVisible();
+  // The longer name gives way, never the number.
+  expect(await brokenNumbers(page)).toEqual([]);
+  await page.goto("/office/shops/shop-shoes");
+  await expect(main.getByRole("link", { name: "+970 59 900 0001" })).toHaveAttribute("href", "tel:0599000001");
+  await expect(main.getByRole("link", { name: "WhatsApp +962 79 000 0088" })).toHaveAttribute("href", "https://wa.me/962790000088");
+  expect(await brokenNumbers(page)).toEqual([]);
+
+  await switchPerson(page, "Sameer");
+  await openSettings(page);
+  await whatsapp.fill("");
+  await saveNumbers(page);
+  await page.reload();
+  await expect(button(page, "Different WhatsApp")).toBeVisible();
 });
 
 test("the look can be changed on the settings page too", async ({ page }) => {

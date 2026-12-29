@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { MapLink, PhoneLink, When } from "@/components";
+import { ContactLinks, MapLink, When } from "@/components";
 import { parcelFor, type Parcel, type Shop } from "@/domain";
 import { words as driverWords } from "@/features/driver/strings";
 import { failureReason, formatDay, useLang } from "@/i18n";
@@ -46,7 +46,7 @@ function BuyerDetails({ parcel }: { parcel: Parcel }) {
   const status = reply.state === "waiting" ? s.waiting : reply.state === "confirmed" ? s.confirmed
     : reply.state === "refused" ? failureReason.buyer_refused : s.reschedule;
   return <Facts items={[
-    { key: "phone", label: t(s.phone), value: <PhoneLink phone={buyer.phone} /> },
+    { key: "contact", label: t(buyer.phone ? s.phone : s.contacts), value: <Row gap={2}><ContactLinks contact={buyer} /></Row> },
     { key: "address", label: t(driverWords.address), value: <bdi>{address.join(" · ")}</bdi> },
     { key: "map", label: t(s.map), value: <MapLink pin={buyer.mapPin} place={address.join(", ")} /> },
     { key: "reply", label: t(s.reply), value: t(status) },
@@ -64,7 +64,7 @@ function ShopDetails({ shop }: { shop: Shop }) {
   const { t, say } = useLang();
   return <Facts items={[
     { key: "contact", label: t(s.contactPerson), value: <bdi>{say(shop.contactName)}</bdi> },
-    { key: "phone", label: t(s.phone), value: <PhoneLink phone={shop.phone} /> },
+    { key: "phone", label: t(s.phone), value: <Row gap={2}><ContactLinks contact={shop} /></Row> },
     { key: "address", label: t(driverWords.address), value: t(shop.address) },
     { key: "map", label: t(s.map), value: <MapLink pin={shop.at} place={t(shop.address)} /> },
   ]} />;

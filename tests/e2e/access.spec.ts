@@ -10,7 +10,7 @@ test("a private shipment URL does not cross shops", async ({ page }) => {
   await switchPerson(page, "Sameer");
   await page.goto(path);
   await expect(page.getByRole("heading", { name: "Parcel not found" })).toBeVisible();
-  await expect(page.getByRole("main")).not.toContainText(/INV-223|0569000123|بطارية متنقلة|ABU-1023/);
+  await expect(page.getByRole("main")).not.toContainText(/INV-223|56 ?900 ?0123|بطارية متنقلة|ABU-1023/);
 });
 
 test("a driver cannot open the office", async ({ page }) => {
@@ -28,7 +28,7 @@ test("Karam cannot open Dana’s stop or collect from it", async ({ page }) => {
   for (const suffix of ["", "/complete"]) {
     await page.goto("/driver/stops/ABU-1021" + suffix);
     await expect(page.getByRole("heading", { name: "Stop not found" })).toBeVisible();
-    await expect(page.getByRole("main")).not.toContainText(/ABU-1021|0569000121|₪80|Wasla/);
+    await expect(page.getByRole("main")).not.toContainText(/ABU-1021|56 ?900 ?0121|₪80|Wasla/);
     await expect(page.getByRole("link", { name: "Call" })).toHaveCount(0);
     await expect(page.getByRole("textbox", { name: "Amount collected" })).toHaveCount(0);
   }

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { buyerLink, offlineTiles, start, type Language, type Person } from "./helpers";
+import { brokenNumbers, buyerLink, offlineTiles, start, type Language, type Person } from "./helpers";
 
 // Independent permission expectations. Each account represents one role.
 const shop = ["Sameer"];
@@ -108,6 +108,9 @@ function watchErrors(page: Page) {
   return errors;
 }
 
+// A mobile number that is not grouped with its code, like +970 59 900 0001.
+const rawPhone = /(?<![\d.]|\+(?:970|972|962) )(?:\+|00)?(?:970|972|962)?0?[57]\d ?\d{3} ?\d{4}(?!\d)/g;
+
 async function checkPage(page: Page, lang: Language, path: string, title: string) {
   await test.step(path, async () => {
     const response = await page.goto(path);
@@ -142,6 +145,8 @@ async function checkPage(page: Page, lang: Language, path: string, title: string
     expect.soft(layout.lang, path).toBe(lang);
     expect.soft(layout.dir, path).toBe(lang === "ar" ? "rtl" : "ltr");
     expect.soft(layout.overflow, path).toBeLessThanOrEqual(0);
+    expect.soft(layout.words.match(rawPhone) ?? [], path).toEqual([]);
+    expect.soft(await brokenNumbers(page), path).toEqual([]);
     if (lang === "ar") {
       expect.soft(untranslated(layout.words, onMap), path).toEqual([]);
     }

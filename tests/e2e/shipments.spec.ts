@@ -15,7 +15,7 @@ test("a shipment opens on its own page and returns to the filtered results", asy
   await expect(main.getByRole("heading", { level: 1 })).toHaveText("ABU-1020");
   await expect(list).toBeHidden();
   await expect(main.getByRole("link", { name: "Open map" })).toHaveAttribute("href", /google\.com\/maps\/search/);
-  await expect(main.getByRole("link", { name: "0569000120" })).toHaveAttribute("href", "tel:0569000120");
+  await expect(main.getByRole("link", { name: "+970 56 900 0120" })).toHaveAttribute("href", "tel:0569000120");
   await expect(main.getByRole("list", { name: "Where the parcel is" })).toContainText("Held at a checkpoint");
   const map = main.getByRole("group", { name: "Shipment map" });
   await expect(map.getByRole("img", { name: /^Shop/ })).toBeVisible();
