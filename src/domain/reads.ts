@@ -1,7 +1,7 @@
 import { active, assigned, dispatchScope, has, inArea, seesDriver, seesParcel, seesShopMoney, shopOf } from "./access";
 import type { BuyerView, DomainApi, ExceptionItem, TrackEvent } from "./api";
 import { canReply } from "./buyer";
-import { balanceOf, itemDue, payable, paymentSteps, sharesFor, shiftAmounts } from "./money";
+import { balanceOf, driverPayFor, itemDue, payable, paymentSteps, sharesFor, shiftAmounts } from "./money";
 import { phoneMatches } from "./phone";
 import { dayOf, isOpen, lateSince, nextStep, normalized } from "./rules";
 import type { Actor, AppState, MoneyEntry, Parcel, User } from "./types";
@@ -14,7 +14,8 @@ function driverEntry(e: MoneyEntry): MoneyEntry {
 export function forDriver(p: Parcel, driverId: string): Parcel {
   const needsBuyer = assigned(p, driverId) && ["confirmed", "picked_up", "out_for_delivery"].includes(p.status);
   const result: Parcel = {
-    ...p, buyerToken: "", submitKey: "", serviceFeeAgorot: 0, serviceFeeBps: 0,
+    ...p, buyerToken: "", submitKey: "", serviceFeeBps: 0, serviceFeeAgorot: 0, returnFeeAgorot: 0,
+    feeAgorot: assigned(p, driverId) ? p.feeAgorot : 0,
     collectionBalanceAgorot: balanceOf(p).balanceAgorot,
     entries: p.entries.filter(e => e.kind === "payment" && e.by === driverId).map(driverEntry),
     history: p.history.filter(e => e.track === "parcel" ||
@@ -247,9 +248,7 @@ export function driverEarnings(state: AppState, actor: Actor, day: string) {
     if (!assigned(p, user.id)) continue;
     const onDay = (at: string) => dayOf(new Date(at)) === day;
     todayAgorot += sharesFor(p, e => onDay(e.at), !!p.returnedTo && onDay(p.returnedTo.at)).feeAgorot;
-    const fee = p.status === "returning" ? state.settings.returnFeeAgorot :
-      p.status === "delivered" || p.status === "returned" ? sharesFor(p).feeAgorot : p.feeAgorot;
-    byParcel.set(p.id, fee);
+    byParcel.set(p.id, driverPayFor(p, state.settings));
   }
   return { todayAgorot, byParcel };
 }

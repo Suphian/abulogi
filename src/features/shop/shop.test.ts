@@ -80,6 +80,19 @@ describe("form data", () => {
     expect(previewOrders(state, actor, [row.draft], env.now())).toEqual([{ code: "bad_amount", field: "feeAgorot" }]);
   });
 
+  it("preserves a saved pickup and exact instant when another field changes", () => {
+    const pickup = { id: "gate", name: { en: "Gate", ar: "البوابة" }, at: { lat: 31.55, lng: 35.1 } };
+    const pickupAt = "2026-12-26T19:15:37.500Z";
+    const original = { ...submitted, pickup, pickupAt, weightGrams: 4000 };
+    const fields = fieldsFor(original);
+    expect(fields).toMatchObject({ pickupAt: "2026-12-26T21:15", weightGrams: "4000" });
+    expect(toDraft({ ...fields, itemAgorot: "250" }, undefined, original)).toMatchObject({
+      pickup, pickupAt, itemAgorot: 25000, weightGrams: 4000,
+    });
+    expect(toDraft({ ...fields, pickupAt: "2026-12-27T11:30", weightGrams: "٣٠٠٠" }, undefined, original))
+      .toMatchObject({ pickupAt: "2026-12-27T09:30:00.000Z", weightGrams: 3000 });
+  });
+
   it("normalizes both Arabic digit sets while typing", () => {
     expect(westernDigits("طلب ١۵۰٫٢٥")).toBe("طلب 150.25");
   });

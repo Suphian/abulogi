@@ -85,7 +85,7 @@ export function StopsList({ day, selected, parcelsView, map, open }: Props) {
     });
   }
 
-  for (const { shop, parcels } of sections.pickups) group("shop-" + shop.id, t(shop.name), "empty", parcels);
+  for (const { shop, parcels } of sections.pickups) group("shop-" + parcels[0].id, t(shop.name), "empty", parcels);
   group("stops", t(words.stops), sections.stops.some(p => p.status === "out_for_delivery")
     ? "moving" : "third", sections.stops);
   group("holds", t(words.onHold), "stopped", sections.holds);

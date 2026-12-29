@@ -159,7 +159,7 @@ it("carries a post-payout refund into a mixed batch with prepaid delivery and a 
   f.blocked(driver, { ...full, parcelId: prepaid }, "amount_mismatch");
   f.blocked(driver, { ...full, parcelId: prepaid, signaturePath: "", receipt: undefined }, "signature_required");
   f.blocked(driver, { ...full, parcelId: prepaid, receipt: undefined }, "receipt_required");
-  f.run(driver, { ...full, parcelId: prepaid, receipt: { ...receipt, amountAgorot: 2000, number: "PP" } });
+  f.run(driver, { ...full, parcelId: prepaid, receipt: { ...receipt, number: "PP", amountAgorot: draft.feeAgorot } });
   expect(f.parcel(prepaid).money).toBe("collected");
   f.run(admin, { type: "saveSettings", settings: { ...f.s.settings, returnFeeAgorot: 500 } });
   const returned = f.out({ ...draft, invoiceNumber: "RET" });

@@ -75,6 +75,8 @@ export class Context {
   }
 
   writeAudit(action = this.action, subject = this.subject) {
+    if (action === "passOffer") return;
+    if (action === "acceptOffer") action = "assignParcels";
     if (!subject) throw new Error("Missing audit subject for " + action);
     this.state.audit.push({ id: this.env.newId(), at: this.at, by: this.by, action,
       subject, before: this.before, after: this.after });
@@ -134,6 +136,7 @@ export class Context {
     p.stopOrder = null;
     p.status = "submitted";
     p.boardSince = this.at;
+    delete p.raisedAt;
     this.event(p, event, { note });
     this.notify(p, "pickup_cancelled_shop", "shop");
   }

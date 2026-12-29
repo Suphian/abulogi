@@ -44,6 +44,8 @@ function examples(role: Role | "buyer" | "visitor") {
     signUp: newDriver, addPayoutAccount: { type: "addPayoutAccount", bank: "Bank", last4: "1234" },
     approveDriver: { type: "approveDriver", userId: applicant }, declineDriver: { type: "declineDriver", userId: applicant },
     addParcelPhoto: { type: "addParcelPhoto", parcelId, photoId: "picture-1", stage: "delivery" },
+    acceptOffer: { type: "acceptOffer", parcelIds: [submitted.id] }, passOffer: { type: "passOffer", parcelIds: [submitted.id] },
+    raiseFee: { type: "raiseFee", parcelId: submitted.id, feeAgorot: submitted.feeAgorot + 100 },
     createParcel: create, editParcel: { type: "editParcel", parcelId: submitted.id, draft },
     cancelParcel: { type: "cancelParcel", parcelId: submitted.id, reason: "Exchange" },
     requestReturn: { type: "requestReturn", parcelId, reason: "Wrong size" },
@@ -123,13 +125,14 @@ describe.each(Object.keys(roleActors) as (Role | "buyer" | "visitor")[])("%s gra
     if (type === "handBackReturn") parcel.status = "returning";
     const state = { ...s, parcels: s.parcels.map(p => p === mine && permissions[type].includes("driver") ? parcel : p),
       shops: type === "addPayoutAccount" ? noBank : s.shops,
-      users: s.users.map(u => ({ ...u, sessions: [{ id: "device", device: "Phone", lastSeenAt: base.now.toISOString() }] })) };
+      users: s.users.map(u => ({ ...u, online: u.id === driver, sessions: [{ id: "device", device: "Phone", lastSeenAt: base.now.toISOString() }] })) };
     const actor = type === "inspectReturn" && role === "merchant" ? user("u-shop-phones") : a;
     const result = execute(freeze(state), actor, samples[type], base.env);
     if (allowed) {
       expect(result.ok ? "ok" : result.error.code).toBe("ok");
-      if (result.ok && !["shareLocation", "stopSharingLocation"].includes(type)) {
-        expect(result.value.audit.at(-1)?.action).toBe(type === "applyPlan" ? "assignParcels" : type);
+      if (result.ok && type === "passOffer") expect(result.value.offerAnswers?.at(-1)?.driverId).toBe(driver);
+      else if (result.ok && !["shareLocation", "stopSharingLocation"].includes(type)) {
+        expect(result.value.audit.at(-1)?.action).toBe(type === "applyPlan" || type === "acceptOffer" ? "assignParcels" : type);
       }
     } else {
       const expected = type === "approvePayout" && role === "finance" ? "own_payout" : "not_allowed";
@@ -226,9 +229,10 @@ it("keeps tokens, staff notes and settlement details out of restricted views", (
   const merchant = parcelsFor(s, user(shop));
   expect(merchant.every(p => !p.hold?.note && p.history.every(e => !e.note))).toBe(true);
   for (const p of parcelsFor(s, user(driver))) {
-    expect(p.feeAgorot).toBeGreaterThan(0);
-    expect(p.serviceFeeAgorot).toBe(0);
-    expect(p.serviceFeeBps).toBe(0);
+    const raw = s.parcels.find(row => row.id === p.id)!;
+    expect(p.feeAgorot).toBe(raw.assignee?.kind === "driver" && raw.assignee.userId === driver ? raw.feeAgorot : 0);
+    expect(p).toMatchObject({ serviceFeeBps: 0, serviceFeeAgorot: 0, returnFeeAgorot: 0 });
+    expect(p.cancelledDrivers).toBeUndefined();
     expect(p.prepaidAgorot).toBeUndefined();
     expect(p.feePayoutId).toBeUndefined();
     expect(p.entries.every(e => !e.remittanceId && !e.payoutId && e.stage === "held")).toBe(true);

@@ -360,9 +360,7 @@ export interface ParcelEvent {
   holder?: Holder;
 }
 
-// Matching supplies the full pickup choices and offer history.
-export type PickupChoice = { id: Id } | { address: Text2; at: LatLng };
-export interface OfferAnswer { driverId: Id; parcelIds: Id[]; accepted: boolean; at: IsoTime }
+export interface PickupChoice { id?: Id; name: Text2; at?: LatLng | null }
 
 export interface TripDetails {
   pickup?: PickupChoice;
@@ -522,6 +520,7 @@ export type MessageTemplate =
   | "invite"
   | "pickup_accepted"
   | "pickup_cancelled_shop"
+  | "raise_fee_shop"
   | "pickup_cancelled_driver"
   | "driver_assigned"
   | "buyer_confirm_request"
@@ -563,7 +562,7 @@ export interface AuditEntry {
   id: Id;
   at: IsoTime;
   by: string;
-  action: Command["type"];
+  action: Exclude<Command["type"], "passOffer" | "acceptOffer">;
   subject: { kind: "user" | "shop" | "area" | "settings" | "parcel" | "remittance" | "payout" | "issue"; id: Id };
   /** Short before and after text for sensitive changes such as roles and payout details. */
   before?: string;
@@ -571,6 +570,18 @@ export interface AuditEntry {
 }
 
 // ---------- The whole state ----------
+
+export interface OfferAnswer {
+  driverId: Id;
+  at: IsoTime;
+  accepted: boolean;
+  parcelIds: Id[];
+  feeAgorot: Agorot;
+  addedKm: number;
+  areaId: Id;
+  tripKm: number;
+  size: ParcelSize;
+}
 
 export interface AppState {
   offerAnswers?: OfferAnswer[];
@@ -663,6 +674,9 @@ export type Command =
   | { type: "importCarrierReport"; rows: CarrierRow[] }
   // Driver (dispatch may also record these for the carrier)
   | { type: "markPickedUp"; parcelId: Id }
+  | { type: "acceptOffer"; parcelIds: Id[] }
+  | { type: "passOffer"; parcelIds: Id[] }
+  | { type: "raiseFee"; parcelId: Id; feeAgorot: Agorot }
   | { type: "cancelPickup"; parcelIds: Id[]; reason?: string }
   | { type: "startDelivery"; parcelIds: Id[] }
   | { type: "sendDriverUpdate"; parcelIds: Id[]; update: DriverUpdate }

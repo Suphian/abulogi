@@ -1,6 +1,6 @@
 import type { DayPlace } from "./api";
 import { nextStep } from "./rules";
-import type { Area, LatLng, Parcel, Shop } from "./types";
+import type { Area, LatLng, Parcel, Shop, TripDetails } from "./types";
 
 // Approximate town centres. The individual stops are fictional offsets from them.
 export const townPins: Record<string, LatLng> = {
@@ -17,9 +17,19 @@ export const townPins: Record<string, LatLng> = {
   "As-Samu": { lat: 31.397, lng: 35.066 },
 };
 
-/** Use the shop until saved pickup places are available. */
-export function pickupOf(state: { shops: readonly Shop[] }, parcel: Parcel) {
-  return state.shops.find(shop => shop.id === parcel.shopId)!;
+export function pickupSpot(trip: TripDetails, shop: Shop) {
+  const place = trip.pickup ?? shop;
+  const name = { en: place.name.en, ar: place.name.ar };
+  const at = place.at ? { lat: place.at.lat, lng: place.at.lng } : null;
+  const key = trip.pickup ? JSON.stringify([shop.id, place.id, at, name]) : shop.id;
+  return { name, at, key };
+}
+
+export function pickupOf(state: { shops: readonly Shop[] }, parcel: Parcel): Shop {
+  const shop = state.shops.find(s => s.id === parcel.shopId)!;
+  if (!parcel.pickup || !shop) return shop;
+  const { name, at } = pickupSpot(parcel, shop);
+  return { ...shop, name, address: name, at: at ?? undefined };
 }
 
 export function middle(points: LatLng[]): LatLng | null {
@@ -53,7 +63,7 @@ export function placesFor(
     if (!kind) continue;
     const shop = kind === "shop" ? pickupOf({ shops }, p) : undefined;
     const town = p.buyer.locality;
-    const key = kind === "shop" ? "shop:" + shop?.id : "town:" + town.en;
+    const key = kind === "shop" ? "shop:" + (shop && pickupSpot(p, shop).key) : "town:" + town.en;
     const place = places.get(key);
     if (place) {
       place.parcels.push(p);

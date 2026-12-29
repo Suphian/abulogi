@@ -1,5 +1,7 @@
 import { itemDue, parseShekels, type Area, type LatLng, type Parcel, type ParcelDraft, type ParcelSize, type PaymentType } from "@/domain";
+import { importedPickup } from "@/domain/orders";
 import { contactFields } from "@/domain/phone";
+import { dayOf, timeOf } from "@/domain/rules";
 import { carryDraft, carryFields, type CarryFields } from "./carry/fields";
 
 const number = "([+-]?\\d{1,3}(?:\\.\\d+)?)";
@@ -49,6 +51,10 @@ export interface DraftFields extends CarryFields {
   locality: string;
   landmark: string;
   mapPin: string;
+  pickupName: string;
+  pickupPin: string;
+  pickupAt: string;
+  weightGrams: string;
   contents: string;
   size: ParcelSize;
   invoiceNumber: string;
@@ -58,13 +64,23 @@ export interface DraftFields extends CarryFields {
   prepaidAgorot: string;
 }
 
+function pickupTime(at?: string) {
+  if (!at) return "";
+  const date = new Date(at);
+  return dayOf(date) + "T" + timeOf(date);
+}
+
 export function fieldsFor(parcel?: Parcel): DraftFields {
   const buyer = parcel?.buyer;
   const pin = buyer?.mapPin;
+  const pickup = parcel?.pickup;
   return {
     name: buyer?.name ?? "", ...contactFields(buyer ?? {}), email: buyer?.email ?? "", areaId: buyer?.areaId ?? "",
     locality: buyer?.locality.en ?? "", landmark: buyer?.landmark ?? "",
     mapPin: pin ? `${pin.lat}, ${pin.lng}` : "",
+    pickupName: pickup?.name.en ?? "",
+    pickupPin: pickup?.at ? [pickup.at.lat, pickup.at.lng].join(", ") : "",
+    pickupAt: pickupTime(parcel?.pickupAt), weightGrams: String(parcel?.weightGrams ?? ""),
     contents: parcel?.contents ?? "", size: parcel?.size ?? "small", invoiceNumber: parcel?.invoiceNumber ?? "",
     payment: parcel?.payment ?? "on_delivery",
     itemAgorot: parcel && itemDue(parcel) ? String(itemDue(parcel) / 100) : "",
@@ -78,10 +94,20 @@ export function amountFor(fields: DraftFields) {
   return fields.payment === "prepaid" ? 0 : parseShekels(fields.itemAgorot);
 }
 
-export function toDraft(fields: DraftFields, area?: Area): ParcelDraft {
+export function toDraft(fields: DraftFields, area?: Area, original?: Parcel): ParcelDraft {
   const { name, phone, whatsapp, email, areaId, landmark, contents, size, invoiceNumber, payment } = fields;
   const locality = area?.localities.find(item => item.en === fields.locality);
+  const grams = westernDigits(fields.weightGrams.trim());
+  const place = fields.pickupName.trim();
+  const at = parseMapPin(fields.pickupPin);
+  const saved = original?.pickup;
+  const samePlace = saved && place === saved.name.en && at?.lat === saved.at?.lat && at?.lng === saved.at?.lng;
+  const pickup = samePlace ? saved : place ? { name: { en: place, ar: place }, at } : undefined;
+  // Preserve the exact instant (including seconds) when editing another field.
+  const pickupAt = fields.pickupAt === pickupTime(original?.pickupAt) ? original?.pickupAt
+    : importedPickup(fields.pickupAt) ?? (fields.pickupAt ? "" : undefined);
   return {
+    pickup, pickupAt, weightGrams: !grams ? undefined : /^\d+$/.test(grams) ? Number(grams) : NaN,
     contents, size, invoiceNumber, payment, itemAgorot: amountFor(fields) ?? 0,
     feeAgorot: parseShekels(fields.feeAgorot) ?? 0,
     prepaidAgorot: payment === "prepaid" && fields.prepaidAgorot.trim()

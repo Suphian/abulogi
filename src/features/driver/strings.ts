@@ -6,6 +6,12 @@ export const updates = {
   checkpoint: { en: "Held at a checkpoint", ar: "عالق على الحاجز" },
 };
 
+export const visit = {
+  shop: { en: "Pickup", ar: "استلام" },
+  delivery: { en: "Delivery", ar: "تسليم" },
+  return: { en: "Return", ar: "إرجاع" },
+} satisfies Record<string, Text2>;
+
 export const words = {
   photoParcel: { en: "Parcel for the photo", ar: "الطرد المراد تصويره" },
   stops: { en: "My stops", ar: "محطاتي" },
@@ -36,6 +42,7 @@ export const words = {
   saving: {"en":"Save about {n} km","ar":"توفير نحو {n} كم"},
   apply: {"en":"Use this order","ar":"اعتماد الترتيب"},
   best: {"en":"No shorter trip found","ar":"لم نجد رحلة أقصر"},
+  currentOrder: { en: "Current stop order", ar: "ترتيب المحطات الحالي" },
   noneReady: {"en":"No mapped deliveries ready to plan","ar":"لا توجد تسليمات محددة على الخريطة وجاهزة للتخطيط"},
   updatedRoute: {"en":"Stops updated","ar":"تم تحديث ترتيب المحطات"},
   navigate: {"en":"Navigate","ar":"بدء الملاحة"},

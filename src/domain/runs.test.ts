@@ -39,9 +39,11 @@ function checkPoints(r: RunView) {
   expect(new Set(r.points.map(x => x.key)).size).toBe(r.points.length);
   expect(r.done).toBe(r.points.filter(x => x.state === "done").length);
   expect(r.done + r.left).toBe(r.points.length);
-  const kinds = ["shop", "delivery", "return"];
-  const order = r.points.map(x => Math.min(1, kinds.indexOf(x.kind)));
-  expect(order).toEqual([...order].sort());
+  for (const [index, point] of r.points.entries()) {
+    if (point.kind === "shop") continue;
+    const pickup = r.points.findIndex(p => p.kind === "shop" && p.parcelIds.includes(point.parcelIds[0]));
+    if (pickup >= 0) expect(pickup).toBeLessThan(index);
+  }
 }
 
 it("groups shops once, keeps missing pins, and interleaves returns in stop order", () => {
@@ -62,11 +64,12 @@ it("groups shops once, keeps missing pins, and interleaves returns in stop order
   expect(r.deliveries.map(p => p.id)).toEqual([three, one]);
   expect(r.returns.map(p => p.id)).toEqual([two]);
   expect(r.points.filter(x => x.kind === "shop")).toHaveLength(3);
-  expect(r.points[0]).toMatchObject({ kind: "shop", at: null, state: "current", parcelIds: [three, one, four, six] });
-  expect(r.points.slice(-3)).toMatchObject([
+  expect(r.points.find(p => p.state === "current")).toMatchObject({ kind: "shop", at: null, state: "current", parcelIds: [three, one, four, six] });
+  expect(r.points.slice(-6)).toMatchObject([
     { kind: "delivery", at: f.s.areas[0].center, parcelIds: [three] },
     { kind: "return", at: f.s.shops[1].at, parcelIds: [two] },
     { kind: "delivery", at: f.parcel(one).buyer.mapPin, parcelIds: [one] },
+    ...[four, five, six].map(id => ({ kind: "delivery", parcelIds: [id] })),
   ]);
   expect(r.load).toEqual({ open: 6, max: 20 });
   expect(r.toCollectAgorot).toBe(5 * 15000);

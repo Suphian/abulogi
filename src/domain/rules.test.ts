@@ -7,13 +7,16 @@ import {
   type Actor, type Command,
 } from "./index";
 
-it("deduplicates per shop, ignores cancelled invoices and recalculates edited fees", () => {
+it("deduplicates per shop, ignores cancelled invoices and keeps the agreed fee on size edits", () => {
   const f = fixture();
   const first = f.run(shop, create);
   expect(f.run(shop, create)).toBe(first);
   const duplicate = { ...create, submitKey: "other", draft: { ...draft, invoiceNumber: " s- 1 50" } };
   f.blocked(shop, duplicate, "duplicate_invoice");
   f.run("u-shop-phones", duplicate);
+  f.run(shop, { type: "editParcel", parcelId: "ABU-1", draft: { ...draft, size: "large" } });
+  expect(f.parcel().feeAgorot).toBe(draft.feeAgorot);
+  expect(f.parcel().amountDueAgorot).toBe(15000);
   f.run(shop, { type: "editParcel", parcelId: "ABU-1", draft: { ...draft, size: "large", feeAgorot: 2500 } });
   expect(f.parcel().feeAgorot).toBe(2500);
   expect(f.parcel().amountDueAgorot).toBe(15500);

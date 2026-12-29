@@ -83,6 +83,10 @@ export const copy: Record<MessageTemplate, Text2> = {
     en: "You’re invited to AbuLogi ({roles}). Please sign in before {expiry} to accept.",
     ar: "ندعوك للانضمام إلى أبو لوجي ({roles}). سجّل الدخول قبل {expiry} لقبول الدعوة.",
   },
+  raise_fee_shop: {
+    en: "No driver has accepted {id} yet. Try raising the delivery fee to {amount}.",
+    ar: "لم يقبل أي سائق توصيل الطرد {id} بعد. جرّب رفع أجرة التوصيل إلى {amount}.",
+  },
   pickup_accepted: {
     en: "Pickup confirmed for {id}. Delivery is set for {window}. Show the driver the pickup QR code in My shipments.",
     ar: "تم تأكيد استلام الطرد {id}. موعد التوصيل {window}. اعرض رمز الاستلام للسائق من شحناتي.",

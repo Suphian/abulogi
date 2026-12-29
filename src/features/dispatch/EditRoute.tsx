@@ -33,7 +33,7 @@ export function EditRoute({ run, onClose }: { run: RunView; onClose(): void }) {
       <Stack>
         <Failure error={error} />
         {pickups.length > 1 && <GroupedList label={t(s.pickups)} groups={pickups.map(({ shop, parcels }, index) => ({
-          key: shop.id, title: t(shop.name), count: parcels.length, startsClosed: true,
+          key: parcels[0].id, title: t(shop.name), count: parcels.length, startsClosed: true,
           action: <MoveButtons index={index} count={pickups.length} onMove={delta => setPickups(move(pickups, index, delta))} />,
           lines: parcels.map(p => dispatchLine(p, options)),
         }))} />}

@@ -1,5 +1,6 @@
 import { active, assigned, has, managesArea, managesRuns, seesDriver } from "./access";
-import type { DayBoard, DomainApi, RunPoint, RunView } from "./api";
+import type { DayBoard, DomainApi, PlanStop, RunPoint, RunView } from "./api";
+import { defaultOrigin, estimate, pickupKey, project, routeTools, type Work } from "./routing";
 import { pickupOf, townPins } from "./places";
 import { forDriver, visible } from "./reads";
 import { areaLoad, dayOf, isOpen, lateSince, nextStep, windowEnd } from "./rules";
@@ -49,7 +50,11 @@ export const runFor: DomainApi["runFor"] = (s, actor, driverId, day, now) => {
 
   const id = driverId ?? "carrier";
   const live = day === dayOf(now);
-  const shops = new Map<string, Visit[]>();
+  const { workFor, instant } = routeTools();
+  const work: Work[] = [];
+  const collected = new Map<string, Visit[]>();
+  const shops = new Map(s.shops.map(shop => [shop.id, shop]));
+  const areas = new Map(s.areas.map(area => [area.id, area]));
   const stops: RunPoint[] = [];
   const pickups: RunView["pickups"] = [];
   const deliveries: Parcel[] = [], returns: Parcel[] = [], doneToday: Parcel[] = [];
@@ -85,39 +90,58 @@ export const runFor: DomainApi["runFor"] = (s, actor, driverId, day, now) => {
     }
     const actionable = current && nextStep(p) !== "decide";
     if (actionable && p.status !== "returning") toCollectAgorot += p.amountDueAgorot;
-    if (pickup || (actionable && p.status === "confirmed")) {
-      const placeId = pickupOf(s, p).id;
-      const visits = shops.get(placeId) ?? [];
-      visits.push({ parcel, doneAt: pickup?.at ?? null });
-      shops.set(placeId, visits);
+    if (pickup || actionable) {
+      const w = workFor(parcel, shops.get(p.shopId)!, areas.get(p.buyer.areaId)!);
+      if (pickup) {
+        // A finished visit cannot be folded into a later collection at the same place.
+        const key = (outcome || !actionable ? "done:" : "") + pickupKey(w);
+        const visits = collected.get(key) ?? [];
+        visits.push({ parcel, doneAt: pickup.at });
+        collected.set(key, visits);
+      }
+      if (actionable) work.push(w);
     }
-    if (actionable && p.status === "returning") {
-      returns.push(parcel);
-      stops.push(stopPoint(s, parcel, "return", null));
-    } else if (actionable && (p.status === "picked_up" || p.status === "out_for_delivery")) {
-      deliveries.push(parcel);
-      stops.push(stopPoint(s, parcel, "delivery", null));
-    } else if (outcome) {
+    if (actionable && p.status === "returning") returns.push(parcel);
+    else if (actionable && (p.status === "picked_up" || p.status === "out_for_delivery")) deliveries.push(parcel);
+    else if (outcome) {
       stops.push(stopPoint(s, parcel, outcome.type === "returned" ? "return" : "delivery", outcome.at));
     }
     if (!current && (outcome || pickup)) doneToday.push(parcel);
   }
 
+  // Show both legs in the same order as the offer and dispatch estimate.
+  // Only parcels already in hand appear in the actionable delivery list.
+  const position = s.driverLocations.find(l => l.userId === driverId && onDay(l.at, day)) ?? null;
+  const origin = position ?? (driver ? defaultOrigin(s, driver) : s.areas[0]?.center);
+  const itinerary: PlanStop[] = [];
+  const byId = new Map(work.map(w => [w.parcel.id, w]));
+  const startAt = live ? +now : instant(day, "00:00");
+  const distanceKm = work.length ? estimate(work, project(origin), startAt, itinerary).distanceKm : 0;
+  const upcoming = itinerary.map(stop => {
+    const first = byId.get(stop.parcelIds[0])!;
+    if (stop.kind !== "shop") return stopPoint(s, first.parcel, stop.kind, null);
+    const key = pickupKey(first);
+    const visits = collected.get(key) ?? [];
+    collected.delete(key);
+    const shop = routeShop(s, first.parcel);
+    const parcels = stop.parcelIds.map(id => byId.get(id)!.parcel);
+    pickups.push({ shop, parcels });
+    visits.push(...parcels.map(parcel => ({ parcel, doneAt: null })));
+    return groupedPoint("shop-" + first.parcel.id, shop, visits);
+  });
   const points: RunPoint[] = [];
-  for (const [shopId, visits] of shops) {
-    const shop = routeShop(s, visits[0].parcel);
-    const parcels = visits.filter(v => !v.doneAt).map(v => v.parcel);
-    if (parcels.length) pickups.push({ shop, parcels });
-    points.push(groupedPoint("shop-" + shopId, shop, visits));
+  for (const visits of collected.values()) {
+    const first = visits[0].parcel;
+    points.push(groupedPoint("shop-" + first.id, routeShop(s, first), visits));
   }
-  points.push(...stops);
+  points.push(...stops, ...upcoming);
   const next = points.find(point => !point.doneAt);
   if (next) next.state = "current";
   const done = points.filter(point => point.doneAt).length;
   const left = points.length - done;
   const timing = done && !left ? "finished" : late ? "late" : startedAt ? "on_time" : "not_started";
-  const position = s.driverLocations.find(l => l.userId === driverId && onDay(l.at, day)) ?? null;
   return {
+    estimateFrom: origin && { origin, at: new Date(startAt).toISOString(), distanceKm },
     who: driver ? { kind: "driver", user: { ...driver, sessions: [] } } : { kind: "carrier" },
     day, pickups, deliveries, returns, doneToday, points, position, startedAt, expectedEnd, timing,
     done, left, failed, late, toCollectAgorot, inHandAgorot, load: { open, max: driver?.maxStops ?? null }, latestUpdate,

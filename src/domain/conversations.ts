@@ -1,4 +1,5 @@
 import { active, assigned, currentBuyerIssue, dispatchScope, has, managesArea, seesShopMoney, shopOf } from "./access";
+import { boardNoticesFor } from "./board";
 import { buyerKey, buyerKeys, contactKey, identityFor, personFor } from "./identity";
 import { issuesFor, parcelsFor } from "./reads";
 import type { Actor, AppState, Id, Issue, Message, Parcel, Text2, User } from "./types";
@@ -34,7 +35,7 @@ function assignment(message: Message, ids: Id[], allowed: (id: Id) => boolean) {
     parcelIds: stops.map(s => s.id).join(", "), windows: stops.map(s => s.window).join(", ") } };
 }
 
-export function conversationsFor(state: AppState, actor: Actor | null): Conversation[] {
+export function conversationsFor(state: AppState, actor: Actor | null, now?: Date): Conversation[] {
   const user = actor && active(state, actor);
   if (!actor || !user) return [];
   const admin = has(user, "owner", "admin");
@@ -53,7 +54,8 @@ export function conversationsFor(state: AppState, actor: Actor | null): Conversa
     if (shop) add("shop-" + id, { kind: "shop", name: shop.name }, entry);
   }
 
-  for (const message of state.messages) {
+  const notices = now && own ? boardNoticesFor(state, actor, now) : [];
+  for (const message of [...state.messages, ...notices]) {
     const { id, at, to, values } = message;
     const parcel = message.parcelId && parcels.get(message.parcelId);
     const parcelIds = message.parcelId ? [message.parcelId] : values.parcelIds?.split(", ").filter(Boolean) ?? [];

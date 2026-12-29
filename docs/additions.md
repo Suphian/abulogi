@@ -105,11 +105,11 @@ Suphian looked at the first full version and found too many side features, which
 ## One trip (Dec 28, 2026)
 
 - **Send at any hour.** Publish immediately, even for a scheduled pickup. Use the submission time for an immediate pickup. Reject a specified time in the past or more than 14 days ahead and mark the pickup time field. The window starts at pickup and ends three hours later or at 23:59 that day, whichever comes first. Use local time in Hebron.
-- **Finding a driver** (`submitted`) always has no assignee. Online drivers can accept or reject an offer. After five minutes without acceptance, tell the shop and suggest raising the fee when that could help.
+- **Finding a driver** (`submitted`) always has no assignee. Online drivers can accept or reject an offer. After five minutes without acceptance, suggest a fee increase if an online driver could take the trip. For scheduled pickups, also wait until two hours before pickup.
 - **Pickup confirmed** (`confirmed`) always has an assignee. Driver acceptance and dispatch assignment both confirm pickup and send the shop a simulated `pickup_accepted` notice.
 - **Cancel pickup** is available to dispatch and the assigned driver until collection. The driver confirms separately from scanning. Record the cancellation, clear the assignment, return the shipment to the board and send the shop `pickup_cancelled_shop`. Skip that driver on future offers for this shipment.
 - **Shop edits** can change any shipment detail while waiting. The invoice remains its permanent reference. Once accepted, a shop can correct the customer's name, contact and directions including the destination pin. Changes to vehicle limits and fragile handling follow the rules above. Lock the pickup place and time, town, parcel size and weight and amounts. A shop cancellation before pickup closes the shipment and tells the assigned driver.
-- **Stops** group pickups by place first, followed by drop-offs in `stopOrder`. A driver records collection before starting delivery. Each delivery or return keeps the same driver.
+- **Stops** group pickups by place and time. Collect each parcel before its delivery. A later pickup can follow an earlier delivery. A driver records collection before starting delivery. Each delivery or return keeps the same driver.
 
 ## Shipment prices and settlement (Dec 28, 2026)
 

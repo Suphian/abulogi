@@ -4,7 +4,7 @@ import { fail, required, status, type Context, type Handlers } from "./context";
 import { buyerKeys } from "./identity";
 import { itemDue, pricesFor } from "./money";
 import { pickupOf } from "./places";
-import { dayOf, timeOf, isAmount, nextInvoiceNumber, normalized, validPoint } from "./rules";
+import { dayOf, timeOf, isAmount, nextInvoiceNumber, normalized, validPoint, validWeight } from "./rules";
 import type { Parcel, ParcelDraft } from "./types";
 import { allowedVehicles, releaseMisfit, vehicleKinds } from "./vehicles";
 
@@ -31,7 +31,9 @@ function checkAgreement(p: Parcel, draft: ParcelDraft) {
   if (buyer.locality?.en !== p.buyer.locality.en || buyer.locality?.ar !== p.buyer.locality.ar) {
     fail("wrong_status", "locality");
   }
-  if (JSON.stringify(draft.pickup) !== JSON.stringify(p.pickup)) fail("wrong_status", "pickup");
+  const place = draft.pickup;
+  if (place?.id !== p.pickup?.id || place?.name.en !== p.pickup?.name.en || place?.name.ar !== p.pickup?.name.ar ||
+    place?.at?.lat !== p.pickup?.at?.lat || place?.at?.lng !== p.pickup?.at?.lng) fail("wrong_status", "pickup");
   if (draft.pickupAt !== p.pickupAt) fail("wrong_status", "pickupAt");
   if (draft.size !== p.size) fail("wrong_status", "size");
   if (draft.weightGrams !== p.weightGrams) fail("wrong_status", "weightGrams");
@@ -65,6 +67,8 @@ function order(ctx: Context, draft: ParcelDraft, shopId: string, editing?: Parce
   if (!area?.active || area.paused) fail("area_unavailable", "areaId");
   const recipient = validateBuyer(buyer);
   if (!["small", "medium", "large"].includes(size)) fail("missing_field", "size");
+  if (!validWeight(weightGrams)) fail("bad_amount", "weightGrams");
+  if (draft.pickup?.at && !validPoint(draft.pickup.at)) fail("missing_field", "pickup");
   if (!isAmount(itemAgorot) || !(payment === "prepaid" ? itemAgorot === 0 : payment === "on_delivery" && itemAgorot > 0)) {
     fail("bad_amount", "itemAgorot");
   }

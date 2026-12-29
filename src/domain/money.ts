@@ -151,6 +151,16 @@ export function outstanding(p: Parcel) {
   return sharesFor(p, e => e.stage !== "settled", p.money !== "paid").netAgorot;
 }
 
+/** Show the agreed fee until handoff, then only what was earned. */
+export function driverPayFor(p: Parcel, settings: Settings) {
+  switch (p.status) {
+    case "cancelled": return 0;
+    case "returning": return settings.returnFeeAgorot;
+    case "returned": case "delivered": return sharesFor(p).feeAgorot;
+    default: return p.feeAgorot;
+  }
+}
+
 // A fee can be earned without a cash receipt, including a signed return or an
 // installment taken by finance. Subtract amounts already accounted for on earlier shifts.
 export function shiftAmounts(state: AppState, driverId: string) {
@@ -170,7 +180,8 @@ export function shiftAmounts(state: AppState, driverId: string) {
       else electronicAgorot += e.amountAgorot;
     }
     if (p.assignee?.kind !== "driver" || p.assignee.userId !== driverId) continue;
-    const amountAgorot = sharesFor(p).feeAgorot - (accounted.get(p.id) ?? 0);
+    if (p.status !== "delivered" && p.status !== "returned") continue;
+    const amountAgorot = driverPayFor(p, state.settings) - (accounted.get(p.id) ?? 0);
     if (amountAgorot > 0) {
       driverFees.push({ parcelId: p.id, amountAgorot });
       earnedAgorot += amountAgorot;

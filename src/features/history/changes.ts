@@ -18,7 +18,6 @@ function setting(key: keyof Settings, value: string, lang: Lang) {
     case "allowPartPayment": return (raw ? words.yes : words.no)[lang];
     case "returnFeeAgorot": case "maxAmountDueAgorot": return isolate(formatMoney(raw, lang));
     case "companyName": case "carrierName": return raw[lang];
-    case "serviceFeeBps": return raw / 100 + "%";
     case "sizeSurchargeAgorot":
       return (["small", "medium", "large"] as const)
         .map(size => parcelSize[size][lang] + " " + isolate(formatMoney(raw[size], lang))).join(separator);

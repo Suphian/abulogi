@@ -294,7 +294,7 @@ describe("routes", () => {
     expect(f.parcel(picked).holder).toEqual(courier(driver));
     expect(f.parcel(next).holder).toEqual({ kind: "shop" });
     const run = runFor(f.s, user(driver), driver, day, f.now)!;
-    expect(run.points.filter(p => !p.doneAt).map(p => p.kind)).toEqual(["shop", "delivery"]);
+    expect(run.points.filter(p => !p.doneAt).map(p => p.kind)).toEqual(proposal.runs[0].stops.map(s => s.kind));
   });
 
   it("shortens an out-and-back detour without moving in-hand parcels to the idle driver", () => {

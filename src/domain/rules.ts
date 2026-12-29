@@ -1,5 +1,5 @@
 import type { NextStep, ShopLabel } from "./api";
-import type { Area, Day, DeliveryWindow, LatLng, Parcel, ParcelSize, Role, Settings } from "./types";
+import type { Day, DeliveryWindow, LatLng, Parcel, Role } from "./types";
 
 const clock = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Asia/Hebron", hourCycle: "h23", year: "numeric", month: "2-digit",
@@ -122,8 +122,8 @@ export function isEditable(p: Parcel) {
   return p.status === "submitted" || p.status === "confirmed";
 }
 
-export function feeFor(area: Area, size: ParcelSize, settings: Settings) {
-  return area.feeAgorot + settings.sizeSurchargeAgorot[size];
+export function validWeight(grams?: number) {
+  return grams === undefined || (Number.isSafeInteger(grams) && grams > 0);
 }
 
 export function isAmount(value: number) {

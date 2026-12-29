@@ -2,9 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ContactFields, PriceSummary } from "@/components";
-import { useRun } from "@/data";
-import { feeFor, parseShekels, parcelsFor, type Parcel, type ParcelSize, type Text2 } from "@/domain";
+import { ContactFields, Disclosure, PriceSummary } from "@/components";
+import { useNow, useRun } from "@/data";
+import { parcelsFor, suggestFee, type Parcel, type ParcelSize, type Text2 } from "@/domain";
 import { storedText } from "@/domain/demoText";
 import { nextInvoiceFor } from "@/domain/merchant";
 import { lastDropOffFor } from "@/domain/merchantHistory";
@@ -17,10 +17,9 @@ import {
 } from "@/ui";
 import { Icon } from "@/ui/icons";
 import { address } from "./address/strings";
-import { carryDraft } from "./carry/fields";
 import { FragileSwitch } from "./carry/FragileSwitch";
 import { VehicleLine } from "./carry/VehicleLine";
-import { amountFor, fieldsFor, parseMapPin, toDraft, westernDigits, type DraftFields } from "./draft";
+import { fieldsFor, parseMapPin, toDraft, westernDigits, type DraftFields } from "./draft";
 import { fillUsual } from "./prefill";
 import { shipmentPath, useShop } from "./shop";
 import { words } from "./strings";
@@ -37,6 +36,10 @@ function loadDraft(key: string, parcel?: Parcel) {
     if (saved?.fields && typeof saved.fields === "object") {
       saved.fields.whatsapp ??= fields.whatsapp;
       saved.fields.email ??= fields.email;
+      saved.fields.pickupName ??= fields.pickupName;
+      saved.fields.pickupPin ??= fields.pickupPin;
+      saved.fields.pickupAt ??= fields.pickupAt;
+      saved.fields.weightGrams ??= fields.weightGrams;
       saved.fields.feeAgorot ??= fields.feeAgorot;
       saved.fields.prepaidAgorot ??= fields.prepaidAgorot;
       saved.fields.vehicles ??= fields.vehicles;
@@ -73,8 +76,11 @@ export function ParcelForm({ parcel }: { parcel?: Parcel }) {
   const [savedNumber, setSavedNumber] = useState(parcel?.invoiceNumber);
   const sent = useRef(false);
   const area = state.areas.find(item => item.id === fields.areaId);
-  const suggestion = area && feeFor(area, fields.size, state.settings);
-  const fee = customFee ? fields.feeAgorot : suggestion ? String(suggestion / 100) : "";
+  const now = useNow();
+  const details = toDraft(fields, area, parcel);
+  const suggestion = customFee ? null : suggestFee(state, actor, details, now);
+  const fee = suggestion ? String(suggestion.feeAgorot / 100) : fields.feeAgorot;
+  const draft = suggestion ? { ...details, feeAgorot: suggestion.feeAgorot } : details;
   const areas = state.areas.filter(item => item.active);
   const sizes: ParcelSize[] = ["small", "medium", "large"];
   const invoiceNumber = savedNumber ?? nextInvoiceFor(state, actor) ?? "";
@@ -87,7 +93,6 @@ export function ParcelForm({ parcel }: { parcel?: Parcel }) {
     const timer = window.setTimeout(() => router.replace(destination), 320);
     return () => window.clearTimeout(timer);
   }, [destination, router]);
-  const carry = carryDraft(fields);
 
   useEffect(() => {
     if (sent.current || fields === initial.fields) return;
@@ -154,6 +159,8 @@ export function ParcelForm({ parcel }: { parcel?: Parcel }) {
     function show(problem: Problem) {
       const control = problem.field && form.elements.namedItem(problem.field);
       if (control instanceof HTMLElement) {
+        const section = control.closest("details");
+        if (section) section.open = true;
         control.focus();
         control.scrollIntoView({ block: "center" });
       }
@@ -169,12 +176,16 @@ export function ParcelForm({ parcel }: { parcel?: Parcel }) {
     if (fields.mapPin.trim() && !parseMapPin(fields.mapPin)) {
       return show({ field: "mapPin", message: words.badPin });
     }
-    const draft = toDraft({ ...fields, feeAgorot: fee }, area);
+    if (fields.pickupPin.trim() && !fields.pickupName.trim()) return show({ field: "pickupName", message: words.required });
+    if (fields.pickupPin.trim() && !parseMapPin(fields.pickupPin)) return show({ field: "pickupPin", message: words.badPin });
     const result = run(parcel
       ? { type: "editParcel", parcelId: parcel.id, draft }
       : { type: "createParcel", submitKey: initial.submitKey, draft },
     { success: parcel && words.saved });
-    if (!result.ok) return show({ field: result.error.field, message: errorText[result.error.code] });
+    if (!result.ok) {
+      const { field, code } = result.error;
+      return show({ field, message: field === "weightGrams" ? words.badWeight : errorText[code] });
+    }
     const saved = parcel ?? parcelsFor(result.value, actor).find(
       item => item.shopId === shopId && item.submitKey === initial.submitKey,
     );
@@ -246,10 +257,28 @@ export function ParcelForm({ parcel }: { parcel?: Parcel }) {
           </Field>
         </Grid>
         <Grid gap={3}>
-          <VehicleLine value={carry.vehicles} size={fields.size} heavy={false}
+          <VehicleLine value={draft.vehicles ?? []} size={fields.size} heavy={false}
             onChange={kinds => change({ vehicles: kinds.join(",") })} />
-          <FragileSwitch checked={carry.fragile} onChange={on => change({ fragile: on ? "yes" : "" })} />
+          <FragileSwitch checked={!!draft.fragile} onChange={on => change({ fragile: on ? "yes" : "" })} />
         </Grid>
+        <Disclosure title={t(words.pickupOptions)}>
+          <Grid gap={3}>
+            <Field {...label("pickupName")}>
+              <TextInput {...input("pickupName")} required={false} dir="auto" placeholder={t(words.fromShop)} />
+            </Field>
+            <Field {...label("pickupPin")} optional={t(words.optional)}>
+              <TextInput {...input("pickupPin")} required={false} dir="ltr" placeholder={t(words.paste)} />
+            </Field>
+          </Grid>
+          <Grid gap={3}>
+            <Field {...label("pickupAt")} hint={t(words.pickupNow)}>
+              <TextInput {...input("pickupAt")} required={false} type="datetime-local" dir="ltr" />
+            </Field>
+            <Field {...label("weightGrams")} optional={t(words.optional)}>
+              <TextInput {...input("weightGrams")} required={false} inputMode="numeric" dir="ltr" />
+            </Field>
+          </Grid>
+        </Disclosure>
         <Grid gap={3} className="items-start">
           <Field {...label("payment")}>
             <RadioCards name="payment" value={fields.payment} onChange={payment => change({ payment })}
@@ -266,7 +295,9 @@ export function ParcelForm({ parcel }: { parcel?: Parcel }) {
             </Field>
           )}
         </Grid>
-        <Field {...label("feeAgorot")}><MoneyInput {...input("feeAgorot")} value={fee} /></Field>
+        <Field {...label("feeAgorot")}>
+          <MoneyInput {...input("feeAgorot")} value={fee} required={customFee || !!suggestion} />
+        </Field>
         <Divider />
         <Stack gap={ownNumber ? 4 : 2}>
           <Row gap={2} role="group" aria-label={t(words.invoiceNumber)} className={ownNumber ? "items-end" : undefined}>
@@ -286,7 +317,7 @@ export function ParcelForm({ parcel }: { parcel?: Parcel }) {
               }}>{t(ownNumber ? words.keepNumber : words.changeNumber)}</Button>
             )}
           </Row>
-          <PriceSummary itemAgorot={amountFor(fields) ?? 0} feeAgorot={parseShekels(fee) ?? 0}
+          <PriceSummary itemAgorot={draft.itemAgorot} feeAgorot={draft.feeAgorot}
             prepaid={fields.payment === "prepaid"}
             settings={parcel ? { ...state.settings, serviceFeeBps: parcel.serviceFeeBps } : state.settings} />
         </Stack>

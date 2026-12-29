@@ -70,7 +70,8 @@ describe("buyer payments on the parcel timeline", () => {
   it("puts prepayment immediately after submission and keeps the shop payout separate", () => {
     const f = fixture();
     const id = f.out({ ...draft, payment: "prepaid", itemAgorot: 0 });
-    f.run(driver, { type: "completeDelivery", parcelId: id, ...proof, receipt: { ...receipt, amountAgorot: 2000 } });
+    f.run(driver, { type: "completeDelivery", parcelId: id, ...proof,
+      receipt: { ...receipt, number: "PP", amountAgorot: draft.feeAgorot } });
     const steps = buyerView(f.s, f.parcel().buyerToken)!.track;
     expect(steps.map(e => e.type)).toEqual(["submitted", "paid_to_shop", "confirmed", "picked_up", "out_for_delivery", "delivered", "paid"]);
     expect(steps[1].at).toBe(steps[0].at);

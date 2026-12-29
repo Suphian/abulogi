@@ -71,6 +71,8 @@ test("a driver's trip preview has directions and leaves stop order untouched on 
   await start(page, "Karam");
   await button(page, "Optimize stops").click();
   const dialog = page.getByRole("dialog", { name: "Optimize stops" });
+  await expect(dialog.getByText("Current stop order")).toBeVisible();
+  await expect(button(dialog, "Use this order")).toHaveCount(0);
   await expect(dialog.getByText(/km estimated/)).toBeVisible();
   await expect(dialog.getByRole("link", { name: "Navigate" }).first()).toHaveAttribute("href", /maps\/dir.*destination=/);
   await button(dialog, "Close").click();

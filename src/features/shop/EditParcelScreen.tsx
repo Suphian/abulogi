@@ -55,12 +55,11 @@ function ContactForm({ parcel }: { parcel: Parcel }) {
       whatsapp: value("whatsapp") || undefined, email: value("email") || undefined,
       landmark: storedText(value("landmark"), buyer.landmark), mapPin,
     };
+    const { invoiceNumber, contents, size, payment, prepaidAgorot, feeAgorot, pickup, pickupAt, weightGrams } = parcel;
     const result = run({ type: "editParcel", parcelId: parcel.id, draft: {
-      invoiceNumber: parcel.invoiceNumber, contents: parcel.contents, size: parcel.size,
-      payment: parcel.payment, itemAgorot: itemDue(parcel), feeAgorot: parcel.feeAgorot, prepaidAgorot: parcel.prepaidAgorot,
-      buyer: updated, vehicles, fragile,
-    } },
-      { success: words.saved });
+      invoiceNumber, contents, size, payment, prepaidAgorot, feeAgorot, pickup, pickupAt, weightGrams,
+      itemAgorot: itemDue(parcel), buyer: updated, vehicles, fragile,
+    } }, { success: words.saved });
     if (!result.ok) return show(errorText[result.error.code], result.error.field);
     router.replace(shipmentPath(parcel.id));
   }

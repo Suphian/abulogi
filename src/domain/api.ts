@@ -1,5 +1,5 @@
 import type {
-  Actor, Agorot, AppState, Area, CarrierRow, Command, Day, DriverLocation, DriverUpdate, Env, ErrorCode, Id,
+  Actor, Agorot, AppState, Area, Buyer, Message, TripDetails, Vehicle, CarrierRow, Command, Day, DriverLocation, DriverUpdate, Env, ErrorCode, Id,
   IsoTime, Issue, LatLng, MoneyEntry, Parcel, ParcelEventType, ParcelSize, Payout, Remittance, Result, Role, Settings, Shop, Text2, User,
 } from "./types";
 
@@ -177,6 +177,7 @@ export interface RunView {
   doneToday: Parcel[];
   points: RunPoint[];
   position: DriverLocation | null;
+  estimateFrom?: { origin: LatLng; at: IsoTime; distanceKm: number };
   /** First pickup or departure today. */
   startedAt: IsoTime | null;
   /** End of the last open window today. */
@@ -220,6 +221,31 @@ export interface DayPlace {
   parcels: Parcel[];
 }
 
+/** Work shown to one online driver. Worked out from the state, never stored. */
+export interface DriverOffer {
+  id: string;
+  parcelIds: Id[];
+  pickups: { name: Text2; at: LatLng | null; parcelIds: Id[] }[];
+  dropoffs: { town: Text2; parcelIds: Id[] }[];
+  payAgorot: Agorot;
+  addedKm: number;
+  pickupAt?: IsoTime;
+  finishAt: IsoTime;
+}
+
+export interface BoardStatus {
+  state: "finding" | "no_takers" | "accepted";
+  since: IsoTime;
+  drivers: number;
+  raiseToAgorot?: Agorot;
+  driver?: { name: Text2; vehicle?: Vehicle };
+}
+
+export interface FeeTrip extends TripDetails {
+  buyer: Pick<Buyer, "areaId" | "locality" | "mapPin">;
+  size: ParcelSize;
+}
+
 export interface PlanEstimate {
   distanceKm: number;
   finishAt: IsoTime;
@@ -238,7 +264,7 @@ export interface PlanStop {
 export interface PlanRun {
   driverId: Id;
   name: Text2;
-  /** Delivery order. The itinerary also shows grouped pickups first. */
+  /** Delivery order. The itinerary includes each pickup before delivery. */
   parcelIds: Id[];
   newParcelIds: Id[];
   stops: PlanStop[];
@@ -298,6 +324,13 @@ export interface DomainApi {
   overview(state: AppState, actor: Actor, now: Date): Overview | null;
   nextStep(parcel: Parcel): NextStep;
   assignmentAllowed(parcel: Parcel): boolean;
+  boardStatusFor(state: AppState, actor: Actor, parcelId: Id, now: Date): BoardStatus | null;
+  boardNoticesFor(state: AppState, actor: Actor, now: Date): Message[];
+  suggestFee(state: AppState, actor: Actor, trip: FeeTrip, now: Date): { feeAgorot: Agorot; km: number | null } | null;
+  /** Empty for anyone who is not an online driver. */
+  offersFor(state: AppState, actor: Actor, now: Date): DriverOffer[];
+  /** Dispatch only: open work nobody has taken, and how many drivers can see it. */
+  unclaimedFor(state: AppState, actor: Actor, now: Date): { parcelId: Id; since: IsoTime; drivers: number; overdue: boolean }[];
   suggestPlan(state: AppState, actor: Actor, day: Day, now: Date, excludedDrivers?: Id[]): DayPlan | null;
   /** Null for anyone who may not see this run. Leave driverId null for the carrier. */
   runFor(state: AppState, actor: Actor, driverId: Id | null, day: Day, now: Date): RunView | null;
@@ -313,7 +346,6 @@ export interface DomainApi {
 
   shopLabel(parcel: Parcel): ShopLabel;
   isOverdue(parcel: Parcel, settings: Settings, now: Date): boolean;
-  feeFor(area: Area, size: ParcelSize, settings: Settings): Agorot;
   /** What the next payout would hold for this parcel: unpaid entries and the fee if not charged yet. */
   payoutLineFor(parcel: Parcel): Payout["lines"][number];
   homePathFor(roles: Role[]): string;

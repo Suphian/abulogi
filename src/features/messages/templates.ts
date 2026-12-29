@@ -82,6 +82,7 @@ export const templates: Record<MessageTemplate, Template> = {
     roles: v.roles.split(", ").map(r => role[r as keyof typeof role][lang]).join(words.separator[lang]),
     expiry: time(v.expiresAt, v.expiresAt, lang),
   })),
+  raise_fee_shop: message("raise_fee_shop", (v, lang) => ({ amount: money(v.amount, lang) })),
   pickup_accepted: message("pickup_accepted", (v, lang) => ({ window: windowText(v.window, lang) })),
   pickup_cancelled_shop: message("pickup_cancelled_shop"),
   pickup_cancelled_driver: message("pickup_cancelled_driver"),

@@ -1,5 +1,5 @@
 import { words as common } from "@/components/strings";
-import type { AuditEntry, Command, Settings, Text2 } from "@/domain";
+import type { AuditEntry, Settings, Text2 } from "@/domain";
 import type { ShopChange } from "@/domain/shopSettings";
 import { w } from "@/features/office/strings";
 import { carryWords } from "@/i18n";
@@ -48,7 +48,7 @@ export const shopChoices: Record<keyof ShopChange, Text2> = {
 
 // Arabic entries put the person beside a short description so they read
 // naturally without guessing the gender of the person from their name.
-export const sentences: Record<Command["type"], Text2> = {
+export const sentences: Record<AuditEntry["action"], Text2> = {
   signUp: { en: "{who} created an account", ar: "{who} · أُنشئ الحساب" },
   approveDriver: { en: "{who} approved {what}", ar: "{who} · قُبل طلب {what}" },
   declineDriver: { en: "{who} declined {what}", ar: "{who} · رُفض طلب {what}" },
@@ -57,6 +57,7 @@ export const sentences: Record<Command["type"], Text2> = {
   addParcelPhoto: { en: "{who} added a photo to {what}", ar: "{who} · أُضيفت صورة للطرد {what}" },
   createParcel: { en: "{who} created {what}", ar: "{who} · سُجّل الطرد {what}" },
   editParcel: { en: "{who} edited {what}", ar: "{who} · عُدّلت بيانات الطرد {what}" },
+  raiseFee: { en: "{who} raised the delivery fee for {what}", ar: "{who} رفع أجرة توصيل الطرد {what}" },
   cancelParcel: { en: "{who} cancelled {what}", ar: "{who} · أُلغي الطرد {what}" },
   requestReturn: { en: "{who} asked to return {what}", ar: "{who} · طُلب إرجاع الطرد {what}" },
   openIssue: { en: "{who} asked for help with {what}", ar: "{who} · طُلبت مساعدة بخصوص الطرد {what}" },

@@ -2,7 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useMemo } from "react";
-import { useAppState, useCurrentUser } from "@/data";
+import { useAppState, useCurrentUser, useNow } from "@/data";
 import { conversationsFor, type ConversationEntry } from "@/domain/conversations";
 import { formatDay, formatTime, useLang } from "@/i18n";
 import { Avatar, Button, Chips, EmptyState, GroupedList, Ltr, Skeleton, Tag, Workspace } from "@/ui";
@@ -37,7 +37,8 @@ function Updates({ userId }: { userId: string }) {
   const params = useSearchParams();
   const id = params.get("message");
   const to = params.get("to") ?? "all";
-  const threads = useMemo(() => conversationsFor(state, { kind: "user", userId }), [state, userId]);
+  const now = useNow();
+  const threads = useMemo(() => conversationsFor(state, { kind: "user", userId }, now), [state, userId, now]);
   const selected = id && threads.find(thread => thread.entries.some(entry => entry.id === id));
   const title = selected ? participant(selected) : t(words.title);
   const days = conversationDays(threads, to);

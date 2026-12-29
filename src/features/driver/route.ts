@@ -58,14 +58,15 @@ export function runSections(run: RunView, assigned: Parcel[]) {
   ].map(p => p.id));
   const holds = assigned.filter(p => !grouped.has(p.id) && (p.hold || nextStep(p) === "decide"));
   const other = assigned.filter(p => !grouped.has(p.id) && !holds.includes(p));
-  return { pickups, deliveries, returns, stops, done, holds, other };
+  const current = run.points.find(p => p.state === "current");
+  return { pickups, deliveries, returns, stops, done, holds, other, current };
 }
 
 export type Sections = ReturnType<typeof runSections>;
 
 export function nextVisit(sections: Sections) {
   const { pickups, stops } = sections;
-  if (pickups.length) return { kind: "shop", parcels: pickups[0].parcels } as const;
+  if (sections.current?.kind === "shop" && pickups.length) return { kind: "shop", parcels: pickups[0].parcels } as const;
   const parcel = stops[0];
   return parcel ? { kind: "stop", parcels: [parcel] } as const : null;
 }

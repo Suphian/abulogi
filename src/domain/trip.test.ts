@@ -21,7 +21,7 @@ it("allows a new trip while waiting and locks the agreed trip details after acce
     { buyer: { ...changed.buyer, locality: draft.buyer.locality } }] satisfies Partial<ParcelDraft>[]) {
     f.blocked(shop, edit(diff), "wrong_status");
   }
-  f.blocked(shop, edit({ pickup: { id: "other-place" } }), "wrong_status");
+  f.blocked(shop, edit({ pickup: { id: "other-place", name: { en: "Other", ar: "آخر" } } }), "wrong_status");
   const token = f.parcel().buyerToken;
   const buyer = { ...changed.buyer, name: "Safa A", phone: "0599000098", landmark: "School" };
   f.now.setTime(Date.parse(changed.pickupAt!) + 1000);

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  createSeedState as demo, execute as executeCommand, SCHEMA_VERSION,
+  createSeedState as demo, execute as executeCommand, offersFor, SCHEMA_VERSION,
   type Actor, type AppState, type Env, type User,
 } from "@/domain";
 import { create, draft } from "@/domain/fixtures";
@@ -52,6 +52,26 @@ function browser(local = storage(), session = storage()) {
 beforeEach(() => { vi.clearAllMocks(); });
 
 describe("the shared demo", () => {
+  it("rechecks a driver's offer against the other tab's acceptance before the storage event", () => {
+    const first = browser();
+    const second = browser(first.local);
+    const saved = demo(env);
+    const p = saved.parcels.find(row => row.status === "submitted" && !row.assignee && !row.hold)!;
+    saved.parcels = [p];
+    const a = { kind: "user", userId: "u-driver-1" } as const;
+    const b = { kind: "user", userId: "u-driver-2" } as const;
+    for (const driver of saved.users.filter(u => u.roles.includes("driver"))) driver.online = true;
+    first.write(saved);
+    first.store.signIn(a.userId);
+    second.store.signIn(b.userId);
+    const command = { type: "acceptOffer" as const, parcelIds: [p.id] };
+    expect(offersFor(first.store.getSnapshot()!.state, a, env.now())).toHaveLength(1);
+    expect(first.store.run(a, command).ok).toBe(true);
+    expect(offersFor(second.store.getSnapshot()!.state, b, env.now())).toHaveLength(1);
+    expect(second.store.run(b, command)).toMatchObject({ ok: false, error: { field: "offer_unavailable" } });
+    expect(second.read().parcels[0].assignee).toEqual({ kind: "driver", userId: a.userId });
+  });
+
   it("adds missing demo contact options without replacing a saved number", () => {
     const { store, write, read } = browser();
     const saved = demo(env);
@@ -127,6 +147,8 @@ describe("the shared demo", () => {
     "not JSON", "null", "[]", "{}",
     JSON.stringify({ ...seed(), users: [null] }),
     JSON.stringify({ ...seed(), users: [{ ...user, roles: ["unknown"] }] }),
+    JSON.stringify({ ...seed(), users: [{ ...user, online: "false" }] }),
+    JSON.stringify({ ...seed(), offerAnswers: [null] }),
     JSON.stringify({ ...seed(), parcels: [{ id: "broken" }] }),
     JSON.stringify({ ...seed(), schemaVersion: SCHEMA_VERSION - 1 }),
   ])("repairs corrupt or obsolete storage (case %#)", (raw) => {

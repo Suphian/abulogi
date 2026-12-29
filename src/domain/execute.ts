@@ -1,5 +1,7 @@
 import { can } from "./access";
 import { admin } from "./admin";
+import { raiseFee } from "./board";
+import { acceptOffer, passOffer } from "./offers";
 import { buyer } from "./buyer";
 import { sendChat } from "./chat";
 import { carrier } from "./carrier";
@@ -17,7 +19,7 @@ import type { Actor, AppState, Command, Env, Result } from "./types";
 
 const handlers: Handlers = {
   ...shop, ...dispatch, ...driver, ...finance, ...carrier, ...admin, ...buyer, ...photos, ...shopSettings, ...signup,
-  sendChat, importOrders,
+  sendChat, importOrders, acceptOffer, passOffer, raiseFee,
 };
 
 // Only execute's private copy and the fresh seed use this writer.

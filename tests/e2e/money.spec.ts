@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { button, chooseLanguage, deliver, endShift, field, fillOrder, offlineTiles, start, stop, switchPerson } from "./helpers";
+import { button, chooseLanguage, deliver, endShift, field, fillOrder, offlineTiles, start, stop, switchPerson, unfold } from "./helpers";
 
 test("the two prices and the prepaid deduction fit a 360px shop screen in both languages", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-27T08:00:00Z"));
   await page.setViewportSize({ width: 360, height: 800 });
   await start(page, "Sameer");
   await fillOrder(page);
@@ -17,6 +18,44 @@ test("the two prices and the prepaid deduction fit a 360px shop screen in both l
   await chooseLanguage(page, "ar");
   await expect(main).toContainText(/يدفع الزبون\s*₪24.*لك\s*-₪0.60/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+});
+
+test("the trip updates the suggested fee until the shop sets its own", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-27T08:00:00Z"));
+  await offlineTiles(page);
+  await start(page, "Sameer");
+  await fillOrder(page);
+  const fee = field(page, "Delivery fee");
+  await expect(fee).toHaveValue("20");
+  await button(page, "Vehicle Any").click();
+  const choices = page.getByRole("dialog", { name: "Vehicle" });
+  await choices.getByRole("checkbox", { name: "Van", exact: true }).check();
+  await button(choices, "Done").click();
+  await expect(fee).toHaveValue("24");
+  await page.getByRole("combobox", { name: "Size" }).selectOption("large");
+  await expect(fee).toHaveValue("29");
+  await page.getByText("Pickup and weight", { exact: true }).click();
+  const weight = page.getByLabel(/Weight \(g\)/);
+  await weight.fill("6000");
+  await expect(fee).toHaveValue("31");
+  await page.getByLabel("Pickup time", { exact: true }).fill("2026-12-28T21:00");
+  await expect(fee).toHaveValue("34");
+  await field(page, "Pickup place").fill("Sample shop");
+  await page.getByLabel(/Pickup pin/).fill("31.60, 35.10");
+  await expect.poll(async () => Number(await fee.inputValue())).toBeGreaterThan(34);
+  await page.getByLabel(/^Map pin/).fill("31.60, 35.10");
+  await expect(fee).toHaveValue("34");
+  await fee.fill("27.35");
+  await weight.fill("3000");
+  await expect(fee).toHaveValue("27.35");
+  await page.reload();
+  await expect(fee).toHaveValue("27.35");
+  await page.getByRole("combobox", { name: "Size" }).selectOption("small");
+  await expect(fee).toHaveValue("27.35");
+  await button(page, "Create parcel").click();
+  await expect(page).toHaveURL(/\/shop\/shipments\/ABU-\d+$/);
+  await unfold(page);
+  await expect(page.getByRole("main")).toContainText(/Customer pays\s*₪177.35\s*Driver gets\s*₪27.35\s*AbuLogi 2.5%\s*₪4.43\s*You get\s*₪145.57/);
 });
 
 test("a prepaid item still has a delivery receipt and an electronic fee payable to the driver", async ({ page, context }) => {
