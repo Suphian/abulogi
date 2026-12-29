@@ -17,6 +17,8 @@ import { Button, Dialog, Divider, Facts, IconButton, Ltr, Notice, Row, Stack, Te
 import { useDesktop } from "@/ui/frame";
 import { Icon } from "@/ui/icons";
 import { ContactActions, recipientChat, RecipientRow } from "../contact/ContactActions";
+import { DeliveryLocation } from "../contact/DeliveryLocation";
+import { DeliveryLink } from "./DeliveryLink";
 import { MissingStop, useDriverDay, usePermission, useStop } from "./driver";
 import { Failure } from "./Failure";
 import { StopAction } from "./Move";
@@ -152,14 +154,13 @@ export function StopDetail({ parcel }: { parcel: Parcel }) {
           </Row>
           <Row>
             <ContactActions chat={chat}>
-              {target === "buyer" && <MapLink directions pin={buyer.mapPin} place={t(buyer.locality) + " " + say(buyer.landmark)}>
-                {t(words.navigate)}
-              </MapLink>}
+              {target === "buyer" && <DeliveryLink buyer={buyer} />}
             </ContactActions>
           </Row>
         </Stack>
       )}
       {chat && (target === "shop" || !buyer.name) && <RecipientRow chat={chat} />}
+      {chat?.location && <DeliveryLocation chat={chat} />}
       <Facts items={fold ? facts.filter(item => !secondary(item)) : facts} />
       {!fold && place && <PlaceLook place={place} />}
       {assigned && (

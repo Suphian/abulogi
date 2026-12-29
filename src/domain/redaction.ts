@@ -6,9 +6,9 @@ import type { Actor, AppState, Buyer } from "./types";
 type Contact = { phone?: string; whatsapp?: string; email?: string };
 
 /** Single boundary for today's Buyer and saved records with more channels. */
-export function withoutContacts({ name, landmark, areaId, locality, mapPin }: Buyer) {
+export function withoutContacts({ name, landmark, areaId, locality, mapPin, general }: Buyer) {
   return { name: maskMessage(name), landmark: maskMessage(landmark), areaId, locality, mapPin,
-    phone: "", whatsapp: "", email: "" };
+    ...(general && { general }), phone: "", whatsapp: "", email: "" };
 }
 
 const decimal = /\p{Nd}/u;

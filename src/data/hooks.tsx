@@ -157,14 +157,17 @@ export function useRun() {
     success?: Text2 | string;
     /** Plainer words than the usual ones, chosen from what another tab may have changed. */
     failure?: (latest: AppState, field?: string) => Text2;
+      /** A dialog that displays the error next to its control should only announce it once. */
+      inlineError?: boolean;
   }) => {
     const drafts = command.type === "markPickedUp"
       ? store.getSnapshot()?.pickupDrafts.filter(d => d.parcelId === command.parcelId) : undefined;
     const result = store.run(actor, command);
     const success = options?.success;
-    if (!result.ok) toast(t(options?.failure?.(store.stateFor(actor), result.error.field)
-      ?? (result.error.field === "photoStorage" ? dataStrings.photoStorage : errorText[result.error.code])), "bad");
-    else if (success) toast(typeof success === "string" ? success : t(success), "good");
+    if (!result.ok) {
+      if (!options?.inlineError) toast(t(options?.failure?.(store.stateFor(actor), result.error.field)
+        ?? (result.error.field === "photoStorage" ? dataStrings.photoStorage : errorText[result.error.code])), "bad");
+    } else if (success) toast(typeof success === "string" ? success : t(success), "good");
     if (result.ok && drafts) for (const draft of drafts) {
       // The pickup succeeds independently, even if a photo cannot be stored.
       void storePhoto(draft.id, draft.blob, () => store.run(actor, {

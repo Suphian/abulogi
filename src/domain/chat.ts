@@ -1,7 +1,7 @@
 import { active, assigned, can, dispatchScope, has, shopOf } from "./access";
 import { fail, required, type Context, type Handlers } from "./context";
 import { driver } from "./driver";
-import { addUpdate, checkUpdate, driverChatsFor, pairsFor, tellRecipient, type DriverChat } from "./driverChat";
+import { addUpdate, checkUpdate, driverChatsFor, pairsFor, requestLocation, tellRecipient, type DriverChat } from "./driverChat";
 import { maskMessage, privateText } from "./redaction";
 import type { Actor, AppState, DriverUpdate, Parcel, Text2, User } from "./types";
 
@@ -71,7 +71,7 @@ export function scopeChats(state: AppState, actor: Actor) {
   return state.chats?.length ? chatMessages(state, contacts(state, actor)) : [];
 }
 
-export type Chat = Omit<Contact, "kind"> & Pick<DriverChat, "messages"> & Partial<Pick<DriverChat, "closed" | "unread">> &
+export type Chat = Omit<Contact, "kind"> & Pick<DriverChat, "messages" | "location"> & Partial<Pick<DriverChat, "closed" | "unread">> &
   { kind: Contact["kind"] | DriverChat["kind"] };
 
 export function chatsFor(state: AppState, actor: Actor): Chat[] {
@@ -111,6 +111,7 @@ export const sendChat: Handlers["sendChat"] = (ctx, command) => {
   if ("closed" in target && target.closed) return fail("wrong_status");
   ctx.audit("roles" in ctx.actor ? "user" : "parcel", ctx.actor.id);
   const stop = target.kind === "recipient" ? ctx.parcel(target.parcelId) : null;
+  if (command.requestLocation) return stop ? requestLocation(ctx, stop) : fail("not_allowed");
   if (command.update) return stop ? answer(ctx, stop, command.update) : fail("not_allowed");
   const text = required(command.text, "text");
   if (text.length > 1000) return fail("missing_field", "text");

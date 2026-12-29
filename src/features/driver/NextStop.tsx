@@ -10,6 +10,8 @@ import { pickupOf, shopsFor } from "@/domain";
 import { formatBox, useLang } from "@/i18n";
 import { Field, Ltr, Row, Select, Stack, Text } from "@/ui";
 import { ContactActions, recipientChat } from "../contact/ContactActions";
+import { DeliveryLocation } from "../contact/DeliveryLocation";
+import { DeliveryLink } from "./DeliveryLink";
 import type { DriverDay } from "./driver";
 import { Failure } from "./Failure";
 import { Move, StopAction } from "./Move";
@@ -76,11 +78,10 @@ export function NextStop({ day, map, secondary, selecting }: {
           </Stack>
           <ContactActions key={"contact-" + parcel.id} chat={chat} className="flex flex-wrap gap-2 *:grow">
             {phone && <PhoneLink phone={phone}>{t(words.call)}</PhoneLink>}
-            <MapLink directions {...stop ? placeMap(stop, { t, say }) : { pin: buyer.mapPin,
-              place: t(buyer.locality) + " " + say(buyer.landmark) }}>
-              {t(words.navigate)}
-            </MapLink>
+            {stop ? <MapLink directions {...placeMap(stop, { t, say })}>{t(words.navigate)}</MapLink>
+              : <DeliveryLink buyer={buyer} />}
           </ContactActions>
+          {chat?.location && <DeliveryLocation chat={chat} />}
           {(parcels.length === 1 || fragile.length > 0 || (pickup && pickup.collected > 0)) && <Row gap={2}>
             {pickup && pickup.collected > 0 &&
               <Text strong>{t(words.progress, { n: pickup.collected, total: pickup.total })}</Text>}

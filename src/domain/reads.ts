@@ -1,6 +1,7 @@
 import { active, assigned, dispatchScope, has, inArea, seesDriver, seesParcel, seesShopMoney, shopOf } from "./access";
 import type { BuyerView, DomainApi, ExceptionItem, TrackEvent } from "./api";
 import { canReply } from "./buyer";
+import { withDeliveryPin } from "./deliveryPin";
 import { hideCopies, maskMessage, privateText, withoutContacts } from "./redaction";
 import { balanceOf, driverPayFor, itemDue, payable, paymentSteps, receiptShare, shiftAmounts } from "./money";
 import { phoneMatches } from "./phone";
@@ -34,7 +35,8 @@ function replyForDriver(reply: Parcel["buyerReply"]) {
     : reply.state === "reschedule_requested" ? noteForDriver(reply) : reply;
 }
 
-export function forDriver(p: Parcel, driverId: string): Parcel {
+export function forDriver(p: Parcel, driverId: string, state?: AppState): Parcel {
+  if (state) p = withDeliveryPin(state, p, driverId);
   const result: Parcel = {
     ...p, buyer: buyerForDriver(p, driverId), buyerToken: "", trackingNumber: "", submitKey: "", serviceFeeBps: 0, serviceFeeAgorot: 0, returnFeeAgorot: 0,
     feeAgorot: assigned(p, driverId) ? p.feeAgorot : 0,
@@ -74,7 +76,7 @@ function withoutNote<T extends { note?: string }>(item: T) {
   return copy;
 }
 
-export function visible(p: Parcel, user: User, shopId = user.shopId): Parcel {
+export function visible(p: Parcel, user: User, shopId = user.shopId, state?: AppState): Parcel {
   const own = has(user, "merchant") && shopId === p.shopId;
   if (p.prepaidAgorot !== undefined && !own) {
     p = { ...p };
@@ -87,19 +89,19 @@ export function visible(p: Parcel, user: User, shopId = user.shopId): Parcel {
       history: p.history.map(withoutNote), attempts: p.attempts.map(withoutNote),
       entries: p.entries.map(withoutNote), balanceWaived: p.balanceWaived && { ...p.balanceWaived, reason: "" } };
   }
-  return forDriver(p, user.id);
+  return forDriver(p, user.id, state);
 }
 
 export const parcelsFor: DomainApi["parcelsFor"] = (s, a) => {
   const u = active(s, a);
   const shopId = u && shopOf(s, u)?.id;
-  return u ? s.parcels.filter(p => seesParcel(s, u, p)).map(p => visible(p, u, shopId ?? "")) : [];
+  return u ? s.parcels.filter(p => seesParcel(s, u, p)).map(p => visible(p, u, shopId ?? "", s)) : [];
 };
 
 export const parcelFor: DomainApi["parcelFor"] = (s, a, id) => {
   const u = active(s, a);
   const p = s.parcels.find(p => p.id === id);
-  return p && u && seesParcel(s, u, p) ? visible(p, u, shopOf(s, u)?.id ?? "") : null;
+  return p && u && seesParcel(s, u, p) ? visible(p, u, shopOf(s, u)?.id ?? "", s) : null;
 };
 
 export const searchParcels: DomainApi["searchParcels"] = (s, a, query) => {

@@ -1,4 +1,5 @@
 import { assigned } from "./access";
+import { privatePin } from "./deliveryPin";
 import { pickupOf } from "./pickups";
 import { townPins } from "./places";
 import { dayOf, isOpen, nextStep, windowEnd } from "./rules";
@@ -61,7 +62,8 @@ function givesAway(s: AppState, p: Parcel, fix: DriverLocation) {
     return pin ? near(pin, apart.visited) : !middle || near(middle, apart.town);
   }
   return s.parcels.some(q => {
-    const from = pickupOf(s, q), { mapPin, locality } = q.buyer;
+    const from = pickupOf(s, q), { locality } = q.buyer;
+    const mapPin = privatePin(s, q) ?? q.buyer.mapPin;
     const theirs = isOpen(q) && assigned(q, fix.userId);
     if ((theirs && near(from.at, apart.passing)) || justLeft(q, ["returned"], from.at, from.locality ?? q.buyer.locality)) return true;
     return q.id !== p.id && ((theirs && near(mapPin, apart.passing)) ||
@@ -141,7 +143,7 @@ export function whereabouts(s: AppState, parcelId: Id, detail: Detail, now: Date
         at: { lat: fix.lat, lng: fix.lng }, seenAt, simulated,
         old: now.getTime() - Date.parse(seenAt) >= oldAfterMinutes * 60_000,
         vehicle: s.users.find(user => user.id === fix.userId)?.vehicle?.kind ?? "car",
-        door: p.buyer.mapPin ?? null,
+        door: privatePin(s, p) ?? p.buyer.mapPin ?? null,
       } };
     }
     case "delivered":

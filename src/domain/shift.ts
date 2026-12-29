@@ -12,7 +12,7 @@ function onBoard(p: Parcel, driverId: string) {
 export function driverLoad(state: AppState, actor: Actor) {
   const u = active(state, actor);
   if (!u || !has(u, "driver")) return [];
-  return state.parcels.filter(p => onBoard(p, u.id)).map(p => forDriver(p, u.id));
+  return state.parcels.filter(p => onBoard(p, u.id)).map(p => forDriver(p, u.id, state));
 }
 
 export function closeCustody(ctx: Context, carry: Extract<Command, { type: "endShift" }>["carry"]) {

@@ -226,7 +226,9 @@ export interface Buyer {
   email?: string;
   areaId: Id;
   locality: Text2;
-  /** Empty when the shop gave a map pin and nothing else. */
+  /** The shop supplied a general destination. The recipient and driver agree on the door. */
+  general?: boolean;
+  /** May be empty for a pin or a general destination. */
   landmark: string;
   mapPin?: LatLng;
 }
@@ -409,6 +411,8 @@ export interface TripDetails {
 }
 
 export interface Parcel extends TripDetails {
+  /** The private driver message holding the current door pin, never the coordinates themselves. */
+  deliveryPinId?: Id;
   /** Merchant's recorded prepaid invoice value, separate from money due at the door. */
   prepaidAgorot?: Agorot;
   /** Shown as a QR code and used everywhere, e.g. "ABU-1042". */
@@ -644,7 +648,10 @@ export interface AppState {
   shiftCarry?: { driverId: Id; parcelIds: Id[]; until: Day; reason: string; at: IsoTime }[];
   balanceFollowUps?: { parcelId: Id; userId: Id; dueDay: Day; by: Id; at: IsoTime }[];
   returnInspections?: { parcelId: Id; condition: "sellable" | "damaged" | "missing"; by: Id; at: IsoTime }[];
-  chats?: { id: Id; thread: string; sender: Id; text: string; at: IsoTime; update?: DriverUpdate; seen?: IsoTime }[];
+  chats?: {
+    id: Id; thread: string; sender: Id; text: string; at: IsoTime; update?: DriverUpdate; seen?: IsoTime;
+    locationRequested?: boolean; deliveryPin?: LatLng;
+  }[];
   /** Codes sent for "Contact driver" on the public page. What is kept in `sent` is a seal, never the code. */
   recipientCodes?: { parcelId: Id; asked: number; wrong: number; sent: Challenge | null }[];
   customers?: Customer[];
@@ -810,11 +817,12 @@ export type Command =
   | { type: "removeCustomer"; customerId: Id }
   | { type: "buyerComplaint"; note: string }
   | { type: "buyerSupport"; note: string }
-  | { type: "sendChat"; contact: string; text: string; update?: DriverUpdate }
+  | { type: "sendChat"; contact: string; text: string; update?: DriverUpdate; requestLocation?: boolean }
   | { type: "readChat"; contact: string }
   | { type: "buyerRating"; stars: number }
   | { type: "buyerConfirm" }
   | { type: "buyerDirections"; landmark: string }
+  | { type: "buyerDirections"; mapPin: LatLng; driverKey: string }
   | { type: "buyerReschedule"; preferredDay: Day; note?: string }
   | { type: "buyerRefuse"; reason: string };
 

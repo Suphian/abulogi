@@ -72,6 +72,31 @@ describe.each([["all the data", true], ["the copy behind each side's screens", f
     expect(shows(html, f.parcel().buyer.phone!)).toBe(false);
   });
 
+  it("shows an area until the recipient shares the door, then retires the pin after delivery", () => {
+    f = fixture();
+    f.out({ ...create.draft, buyer: { ...create.draft.buyer, general: true, landmark: "" } });
+    actor = user(driver);
+    expect(text(stop())).toContain("Area map Delivery in Hebron Request location");
+    expect(text(stop())).not.toContain("Navigate");
+    f.run(driver, { type: "sendChat", contact: "recipient:" + id, requestLocation: true, text: "" });
+    expect(text(stop())).toContain("Waiting for a pin Ask again");
+    actor = recipient();
+    expect(text(card())).toContain("Can you share the exact delivery location?");
+    expect(text(card())).toContain("Share exact location");
+    const driverKey = driverChatsFor(state(), actor)[0].key;
+    f.run(actor, { type: "buyerDirections", driverKey, mapPin: { lat: 31.53263, lng: 35.09983 } });
+    expect(text(card())).toContain("Sent to driver Change location");
+    actor = user(driver);
+    expect(stop()).toContain("destination=31.53263%2C35.09983");
+    expect(text(stop())).toContain("Delivery location shared");
+    f.run(driver, { type: "readChat", contact: "recipient:" + id });
+    expect(text(stop())).toContain("Location from recipient");
+    f.run(driver, { type: "completeDelivery", parcelId: id, receipt, ...proof });
+    expect(stop()).not.toMatch(/31\.53263|Request location|Location from recipient/);
+    actor = recipient();
+    expect(card()).not.toMatch(/Change location|Share exact location/);
+  });
+
   it("both keep the messages and lose Call once the parcel is delivered", () => {
     f.run(driver, { type: "sendChat", contact: "recipient:" + id, text: "Which entrance?" });
     f.run(driver, { type: "completeDelivery", parcelId: id, receipt, ...proof });

@@ -68,7 +68,7 @@ export const runFor: DomainApi["runFor"] = (s: DriverState, actor, driverId, day
     const current = assignedHere && (openBy(p, day) || (live && courier(p.holder) === id));
     const events = p.history.filter(e => e.by === id && onDay(e.at, day));
     if (!current && !events.length) continue;
-    const parcel = own ? forDriver(p, id) : visible(p, viewer, shopOf(s, viewer)?.id ?? "");
+    const parcel = own ? forDriver(p, id, s) : visible(p, viewer, shopOf(s, viewer)?.id ?? "");
     const pickup = events.find(e => e.type === "picked_up");
     const outcome = events.findLast(e => ["returned", "delivered", "attempt_failed"].includes(e.type));
     for (const e of events) {

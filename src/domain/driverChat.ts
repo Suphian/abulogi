@@ -1,9 +1,10 @@
 import { active, assigned, can, has } from "./access";
 import { fail, type Context } from "./context";
+import { deliveryLocation, driverKey, driverThread as threadOf } from "./deliveryPin";
 import { buyerForDriver } from "./reads";
 import { maskMessage } from "./redaction";
 import { isOpen } from "./rules";
-import type { Actor, AppState, DriverUpdate, Id, IsoTime, Parcel, Text2, User, Vehicle } from "./types";
+import type { Actor, AppState, DriverUpdate, Id, IsoTime, LatLng, Parcel, Text2, User, Vehicle } from "./types";
 
 /** One side of the chat between a recipient and the driver who has their parcel.
  *  It is all their screens need. No phone, last name, staff ID or private link. */
@@ -20,15 +21,17 @@ export interface DriverChat {
   /** Can be read, not answered. */
   closed: boolean;
   unread: number;
-  messages: { id: Id; text: string; at: IsoTime; update?: DriverUpdate; mine: boolean }[];
+  /** The live destination, separate from the markers in the conversation history. */
+  location?: { town: Text2; start: LatLng; pin?: LatLng };
+  messages: {
+    id: Id; text: string; at: IsoTime; update?: DriverUpdate; mine: boolean;
+    locationRequested?: boolean; locationShared?: boolean;
+  }[];
 }
 
 /** The copy of the data behind one person's screens. Fill in `driverChats` from the
  *  full data before taking out accounts, private links and other people's messages. */
 export type ScreenState = AppState & { driverChats?: DriverChat[] };
-
-// Every private link has its own chat with every driver, so a new link or a new driver starts a fresh one.
-const threadOf = (p: Parcel, driverId: string) => "driver:" + p.buyerToken + ":" + driverId;
 
 // A driver who cancels the pickup is out. One whose shop cancels the shipment can still read what was said.
 const drives = (p: Parcel, driverId: string) =>
@@ -44,9 +47,6 @@ export function firstName({ en, ar }: Text2): Text2 {
   return { en: cut(en), ar: cut(ar) };
 }
 
-// Tells one driver from the next without giving their staff ID. The same in every copy of the data.
-const tag = (driverId: Id) => Array.from(driverId).reduce((n, c) => (n * 33 + c.charCodeAt(0)) % 2 ** 32, 0).toString(36);
-
 type Pair = Omit<DriverChat, "unread" | "messages"> & { thread: string; sender: string };
 
 /** Who may write to whom, from the full data. Commands go by this and never by a copy. */
@@ -57,13 +57,15 @@ export function pairsFor(state: AppState, actor: Actor): Pair[] {
     const driver = state.users.find(u => drives(p, u.id));
     if (!driver) return [];
     const { name, vehicle } = driver;
-    return [{ key: "driver:" + tag(driver.id), kind: "driver", parcelId: p.id, name: firstName(name),
+    return [{ key: driverKey(state, p, driver.id), kind: "driver", parcelId: p.id, name: firstName(name),
+      ...(p.buyer.general && { location: deliveryLocation(state, p) }),
       vehicle: vehicle && { kind: vehicle.kind, name: vehicle.name, plate: vehicle.plate },
       closed: closed(p, driver), thread: threadOf(p, driver.id), sender: "buyer" }];
   }
   const me = active(state, actor)!;
   return state.parcels.filter(p => p.buyerToken && drives(p, me.id)).map(p => ({
     key: "recipient:" + p.id, kind: "recipient", parcelId: p.id, name: buyerForDriver(p, me.id).name || undefined,
+    ...(p.buyer.general && { location: deliveryLocation(state, p) }),
     closed: closed(p, me), thread: threadOf(p, me.id), sender: me.id,
   }));
 }
@@ -74,8 +76,9 @@ export function driverChatsFor(state: ScreenState, actor: Actor): DriverChat[] {
   return state.driverChats ?? pairsFor(state, actor).map(({ thread, sender, ...pair }) => {
     const log = state.chats?.filter(m => m.thread === thread) ?? [];
     return { ...pair, unread: log.filter(m => m.sender !== sender && !m.seen).length,
-      messages: log.map(({ id, text, at, update, sender: from }) =>
-        ({ id, text: maskMessage(text), at, update, mine: from === sender })) };
+      messages: log.map(({ id, text, at, update, sender: from, locationRequested, deliveryPin }) =>
+        ({ id, text: maskMessage(text), at, update, mine: from === sender, ...(locationRequested && { locationRequested }),
+          ...(deliveryPin && { locationShared: true }) })) };
   }).filter(c => !c.closed || c.messages.length);
 }
 
@@ -86,6 +89,18 @@ export function checkUpdate({ kind, minutesLate }: DriverUpdate) {
 // Everything below runs as the driver.
 const chat = (ctx: Context, p: Parcel) => ctx.state.chats?.filter(m => m.thread === threadOf(p, ctx.by)) ?? [];
 const justNow = (ctx: Context, at: string) => !!at && Date.parse(ctx.at) - Date.parse(at) < 120_000;
+
+export function requestLocation(ctx: Context, p: Parcel) {
+  const location = deliveryLocation(ctx.state, p);
+  if (!location || location.pin) fail("wrong_status");
+  if (chat(ctx, p).some(m => m.locationRequested && justNow(ctx, m.at))) {
+    ctx.ignored = true;
+    return;
+  }
+  tellRecipient(ctx, p);
+  (ctx.state.chats ??= []).push({ id: ctx.env.newId(), thread: threadOf(p, ctx.by),
+    sender: ctx.by, text: "", at: ctx.at, locationRequested: true });
+}
 
 /** Saves a ready-made update by kind, so each side reads it in their own language. False for a second tap. */
 export function addUpdate(ctx: Context, p: Parcel, { kind, minutesLate }: DriverUpdate) {

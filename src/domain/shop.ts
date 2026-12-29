@@ -1,7 +1,7 @@
 import { shopOf } from "./access";
 import { isHeavy, maxWeightGrams } from "./box";
 import { buyerContact } from "./contact";
-import { fail, required, status, type Context, type Handlers } from "./context";
+import { fail, required, RuleError, status, type Context, type Handlers } from "./context";
 import { fileParcel } from "./customers";
 import { buyerKeys } from "./identity";
 import { itemDue, pricesFor } from "./money";
@@ -9,11 +9,10 @@ import { choosePlace } from "./pickups";
 import { dayOf, timeOf, isAmount, nextInvoiceNumber, normalized, validPoint, validWeight } from "./rules";
 import { feeChanged, sendTracking } from "./trackingMessage";
 import { newTrackingNumber } from "./trackingNumber";
-import type { Parcel, ParcelDraft } from "./types";
+import type { Area, Parcel, ParcelDraft } from "./types";
 import { allowedVehicles, releaseMisfit, vehicleKinds } from "./vehicles";
 
-function pickupWindow(ctx: Context, pickupAt?: string) {
-  const now = Date.parse(ctx.at);
+function pickupWindow(now: number, pickupAt?: string) {
   const start = pickupAt === undefined ? now : Date.parse(pickupAt);
   if (!Number.isFinite(start) || start < now || start > now + 14 * 86400000) {
     fail("bad_pickup_time", "pickupAt");
@@ -44,14 +43,35 @@ function checkAgreement(p: Parcel, draft: ParcelDraft) {
   if (draft.feeAgorot !== p.feeAgorot) fail("wrong_status", "feeAgorot");
 }
 
-function validateBuyer(buyer: ParcelDraft["buyer"]) {
+function validateBuyer(buyer: ParcelDraft["buyer"], areas: readonly Area[]) {
   const contact = buyerContact(buyer);
   const name = required(buyer.name, "name");
-  const landmark = buyer.mapPin ? buyer.landmark.trim() : required(buyer.landmark, "landmark");
+  const landmark = buyer.mapPin || buyer.general ? buyer.landmark.trim() : required(buyer.landmark, "landmark");
   required(buyer.locality?.en, "locality");
   required(buyer.locality?.ar, "locality");
   if (buyer.mapPin && !validPoint(buyer.mapPin)) fail("missing_field", "mapPin");
+  if (buyer.general && !areas.find(a => a.id === buyer.areaId)?.localities.some(t =>
+    t.en === buyer.locality.en && t.ar === buyer.locality.ar)) fail("area_unavailable", "locality");
   return { ...buyer, ...contact, name, landmark };
+}
+
+function validateSize({ size, weightGrams }: ParcelDraft) {
+  if (!["small", "medium", "large"].includes(size)) fail("missing_field", "size");
+  if (weightGrams === undefined || !validWeight(weightGrams)) fail("bad_weight", "weight");
+  if (weightGrams > maxWeightGrams) fail("weight_over_limit", "weight");
+}
+
+/** Give feedback before the merchant advances. The final command checks the entire order again. */
+export function parcelStepError(step: "route" | "parcel", draft: ParcelDraft, areas: readonly Area[], now: Date) {
+  try {
+    if (step === "route") {
+      pickupWindow(now.getTime(), draft.pickupAt);
+      validateBuyer(draft.buyer, areas);
+    } else validateSize(draft);
+  } catch (error) {
+    if (error instanceof RuleError) return error.detail;
+    throw error;
+  }
 }
 
 function order(ctx: Context, draft: ParcelDraft, shopId: string, editing?: Parcel) {
@@ -62,13 +82,11 @@ function order(ctx: Context, draft: ParcelDraft, shopId: string, editing?: Parce
     normalized(p.invoiceNumber) === normalized(invoiceNumber))) fail("duplicate_invoice", "invoiceNumber");
 
   const { buyer, size, payment, itemAgorot, feeAgorot, pickupAt, weightGrams } = draft;
-  const window = editing && pickupAt === editing.pickupAt ? editing.window : pickupWindow(ctx, pickupAt);
+  const window = editing && pickupAt === editing.pickupAt ? editing.window : pickupWindow(Date.parse(ctx.at), pickupAt);
   const area = state.areas.find(a => a.id === buyer.areaId);
   if (!area?.active || area.paused) fail("area_unavailable", "areaId");
-  const recipient = validateBuyer(buyer);
-  if (!["small", "medium", "large"].includes(size)) fail("missing_field", "size");
-  if (weightGrams === undefined || !validWeight(weightGrams)) fail("bad_weight", "weight");
-  if (weightGrams > maxWeightGrams) fail("weight_over_limit", "weight");
+  const recipient = validateBuyer(buyer, state.areas);
+  validateSize(draft);
   if (!isAmount(itemAgorot) || !(payment === "prepaid" ? itemAgorot === 0 : payment === "on_delivery" && itemAgorot > 0)) {
     fail("bad_amount", "itemAgorot");
   }
@@ -141,12 +159,16 @@ export const shop = {
       choosePlace(ctx, p.shopId, fields.pickup, p);
     }
     const next = p.status === "confirmed"
-      ? { buyer: validateBuyer(fields.buyer), ...carrying(fields) }
+      ? { buyer: validateBuyer(fields.buyer, ctx.state.areas), ...carrying(fields) }
       : order(ctx, fields, p.shopId, p);
     if (fields.feeAgorot > p.feeAgorot) ctx.feeRaised(p);
     // Whoever had a contact that was corrected or removed must lose the private link.
     const kept = buyerKeys(next.buyer);
-    if (buyerKeys(p.buyer).some(key => !kept.includes(key))) p.buyerToken = ctx.env.newId();
+    if (buyerKeys(p.buyer).some(key => !kept.includes(key))) {
+      p.buyerToken = ctx.env.newId();
+      delete p.deliveryPinId;
+    }
+    if (!next.buyer.general) delete p.deliveryPinId;
     const before = p.buyer;
     Object.assign(p, next);
     fileParcel(ctx, p, choice, before);

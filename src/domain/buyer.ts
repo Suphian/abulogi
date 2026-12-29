@@ -1,4 +1,5 @@
 import { fail, required, type Context, type Handlers } from "./context";
+import { shareDeliveryPin } from "./deliveryPin";
 import { isDay } from "./rules";
 import type { HoldReason, Issue, Parcel } from "./types";
 
@@ -60,9 +61,10 @@ export const buyer = {
     p.buyerReply = { state: "confirmed", at: ctx.at };
     ctx.event(p, "buyer_confirmed");
   },
-  buyerDirections(ctx, { landmark }) {
+  buyerDirections(ctx, command) {
     const p = replying(ctx);
-    p.buyer.landmark = required(landmark, "landmark");
+    if ("mapPin" in command) return shareDeliveryPin(ctx, p, command.driverKey, command.mapPin);
+    p.buyer.landmark = required(command.landmark, "landmark");
     ctx.event(p, "buyer_directions");
   },
   buyerReschedule(ctx, { preferredDay, note }) {

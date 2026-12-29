@@ -149,6 +149,7 @@ export class Context {
     status(p, "confirmed");
     if (p.assignee?.kind === "driver" && p.assignee.userId !== this.by) this.notifyCancellation(p);
     p.assignee = null;
+    delete p.deliveryPinId;
     p.stopOrder = null;
     p.status = "submitted";
     p.boardSince = this.at;

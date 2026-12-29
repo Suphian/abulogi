@@ -21,7 +21,7 @@ function readiness(p: Parcel) {
     if (p.buyerReply.state === "reschedule_requested") checks.push("newDay");
   }
   if (!buyerKey(p.buyer)) checks.push("phone");
-  if (!p.buyer.landmark.trim() && !p.buyer.mapPin) checks.push("directions");
+  if (!p.deliveryPinId && (p.buyer.general || (!p.buyer.landmark.trim() && !p.buyer.mapPin))) checks.push("directions");
   return checks;
 }
 

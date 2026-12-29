@@ -9,14 +9,20 @@ import { chatsFor } from "@/domain/chat";
 import { formatDay, formatTime, useLang } from "@/i18n";
 import { Avatar, Button, Dialog, EmptyState, List, ListRow, Ltr, Row, SearchInput, Stack, Tag, Text, TextArea, Workspace } from "@/ui";
 import { Icon } from "@/ui/icons";
+import { DeliveryLocation } from "../contact/DeliveryLocation";
 import { QuickAnswers } from "../contact/QuickAnswers";
+import { words as contactWords } from "../contact/strings";
 import { words } from "./strings";
 
 type Thread = ReturnType<typeof chatsFor>[number];
 const inbox = "/messages?chat=inbox";
 
 /** Ready-made updates are saved by kind. Each side reads them in their own language. */
-export const messageText = ({ text, update }: Thread["messages"][number], lang: Lang) => update ? updateText(update, lang) : text;
+export function messageText(message: Thread["messages"][number], lang: Lang) {
+  if (message.locationRequested) return contactWords.requestedMessage[lang];
+  if (message.locationShared) return contactWords.sharedMessage[lang];
+  return message.update ? updateText(message.update, lang) : message.text;
+}
 
 /** `open` is false while a closed dialog holds this chat, so nothing counts as read yet. */
 export function Conversation({ thread, open = true }: { thread: Thread; open?: boolean }) {
@@ -39,6 +45,7 @@ export function Conversation({ thread, open = true }: { thread: Thread; open?: b
         <Text size="small">{formatDay(m.at, lang)} · <Ltr>{formatTime(m.at, lang)}</Ltr></Text>
       </div>)}
     </div>
+    {thread.location && <DeliveryLocation key={thread.key} chat={thread} inChat />}
     {thread.kind === "recipient" && !thread.closed && <QuickAnswers chat={thread.key} />}
     {thread.closed ? <Text tone="muted">{t(words.closed)}</Text> : <form onSubmit={event => {
       event.preventDefault();

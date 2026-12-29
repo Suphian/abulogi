@@ -49,6 +49,7 @@ export const words = {
   noneReady: {"en":"No mapped deliveries ready to plan","ar":"لا توجد تسليمات محددة على الخريطة وجاهزة للتخطيط"},
   updatedRoute: {"en":"Stops updated","ar":"تم تحديث ترتيب المحطات"},
   navigate: {"en":"Navigate","ar":"بدء الملاحة"},
+  areaMap: { en: "Area map", ar: "خريطة المنطقة" },
   find: { en: "Find parcel", ar: "ابحث عن الطرد" },
   cashInHand: { en: "Cash in hand", ar: "النقد معك" },
   left: { en: "{n} stops left", ar: "المحطات المتبقية {n}" },

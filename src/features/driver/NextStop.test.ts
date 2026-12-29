@@ -1,7 +1,8 @@
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, expect, it, vi } from "vitest";
-import { dispatch, driver, fixture, shop, user, waiting } from "@/domain/fixtures";
+import { driverChatsFor } from "@/domain/driverChat";
+import { dispatch, draft, driver, fixture, shop, user, waiting } from "@/domain/fixtures";
 import { scopeState } from "@/domain/scope";
 import { LanguageProvider } from "@/i18n";
 import { ToastProvider } from "@/ui";
@@ -63,4 +64,17 @@ it("returns to the shop without showing buyer instructions or the delivery deadl
   const { text } = screen();
   expect(text).toMatch(/Next return Khutwa Shoes Store · Hebron .*Received by Hand back to shop/);
   expect(text).not.toMatch(/Safa|Book shop|Collect|By \d/);
+});
+
+it("replaces the general area with the recipient’s pin on the next delivery", () => {
+  f.out({ ...draft, buyer: { ...draft.buyer, general: true, landmark: "" } });
+  const buyer = { kind: "buyer", token: f.parcel().buyerToken } as const;
+  const driverKey = driverChatsFor(f.s, buyer)[0].key;
+  expect(screen().text).toContain("Area map Delivery in Hebron Request location");
+  f.run(buyer, { type: "buyerDirections", driverKey, mapPin: { lat: 31.53263, lng: 35.09983 } });
+  const { html, text } = screen();
+  expect(html).toContain("destination=31.53263%2C35.09983");
+  expect(text).toMatch(/Navigate .*1 new message Delivery location shared/);
+  expect(text).not.toContain("Location from recipient");
+  expect(text).not.toContain("Request location");
 });

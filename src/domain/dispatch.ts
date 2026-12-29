@@ -20,6 +20,7 @@ export function acceptPickup(ctx: Context, p: Parcel, assignee: NonNullable<Parc
   const changed = first || p.assignee?.kind !== assignee.kind ||
     (assignee.kind === "driver" && !assigned(p, assignee.userId));
   if (changed && !first) ctx.notifyCancellation(p);
+  if (changed) delete p.deliveryPinId;
   p.assignee = assignee;
   p.stopOrder = order;
   p.status = "confirmed";

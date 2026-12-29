@@ -7,6 +7,7 @@ import { deliveryPlan } from "@/domain/optimize";
 import { errorText, useLang } from "@/i18n";
 import { Button, Dialog, IconButton, Ltr, Menu, Notice, Row, SearchInput, Stack, Text } from "@/ui";
 import { Icon } from "@/ui/icons";
+import { DeliveryLink } from "./DeliveryLink";
 import { usePermission } from "./driver";
 import { scanId } from "./route";
 import { Scanner } from "./Scanner";
@@ -14,23 +15,29 @@ import { visit, words as w } from "./strings";
 
 function Plan({ route, close }: { route: RunView; close: () => void }) {
   const plan = deliveryPlan(route);
-  const { t, say } = useLang();
+  const { t } = useLang();
   const run = useRun();
   const [error, setError] = useState("");
   if (!plan) {
     // Pickups and returns lock the order, but the driver still needs directions.
     const remaining = route.points.filter(point => !point.doneAt);
     if (!remaining.length || !route.estimateFrom) return <Text>{t(w.noneReady)}</Text>;
+    const parcels = [...route.deliveries, ...route.pickups.flatMap(stop => stop.parcels)];
+    const general = new Map(parcels.filter(p => p.buyer.general).map(p => [p.id, p.buyer]));
     return <Stack>
       <Text strong>{t(w.currentOrder)}</Text>
       <Text>{t(w.distance, { n: route.estimateFrom.distanceKm.toFixed(1) })}</Text>
-      {remaining.map(point => <Row key={point.key} className="justify-between">
-        <Stack gap={1}>
-          <Text strong>{t(point.name)}</Text>
-          <Text tone="muted">{t(visit[point.kind])}</Text>
-        </Stack>
-        <MapLink directions pin={point.at ?? undefined} place={t(point.name)}>{t(w.navigate)}</MapLink>
-      </Row>)}
+      {remaining.map(point => {
+        const buyer = point.kind === "delivery" && general.get(point.parcelIds[0]);
+        return <Row key={point.key} className="justify-between">
+          <Stack gap={1}>
+            <Text strong>{t(point.name)}</Text>
+            <Text tone="muted">{t(visit[point.kind])}</Text>
+          </Stack>
+          {buyer ? <DeliveryLink buyer={buyer} />
+            : <MapLink directions pin={point.at ?? undefined} place={t(point.name)}>{t(w.navigate)}</MapLink>}
+        </Row>;
+      })}
     </Stack>;
   }
   const { before, after, order } = plan;
@@ -51,7 +58,7 @@ function Plan({ route, close }: { route: RunView; close: () => void }) {
         <Text strong>{i + 1}. {t(buyer.locality)} · <Ltr>{id}</Ltr></Text>
         <Text size="small"><WindowText window={window} /></Text>
       </Stack>
-      <MapLink directions pin={buyer.mapPin} place={t(buyer.locality) + " " + say(buyer.landmark)}>{t(w.navigate)}</MapLink>
+      <DeliveryLink buyer={buyer} />
     </div>)}
   </Stack>;
 }
