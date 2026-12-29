@@ -201,3 +201,12 @@ for (const lang of ["en", "ar"] as const) {
     await expect(page).toHaveURL(href!);
   });
 }
+
+test("rows that need attention sit evenly on a laptop", async ({ page, isMobile }) => {
+  test.skip(isMobile, "phones have their own list");
+  await start(page, "Sameer", "en");
+  const rows = page.locator(".ui-summary-item");
+  await expect(rows).toHaveCount(3);
+  const tops = await rows.evaluateAll(items => items.map(item => item.getBoundingClientRect().top));
+  expect(Math.abs((tops[2] - tops[1]) - (tops[1] - tops[0]))).toBeLessThan(2);
+});

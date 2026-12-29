@@ -102,7 +102,7 @@
 .ui-summary .ui-bar:nth-child(2) .ui-bar-track > div { background: var(--color-ink); }
 .ui-summary .ui-bar:nth-child(3) .ui-bar-track > div { background: var(--turquoise); }
 .ui-summary .ui-bar:last-child .ui-bar-track > div { background: var(--leaf); }
-.ui-summary section > a:last-child { margin-block-start: auto; }
+.ui-summary section > a:last-child:not(.ui-summary-item) { margin-block-start: auto; }
 @media (hover: hover) {
   .ui-metrics a:hover { border-color: var(--leaf); }
   .ui-summary a:hover { text-decoration: underline; }
