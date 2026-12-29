@@ -1,12 +1,12 @@
 import { active, shopOf } from "./access";
 import { csv } from "./csv";
+import { plain } from "./customers";
 import { sayText } from "./demoText";
-import { buyerKey } from "./identity";
 import { balanceOf } from "./money";
 import { phoneMatches } from "./phone";
 import { parcelsFor } from "./reads";
-import { dayOf, isOpen, nextInvoiceNumber, normalized } from "./rules";
-import type { Actor, AppState, Parcel } from "./types";
+import { dayOf, isOpen, nextInvoiceNumber } from "./rules";
+import type { Actor, AppState } from "./types";
 
 function ownShop(state: AppState, actor: Actor) {
   const user = active(state, actor);
@@ -19,36 +19,33 @@ export function nextInvoiceFor(state: AppState, actor: Actor) {
   return shop ? nextInvoiceNumber(state.parcels, shop) : null;
 }
 
-function shipmentGroups(state: AppState, actor: Actor) {
-  const shop = ownShop(state, actor);
-  const groups = new Map<string, Parcel[]>();
-  if (!shop) return [];
-  for (const p of parcelsFor(state, actor)) {
-    if (p.shopId !== shop) continue;
-    const key = JSON.stringify([buyerKey(p.buyer), p.buyer.name.trim().toLowerCase()]);
-    const group = groups.get(key) ?? [];
-    group.push(p);
-    groups.set(key, group);
-  }
-  return Array.from(groups, ([key, parcels]) => ({
-    key, parcels: parcels.sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
-  })).sort((a, b) => b.parcels[0].createdAt.localeCompare(a.parcels[0].createdAt));
-}
-
+/** The people a shop saved, each with everything it sent them. The latest come first. */
 export function customersFor(state: AppState, actor: Actor, query = "") {
-  const term = normalized(query);
+  const shop = ownShop(state, actor);
+  const sent = new Map(shop ? parcelsFor(state, actor).map(p => [p.id, p]) : []);
+  const joined = (text = "") => plain(text).replaceAll(" ", "");
+  const term = joined(query);
+  const rows = (state.customers ?? []).filter(c => !!shop && c.shopId === shop).reverse().map(customer => {
+    const parcels = customer.parcelIds.flatMap(id => sent.get(id) ?? []).reverse()
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    // Someone added by hand has no shipment yet.
+    return { customer, parcels, latest: parcels.at(0) };
+  });
+  const news = ({ customer, latest }: typeof rows[number]) =>
+    latest && latest.createdAt > customer.createdAt ? latest.createdAt : customer.createdAt;
   // A match on a past shipment should still open the customer's full shop history.
-  const all = shipmentGroups(state, actor)
-    .filter(({ parcels }) => !term || parcels.some(({ buyer, id, invoiceNumber }) => [
-      sayText(buyer.name, "en"), sayText(buyer.name, "ar"), buyer.locality.en, buyer.locality.ar,
-      buyer.phone, buyer.email, id, invoiceNumber,
-    ].some(field => field && normalized(field).includes(term)) || phoneMatches(query, buyer.phone, buyer.whatsapp)))
-    .map(group => ({ ...group, latest: group.parcels[0] }));
-  const active = all.flatMap(group => {
-    const latest = group.parcels.find(isOpen);
-    return latest ? [{ ...group, latest }] : [];
+  const all = rows.filter(({ customer, parcels }) => !term ||
+    parcels.some(p => [p.id, p.invoiceNumber].some(text => joined(text).includes(term))) ||
+    [customer, ...parcels.map(p => p.buyer)].some(({ name, phone, whatsapp, email, locality }) => [
+      sayText(name, "en"), sayText(name, "ar"), locality?.en, locality?.ar, email,
+    ].some(text => joined(text).includes(term)) || phoneMatches(query, phone, whatsapp)))
+    .sort((a, b) => news(b).localeCompare(news(a)));
+  const active = all.flatMap(row => {
+    const latest = row.parcels.find(isOpen);
+    return latest ? [{ ...row, latest }] : [];
   }).sort((a, b) => b.latest.createdAt.localeCompare(a.latest.createdAt));
-  return { all, active, repeat: all.filter(group => group.parcels.length > 1) };
+  const repeat = all.flatMap(row => row.latest && row.parcels.length > 1 ? [{ ...row, latest: row.latest }] : []);
+  return { all, active, repeat };
 }
 
 export function codFor(state: AppState, actor: Actor) {

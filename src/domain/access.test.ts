@@ -19,6 +19,7 @@ const applicant = s.users.at(-1)!.id;
 const noBank = s.shops.map(x => ({ ...x, payoutAccount: { bank: "", last4: "", updatedAt: "" } }));
 const mine = s.parcels.find(p => p.shopId === "shop-shoes" && p.status === "out_for_delivery")!;
 const foreign = s.parcels.find(p => p.shopId === "shop-phones" && p.status === "submitted" && !p.hold)!;
+const [saved, theirs] = [mine, foreign].map(p => s.customers!.find(c => c.parcelIds.includes(p.id))!);
 const buyer: Actor = { kind: "buyer", token: mine.buyerToken };
 const roleActors: Record<Role | "buyer" | "visitor", Actor> = {
   visitor: { kind: "visitor", phone: "0599000096" },
@@ -102,6 +103,8 @@ function examples(role: Role | "buyer" | "visitor") {
     saveSettings: { type: "saveSettings", settings: s.settings },
     optimizeRoute: { type: "optimizeRoute" },
     saveShopSettings: { type: "saveShopSettings", contactName: "Huda", phone: "0569000123", defaults: { size: "large" } },
+    saveCustomer: { type: "saveCustomer", customer: { id: saved.id, name: "Safa", phone: saved.phone } },
+    removeCustomer: { type: "removeCustomer", customerId: saved.id },
     buyerComplaint: { type: "buyerComplaint", note: "Late" }, buyerRating: { type: "buyerRating", stars: 4 },
     buyerSupport: { type: "buyerSupport", note: "Where is it?" },
     sendChat: { type: "sendChat", text: "Hello",
@@ -194,7 +197,8 @@ it("scopes every merchant read and command, including mixed batches and sign-out
       expect(result.ok && result.value.parcels.at(-1)?.shopId).toBe(mine.shopId);
       continue;
     }
-    const cmd = { ...samples[type], parcelId: foreign.id, parcelIds: [mine.id, foreign.id], userId: "u-shop-phones" };
+    const cmd = { ...samples[type], parcelId: foreign.id, parcelIds: [mine.id, foreign.id], userId: "u-shop-phones",
+      customerId: theirs.id, customer: { ...samples.saveCustomer.customer, id: theirs.id } };
     expect(execute(s, a, cmd, base.env)).toMatchObject({ ok: false, error: { code: "not_found" } });
   }
 });

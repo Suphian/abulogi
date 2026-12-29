@@ -1,7 +1,9 @@
 import type { Actor, AppState, Command, DomainApi, Env, Result, User } from "@/domain";
+import { withCustomers } from "@/domain/customers";
 import { updateDemoAccounts } from "@/domain/seed";
-import { photosFor, scopePhotos } from "@/domain/photos";
+import { photosFor } from "@/domain/photos";
 import { checkRecipient } from "@/domain/publicTracking";
+import { scopeState } from "@/domain/scope";
 import { withTrackingNumbers } from "@/domain/trackingNumber";
 import { photoStorage } from "./photoStorage";
 import { isAppState, isTabSession, type TabSession } from "./schema";
@@ -70,7 +72,7 @@ export function createStore({ local, session, env, createSeedState, execute }: S
   function latest() {
     const state = app.read();
     if (state) {
-      const updated = withTrackingNumbers(updateDemoAccounts(withoutInventory(state)));
+      const updated = withCustomers(withTrackingNumbers(updateDemoAccounts(withoutInventory(state))));
       if (updated !== state) app.write(updated);
       return updated;
     }
@@ -95,7 +97,7 @@ export function createStore({ local, session, env, createSeedState, execute }: S
     }
     // Keep the full state for commands. Only expose the scoped copy to screens.
     published = state;
-    snapshot = { state: scopePhotos(state, actor), user, applicant, memoryOnly, pickupDrafts, photoResetFailed };
+    snapshot = { state: scopeState(state, actor), user, applicant, memoryOnly, pickupDrafts, photoResetFailed };
     listeners.forEach((listener) => listener());
   }
 
@@ -135,7 +137,7 @@ export function createStore({ local, session, env, createSeedState, execute }: S
       } else app.write(result.value);
     }
     publish(result.ok ? result.value : state);
-    return result.ok ? { ok: true, value: scopePhotos(result.value, actor) } : result;
+    return result.ok ? { ok: true, value: scopeState(result.value, actor) } : result;
   }
 
   // Not a command: a wrong answer has to be saved too, and nobody is signed in.

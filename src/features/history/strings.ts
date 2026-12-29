@@ -114,6 +114,8 @@ export const sentences: Record<Command["type"], Text2> = {
   saveSettings: { en: "{who} updated company settings", ar: "{who} · عُدّلت إعدادات الشركة" },
   optimizeRoute: { en: "{who} planned a delivery route", ar: "{who} رتّب مسار التوصيل" },
   saveShopSettings: { en: "{who} updated the settings of shop {what}", ar: "{who} · عُدّلت إعدادات متجر {what}" },
+  saveCustomer: { en: "{who} saved a customer of {what}", ar: "{who} · حُفظت بيانات عميل لدى {what}" },
+  removeCustomer: { en: "{who} removed a customer of {what}", ar: "{who} · أُزيل عميل من قائمة {what}" },
   buyerComplaint: { en: "{who} filed a complaint for {what}", ar: "{who} قدّم شكوى عن {what}" },
   buyerSupport: { en: "{who} asked for help with {what}", ar: "{who} طلب مساعدة بخصوص {what}" },
   buyerRating: { en: "{who} rated service for {what}", ar: "{who} قيّم الخدمة للطرد {what}" },

@@ -4,7 +4,8 @@ import {
   type Actor, type AppState, type Env, type User,
 } from "@/domain";
 import { create, draft } from "@/domain/fixtures";
-import { nextInvoiceFor } from "@/domain/merchant";
+import { customersFor, nextInvoiceFor } from "@/domain/merchant";
+import { scopeState } from "@/domain/scope";
 import { codesKey, sessionKey, stateKey } from "./storage";
 import { photoStorage, storePhoto } from "./photoStorage";
 import { createStore } from "./store";
@@ -280,7 +281,7 @@ describe("package photos across tabs", () => {
     const before = read();
     local.setItem.mockImplementation(() => { throw new Error("quota"); });
     expect(store.run(actor, command)).toMatchObject({ ok: false, error: { field: "photoStorage" } });
-    expect(store.getSnapshot()!.state).toEqual(before);
+    expect(store.getSnapshot()!.state).toEqual(scopeState(before, actor));
     expect(read()).toEqual(before);
   });
 
@@ -300,6 +301,50 @@ describe("package photos across tabs", () => {
       assignee: { kind: "driver", userId: actor.userId } }).ok).toBe(true);
     store.refresh();
     expect(store.getSnapshot()!.pickupDrafts).toEqual([]);
+  });
+});
+
+describe("saved customers across tabs", () => {
+  const shoes: Actor = { kind: "user", userId: "u-shop-shoes" }, phones: Actor = { kind: "user", userId: "u-shop-phones" };
+  const shopsIn = (state: AppState) => [...new Set(state.customers!.map(c => c.shopId))];
+
+  it("shows each tab only its own shop's customers, and dispatch, drivers and visitors none", () => {
+    const first = browser();
+    first.write(demo(env));
+    const tabs = Object.fromEntries(["u-shop-shoes", "u-shop-phones", "u-dispatch", "u-driver-1", "u-owner"].map(id => {
+      const tab = browser(first.local).store;
+      tab.signIn(id);
+      return [id, tab];
+    }));
+    first.store.refresh();
+    expect(shopsIn(first.store.getSnapshot()!.state)).toEqual([]);
+    const customer = { name: "Safa", phone: "0599000099" };
+    const result = tabs["u-shop-shoes"].run(shoes, { type: "saveCustomer", customer });
+    expect(result.ok && shopsIn(result.value)).toEqual(["shop-shoes"]);
+    for (const [id, tab] of Object.entries(tabs)) {
+      tab.refresh();
+      expect(shopsIn(tab.getSnapshot()!.state), id)
+        .toEqual(id === "u-shop-shoes" ? ["shop-shoes"] : id === "u-shop-phones" ? ["shop-phones"] : []);
+    }
+    // The complete list stays in storage for the other shop's next command.
+    expect(shopsIn(first.read()).sort()).toEqual(["shop-home", "shop-phones", "shop-shoes"]);
+    expect(tabs["u-shop-phones"].run(phones, { type: "saveCustomer", customer }).ok).toBe(true);
+    expect(first.read().customers!.filter(c => c.phone === customer.phone).map(c => c.shopId)).toEqual(["shop-shoes", "shop-phones"]);
+  });
+
+  it("fills the list once from data saved before customers existed", () => {
+    const { store, read, write, local } = browser();
+    const { customers, ...old } = demo(env);
+    write(old);
+    store.signIn("u-shop-shoes");
+    const mine = customersFor(store.getSnapshot()!.state, shoes).all;
+    expect(mine.map(c => c.customer.phone).sort())
+      .toEqual(customers!.filter(c => c.shopId === "shop-shoes").map(c => c.phone).sort());
+    expect(read().parcels).toEqual(old.parcels);
+    expect(createSeedState).not.toHaveBeenCalled();
+    for (const { customer } of mine) store.run(shoes, { type: "removeCustomer", customerId: customer.id });
+    browser(local).store.refresh();
+    expect(read().customers!.some(c => c.shopId === "shop-shoes")).toBe(false);
   });
 });
 

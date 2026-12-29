@@ -39,7 +39,8 @@ export function button(scope: Page | Locator, name: string | RegExp) {
 }
 
 export function field(scope: Page | Locator, name: string) {
-  return scope.getByRole("textbox", { name, exact: true });
+  // A text field with suggestions is a combobox.
+  return scope.getByRole("textbox", { name, exact: true }).or(scope.getByRole("combobox", { name, exact: true }));
 }
 
 export async function chooseLanguage(page: Page, language: Language) {

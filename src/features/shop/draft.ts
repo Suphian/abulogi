@@ -1,4 +1,5 @@
 import { parseShekels, type Area, type LatLng, type Parcel, type ParcelDraft, type ParcelSize, type PaymentType } from "@/domain";
+import type { ContactDetails } from "@/domain/customers";
 import { contactFields } from "@/domain/phone";
 import { carryDraft, carryFields, type CarryFields } from "./carry/fields";
 
@@ -56,15 +57,29 @@ export interface DraftFields extends CarryFields {
   amountDueAgorot: string;
   prepaidAgorot: string;
   tracking: string;
+  /** IDs of the saved customer chosen for this parcel, and of the one to update with it. */
+  customerId: string;
+  updateCustomer: string;
+}
+
+/** The buyer's part of the form, from a parcel or a saved customer. What is missing is cleared,
+ * so nothing of the previous person stays behind. Pass the areas to leave out a town that is no longer
+ * served, because a list without it would show another town instead. */
+export function buyerFields(buyer?: ContactDetails, areas?: Area[]) {
+  const served = !areas || !buyer?.areaId || areas.some(area => area.active && area.id === buyer.areaId &&
+    area.localities.some(town => town.en === buyer.locality?.en));
+  const place = served ? buyer : undefined;
+  const pin = place?.mapPin;
+  return {
+    name: buyer?.name ?? "", ...contactFields(buyer ?? {}), email: buyer?.email ?? "",
+    areaId: place?.areaId ?? "", locality: place?.locality?.en ?? "", landmark: place?.landmark ?? "",
+    mapPin: pin ? `${pin.lat}, ${pin.lng}` : "",
+  };
 }
 
 export function fieldsFor(parcel?: Parcel): DraftFields {
-  const buyer = parcel?.buyer;
-  const pin = buyer?.mapPin;
   return {
-    name: buyer?.name ?? "", ...contactFields(buyer ?? {}), email: buyer?.email ?? "", areaId: buyer?.areaId ?? "",
-    locality: buyer?.locality.en ?? "", landmark: buyer?.landmark ?? "",
-    mapPin: pin ? `${pin.lat}, ${pin.lng}` : "",
+    ...buyerFields(parcel?.buyer), customerId: "", updateCustomer: "",
     contents: parcel?.contents ?? "", size: parcel?.size ?? "small", invoiceNumber: parcel?.invoiceNumber ?? "",
     payment: parcel?.payment ?? "on_delivery",
     amountDueAgorot: parcel?.amountDueAgorot ? String(parcel.amountDueAgorot / 100) : "",

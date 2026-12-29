@@ -112,3 +112,10 @@ Suphian looked at the first full version and found too many side features, which
 - **The shop's own message.** **Send** on the parcel opens the shop's own apps with the message written, and **Copy link** copies the address. Both lead to the public page. A shop never gets the private link, because whoever holds it can confirm, refuse or complain as the recipient.
 - **Staff.** Dispatch sees the number and the private link. The owner and admins can read the message, but without either.
 - **One browser.** There is no server, so on another device both links find nothing. Both pages and the Send window say so until parcels live in a real database.
+
+## Saved customers (Dec 28, 2026)
+
+- **Each shop keeps its own customers:** a name, a phone, WhatsApp or email, and their usual town, landmark and pin. A customer is a contact, not an account. No other shop, driver or office screen can read the list.
+- **Sending a parcel or importing orders saves someone new** and fills in what was missing. A detail that is different stays with that parcel, unless the shop ticks “Update … in Customers”.
+- **The same phone is the same person.** With different phones, a shared WhatsApp or email only counts when the name matches too.
+- **Removing a customer** changes no parcel. Adding the person again brings their past parcels back.

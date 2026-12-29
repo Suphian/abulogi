@@ -4,6 +4,7 @@ import { buyer } from "./buyer";
 import { sendChat } from "./chat";
 import { carrier } from "./carrier";
 import { Context, fail, RuleError, type Handlers } from "./context";
+import { customers } from "./customers";
 import { dispatch } from "./dispatch";
 import { driver } from "./driver";
 import { finance } from "./finance";
@@ -17,7 +18,7 @@ import type { Actor, AppState, Command, Env, Result } from "./types";
 
 const handlers: Handlers = {
   ...shop, ...dispatch, ...driver, ...finance, ...carrier, ...admin, ...buyer, ...photos, ...shopSettings, ...signup,
-  sendChat, importOrders,
+  ...customers, sendChat, importOrders,
 };
 
 // Only execute's private copy and the fresh seed use this writer.

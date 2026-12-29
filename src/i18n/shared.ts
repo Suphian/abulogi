@@ -248,6 +248,7 @@ export const errorText: Record<ErrorCode, Text2> = {
   },
   bad_email: { en: "Enter a valid email address.", ar: "أدخل بريدًا إلكترونيًا صحيحًا." },
   contact_taken: { en: "Another account uses this contact.", ar: "بيانات الاتصال مستخدمة في حساب آخر." },
+  customer_saved: { en: "Already in your customers.", ar: "موجود ضمن عملائك." },
   bad_phone: {
     en: "Enter a valid mobile number.",
     ar: "أدخل رقم جوال صحيحًا.",

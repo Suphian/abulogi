@@ -212,6 +212,25 @@ export interface Buyer {
   mapPin?: LatLng;
 }
 
+/** Someone a shop sends to again. A contact of that shop, not an account. */
+export interface Customer {
+  id: Id;
+  shopId: Id;
+  name: string;
+  /** One of these three is enough. */
+  phone?: string;
+  whatsapp?: string;
+  email?: string;
+  areaId?: Id;
+  locality?: Text2;
+  landmark?: string;
+  mapPin?: LatLng;
+  /** Parcels know nothing about this, so removing a customer cannot change them. */
+  parcelIds: Id[];
+  createdAt: IsoTime;
+  updatedAt: IsoTime;
+}
+
 export type BuyerReply =
   | { state: "waiting" }
   | { state: "confirmed"; at: IsoTime }
@@ -559,6 +578,7 @@ export interface AppState {
   chats?: { id: Id; thread: string; sender: Id; text: string; at: IsoTime }[];
   /** Wrong answers before "Contact driver" on the public tracking page. */
   recipientChecks?: { parcelId: Id; failures: number; lockedUntil: IsoTime | null }[];
+  customers?: Customer[];
   feedback?: { token: string; stars?: number; ratedAt?: IsoTime; complaints: Id[]; support?: Id[] }[];
   /** Raise SCHEMA_VERSION when this shape changes. Browsers with older data start over. */
   schemaVersion: number;
@@ -620,10 +640,10 @@ export type Command =
   | { type: "signUp"; name: string; account: NewAccount }
   | { type: "addParcelPhoto"; parcelId: Id; photoId: Id; stage: ParcelPhoto["stage"] }
   // Shop
-  | { type: "createParcel"; submitKey: string; draft: ParcelDraft; sendTracking?: boolean }
+  | { type: "createParcel"; submitKey: string; draft: ParcelDraft; sendTracking?: boolean; customerId?: Id; updateCustomer?: Id }
   | { type: "importOrders"; rows: ParcelDraft[] }
   | { type: "inspectReturn"; parcelId: Id; condition: "sellable" | "damaged" | "missing" }
-  | { type: "editParcel"; parcelId: Id; draft: ParcelDraft }
+  | { type: "editParcel"; parcelId: Id; draft: ParcelDraft; customerId?: Id; updateCustomer?: Id }
   | { type: "cancelParcel"; parcelId: Id; reason: string } // before pickup only
   | { type: "requestReturn"; parcelId: Id; reason: string } // after pickup
   | { type: "requestPickup"; parcelIds: Id[] }
@@ -707,6 +727,8 @@ export type Command =
   // Buyer, from the private link
   | { type: "optimizeRoute"; expected?: Id[] }
   | { type: "saveShopSettings"; contactName: string; phone: string; whatsapp?: string; defaults: ParcelDefaults } // always the sender's own shop
+  | { type: "saveCustomer"; customer: Omit<Customer, "id" | "shopId" | "parcelIds" | "createdAt" | "updatedAt"> & { id?: Id } }
+  | { type: "removeCustomer"; customerId: Id }
   | { type: "buyerComplaint"; note: string }
   | { type: "buyerSupport"; note: string }
   | { type: "sendChat"; contact: string; text: string }
@@ -725,6 +747,7 @@ export type ErrorCode =
   | "bad_phone"
   | "bad_email"
   | "contact_taken"
+  | "customer_saved" // the shop already keeps this contact
   | "bad_amount"
   | "amount_over_limit"
   | "amount_mismatch" // more than the amount due, or a carrier row that does not match

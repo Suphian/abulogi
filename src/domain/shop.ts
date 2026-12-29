@@ -1,6 +1,7 @@
 import { inArea, shopOf } from "./access";
 import { buyerContact } from "./contact";
 import { checkWindow, fail, required, status, type Context, type Handlers } from "./context";
+import { fileParcel } from "./customers";
 import { buyerKeys } from "./identity";
 import { feeFor, isAmount, nextInvoiceNumber, normalized, validPoint } from "./rules";
 import { sendTracking } from "./trackingMessage";
@@ -64,7 +65,7 @@ export const shop = {
     (ctx.state.returnInspections ??= []).push({ parcelId, condition, at: ctx.at, by: ctx.by });
     ctx.audit("parcel", parcelId, undefined, condition);
   },
-  createParcel(ctx, { draft, submitKey, sendTracking: sending }) {
+  createParcel(ctx, { draft, submitKey, sendTracking: sending, ...choice }) {
     const { state } = ctx;
     const shopId = shopOf(state, ctx.user)?.id ?? fail("not_allowed");
     required(submitKey, "submitKey");
@@ -83,17 +84,20 @@ export const shop = {
       returnRequest: null, entries: [], balanceWaived: null, history: [],
     };
     state.parcels.push(p);
+    fileParcel(ctx, p, choice);
     ctx.event(p, "submitted", { place: shopTown(ctx, p), holder: p.holder });
     if (sending) sendTracking(ctx, p);
   },
-  editParcel(ctx, { parcelId, draft }) {
+  editParcel(ctx, { parcelId, draft, ...choice }) {
     const p = ctx.parcel(parcelId);
     status(p, "submitted", "confirmed");
     const next = order(ctx, draft, p.shopId, p);
     // Whoever had a contact that was corrected or removed must lose the private link.
     const kept = buyerKeys(next.buyer);
     if (buyerKeys(p.buyer).some(key => !kept.includes(key))) p.buyerToken = ctx.env.newId();
+    const before = p.buyer;
     Object.assign(p, next);
+    fileParcel(ctx, p, choice, before);
     p.buyerReply = { state: "waiting" };
     ctx.event(p, "edited");
     releaseMisfit(ctx, p);

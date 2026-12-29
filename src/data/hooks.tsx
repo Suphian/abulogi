@@ -5,7 +5,8 @@ import {
   useSyncExternalStore, type ReactNode,
 } from "react";
 import { createSeedState, execute, type Actor, type Command, type ParcelPhoto, type Text2 } from "@/domain";
-import { photosFor, scopePhotos } from "@/domain/photos";
+import { photosFor } from "@/domain/photos";
+import { scopeState } from "@/domain/scope";
 import { errorText, useLang } from "@/i18n";
 import { Notice, Skeleton, useToast } from "@/ui";
 import { stateKey } from "./storage";
@@ -103,7 +104,7 @@ export function useAppState() {
   const { state } = useData();
   const token = useContext(BuyerContext);
   // A buyer link stays private even in a tab signed in as dispatch.
-  return useMemo(() => token === null ? state : scopePhotos(state, null), [state, token]);
+  return useMemo(() => token === null ? state : scopeState(state, null), [state, token]);
 }
 
 export function useCurrentUser() {

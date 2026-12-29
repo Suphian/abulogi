@@ -172,6 +172,7 @@ export const names = {
   "shop.help": { en: "Ask for help", ar: "طلب المساعدة" },
   "shop.return-request": { en: "Request a return after pickup", ar: "طلب الإرجاع بعد الاستلام من المتجر" },
   "shop.returns": { en: "Returns", ar: "المرتجعات" },
+  "shop.customers": { en: "Saved customers", ar: "العملاء المحفوظون" },
   "shop.payouts": { en: "My payouts", ar: "مستحقاتي" },
   "shop.statement": { en: "Download a statement", ar: "تنزيل كشف الحساب" },
   "shop.privacy": { en: "Only this shop’s orders", ar: "طلبات هذا المتجر فقط" },

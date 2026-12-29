@@ -25,3 +25,4 @@ export { GroupedList, LineGroup, Line } from "./grouped-list";
 export { StateIcon, Avatar, EmptyAvatar, Tag, Facts, Progress, Meter, Kbd } from "./details";
 export { VehicleArt } from "./vehicle-art";
 export { Menu, CommandMenu } from "./menus";
+export { SuggestInput, type Suggestion, type SuggestInputProps } from "./suggest";
