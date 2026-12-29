@@ -1,0 +1,44 @@
+.ui-tracking-page {
+  --text-body: 15px;
+  --text-small: 13.5px;
+  --text-lead: 16px;
+  padding-block-start: max(12px, env(safe-area-inset-top));
+  padding-block-end: max(24px, env(safe-area-inset-bottom));
+}
+.ui-tracking-page :is(#tracking, #support) { scroll-margin-block-start: 12px; }
+.ui-tracking-summary {
+  --color-focus: var(--lime);
+  isolation: isolate;
+  padding: 10px clamp(16px, 4vw, 24px) 18px;
+  gap: 13px;
+}
+.ui-tracking-summary .ui-lockup { inline-size: 112px; }
+.ui-tracking-summary .ui-button {
+  color: var(--ivory);
+  --button-hover: color-mix(in srgb, var(--ivory) 14%, transparent);
+}
+.ui-tracking-status {
+  color: var(--lime);
+  font-size: clamp(24px, 5vw, 28px);
+  line-height: 1.25;
+}
+.ui-tracking-facts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) fit-content(40%);
+  gap: 12px;
+  border-block-start: 1px solid color-mix(in srgb, var(--ivory) 30%, transparent);
+  padding-block-start: 12px;
+}
+.ui-tracking-facts > :last-child { text-align: end; }
+.ui-tracking-facts dt { font-size: var(--text-small); }
+.ui-tracking-facts dd {
+  margin-block-start: 2px;
+  font-weight: var(--font-weight-strong);
+  font-variant-numeric: tabular-nums;
+  text-wrap: balance;
+}
+.ui-tracking-actions .ui-button {
+  min-block-size: 44px;
+  padding-inline: 6px;
+  font-size: 14px;
+}

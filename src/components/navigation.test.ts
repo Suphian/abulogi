@@ -13,7 +13,7 @@ const grants = (...commands: Command["type"][]) => (name: Command["type"]) => co
 
 const dispatch = ["Today", "Parcels", "Problems", "Karam", "Dana"];
 const driver = ["My stops", "Parcels", "End shift"];
-const shop = ["Operations", "Shipments", "Routes", "Customers", "Inventory", "Reports", "New parcel", "Payouts"];
+const shop = ["Overview", "Shipments", "New parcel", "Routes", "Services", "Customers", "Inventory", "Sales reports", "Payouts"];
 const money = ["/office/money", "/office/close", "/office/settlements"];
 const settings = ["/office/users", "/office/shops", "/office/rates", "/office/history"];
 
@@ -24,7 +24,7 @@ const menus = [
   ["approver", "/office/settlements", ["Money"], ["Money"]],
   ["admin", "/office/users", ["Money", "Settings"], ["Money", "Settings"]],
   ["driver-1", "/driver", driver, driver],
-  ["shop-shoes", "/shop", shop, ["Operations", "Shipments", "New parcel", "Payouts"]],
+  ["shop-shoes", "/shop", shop, ["Overview", "Shipments", "New parcel", "Payouts"]],
 ] as const;
 
 describe("role menus", () => {
@@ -93,12 +93,12 @@ const addresses: [string, string, string[]][] = [
   ["/driver/shift", "End shift", drivers],
   ["/driver/stops/ABU-1020", "My stops", drivers],
   ["/driver/stops/ABU-1020/complete", "My stops", drivers],
-  ["/shop", "Operations", merchants],
+  ["/shop", "Overview", merchants],
   ["/shop/routes", "Routes", merchants],
   ["/shop/customers", "Customers", merchants],
   ["/shop/inventory", "Inventory", merchants],
-  ["/shop/reports", "Reports", merchants],
-  ["/shop/services", "Operations", merchants],
+  ["/shop/reports", "Sales reports", merchants],
+  ["/shop/services", "Services", merchants],
   ["/shop/shipments", "Shipments", merchants],
   ["/shop/shipments/ABU-1031", "Shipments", merchants],
   ["/shop/shipments/ABU-1031/edit", "Shipments", merchants],

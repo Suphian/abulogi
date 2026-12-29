@@ -3,6 +3,7 @@
 import { Business } from "./Business";
 import Link from "next/link";
 import { Money, ShopStatusPill } from "@/components";
+import { screens } from "@/components/strings";
 import { useNow } from "@/data";
 import { dayOf, parcelsFor, shopsFor, shopTotals } from "@/domain";
 import { useLang } from "@/i18n";
@@ -41,7 +42,7 @@ export function HomeScreen() {
   ] as const;
 
   return (
-    <Workspace title={t(words.overview)} actions={allowed("createParcel") &&
+    <Workspace title={t(screens.shopHome)} actions={allowed("createParcel") &&
       <Button href="/shop/new" icon={<Icon name="add" />}>{t(words.newParcel)}</Button>}>
       <div className="ui-overview">
         {shop && <Business name={t(shop.name)} />}

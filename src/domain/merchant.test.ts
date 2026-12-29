@@ -1,13 +1,51 @@
 import { describe, expect, it } from "vitest";
 import { create, dispatch, draft, driver, finance, fixture, proof, receipt, shop, user, window } from "./fixtures";
 import { parcelFor } from "./index";
-import { codFor, inventoryFor, salesCsv, salesFor } from "./merchant";
+import { codFor, customersFor, inventoryFor, salesCsv, salesFor } from "./merchant";
 
 const item = { type: "saveStock", sku: "blue", quantity: 4, threshold: 1, name: "Shoes" } as const;
 const other = "u-shop-phones";
 const merchant = user(shop);
 const parcelId = "ABU-1";
 const order = (quantity: number, sku: string = item.sku) => ({ ...draft, stock: { sku, quantity } });
+
+describe("merchant customers", () => {
+  it("keeps the whole history, but shows the newest open shipment in the active view", () => {
+    const f = fixture();
+    f.run(shop, create);
+    f.now.setMinutes(f.now.getMinutes() + 1);
+    const buyer = { ...draft.buyer, name: "SAFA", phone: "0599000099", locality: { en: "Taffuh", ar: "تفوح" } };
+    const id = f.out({ ...draft, buyer, invoiceNumber: "second" });
+    f.run(driver, { type: "completeDelivery", parcelId: id, ...proof, receipt });
+    const groups = customersFor(f.s, merchant, "الخليل");
+    expect(groups.all).toHaveLength(1);
+    expect(groups.repeat[0].latest.buyer.locality.en).toBe("Taffuh");
+    expect(groups.active[0].latest.id).toBe(parcelId);
+    expect(groups.active[0].parcels.map(p => p.id)).toEqual([id, parcelId]);
+    for (const query of [parcelId, "S-150", " safa ", "+970 599 000 099", "٠٥٩٩٠٠٠٠٩٩"]) {
+      expect(customersFor(f.s, merchant, query).repeat).toHaveLength(1);
+    }
+    f.run(shop, { type: "cancelParcel", parcelId, reason: "Change" });
+    expect(customersFor(f.s, merchant).active).toHaveLength(0);
+  });
+
+  it("keeps same-name contacts separate and does not leak shipments across a user's roles", () => {
+    const f = fixture();
+    f.run(shop, create);
+    f.run(shop, { ...create, submitKey: "another", draft: {
+      ...draft, invoiceNumber: "second", buyer: { ...draft.buyer, phone: "0599000088" },
+    } });
+    f.run(other, { ...create, draft: { ...draft, invoiceNumber: "private" } });
+    f.s.users.find(u => u.id === shop)!.roles.push("dispatcher");
+    const groups = customersFor(f.s, merchant);
+    expect(groups.all).toHaveLength(2);
+    expect(groups.repeat).toHaveLength(0);
+    expect(customersFor(f.s, merchant, "private").all).toHaveLength(0);
+    expect(customersFor(f.s, user(dispatch)).all).toHaveLength(0);
+    f.s.users.find(u => u.id === shop)!.status = "suspended";
+    expect(customersFor(f.s, merchant).all).toHaveLength(0);
+  });
+});
 
 describe("stock on shipments", () => {
   it("reserves once, changes products atomically and releases only the latest quantity at cancellation", () => {

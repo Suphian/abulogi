@@ -4,7 +4,11 @@ import { buyerLink, chooseLanguage, field, offlineTiles, start, type Language } 
 async function checkLanguage(page: Page, lang: Language) {
   await expect(page.locator("html")).toHaveAttribute("lang", lang);
   await expect(page.locator("main h1").first()).toBeVisible();
-  await expect(page, page.url()).toHaveTitle(lang === "ar" ? "أبو لوجي" : "AbuLogi");
+  const path = new URL(page.url()).pathname;
+  const role = path.startsWith("/shop") ? { en: " Merchant", ar: " التاجر" }
+    : path.startsWith("/driver") ? { en: " Driver", ar: " السائق" } : null;
+  await expect(page, page.url()).toHaveTitle((lang === "ar" ? "أبو لوجي" : "AbuLogi") + (role?.[lang] ?? ""));
+  if (role) await expect(page.locator(".ui-profile-brand:visible")).toHaveText(role[lang].trim());
   const copy = await page.evaluate(() => {
     const text = [document.body.innerText];
     for (const element of document.querySelectorAll("[aria-label],[title],[alt],input,textarea")) {
@@ -33,7 +37,7 @@ const workspaces = {
   Hala: ["/dispatch", "/dispatch/parcels", "/dispatch/parcels/ABU-1001", "/dispatch/parcels/ABU-1016",
     "/dispatch/parcels/ABU-1025", "/dispatch/exceptions", "/dispatch/manifest/u-driver-1", "/dispatch/import",
     "/features", "/messages"],
-  Sameer: ["/shop", "/shop/shipments/ABU-1017", "/shop/shipments/ABU-1031/edit",
+  Sameer: ["/shop", "/shop/customers", "/shop/reports", "/shop/shipments/ABU-1017", "/shop/shipments/ABU-1031/edit",
     "/shop/shipments/ABU-1031/label", "/shop/payouts"],
   Karam: ["/driver?view=parcels", "/driver/stops/ABU-1020", "/driver/stops/ABU-1020/complete", "/driver/shift"],
   Nour: ["/office/users", "/office/shops", "/office/shops?shop=shop-shoes", "/office/rates?view=service",

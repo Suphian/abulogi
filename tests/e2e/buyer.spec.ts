@@ -1,11 +1,29 @@
 import { expect, test } from "@playwright/test";
 import { button, buyerLink, field, start } from "./helpers";
 
+test("a private customer link drops the merchant name even in a signed-in tab", async ({ page }) => {
+  await start(page);
+  const tracking = await page.getByRole("link", { name: "Customer", exact: true }).getAttribute("href");
+  await button(page, "Merchant").click();
+  await button(page.getByRole("dialog"), /^Sameer\s/).click();
+  await expect(page).toHaveTitle("AbuLogi Merchant");
+  await page.goto(tracking!);
+  await expect(page.getByRole("main")).toContainText("ABU-1023");
+  await expect(page).toHaveTitle("AbuLogi");
+  await expect(page.locator(".ui-profile-brand")).toHaveCount(0);
+});
+
 test("a customer confirms availability and requests a new day from the tracking link", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-12-27T08:00:00Z"));
   await start(page);
   await page.getByRole("link", { name: "Customer", exact: true }).click();
   await expect(page.getByRole("main")).toContainText("ABU-1023");
+  const summary = page.getByRole("main").locator("header");
+  await expect(summary.getByRole("img", { name: "AbuLogi", exact: true })).toBeVisible();
+  await expect(summary.getByText("Confirmed", { exact: true })).toBeVisible();
+  await expect(summary.getByText(/10:00–14:00/)).toBeVisible();
+  await expect(summary.getByText("₪95", { exact: true })).toBeVisible();
+  await expect(page.getByText("Wasla Phone Accessories", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Track parcel" }).click();
   await expect(page.getByRole("list", { name: "Where the parcel is" })).toBeVisible();
   await button(page, "Confirm availability").click();
@@ -17,8 +35,10 @@ test("a customer confirms availability and requests a new day from the tracking 
   await button(dialog, "Send request").click();
   await page.reload();
   await expect(page.getByText(/Requested .*28 Dec.*awaiting confirmation/)).toBeVisible();
+  await expect(summary.getByText("Original time")).toBeVisible();
   await button(page, "Keep the original time").click();
   await expect(page.getByText("Availability confirmed")).toBeVisible();
+  await expect(summary.getByText("Delivery time")).toBeVisible();
 });
 
 test("a buyer receives a support reply, files a separate complaint and rates the service", async ({ page, context }) => {

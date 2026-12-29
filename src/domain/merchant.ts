@@ -1,8 +1,9 @@
 import { active, shopOf } from "./access";
 import { csv } from "./csv";
+import { sayText } from "./demoText";
 import { balanceOf } from "./money";
 import { parcelFor, parcelsFor } from "./reads";
-import { dayOf, isEditable, isOpen, nextInvoiceNumber } from "./rules";
+import { dayOf, isEditable, isOpen, mobile, nextInvoiceNumber, normalized } from "./rules";
 import type { Actor, AppState, Parcel } from "./types";
 
 function ownShop(state: AppState, actor: Actor) {
@@ -24,7 +25,7 @@ export function shipmentGroups(state: AppState, actor: Actor, by: "routes" | "cu
     if (p.shopId !== shop || (by === "routes" && !isOpen(p))) continue;
     const { areaId, locality, phone, name } = p.buyer;
     const key = by === "routes" ? JSON.stringify([areaId, locality.en, locality.ar])
-      : JSON.stringify([phone, name.trim().toLowerCase()]);
+      : JSON.stringify([mobile(phone) ?? phone, name.trim().toLowerCase()]);
     const group = groups.get(key) ?? [];
     group.push(p);
     groups.set(key, group);
@@ -32,6 +33,22 @@ export function shipmentGroups(state: AppState, actor: Actor, by: "routes" | "cu
   return Array.from(groups, ([key, parcels]) => ({
     key, parcels: parcels.sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
   })).sort((a, b) => b.parcels[0].createdAt.localeCompare(a.parcels[0].createdAt));
+}
+
+export function customersFor(state: AppState, actor: Actor, query = "") {
+  const term = mobile(query) ?? normalized(query);
+  // A match on a past shipment should still open the customer's full shop history.
+  const all = shipmentGroups(state, actor, "customers")
+    .filter(({ parcels }) => !term || parcels.some(({ buyer, id, invoiceNumber }) => [
+      sayText(buyer.name, "en"), sayText(buyer.name, "ar"), buyer.locality.en, buyer.locality.ar,
+      mobile(buyer.phone) ?? buyer.phone, id, invoiceNumber,
+    ].some(field => normalized(field).includes(term))))
+    .map(group => ({ ...group, latest: group.parcels[0] }));
+  const active = all.flatMap(group => {
+    const latest = group.parcels.find(isOpen);
+    return latest ? [{ ...group, latest }] : [];
+  }).sort((a, b) => b.latest.createdAt.localeCompare(a.latest.createdAt));
+  return { all, active, repeat: all.filter(group => group.parcels.length > 1) };
 }
 
 export function inventoryFor(state: AppState, actor: Actor, editingId?: string) {

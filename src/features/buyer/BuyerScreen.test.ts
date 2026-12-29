@@ -1,7 +1,7 @@
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, expect, it, vi } from "vitest";
-import { dispatch, driver, fixture, proof, receipt } from "@/domain/fixtures";
+import { dispatch, draft, driver, finance, fixture, proof, receipt } from "@/domain/fixtures";
 import { LanguageProvider } from "@/i18n";
 import { BuyerScreen } from "./BuyerScreen";
 
@@ -21,17 +21,54 @@ function page(token = buyer().token) {
   return renderToStaticMarkup(h(LanguageProvider, null, h(BuyerScreen, { token })));
 }
 
+function summary() {
+  return page().split("</header>")[0].replace(/<[^>]*>/g, " ");
+}
+
 it("opens with parcel status and exposes tracking, notifications, reply and service actions", () => {
   const html = page();
   expect(html).toContain('href="#tracking"');
   expect(html).toContain('href="#support"');
   expect(html).toContain('href="tel:' + f.s.settings.supportPhone + '"');
   const visible = html.replace(/<[^>]*>/g, "");
+  expect(visible).toMatch(/Out for delivery.*10:00–13:00.*Due on delivery.*₪150.*Shoes.*Khutwa Shoes.*ABU-1/);
   expect(visible).toMatch(/Out for delivery.*Delivery notifications.*Confirm availability.*Reschedule delivery/);
   expect(visible).toMatch(/Tracking history.*Message support.*Submit a complaint.*Rate service/);
   f.run(buyer(), { type: "buyerReschedule", preferredDay: "2026-12-26" });
+  expect(summary()).toMatch(/Original time.*10:00–13:00/);
   expect(page()).toContain("awaiting confirmation");
   expect(page()).toContain("Keep the original time");
+});
+
+it("shows only the number of stops ahead and removes it while a delivery is on hold", () => {
+  expect(summary()).toContain("You’re next");
+  const other = f.out({ ...draft, invoiceNumber: "second", contents: "Other order" });
+  f.run(dispatch, { type: "reorderStops", driverId: driver, parcelIds: [other, f.parcel().id] });
+  expect(summary()).toContain("1 stop before you");
+  expect(page()).not.toMatch(/Other order|ABU-2/);
+  f.run(buyer(), { type: "buyerRefuse", reason: "Wrong order" });
+  expect(summary()).toContain("Delivery on hold");
+  expect(summary()).not.toMatch(/stop before you|You’re next/);
+});
+
+it("distinguishes prepayment from an amount to collect at the door", () => {
+  f = fixture();
+  f.out({ ...draft, payment: "prepaid", amountDueAgorot: 0 });
+  expect(summary()).toContain("Prepaid");
+  expect(summary()).not.toMatch(/Due on delivery|Balance due/);
+});
+
+it("keeps the handoff time and outstanding balance separate from later payments", () => {
+  const parcelId = f.parcel().id;
+  f.run(driver, { type: "completeDelivery", parcelId, ...proof, partReason: "Private note",
+    receipt: { ...receipt, amountAgorot: 10000 } });
+  expect(summary()).toMatch(/Delivered.*12:00.*Balance due.*₪50/);
+  f.now.setTime(+f.now + 600_000);
+  f.run(finance, { type: "recordPayment", parcelId,
+    receipt: { ...receipt, amountAgorot: 5000, method: "electronic", number: "PRIVATE" } });
+  expect(summary()).toMatch(/Delivered.*12:00.*Balance due.*₪0/);
+  expect(summary()).not.toMatch(/10:00–13:00|12:10/);
+  expect(page()).not.toMatch(/Private note|PRIVATE/);
 });
 
 it("shows support replies, complaints and ratings even after delivery without exposing the signature", () => {

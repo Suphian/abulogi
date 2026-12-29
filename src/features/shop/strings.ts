@@ -26,7 +26,8 @@ export const business = {
   balance: {"en":"Still due","ar":"المبلغ المتبقي"},
   delivered: {"en":"Orders delivered","ar":"الطلبات المسلّمة"},
   prepaid: {"en":"Prepaid orders","ar":"طلبات مدفوعة مسبقًا"},
-  note: { en: "By delivery date. Fees appear in payouts.", ar: "حسب تاريخ التسليم. تظهر الرسوم في المستحقات." },
+  note: { en: "Sales by delivery date, before delivery fees.", ar: "المبيعات حسب تاريخ التسليم، قبل خصم رسوم التوصيل." },
+  payoutNote: { en: "Fees, pending amounts and transfers", ar: "الرسوم والمبالغ المستحقة والحوالات" },
   recorded: { en: "Recorded invoice total", ar: "مجموع الفواتير المسجّلة" },
   missingValues: { en: "Prepaid orders without a recorded value", ar: "طلبات مدفوعة مسبقًا لم تُسجّل قيمتها" },
   prepaidTotal: { en: "Paid directly to shop", ar: "المدفوع للمتجر مباشرة" },
@@ -46,10 +47,7 @@ export const business = {
 };
 
 export const words = {
-  overview: { en: "Operations", ar: "العمليات" },
   byTown: { en: "Active shipments by destination", ar: "الشحنات الجارية حسب الوجهة" },
-  byCustomer: { en: "Customer shipment history", ar: "سجل شحنات العملاء" },
-  findCustomer: { en: "Search by name or phone", ar: "ابحث بالاسم أو رقم الجوال" },
   findRoute: { en: "Search by town or parcel ID", ar: "ابحث بالبلدة أو رقم الطرد" },
   noMatches: { en: "No matches", ar: "لا توجد نتائج" },
   noRoutes: { en: "No active routes", ar: "لا توجد مسارات نشطة" },

@@ -1,14 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { PhoneLink, ShopStatusPill, WindowText } from "@/components";
+import { ShopStatusPill, WindowText } from "@/components";
 import { screens } from "@/components/strings";
 import { shipmentGroups } from "@/domain/merchant";
 import { useLang } from "@/i18n";
-import { EmptyState, List, ListRow, Ltr, Row, SearchInput, Stack, Text, Workspace } from "@/ui";
+import { EmptyState, List, ListRow, Ltr, SearchInput, Stack, Text, Workspace } from "@/ui";
 import { Sales, Inventory } from "./Business";
+import { Customers } from "./Customers";
 import { shipmentPath, useShop } from "./shop";
-import { business, words } from "./strings";
+import { words } from "./strings";
 
 export function ServicesScreen() {
   const { t } = useLang();
@@ -28,40 +29,36 @@ export function InventoryScreen() {
 
 export function ReportsScreen() {
   const { t } = useLang();
-  return <Workspace width="reading" title={t(screens.shopReports)}>
-    <Stack><Text as="h2" strong size="lead">{t(business.sales)}</Text><Sales /></Stack>
-  </Workspace>;
+  return <Workspace width="reading" title={t(screens.shopReports)}><Sales /></Workspace>;
 }
 
 export function Directory({ by }: { by: "routes" | "customers" }) {
+  return by === "customers" ? <Customers /> : <Routes />;
+}
+
+function Routes() {
   const { state, actor } = useShop();
   const { t, say } = useLang();
   const [query, setQuery] = useState("");
-  const routes = by === "routes";
-  const label = t(routes ? words.findRoute : words.findCustomer);
+  const label = t(words.findRoute);
   const needle = query.trim().toLowerCase();
-  const groups = shipmentGroups(state, actor, by).filter(({ parcels }) => parcels.some(({ buyer, id }) => {
-    const fields = routes ? [buyer.locality.ar, buyer.locality.en, id]
-      : [buyer.phone, buyer.name, say(buyer.name)];
-    return fields.some(value => value.toLowerCase().includes(needle));
-  }));
-  return <Workspace width="reading" title={t(routes ? screens.shopRoutes : screens.shopCustomers)}>
+  const groups = shipmentGroups(state, actor, "routes").filter(({ parcels }) => parcels.some(({ buyer, id }) =>
+    [buyer.locality.ar, buyer.locality.en, id].some(value => value.toLowerCase().includes(needle))));
+  return <Workspace width="reading" title={t(screens.shopRoutes)}>
     <Stack>
-      <Text strong size="lead">{t(routes ? words.byTown : words.byCustomer)}</Text>
+      <Text strong size="lead">{t(words.byTown)}</Text>
       <SearchInput label={label} placeholder={label} value={query} onChange={e => setQuery(e.target.value)} />
-      {!groups.length && <EmptyState title={t(needle ? words.noMatches : routes ? words.noRoutes : words.empty)} />}
+      {!groups.length && <EmptyState title={t(needle ? words.noMatches : words.noRoutes)} />}
       {groups.map(({ key, parcels }) => {
         const { buyer } = parcels[0];
         return <details className="ui-alerts" key={key}>
           <summary>
-            <bdi>{routes ? t(buyer.locality) : say(buyer.name)}</bdi>
-            {!routes && <> · <Ltr>{buyer.phone}</Ltr></>}
+            <bdi>{t(buyer.locality)}</bdi>
             <span>{parcels.length}</span>
           </summary>
-          {!routes && <Row><PhoneLink phone={buyer.phone} /></Row>}
           <List>{parcels.map(p => <ListRow key={p.id} href={shipmentPath(p.id)}
             title={<Ltr>{p.id}</Ltr>}
-            detail={<Stack gap={1}><bdi>{routes ? say(p.buyer.name) : t(p.buyer.locality)}</bdi>
+            detail={<Stack gap={1}><bdi>{say(p.buyer.name)}</bdi>
               <WindowText window={p.window} /></Stack>}
             trailing={<ShopStatusPill parcel={p} />} />)}</List>
         </details>;

@@ -67,8 +67,9 @@ export function Sales() {
   const invalid = period === "range" && from && to && from > to;
   const since = period === "range" ? from : period === "today" ? today : period === "month" ? today.slice(0, 7) : "";
   const report = salesFor(state, actor, since, period === "range" ? to : today);
-  return <Stack>
-    <Row gap={1}>{(["today", "month", "all", "range"] as const).map(key =>
+  return <Stack className="ui-sales">
+    <Text tone="muted">{t(b.note)}</Text>
+    <Row gap={1} className="ui-sales-period">{(["today", "month", "all", "range"] as const).map(key =>
       <Button key={key} variant={period === key ? "primary" : "quiet"} aria-pressed={period === key}
         onClick={() => setPeriod(key)}>{t(b[key])}</Button>)}</Row>
     {period === "range" && <Grid gap={2} min={155} className="items-start">
@@ -83,15 +84,20 @@ export function Sales() {
       </div>
       <Facts items={[
         { key: "orders", label: t(b.delivered), value: report.count },
+        { key: "units", label: t(b.units), value: report.units },
         { key: "prepaid", label: t(b.prepaid), value: report.prepaid },
         ...(report.missingValues ? [{ key: "missing", label: t(b.missingValues), value: report.missingValues }] : []),
         { key: "prepaidTotal", label: t(b.prepaidTotal), value: <Money agorot={report.prepaidTotal} /> },
-        { key: "units", label: t(b.units), value: report.units },
+      ]} />
+      <Facts items={[
         ...(["paid", "refunds", "waived", "balance"] as const).map(key =>
           ({ key, label: t(b[key]), value: <Money agorot={report[key]} /> })),
         { key: "net", label: t(b.net), value: <Money agorot={report.paid - report.refunds} /> },
       ]} />
-      <Text size="small" tone="muted">{t(b.note)}</Text>
+      <Row gap={2} className="justify-between">
+        <Text className="flex-1" size="small" tone="muted">{t(b.payoutNote)}</Text>
+        <Button variant="quiet" href="/shop/payouts" icon={<Icon name="wallet" />}>{t(b.payouts)}</Button>
+      </Row>
       {report.count > 0 && <>
         <Button variant="secondary" icon={<Icon name="download" />}
           onClick={() => downloadCsv(salesCsv(report), "AbuLogi-sales.csv")}>{t(b.download)}</Button>

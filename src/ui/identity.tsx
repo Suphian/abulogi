@@ -1,16 +1,17 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+type BrandProps = { label: string; href?: string; profile?: string };
+
 /** With an href, the logo is the way home. */
-export function Brand({ label, href }: { label: string; href?: string }) {
+export function Brand({ label, href, profile }: BrandProps) {
   const logo = <span className="ui-lockup" role="img" aria-label={label} />;
-  return href ? <Link href={href} className="ui-home-link">{logo}</Link> : logo;
+  const brand = href ? <Link href={href} className="ui-home-link">{logo}</Link> : logo;
+  return profile ? <span className="ui-profile-brand">{brand}<span className="ui-brand-role">{profile}</span></span> : brand;
 }
 
-export function PhoneBrand({ label, href, action, children }: {
-  label: string; href: string; action: ReactNode; children?: ReactNode;
-}) {
-  return <div className="ui-phone-brand"><Brand label={label} href={href} />{children}{action}</div>;
+export function PhoneBrand({ action, ...brand }: BrandProps & { action: ReactNode }) {
+  return <div className="ui-phone-brand"><Brand {...brand} />{action}</div>;
 }
 
 interface MastheadProps {

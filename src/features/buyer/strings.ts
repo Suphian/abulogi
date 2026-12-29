@@ -1,6 +1,7 @@
 import type { PluralForms } from "@/i18n";
 
 export const words = {
+  brand: { en: "AbuLogi", ar: "أبو لوجي" },
   alerts: {"en":"Delivery notifications","ar":"إشعارات التوصيل"},
   simulated: {"en":"Simulated messages","ar":"رسائل تجريبية"},
   empty: {"en":"No messages yet","ar":"لا توجد رسائل بعد"},
@@ -23,11 +24,13 @@ export const words = {
   feedback: {"en":"Help & feedback","ar":"المساعدة والتقييم"},
   unavailable: { en: "This link won’t open", ar: "تعذّر فتح الرابط" },
   check: { en: "Check the link or ask the shop for a new one.", ar: "تأكد من الرابط أو اطلب رابطًا جديدًا من المتجر." },
-  window: { en: "Delivery", ar: "موعد التوصيل" },
+  window: { en: "Delivery time", ar: "وقت التوصيل" },
+  original: { en: "Original time", ar: "الموعد الأصلي" },
   destination: { en: "Address", ar: "العنوان" },
-  due: { en: "To pay", ar: "عند الاستلام" },
+  payment: { en: "Payment", ar: "الدفع" },
+  due: { en: "Due on delivery", ar: "عند الاستلام" },
   paid: { en: "Paid", ar: "المدفوع" },
-  balance: { en: "Still owed", ar: "المتبقي" },
+  balance: { en: "Balance due", ar: "المتبقي" },
   refund: { en: "Refunded", ar: "أُعيد لك" },
   fee: { en: "No extra delivery charge at the door", ar: "لا تدفع أي أجرة توصيل إضافية عند الاستلام" },
   support: { en: "Call support", ar: "اتصل بالدعم" },

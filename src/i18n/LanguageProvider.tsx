@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Lang, Text2 } from "@/domain";
-import { demoText, sayText } from "@/domain/demoText";
+import { sayText } from "@/domain/demoText";
 import {
   chooseLanguage, chooseTheme, languageKey, themeKey, translate, type Theme, type Values,
 } from "./language";
@@ -41,19 +41,6 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   );
   const [themeStored, setThemeStored] = useState(true);
   const manual = useRef<Lang | null>(null);
-
-  useEffect(() => {
-    const title = demoText.company[lang];
-    function syncTitle() {
-      if (document.title !== title) document.title = title;
-    }
-
-    // Next.js can restore the server title after hydration or navigation.
-    syncTitle();
-    const observer = new MutationObserver(syncTitle);
-    observer.observe(document.head, { childList: true, subtree: true, characterData: true });
-    return () => observer.disconnect();
-  }, [lang]);
 
   useEffect(() => {
     // A manual choice can differ from the browser's preferred scheme.

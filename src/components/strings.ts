@@ -1,11 +1,11 @@
 import type { Text2 } from "@/domain";
 
 export const screens = {
-  shopHome: { en: "Operations", ar: "العمليات" },
+  shopHome: { en: "Overview", ar: "نظرة عامة" },
   shopRoutes: { en: "Routes", ar: "المسارات" },
   shopCustomers: { en: "Customers", ar: "العملاء" },
   shopInventory: { en: "Inventory", ar: "المخزون" },
-  shopReports: { en: "Reports", ar: "التقارير" },
+  shopReports: { en: "Sales reports", ar: "تقارير المبيعات" },
   newParcel: { en: "New parcel", ar: "طرد جديد" },
   shipments: { en: "Shipments", ar: "الشحنات" },
   shipment: { en: "Shipment details", ar: "تفاصيل الشحنة" },
@@ -30,10 +30,7 @@ export const screens = {
   officeHome: { en: "Office", ar: "المكتب" },
   money: { en: "Money", ar: "المال" },
   overview: { en: "Overview", ar: "نظرة عامة" },
-  shipping: { en: "Shipping", ar: "الشحن" },
   services: { en: "Services", ar: "الخدمات" },
-  tracking: { en: "Tracking", ar: "التتبع" },
-  payment: { en: "Payment", ar: "الدفع" },
   settings: { en: "Settings", ar: "الإعدادات" },
   users: { en: "People", ar: "المستخدمون" },
   shops: { en: "Shops", ar: "المتاجر" },
@@ -49,6 +46,7 @@ export const screens = {
 
 // Keep the old page names searchable without adding duplicate results.
 export const previousNames: Partial<Record<keyof typeof screens, Text2>> = {
+  shopHome: { en: "Operations", ar: "العمليات" },
   find: { en: "Find a parcel", ar: "البحث عن طرد" },
   shipments: { en: "My shipments", ar: "شحناتي" },
   payouts: { en: "My payouts", ar: "مستحقاتي" },

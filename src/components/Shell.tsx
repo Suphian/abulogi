@@ -20,6 +20,7 @@ import { MoneyTimeline, ParcelRow } from "./parcels";
 import { ParcelTrack } from "./ParcelTrack";
 import { PersonSwitcher } from "./PersonSwitcher";
 import { screens, words } from "./strings";
+import { workspaceLabel } from "./WorkspaceTitle";
 
 const MenuContext = createContext<WorkspaceMenu | null>(null);
 
@@ -122,25 +123,14 @@ function SignedIn({ user, path, children }: { user: User; path: string; children
   const nav = frameNav(menu, lang);
   const home = landingPath(user.roles);
   const merchant = path === "/shop" || path.startsWith("/shop/");
-  const headerNav = merchant && menu.permitted && (
-    <nav className="ui-brand-nav" dir={lang === "ar" ? "rtl" : "ltr"} aria-label={t(words.shop)}>
-      {([
-        ["/shop", screens.overview],
-        ["/shop/new", screens.shipping],
-        ["/shop/services", screens.services],
-        ["/shop/shipments", screens.tracking],
-        ["/shop/payouts", screens.payment],
-      ] as const).map(([href, label]) => (
-        <Link key={href} href={href} aria-current={path === href ? "page" : undefined}>{t(label)}</Link>
-      ))}
-    </nav>
-  );
+  const showTools = merchant && menu.permitted;
+  const profile = workspaceLabel(path, user)?.[lang];
   const shared = path === "/messages" || path === "/features";
   const [overlay, setOverlay] = useState<Overlay>(null);
   const close = () => setOverlay(null);
   const switchPerson = () => setOverlay("people");
-  const account = <AccountMenu user={user} compact={!!headerNav} onSwitch={switchPerson} onReset={() => setOverlay("reset")} />;
-  const tools = headerNav && <MerchantTools onSearch={() => setOverlay("search")}>
+  const account = <AccountMenu user={user} compact={showTools} onSwitch={switchPerson} onReset={() => setOverlay("reset")} />;
+  const tools = showTools && <MerchantTools onSearch={() => setOverlay("search")}>
     {account}
   </MerchantTools>;
   const parcel = overlay && typeof overlay === "object" ? parcelFor(state, actor, overlay.parcelId) : null;
@@ -164,8 +154,8 @@ function SignedIn({ user, path, children }: { user: User; path: string; children
         fullWidthBrand={merchant}
         key={path}
         {...nav}
-        brand={<><Brand label={t(words.app)} href={home} />{headerNav}{tools}</>}
-        banner={<PhoneBrand label={t(words.app)} href={home} action={tools || <LanguageToggle />}>{headerNav}</PhoneBrand>}
+        brand={<><Brand label={t(words.app)} href={home} profile={profile} />{tools}</>}
+        banner={<PhoneBrand label={t(words.app)} href={home} profile={profile} action={tools || <LanguageToggle />} />}
         moreLabel={t(words.more)}
         closeLabel={t(words.close)}
         skipLabel={t(words.skip)}

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
+import { WorkspaceTitle } from "@/components/WorkspaceTitle";
 import { DataProvider } from "@/data";
 import { LanguageProvider, languageScript } from "@/i18n";
 import { ToastProvider } from "@/ui";
@@ -52,7 +53,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body>
         <LanguageProvider>
           <ToastProvider>
-            <DataProvider>{children}</DataProvider>
+            <DataProvider>
+              <WorkspaceTitle />
+              {children}
+            </DataProvider>
           </ToastProvider>
         </LanguageProvider>
       </body>
