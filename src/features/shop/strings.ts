@@ -140,6 +140,10 @@ export const words = {
   payment: { en: "Item payment", ar: "دفع ثمن الطلب" },
   on_delivery: { en: "Payment on delivery", ar: "الدفع عند الاستلام" },
   prepaid: { en: "Already paid", ar: "مدفوع مسبقًا" },
+  previousTotal: {
+    en: "Previous total ₪{total}. Enter the item price without delivery.",
+    ar: "المجموع السابق ₪{total}. أدخل ثمن الطلب دون أجرة التوصيل.",
+  },
   itemAgorot: { en: "Item price", ar: "ثمن الطلب" },
   feeAgorot: { en: "Delivery fee", ar: "أجرة التوصيل" },
   prepaidAgorot: { en: "Amount paid to shop", ar: "المبلغ المدفوع للمتجر" },

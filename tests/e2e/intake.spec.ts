@@ -224,7 +224,7 @@ test("drafts and parcels saved before this change keep their own town", async ({
   await page.evaluate(() => {
     sessionStorage.setItem("abulogi.draft.shop-shoes.u-shop-shoes.new", JSON.stringify({ submitKey: "old-draft", fields: {
       name: "Test Buyer", phone: "0569000999", areaId: "dura", locality: "Beit Awwa", landmark: "Sample shop", mapPin: "https://maps",
-      contents: "Running shoes", size: "small", invoiceNumber: "TEST-OLD", payment: "on_delivery", itemAgorot: "150",
+      contents: "Running shoes", size: "small", invoiceNumber: "TEST-OLD", payment: "on_delivery", amountDueAgorot: "150",
     } }));
     // As saved before this change: no weight. Staff have since removed the town.
     const state = JSON.parse(localStorage.getItem("abulogi.state")!);
@@ -239,10 +239,14 @@ test("drafts and parcels saved before this change keep their own town", async ({
   await expect(field(page, "Buyer name")).toHaveValue("Test Buyer");
   await expect(place(page)).toHaveValue("dura/Beit Awwa");
   await expect(button(to(page), "Pin this location")).toBeVisible();
+  await expect(field(page, "Item price")).toHaveValue("");
+  await expect(field(page, "Item price")).toHaveAccessibleDescription(/Previous total ₪150/);
   await expect(field(page, "Weight")).toHaveValue("");
   await button(page, "Create parcel").click();
   await expect(field(page, "Weight")).toBeFocused();
   await field(page, "Weight").fill("8");
+  await button(page, "Create parcel").click();
+  await expect(field(page, "Item price")).toBeFocused();
   expect(Number(await fee(page).inputValue())).toBeGreaterThan(22);
 
   await page.goto("/shop/shipments/ABU-1031");
@@ -262,6 +266,7 @@ test("drafts and parcels saved before this change keep their own town", async ({
 });
 
 test("the town list and the weight work in Arabic, with Arabic digits", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
   await start(page, "Omar", "ar");
   await page.goto("/shop/shipments/ABU-1029/edit");
   const town = place(page, "البلدة أو الحي");
@@ -269,6 +274,25 @@ test("the town list and the weight work in Arabic, with Arabic digits", async ({
   await expect(town.locator("optgroup").first()).toHaveAttribute("label", "منطقة الخليل");
   await page.goto("/shop/new");
   await town.selectOption({ label: "بيت أمر" });
+  // Each pair should share one row on a narrow phone in either language.
+  async function checkPairs() {
+    for (const selector of ["[name=pickupMode][type=radio]", "[name=payment][type=radio]",
+      "[name=size], [name=weight]", "[name=itemAgorot], [name=feeAgorot]"]) {
+      const positions = await page.locator(selector).evaluateAll(nodes => nodes.map(node => {
+        const rect = (node.closest("label") ?? node).getBoundingClientRect();
+        return { top: rect.top, height: rect.height };
+      }));
+      expect(positions).toHaveLength(2);
+      expect(positions[0].top, selector).toBeCloseTo(positions[1].top, 0);
+      if (test.info().project.name !== "laptop") {
+        for (const { height } of positions) expect(height, selector).toBeGreaterThanOrEqual(44);
+      }
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  }
+  await checkPairs();
+  await field(page, "الوزن").fill("٢٨٫٨٨٨");
+  await expect(field(page, "الوزن")).toHaveValue("28.888");
   await field(page, "الوزن").fill("٧٫٥");
   await expect(field(page, "الوزن")).toHaveValue("7.5");
   expect(Number(await fee(page).inputValue())).toBeGreaterThan(23);
@@ -280,6 +304,7 @@ test("the town list and the weight work in Arabic, with Arabic digits", async ({
   await town.selectOption({ label: "بيت أمر" });
   await chooseLanguage(page, "en");
   await expect(place(page).locator("option:checked")).toHaveText("Beit Ummar");
+  await checkPairs();
 });
 
 test("ASAP or a scheduled pickup with a valid time in Hebron", async ({ page }) => {

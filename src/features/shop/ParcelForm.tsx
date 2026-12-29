@@ -24,16 +24,18 @@ import { VehicleLine } from "./carry/VehicleLine";
 import { CustomerInput } from "./customers/CustomerInput";
 import { CustomerUpdate } from "./customers/CustomerUpdate";
 import { fieldsFor, parseMapPin, toDraft, westernDigits, type DraftFields } from "./draft";
-import { chosenPlace, pickupChoice } from "./places/choice";
+import { chosenPlace, pickupChoice, pinText } from "./places/choice";
 import { holdsDropOff } from "./places/dropOff";
 import { DropOffPlace } from "./places/DropOffPlace";
 import { PickupField } from "./places/PickupMenu";
-import { chosenFields, customerFields, fillUsual, pinnedPlace } from "./prefill";
+import { chosenFields, customerFields, fillUsual, ownPin, pinnedPlace } from "./prefill";
 import { shipmentPath, useShop } from "./shop";
 import { words } from "./strings";
 
 type Problem = { field?: string; message: Text2 };
-type WorkingFields = DraftFields & { addressPhone?: string };
+type WorkingFields = DraftFields & { addressPhone?: string; previousTotal?: string };
+
+const choices = "grid-cols-[repeat(auto-fit,minmax(min(100%,140px),1fr))]";
 
 function loadDraft(key: string, parcel?: Parcel, heavy?: boolean) {
   const fields = fieldsFor(parcel, heavy);
@@ -49,6 +51,12 @@ function loadDraft(key: string, parcel?: Parcel, heavy?: boolean) {
       if (parcel && saved.expectedFeeAgorot !== parcel.feeAgorot) saved.fields.feeAgorot = fields.feeAgorot;
       saved.fields.pickupMode ??= saved.fields.pickupAt ? "scheduled" : "asap";
       delete saved.fields.contents;
+      // The old total included delivery. Keep it as a reference, so nobody adds the fee twice.
+      if (typeof saved.fields.amountDueAgorot === "string" && saved.fields.itemAgorot === undefined) {
+        saved.fields.previousTotal = westernDigits(saved.fields.amountDueAgorot.trim());
+        saved.fields.itemAgorot = "";
+        delete saved.fields.amountDueAgorot;
+      }
       saved.fields.feeAgorot ??= fields.feeAgorot;
       saved.fields.prepaidAgorot ??= fields.prepaidAgorot;
       saved.fields.vehicles ??= fields.vehicles;
@@ -57,7 +65,8 @@ function loadDraft(key: string, parcel?: Parcel, heavy?: boolean) {
       saved.fields.customerId ??= fields.customerId;
       saved.fields.updateCustomer ??= fields.updateCustomer;
       saved.fields.pickup ??= fields.pickup;
-      saved.fields.weight ??= Number(saved.fields.weightGrams) > 0 ? String(Number(saved.fields.weightGrams) / 1000) : fields.weight;
+      const grams = Number(saved.fields.weightGrams);
+      saved.fields.weight ??= grams > 0 ? String(grams / 1000) : fields.weight;
       delete saved.fields.weightGrams;
       // A half-typed map link has no field to finish it in any more.
       if (!parseMapPin(String(saved.fields.mapPin))) saved.fields.mapPin = "";
@@ -241,7 +250,8 @@ export function ParcelForm({ parcel, customer }: { parcel?: Parcel; customer?: C
           <Stack gap={3}>
             <PickupField place={pickup} error={problem("pickup")} onChange={open ? pickup => change({ pickup }) : undefined} />
             <Field {...label("pickupMode")}>
-              <RadioCards name="pickupMode" value={fields.pickupMode} onChange={pickupMode => change({ pickupMode })}
+              <RadioCards name="pickupMode" value={fields.pickupMode} className={choices}
+                onChange={pickupMode => change({ pickupMode })}
                 options={[
                   { value: "asap", title: t(words.asap) },
                   { value: "scheduled", title: t(words.scheduled) },
@@ -276,14 +286,14 @@ export function ParcelForm({ parcel, customer }: { parcel?: Parcel; customer?: C
             </Stack>
             <Button variant="secondary" onClick={() => change({
               addressPhone: last.phone, areaId: last.areaId, locality: last.locality.en,
-              landmark: last.landmark, mapPin: last.mapPin ? [last.mapPin.lat, last.mapPin.lng].join(", ") : fields.mapPin,
+              landmark: last.landmark, mapPin: last.mapPin ? pinText(last.mapPin) : ownPin(fields, earlier),
             })}>{t(address.reuse)}</Button>
           </>}
         </Row>}
         <CustomerUpdate buyer={draft.buyer} chosen={fields.customerId} parcel={parcel}
           value={fields.updateCustomer} onChange={updateCustomer => change({ updateCustomer })} />
         <Divider />
-        <Grid gap={3} min={190}>
+        <div className="grid grid-cols-[minmax(0,2fr)_minmax(108px,1fr)] gap-3">
           <Field {...label("size")}>
             <Select {...input("size")} options={sizes.map(value => ({
               value, label: [t(parcelSize[value]), t(parcelSizeLimit[value])].join(" · "),
@@ -292,31 +302,34 @@ export function ParcelForm({ parcel, customer }: { parcel?: Parcel; customer?: C
           <Field {...label("weight")}>
             <WeightInput {...input("weight")} unit={t(kilogram)} />
           </Field>
-        </Grid>
+        </div>
         {desktop ? handling : (
           <Disclosure title={t(words.handling)} open={!!(initial.fields.vehicles || initial.fields.fragile)}>
             {handling}
           </Disclosure>
         )}
-        <Grid gap={3} className="items-start">
-          <Field {...label("payment")}>
-            <RadioCards name="payment" value={fields.payment} onChange={payment => change({ payment })}
-              options={[
-                { value: "on_delivery", title: t(words.on_delivery) },
-                { value: "prepaid", title: t(words.prepaid) },
-              ]} />
-          </Field>
+        <Field {...label("payment")}>
+          <RadioCards name="payment" value={fields.payment} className={choices} onChange={payment => change({ payment })}
+            options={[
+              { value: "on_delivery", title: t(words.on_delivery) },
+              { value: "prepaid", title: t(words.prepaid) },
+            ]} />
+        </Field>
+        <Grid gap={3} min={140} className="items-start">
           {fields.payment === "on_delivery" ? (
-            <Field {...label("itemAgorot")}><MoneyInput {...input("itemAgorot")} /></Field>
+            <Field {...label("itemAgorot")} hint={!fields.itemAgorot && fields.previousTotal &&
+              t(words.previousTotal, { total: fields.previousTotal })}>
+              <MoneyInput {...input("itemAgorot")} />
+            </Field>
           ) : (
             <Field {...label("prepaidAgorot")} optional={t(words.optional)} hint={t(words.prepaidHint)}>
               <MoneyInput {...input("prepaidAgorot")} required={false} />
             </Field>
           )}
+          <Field {...label("feeAgorot")}>
+            <MoneyInput {...input("feeAgorot")} value={fee} required={customFee || !!suggestion} />
+          </Field>
         </Grid>
-        <Field {...label("feeAgorot")}>
-          <MoneyInput {...input("feeAgorot")} value={fee} required={customFee || !!suggestion} />
-        </Field>
         {!parcel && <SendTracking checked={fields.tracking === "yes"}
           onChange={on => change({ tracking: on ? "yes" : "" })} />}
         <Divider />
