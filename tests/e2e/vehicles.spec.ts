@@ -13,7 +13,7 @@ async function chooseDriver(page: Page, id: string) {
   await confirm.getByLabel("Day", { exact: true }).fill(today);
   await button(confirm, "Save window").click();
   await expect(confirm).toBeHidden();
-  await button(page, "Assign").click();
+  await button(page, "Assign a driver").click();
   const assign = page.getByRole("dialog", { name: "Assign" });
   return { assign, driver: assign.getByRole("combobox", { name: "Driver or carrier" }) };
 }
