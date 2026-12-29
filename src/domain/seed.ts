@@ -240,7 +240,8 @@ export function createSeedState(env: Env): AppState {
   const cancelled = order(home, "dura", undefined, 3);
   run("u-shop-home", { type: "cancelParcel", parcelId: cancelled.id, reason: demo.duplicate.ar }, 2);
   order(shoes, "hebron", undefined, 1 / 60, { pickup: { placeId: "shop-shoes-warehouse" } });
-  order(phones, "bethlehem", 7500);
+  // Leave enough of the window for the online driver to fit this card into the run.
+  order(phones, "bethlehem", 7500, 0.25);
   // One pickup at Wasla covers four orders including the earlier confirmation.
   for (const areaId of ["halhul", "hebron", "bethlehem"]) trip(order(phones, areaId), d2, "confirmed");
   trip(order(home, "dura"), d1, "picked_up");

@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
-import { boardStatusFor, nextStep, offersFor, parcelFor, runFor, suggestFee, suggestPlan, unclaimedFor, type ParcelDraft } from "./index";
+import { pickupCancellation } from "./dispatch";
+import { boardStatusFor, execute, nextStep, offersFor, parcelFor, runFor, suggestFee, suggestPlan, unclaimedFor, type ParcelDraft } from "./index";
 import { admin, dispatch, draft, driver, fixture, other, shop, user, window } from "./fixtures";
 import { boardNoticesFor } from "./board";
 import { fits, vehicleKinds } from "./vehicles";
@@ -20,6 +21,72 @@ function market() {
   const status = (id: string, who = shop) => boardStatusFor(f.s, user(who), id, f.now);
   return { f, post, cards, status };
 }
+
+it.each([
+  { feeAgorot: 100 }, { size: "large" }, { pickupAt: "2026-12-26T08:00:00Z" },
+  { pickup: { placeId: "shop-shoes-warehouse" } },
+  { buyer: { ...draft.buyer, areaId: "dura", locality: { en: "Dura", ar: "دورا" } } },
+] satisfies Partial<ParcelDraft>[])("requires a fresh answer after changing %j", changes => {
+  const { f, post, cards } = market();
+  const parcelId = post();
+  const [old] = cards();
+  f.run(shop, { type: "editParcel", parcelId, draft: { ...draft, itemAgorot: 20000, ...changes } });
+  for (const type of ["acceptOffer", "passOffer"] as const) {
+    const result = execute(f.s, user(driver), { type, parcelIds: old.parcelIds, terms: old.terms }, f.env);
+    expect(result).toMatchObject({ ok: false, error: { field: "offer_changed" } });
+  }
+  const [fresh] = cards();
+  expect(fresh.terms).not.toBe(old.terms);
+  f.run(driver, { type: "acceptOffer", parcelIds: fresh.parcelIds, terms: fresh.terms });
+  expect(f.parcel(parcelId).status).toBe("confirmed");
+});
+
+it("rejects an outdated bundle answer without passing on the higher price", () => {
+  const { f, post, cards } = market();
+  const parcelId = post();
+  post();
+  const [old] = cards();
+  f.run(shop, { type: "raiseFee", parcelId, feeAgorot: 3000 });
+  f.blocked(driver, { type: "passOffer", parcelIds: old.parcelIds, terms: old.terms }, "wrong_status");
+  expect(cards()[0].payAgorot).toBe(5000);
+  expect(f.s.offerAnswers ?? []).toHaveLength(0);
+});
+
+it("reopens a declined price when a raise returns to that amount", () => {
+  const { f, post, cards, status } = market();
+  const parcelId = post();
+  const [old] = cards();
+  f.run(driver, { type: "passOffer", parcelIds: old.parcelIds, terms: old.terms });
+  expect(cards()).toEqual([]);
+  f.run(shop, { type: "editParcel", parcelId, draft: { ...draft, feeAgorot: 1000 } });
+  f.run(shop, { type: "raiseFee", parcelId, feeAgorot: old.payAgorot });
+  expect(status(parcelId)?.drivers).toBe(2);
+  expect(cards()).toMatchObject([{ parcelIds: [parcelId], payAgorot: old.payAgorot }]);
+});
+
+it("uses only the shop and towns for cards, order, distances and answers until acceptance", () => {
+  function seen(lat: number) {
+    const { f, post, cards } = market();
+    const once = { name: { en: "Private home", ar: "بيت خاص" }, landmark: "Blue gate", photoId: "private.jpg",
+      at: { lat, lng: 35.102123 } };
+    const id = post({ pickup: { once }, buyer: { ...draft.buyer, areaId: "dura", locality: f.s.areas[2].name } });
+    post();
+    const shown = cards();
+    const job = shown.find(c => c.parcelIds.join() === id)!;
+    expect(job.pickups).toEqual([{ name: f.s.shops[0].name, town: f.s.areas[0].name, parcelIds: [id] }]);
+    expect(job.addedKm).toBe(10);
+    for (const [who, type] of [[driver, "passOffer"], [other, "acceptOffer"]] as const) {
+      const offer = cards(who).find(o => o.parcelIds.join() === id)!;
+      f.run(who, { type, parcelIds: offer.parcelIds, terms: offer.terms });
+    }
+    expect(parcelFor(f.s, user(other), id)?.pickup).toMatchObject(once);
+    const answers = f.s.offerAnswers;
+    expect(answers).toMatchObject([{ addedKm: 10, tripKm: 10 }, { addedKm: 10, tripKm: 10 }]);
+    expect(JSON.stringify({ shown, answers })).not.toMatch(/Private home|بيت خاص|Blue gate|private.jpg|35\.102123/);
+    return { shown, answers };
+  }
+  expect(seen(31.530123)).toEqual(seen(31.536789));
+});
 
 it.each(vehicleKinds)("offers and plans a restricted shipment for %s using the same vehicle rule", kind => {
   const { f, post, cards, status } = market();
@@ -46,7 +113,7 @@ it("keeps the box limits, distinguishes no vehicle, and rejects a stale offer", 
     expect(fits(f.s.users.find(d => d.id === userId)!, f.parcel(id))).toBe(false);
     expect(cards(userId)).toEqual([]);
   }
-  f.blocked(driver, { type: "acceptOffer", parcelIds: card.parcelIds }, "wrong_status");
+  f.blocked(driver, { type: "acceptOffer", parcelIds: card.parcelIds, terms: card.terms }, "wrong_status");
   expect(suggestPlan(f.s, user(dispatch), window.day, f.now)?.unassigned)
     .toEqual([{ parcelId: id, reason: "no_vehicle" }]);
   f.now.setTime(+f.now + 300000);
@@ -56,7 +123,7 @@ it("keeps the box limits, distinguishes no vehicle, and rejects a stale offer", 
 it("returns a misfit to the board before pickup and keeps the same driver after pickup", () => {
   const { f, post, cards, status } = market();
   const waiting = post({ size: "large" }), held = post({ size: "large" });
-  f.run(driver, { type: "acceptOffer", parcelIds: [waiting, held] });
+  f.run(driver, { type: "acceptOffer", ...f.offer(driver, waiting, held) });
   f.run(driver, { type: "markPickedUp", parcelId: held });
   f.now.setTime(+f.now + 600000);
   f.run(admin, { type: "setVehicle", userId: driver, vehicle: { kind: vehicleKinds[0] } });
@@ -68,13 +135,14 @@ it("returns a misfit to the board before pickup and keeps the same driver after 
   expect(f.parcel(waiting).cancelledDrivers).toBeUndefined();
   f.run(admin, { type: "setVehicle", userId: driver, vehicle: { kind: "van" } });
   expect(cards().map(c => c.parcelIds)).toEqual([[waiting]]);
-  f.run(other, { type: "acceptOffer", parcelIds: [waiting] });
+  f.run(other, { type: "acceptOffer", ...f.offer(other, waiting) });
 });
 
 it("removes road holds from singles, groups, prompts and stale acceptances until released", () => {
   const { f, post, cards } = market();
   const first = post(), second = post(), third = post();
   const [group] = cards();
+  const single = f.offer(driver, second);
   expect(group.parcelIds).toHaveLength(3);
   f.run(dispatch, { type: "placeHold", parcelId: first, reason: "road_closed" });
   const review = () => roadReview("hebron", [f.parcel(second), f.parcel(third)]);
@@ -83,8 +151,8 @@ it("removes road holds from singles, groups, prompts and stale acceptances until
   expect(cards()).toEqual([]);
   expect(boardNoticesFor(f.s, user(shop), f.now)).toEqual([]);
   expect(unclaimedFor(f.s, user(dispatch), f.now)).toEqual([]);
-  f.blocked(driver, { type: "acceptOffer", parcelIds: group.parcelIds }, "wrong_status");
-  f.blocked(driver, { type: "acceptOffer", parcelIds: [second] }, "wrong_status");
+  f.blocked(driver, { type: "acceptOffer", parcelIds: group.parcelIds, terms: group.terms }, "wrong_status");
+  f.blocked(driver, { type: "acceptOffer", ...single }, "wrong_status");
   f.blocked(shop, { type: "raiseFee", parcelId: second, feeAgorot: 3000 }, "on_hold");
   f.run(dispatch, { type: "liftHold", parcelId: second, review: review() });
   expect(cards()[0].parcelIds.toSorted()).toEqual([second, third]);
@@ -117,11 +185,11 @@ it("posts a direct trip after hours, including the fee on a paid item", () => {
   expect(cards()[0]).toMatchObject({ payAgorot: 2000, parcelIds: [id] });
   f.now.setUTCHours(23, 59);
   expect(cards()).toHaveLength(1);
-  f.run(driver, { type: "acceptOffer", parcelIds: [id] });
+  f.run(driver, { type: "acceptOffer", ...f.offer(driver, id) });
   f.run(driver, { type: "markPickedUp", parcelId: id });
   expect(nextStep(f.parcel(id))).toBe("start_delivery");
   expect(runFor(f.s, user(driver), driver, "2026-12-26", f.now)?.points.map(pt => pt.kind)).toEqual(["shop", "delivery"]);
-  f.blocked(driver, { type: "cancelPickup", parcelIds: [id] }, "wrong_status");
+  f.blocked(driver, pickupCancellation(f.parcel(id)), "wrong_status");
   f.run(driver, { type: "startDelivery", parcelIds: [id] });
   expect(f.parcel(id).holder).toEqual({ kind: "driver", userId: driver });
 });
@@ -131,7 +199,7 @@ it("never closes an expiring single or keeps a rejected price hidden after a rai
   const far = post({ feeAgorot: 2100, buyer: { ...draft.buyer, locality: { en: "Taffuh", ar: "تفوح" } } });
   const near = post();
   expect(cards()[0].parcelIds).toEqual([near]);
-  f.run(driver, { type: "passOffer", parcelIds: [far] });
+  f.run(driver, { type: "passOffer", ...f.offer(driver, far) });
   f.run(shop, { type: "raiseFee", parcelId: far, feeAgorot: 2200 });
   f.now.setTime(+f.now + 179 * 60000);
   expect(cards().map(c => c.parcelIds)).toEqual([[far], [near]]);
@@ -143,7 +211,7 @@ it("protects a booked pickup even if the new delivery is nearby", () => {
   const { f, post, cards } = market();
   const pickupAt = new Date(+f.now + 20 * 60000).toISOString();
   const a = post({ pickupAt });
-  f.run(driver, { type: "acceptOffer", parcelIds: [a] });
+  f.run(driver, { type: "acceptOffer", ...f.offer(driver, a) });
   const b = post({ pickupAt }, "u-shop-phones");
   expect(cards().flatMap(c => c.parcelIds)).not.toContain(b);
   expect(cards(other).flatMap(c => c.parcelIds)).toContain(b);
@@ -154,7 +222,7 @@ it("does not let dispatch planning trade a promised pickup for a new one", () =>
   f.s.users.find(u => u.id === other)!.status = "suspended";
   const pickupAt = new Date(+f.now + 90 * 60000).toISOString();
   const a = post({ pickupAt });
-  f.run(driver, { type: "acceptOffer", parcelIds: [a] });
+  f.run(driver, { type: "acceptOffer", ...f.offer(driver, a) });
   const b = post({ pickupAt }, "u-shop-phones");
   const plan = suggestPlan(f.s, user(dispatch), "2026-12-25", f.now)!;
   expect(plan.runs[0].parcelIds).toEqual([a]);
@@ -174,7 +242,7 @@ it("keeps the quoted rate across edits and raises, and locks the accepted trip",
   f.run(shop, { type: "raiseFee", parcelId: id, feeAgorot: 4000 });
   expect(f.parcel(id)).toMatchObject({ serviceFeeBps: 250, serviceFeeAgorot: 550, amountDueAgorot: 22000 });
   f.now.setTime(+f.now + 60000);
-  f.run(driver, { type: "acceptOffer", parcelIds: [id] });
+  f.run(driver, { type: "acceptOffer", ...f.offer(driver, id) });
   const since = f.now.toISOString();
   expect(f.parcel(id)).toMatchObject({ status: "confirmed", holder: { kind: "shop" }, pickup });
   expect(f.s.messages.slice(-2).map(m => m.template)).toEqual(["buyer_confirm_request", "pickup_accepted"]);
@@ -184,7 +252,7 @@ it("keeps the quoted rate across edits and raises, and locks the accepted trip",
   f.now.setTime(+f.now + 60000);
   f.run(dispatch, { type: "reorderStops", driverId: driver, parcelIds: [id] });
   expect(status(id)?.since).toBe(since);
-  f.run(driver, { type: "cancelPickup", parcelIds: [id] });
+  f.run(driver, pickupCancellation(f.parcel(id)));
   expect(f.parcel(id)).toMatchObject({ status: "submitted", cancelledDrivers: [driver], boardSince: f.now.toISOString() });
   expect(f.parcel(id).raisedAt).toBeUndefined();
   expect(f.s.offerAnswers).toHaveLength(1);
@@ -194,12 +262,13 @@ it("shows each collection and delivery in the same order on the offer, plan and 
   const { f, post, cards } = market();
   const first = post();
   const later = post({ pickupAt: new Date(+f.now + 4 * 3600000).toISOString() });
-  f.run(driver, { type: "acceptOffer", parcelIds: [first] });
+  f.run(driver, { type: "acceptOffer", ...f.offer(driver, first) });
   const card = cards().find(c => c.parcelIds.includes(later))!;
-  f.run(driver, { type: "acceptOffer", parcelIds: [later] });
+  f.run(driver, { type: "acceptOffer", ...f.offer(driver, later) });
   const plan = suggestPlan(f.s, user(dispatch), window.day, f.now)!.runs.find(r => r.driverId === driver)!;
   const run = runFor(f.s, user(driver), driver, window.day, f.now)!;
-  expect(plan.before.finishAt).toBe(card.finishAt);
+  expect(card.finishAt).toBe("2026-12-25T14:10:00.000Z");
+  expect(plan.before.finishAt > card.finishAt).toBe(true); // Door-to-door after acceptance.
   expect(run.points.map(p => [p.kind, ...p.parcelIds])).toEqual([
     ["shop", first], ["delivery", first], ["shop", later], ["delivery", later],
   ]);
@@ -209,28 +278,30 @@ it("shows each collection and delivery in the same order on the offer, plan and 
     .toMatchObject({ kind: "delivery", parcelIds: [first] });
 });
 
-it("quotes three pickup places in driving order without exposing customer details", () => {
+it("shows one town for three private pickups and visits each door after acceptance", () => {
   const { f, post, cards, status } = market();
   const ids = [0, 1, 2].map(i => post({ feeAgorot: 2000 + i,
     pickup: { once: { landmark: "", name: { en: "Stop " + i, ar: "A" }, at: { lat: 31.536 + i / 1000, lng: 35.098 } } } }));
   const [deal, ...singles] = cards();
   expect(deal.parcelIds.slice().sort()).toEqual(ids);
-  expect(deal.pickups).toHaveLength(3);
+  expect(deal.pickups).toHaveLength(1);
+  expect(deal.pickups[0].parcelIds).toEqual(deal.parcelIds);
   expect(deal.payAgorot).toBe(6003);
   expect(deal.dropoffs).toHaveLength(1);
   expect(Object.keys(deal.dropoffs[0]).sort()).toEqual(["parcelIds", "town"]);
   expect(JSON.stringify(deal)).not.toContain(draft.buyer.name);
   expect(singles.filter(o => o.parcelIds.length === 1).map(o => o.parcelIds[0]).sort()).toEqual(ids);
-  f.run(driver, { type: "passOffer", parcelIds: ids });
+  f.run(driver, { type: "passOffer", parcelIds: deal.parcelIds, terms: deal.terms });
   expect(cards().some(o => o.id === deal.id)).toBe(false);
   expect(cards().filter(o => o.parcelIds.length === 1)).toHaveLength(3);
-  f.run(other, { type: "acceptOffer", parcelIds: deal.parcelIds });
+  f.run(other, { type: "acceptOffer", ...f.offer(other, ...ids) });
   expect(ids.reduce((sum, id) => sum + parcelFor(f.s, user(other), id)!.feeAgorot, 0)).toBe(deal.payAgorot);
-  const run = suggestPlan(f.s, user(dispatch), "2026-12-25", f.now)!.runs.find(r => r.driverId === other)!;
-  expect(run.before.distanceKm).toBeCloseTo(deal.addedKm);
-  expect(run.before.finishAt).toBe(deal.finishAt);
+  const run = runFor(f.s, user(other), other, window.day, f.now)!;
+  expect(run.pickups).toHaveLength(3);
+  expect(deal.addedKm).toBe(0);
+  expect(run.estimateFrom!.distanceKm).toBeGreaterThan(deal.addedKm);
   expect(f.s.offerAnswers).toMatchObject([{ accepted: false, feeAgorot: 6003 },
-    { accepted: true, feeAgorot: 6003, addedKm: run.before.distanceKm }]);
+    { accepted: true, feeAgorot: 6003, addedKm: deal.addedKm }]);
   expect(f.s.messages.filter(m => m.template === "pickup_accepted")).toHaveLength(3);
   expect(status(ids[0])).toMatchObject({ state: "accepted", drivers: 0,
     driver: { vehicle: f.s.users.find(u => u.id === other)!.vehicle } });
@@ -240,12 +311,13 @@ it("quotes three pickup places in driving order without exposing customer detail
 it("rejects partial and stale combinations as a whole and excludes a cancelling driver permanently", () => {
   const { f, post, cards, status } = market();
   const a = post(), b = post();
-  f.run(driver, { type: "acceptOffer", parcelIds: [a] });
+  const group = f.offer(other, a, b);
+  f.run(driver, { type: "acceptOffer", ...f.offer(driver, a) });
   expect(cards()[0].addedKm).toBeCloseTo(0);
-  f.blocked(other, { type: "acceptOffer", parcelIds: [a, b] }, "wrong_status");
+  f.blocked(other, { type: "acceptOffer", ...group }, "wrong_status");
   expect(f.parcel(b).assignee).toBeNull();
-  f.blocked(other, { type: "cancelPickup", parcelIds: [a] }, "not_found");
-  f.run(driver, { type: "cancelPickup", parcelIds: [a] });
+  f.blocked(other, pickupCancellation(f.parcel(a)), "not_found");
+  f.run(driver, pickupCancellation(f.parcel(a)));
   expect(f.s.messages.at(-1)?.template).toBe("pickup_cancelled_shop");
   f.run(shop, { type: "raiseFee", parcelId: a, feeAgorot: 2500 });
   expect(cards().flatMap(o => o.parcelIds)).not.toContain(a);
@@ -265,7 +337,7 @@ it("keeps future work visible, waits until pickup, and rejects conflicting appoi
   expect(status(a)?.state).toBe("finding");
   f.now.setTime(+f.now + 1);
   expect(status(a)?.state).toBe("no_takers");
-  f.run(driver, { type: "acceptOffer", parcelIds: [a] });
+  f.run(driver, { type: "acceptOffer", ...f.offer(driver, a) });
   expect(cards().flatMap(o => o.parcelIds)).not.toContain(b);
   expect(cards(other).flatMap(o => o.parcelIds)).toContain(b);
 });
@@ -276,7 +348,7 @@ it("counts real viewers, suggests a whole-shekel raise after five minutes and re
   expect(status(id, driver)).toBeNull();
   expect(status(id, "u-shop-phones")).toBeNull();
   expect(status(id, dispatch)?.drivers).toBe(2);
-  for (const who of [driver, other]) f.run(who, { type: "passOffer", parcelIds: [id] });
+  for (const who of [driver, other]) f.run(who, { type: "passOffer", ...f.offer(who, id) });
   f.now.setTime(+f.now + 299999);
   expect(status(id)).toMatchObject({ state: "finding", drivers: 0 });
   f.now.setTime(+f.now + 1);
@@ -320,7 +392,7 @@ it("prices distance, load, vehicle and hour, learning gradually from comparable 
     expect(quote(input).feeAgorot).toBeGreaterThan(base);
   }
   const id = post({ feeAgorot: base });
-  f.run(driver, { type: "passOffer", parcelIds: [id] });
+  f.run(driver, { type: "passOffer", ...f.offer(driver, id) });
   expect(Math.abs(quote().feeAgorot - base)).toBeLessThanOrEqual(100);
   const answer = f.s.offerAnswers![0];
   f.s.offerAnswers = Array(30).fill(answer);
@@ -332,13 +404,13 @@ it("prices distance, load, vehicle and hour, learning gradually from comparable 
 it("offers the same wherever in the town a recipient lives, from anywhere a driver stands", () => {
   function seen(at: { lat: number; lng: number }, mapPin?: { lat: number; lng: number }) {
     const { f, post, cards } = market();
-    f.run(driver, { type: "acceptOffer", parcelIds: [post()] });
+    f.run(driver, { type: "acceptOffer", ...f.offer(driver, post()) });
     post({ buyer: { ...draft.buyer, mapPin } });
     post({ buyer: { ...draft.buyer, mapPin }, feeAgorot: 2500 });
     post({ buyer: { ...draft.buyer, phone: "0599000098" } });
     f.run(driver, { type: "shareLocation", at, source: "pretend" });
     const shown = cards();
-    f.run(driver, { type: "passOffer", parcelIds: shown[0].parcelIds });
+    f.run(driver, { type: "passOffer", parcelIds: shown[0].parcelIds, terms: shown[0].terms });
     return { shown, saved: f.s.offerAnswers, next: cards() };
   }
   for (const at of [31.45, 31.53, 31.6].flatMap(lat => [35, 35.1, 35.2].map(lng => ({ lat, lng })))) {

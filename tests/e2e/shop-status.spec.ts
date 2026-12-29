@@ -1,11 +1,15 @@
 import { expect, test } from "@playwright/test";
-import { assign, button, deliver, field, fillOrder, offlineTiles, start, stop, switchPerson } from "./helpers";
+import { assign, button, deliver, field, fillOrder, offlineTiles, start, stop, switchPerson, wholeDay } from "./helpers";
+
+test.beforeEach(async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-27T08:00:00Z") });
+});
 
 test("a shop raises the fee, sees a driver cancel and follows the next driver through delivery", async ({ page, context }) => {
   test.setTimeout(120_000);
   await offlineTiles(page);
-  await page.clock.install();
   await start(page, "Sameer");
+  await wholeDay(page);
   const office = await context.newPage();
   await offlineTiles(office);
   await start(office, "Hala");
@@ -79,6 +83,9 @@ test("a shop raises the fee, sees a driver cancel and follows the next driver th
   await button(driver, "Cancel pickup").click();
   await button(driver.getByRole("dialog", { name: "Cancel pickup?" }), "Cancel pickup").click();
   await expect(notice).toContainText("another driver");
+  await expect(row).toContainText("No drivers available");
+  await switchPerson(driver, "Karam");
+  await driver.getByRole("switch", { name: "Online", exact: true }).check();
   await expect(row).toContainText("1 driver can see it");
   await notice.click();
   await expect(page).toHaveURL(path);
@@ -93,7 +100,6 @@ test("a shop raises the fee, sees a driver cancel and follows the next driver th
   await expect(notice).toHaveText(/Pickup confirmed/);
   await expect(main.getByText(/Karam.*Ford Transit/)).toBeVisible();
   await expect(main.getByText(/We’re looking for another driver/)).toHaveCount(0);
-  await switchPerson(driver, "Karam");
   await stop(driver, id);
   await expect(driver.getByRole("main")).not.toContainText(/AbuLogi 2\.5%|You get/);
   await button(driver, "Picked up").click();
@@ -111,7 +117,6 @@ test("a shop raises the fee, sees a driver cancel and follows the next driver th
 
 test("a shop with no matching driver keeps the pickup code without a fee prompt", async ({ page }) => {
   await offlineTiles(page);
-  await page.clock.install();
   await start(page, "Sameer");
   await fillOrder(page);
   await button(page, "Vehicle Any").click();
@@ -139,6 +144,7 @@ test("Arabic fee review keeps the shipment and QR action usable on a narrow phon
   if (hasTouch) await page.setViewportSize({ width: 360, height: 740 });
   await offlineTiles(page);
   await start(page, "Sameer", "ar");
+  await wholeDay(page);
   const main = page.getByRole("main");
   const waiting = main.locator(".ui-summary-item").filter({ hasText: "لم يقبل أي سائق بعد" }).first();
   await waiting.click();
@@ -154,6 +160,7 @@ test("Arabic fee review keeps the shipment and QR action usable on a narrow phon
 test("a shop can raise the fee once from the simulated inbox", async ({ page }) => {
   await offlineTiles(page);
   await start(page, "Sameer");
+  await wholeDay(page);
   await page.goto("/messages");
   const main = page.getByRole("main");
   await main.locator(".ui-line").filter({ hasText: "Khutwa Shoes" }).getByRole("button").click();

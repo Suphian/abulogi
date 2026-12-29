@@ -57,12 +57,13 @@ it("settles two raised fees on one pickup, collecting one item at the door and o
   expect(combined.parcelIds.slice().sort()).toEqual(ids);
   expect(combined.pickups).toHaveLength(1);
   expect(combined.payAgorot).toBe(4800);
-  f.run(driver, { type: "acceptOffer", parcelIds: combined.parcelIds });
+  f.run(driver, { type: "acceptOffer", parcelIds: combined.parcelIds, terms: combined.terms });
   checkPrices("confirmed", true);
   expect(f.s.offerAnswers).toMatchObject([{ accepted: true, feeAgorot: 4800 }]);
   const route = runFor(f.s, courier, driver, window.day, f.now)!;
   expect(route.toCollectAgorot).toBe(24800);
-  expect(route.estimateFrom?.distanceKm).toBeCloseTo(combined.addedKm);
+  expect(combined.addedKm).toBe(0); // The two towns coincide.
+  expect(route.estimateFrom?.distanceKm).toBeGreaterThan(0); // The driver can now see the door.
   for (const parcelId of ids) {
     expect(parcelFor(f.s, courier, parcelId)).toMatchObject({ feeAgorot: 2400, serviceFeeBps: 0, serviceFeeAgorot: 0 });
     expect(earnings().byParcel.get(parcelId)).toBe(2400);

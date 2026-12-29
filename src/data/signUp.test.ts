@@ -105,6 +105,18 @@ describe("a driver waiting for approval", () => {
     expect(reloaded.here()).toMatchObject({ user: { id: userId, status: "active" }, applicant: null });
   });
 
+  it("lets a newly approved driver go online in the waiting tab", () => {
+    const { store, here, userId, decide } = waiting();
+    const me = { kind: "user", userId } as const;
+    const goOnline = { type: "setOnline", online: true } as const;
+    expect(store.run(me, goOnline).ok).toBe(false);
+    expect(decide("approveDriver")).toBe(true);
+    store.refresh();
+    expect(here().user?.online).toBeFalsy();
+    expect(store.run(me, goOnline).ok).toBe(true);
+    expect(here().user?.online).toBe(true);
+  });
+
   it("is told when staff decline, and can still be approved later", () => {
     const { store, here, userId, decide } = waiting();
     decide("declineDriver");

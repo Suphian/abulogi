@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  admin, approver, create, dispatch, draft, driver, finance, fixture, freeze, other, owner, shop, user, window,
+  admin, approver, create, dispatch, draft, driver, finance, fixture, freeze, other, owner, shop, user, waiting, window,
 } from "./fixtures";
 import {
   can, createSeedState, dayBoard, dayOf, execute, nextStep, parcelFor, runFor, suggestPlan,
@@ -264,6 +264,41 @@ describe("what can be assigned", () => {
 });
 
 describe("routes", () => {
+  it("keeps the pickup due now ahead of an immediate offer that would make it late", () => {
+    const f = fixture();
+    f.run(driver, { type: "setOnline", online: true });
+    const { lat, lng } = f.s.areas[0].center;
+    const pickupAt = day + "T10:02:00Z";
+    const booked = waiting(f, shop, { pickupAt, pickup: { once: {
+      name: draft.buyer.locality, landmark: "", at: { lat: lat + 0.043, lng },
+    } } });
+    assign(f, [booked]);
+    f.now.setTime(Date.parse(pickupAt));
+    const immediate = waiting(f);
+    f.run(driver, { type: "acceptOffer", ...f.offer(driver, immediate) });
+    const run = runFor(f.s, user(driver), driver, day, f.now)!;
+    expect(run.points[0]).toMatchObject({ kind: "shop", parcelIds: [booked] });
+    expect(plan(f).runs[0].before.late).toBe(0);
+  });
+
+  it("protects a scheduled pickup at and after its due time, including when adding a stop", () => {
+    const f = fixture();
+    configure(f, other, { status: "suspended" });
+    const { lat, lng } = f.s.areas[0].center;
+    const at = day + "T10:02:00Z";
+    const book = (offset: number) => waiting(f, shop, { pickupAt: at,
+      pickup: { once: { name: draft.buyer.locality, landmark: "", at: { lat: lat + offset, lng } } } });
+    // Either pickup is 13 minutes away. Taking both would break the 15-minute allowance.
+    const first = book(0.043);
+    assign(f, [first]);
+    const otherSide = book(-0.043);
+    f.now.setTime(Date.parse(at));
+    expect(plan(f).runs[0].parcelIds).toEqual([first]);
+    expect(plan(f).unassigned).toContainEqual({ parcelId: otherSide, reason: "needs_review" });
+    f.now.setUTCMinutes(5);
+    expect(plan(f).runs[0].stops[0]).toMatchObject({ kind: "shop", parcelIds: [first], late: true });
+  });
+
   it("balances new stops deterministically, and leaves a balanced plan alone", () => {
     const f = fixture();
     const all = Array.from({ length: 8 }, () => submit(f));
@@ -319,7 +354,7 @@ describe("routes", () => {
   it("waits for the opening in Hebron and avoids making a nearby urgent delivery late", () => {
     const f = fixture();
     const later = onRoad(f, 0.001), urgent = onRoad(f, 0.008);
-    f.run(dispatch, { type: "changeWindow", parcelId: urgent, window });
+    f.run(dispatch, { type: "changeWindow", parcelId: urgent, window: { ...window, from: "12:00" } });
     f.run(dispatch, { type: "changeWindow", parcelId: later, window: { day, from: "15:00", to: "17:00" } });
     const proposal = plan(f);
     const run = proposal.runs.find(r => r.driverId === driver)!;

@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { conversationsFor } from "./conversations";
+import { pickupCancellation } from "./dispatch";
 import { create, dispatch, draft, driver, fixture, other, proof, receipt, shop, user, window } from "./fixtures";
 import { sharesFor, shiftAmounts } from "./money";
 import { boardStatusFor, execute, offersFor, parcelFor, suggestFee, suggestPlan, type Command, type ParcelDraft } from "./index";
@@ -52,7 +53,7 @@ it("skips a cancelling driver when planning again", () => {
   const f = fixture();
   f.run(shop, create);
   f.run(dispatch, accept);
-  f.run(driver, { type: "cancelPickup", parcelIds: [parcelId] });
+  f.run(driver, pickupCancellation(f.parcel(parcelId)));
   const plan = suggestPlan(f.s, user(dispatch), window.day, f.now)!;
   expect(plan.runs.find(r => r.parcelIds.includes(parcelId))?.driverId).toBe(other);
   f.run(dispatch, { type: "applyPlan", day: window.day, runs: plan.runs });
@@ -98,7 +99,7 @@ it("takes a tracked warehouse shipment for a saved customer from quote to cash h
   expect(customers).toMatchObject([{ id: customerId, parcelIds: [parcelId] }]);
   expect(f.parcel()).toMatchObject({ pickup: warehouse, amountDueAgorot: draft.itemAgorot + quote.feeAgorot });
   const card = () => offersFor(f.s, user(driver), f.now)[0];
-  expect(card()).toMatchObject({ pickups: [{ at: warehouse.at, name: { en: "Khutwa Shoes · Warehouse" } }],
+  expect(card()).toMatchObject({ pickups: [{ town: warehouse.locality, name: { en: "Khutwa Shoes" } }],
     payAgorot: quote.feeAgorot });
   f.now.setMinutes(f.now.getMinutes() + 6);
   const status = boardStatusFor(f.s, user(shop), parcelId, f.now)!;
@@ -114,7 +115,7 @@ it("takes a tracked warehouse shipment for a saved customer from quote to cash h
   ]);
   expect(f.s.customers).toEqual(customers);
   expect(card().payAgorot).toBe(feeAgorot);
-  f.run(driver, { type: "acceptOffer", parcelIds: card().parcelIds });
+  f.run(driver, { type: "acceptOffer", ...f.offer(driver, parcelId) });
   f.blocked(shop, { type: "changePickup", parcelId, pickup: { placeId: store.id } }, "wrong_status");
   expect(parcelFor(f.s, user(driver), parcelId)).toMatchObject({ pickup: warehouse, buyerToken: "",
     amountDueAgorot: total, feeAgorot, serviceFeeAgorot: 0, serviceFeeBps: 0 });

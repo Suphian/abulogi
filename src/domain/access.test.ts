@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { permissions } from "./access";
+import { pickupCancellation } from "./dispatch";
 import { driverLoad } from "./shift";
 import { admin, approver, create, dispatch, draft, driver, finance, fixture, freeze, other, owner,
   proof, receipt, shop, user, window } from "./fixtures";
 import {
   auditFor, buyerView, can, cashInHand, driverLocationsFor, driversFor, exceptionsFor, execute,
-  issuesFor, ledgerCsv, manifestCsv, moneyLedger, overview, ownerReport, parcelFor, parcelsFor,
+  issuesFor, ledgerCsv, manifestCsv, moneyLedger, offersFor, overview, ownerReport, parcelFor, parcelsFor,
   payableParcels, payoutsFor, previewCarrierRows, remittancesFor, searchParcels, shopsFor, shopTotals,
   statementCsv, suggestPlan, trackFor, usersFor, type Actor, type Command, type Parcel, type Role,
 } from "./index";
@@ -45,7 +46,8 @@ function examples(role: Role | "buyer" | "visitor") {
     signUp: newDriver, addPayoutAccount: { type: "addPayoutAccount", bank: "Bank", last4: "1234" },
     approveDriver: { type: "approveDriver", userId: applicant }, declineDriver: { type: "declineDriver", userId: applicant },
     addParcelPhoto: { type: "addParcelPhoto", parcelId, photoId: "picture-1", stage: "delivery" },
-    acceptOffer: { type: "acceptOffer", parcelIds: [submitted.id] }, passOffer: { type: "passOffer", parcelIds: [submitted.id] },
+    acceptOffer: { type: "acceptOffer", parcelIds: [submitted.id], terms: "" },
+    passOffer: { type: "passOffer", parcelIds: [submitted.id], terms: "" },
     raiseFee: { type: "raiseFee", parcelId: submitted.id, feeAgorot: submitted.feeAgorot + 100 },
     createParcel: create, editParcel: { type: "editParcel", parcelId: submitted.id, draft },
     cancelParcel: { type: "cancelParcel", parcelId: submitted.id, reason: "Exchange" },
@@ -55,7 +57,7 @@ function examples(role: Role | "buyer" | "visitor") {
     setDefaultPickupPlace: { type: "setDefaultPickupPlace", placeId: "shop-shoes-warehouse" },
     removePickupPlace: { type: "removePickupPlace", placeId: "shop-shoes-warehouse" },
     openIssue: { type: "openIssue", parcelId, kind: "claim", topic: "lost", note: "Missing" },
-    changeWindow: { type: "changeWindow", parcelId, window },
+    changeWindow: { type: "changeWindow", parcelId, window: { ...window, from: "12:00" } },
     assignParcels: { type: "assignParcels", parcelIds: [confirmed.id], assignee: { kind: "driver", userId: driver } },
     reorderStops: { type: "reorderStops", driverId: driver, parcelIds },
     applyPlan: { type: "applyPlan", day: window.day, runs: suggestPlan(s, user(dispatch), window.day, base.now)!.runs },
@@ -70,7 +72,7 @@ function examples(role: Role | "buyer" | "visitor") {
     importCarrierReport: { type: "importCarrierReport", rows: [{ line: 1, parcelId: confirmed.id, outcome: "delivered",
       amountAgorot: confirmed.amountDueAgorot, receiptNumber: "New", method: "cash", at: base.now.toISOString(), signedBy: "A" }] },
     markPickedUp: { type: "markPickedUp", parcelId },
-    cancelPickup: { type: "cancelPickup", parcelIds },
+    cancelPickup: pickupCancellation(mine),
     startDelivery: { type: "startDelivery", parcelIds },
     sendDriverUpdate: { type: "sendDriverUpdate", parcelIds, update: { kind: "on_time" } },
     shareLocation: { type: "shareLocation", at: { lat: 31, lng: 35 }, source: "phone" },
@@ -129,6 +131,7 @@ describe.each(Object.keys(roleActors) as (Role | "buyer" | "visitor")[])("%s gra
     expect(can(s, a, type)).toBe(allowed);
     const parcel: Parcel = { ...mine, history: [], assignee: role === "driver" ? mine.assignee : { kind: "carrier" } };
     if (type === "markPickedUp" || type === "cancelPickup") parcel.status = "confirmed";
+    if (type === "cancelPickup") parcel.history = mine.history;
     if (type === "startDelivery") parcel.status = "picked_up";
     if (type === "handBackReturn") parcel.status = "returning";
     const state = { ...s, parcels: s.parcels.map(p => p === mine && permissions[type].includes("driver") ? parcel : p),
@@ -137,6 +140,8 @@ describe.each(Object.keys(roleActors) as (Role | "buyer" | "visitor")[])("%s gra
     // A driver with no prior commitments can reach the warehouse before the deadline.
     if (role === "driver" && (type === "acceptOffer" || type === "passOffer")) {
       state.parcels = state.parcels.filter(p => !p.assignee);
+      const offer = samples[type];
+      offer.terms = offersFor(state, a, base.now).find(o => o.parcelIds.join() === offer.parcelIds.join())!.terms;
     }
     const actor = type === "inspectReturn" && role === "merchant" ? user("u-shop-phones") : a;
     const result = execute(freeze(state), actor, samples[type], base.env);

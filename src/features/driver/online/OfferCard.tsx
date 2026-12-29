@@ -5,7 +5,7 @@ import { Money } from "@/components";
 import { useAppState, useNow } from "@/data";
 import type { DriverOffer, IsoTime, Text2 } from "@/domain";
 import { stopsOn } from "@/domain/online";
-import { plural, useLang } from "@/i18n";
+import { parcelSize, plural, useLang } from "@/i18n";
 import { Button, Card, Tag, Text } from "@/ui";
 import { Icon } from "@/ui/icons";
 import { moment, parcels, stops, words } from "./strings";
@@ -18,12 +18,12 @@ function PickupTime({ at }: { at?: IsoTime }) {
   return <Tag><Icon name="calendar" size="small" /><span>{moment(at, now, lang)}</span></Tag>;
 }
 
-function Places({ label, names }: { label: Text2; names: Text2[] }) {
+function Places({ label, names }: { label: Text2; names: string[] }) {
   const { t } = useLang();
   return (
     <>
       <dt><Text tone="muted">{t(label)}</Text></dt>
-      <dd>{names.map((name, i) => <Text as="div" key={i}>{t(name)}</Text>)}</dd>
+      <dd>{names.map((name, i) => <Text as="div" key={i}>{name}</Text>)}</dd>
     </>
   );
 }
@@ -42,7 +42,8 @@ export function OfferCard({ offer, main, onAnswer }: {
   const [before, after] = t(count > 1 ? words.earnTotal : words.earn).split("{amount}");
   const facts = [
     ...(count > 1 ? [plural(count, parcels, lang), plural(stopsOn(state, offer), stops, lang)] : []),
-    ...(pickups.every(p => p.at) ? [t(words.extra, { km: Math.max(1, Math.round(addedKm)) })] : []),
+    addedKm ? t(words.distance, { km: addedKm }) : t(words.sameTown),
+    ...offer.sizes.map(size => t(parcelSize[size])),
   ];
   return (
     <Card className="-mt-px flex flex-wrap items-center gap-x-6 gap-y-3 py-3">
@@ -54,10 +55,10 @@ export function OfferCard({ offer, main, onAnswer }: {
           <PickupTime at={offer.pickupAt} />
         </div>
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
-          <Places label={words.from} names={pickups.map(p => p.name)} />
-          <Places label={words.to} names={dropoffs.map(d => d.town)} />
+          <Places label={words.from} names={pickups.map(p => t(p.name) + " · " + t(p.town))} />
+          <Places label={words.to} names={dropoffs.map(d => t(d.town))} />
         </dl>
-        {facts.length > 0 && <Text as="p" size="small" tone="muted">{facts.join(" · ")}</Text>}
+        <Text as="p" size="small" tone="muted">{facts.join(" · ")}</Text>
       </div>
       <div className="flex grow basis-56 gap-2">
         <Button variant={main ? "primary" : "secondary"} className="flex-1" aria-describedby={id}

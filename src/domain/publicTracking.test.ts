@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { pickupCancellation } from "./dispatch";
 import { create, dispatch, draft, driver, fixture, freeze, other, proof, receipt, shop, window } from "./fixtures";
 import { buyerView, execute, type AppState, type Buyer, type ParcelEventType, type ParcelStatus } from "./index";
 import { checkRecipient, driverReachable, publicTracking } from "./publicTracking";
@@ -139,14 +140,14 @@ describe("the steps", () => {
     const assign = (userId: string) => f.run(dispatch, { type: "assignParcels", parcelIds: [id], assignee: { kind: "driver", userId } });
     assign(driver);
     expect(view().contact?.ask).toBe("digits");
-    f.run(driver, { type: "cancelPickup", parcelIds: [id] });
+    f.run(driver, pickupCancellation(f.parcel(id)));
     expect(view()).toEqual(waiting);
     expect(checkRecipient(f.s, trackingNumber, "0099", f.now).result.status).toBe("incorrect");
     f.now.setTime(+f.now + minute);
     assign(other);
     expect(view().contact?.ask).toBe("digits");
     expect(view().steps.filter(step => step.status === "confirmed")).toEqual([{ status: "confirmed", at: f.now.toISOString() }]);
-    f.run(other, { type: "cancelPickup", parcelIds: [id] });
+    f.run(other, pickupCancellation(f.parcel(id)));
     f.run(shop, { type: "cancelParcel", parcelId: id, reason: "No longer needed" });
     expect(view().steps.map(step => step.status)).toEqual(["submitted", "cancelled"]);
   });

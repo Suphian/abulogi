@@ -227,9 +227,13 @@ export interface DayPlace {
 export interface DriverOffer {
   id: string;
   parcelIds: Id[];
-  pickups: { name: Text2; at: LatLng | null; parcelIds: Id[] }[];
+  /** Send back the terms the driver reviewed with either answer. */
+  terms: string;
+  sizes: ParcelSize[];
+  pickups: { name: Text2; town: Text2; parcelIds: Id[] }[];
   dropoffs: { town: Text2; parcelIds: Id[] }[];
   payAgorot: Agorot;
+  /** Whole kilometres between the towns on this card. */
   addedKm: number;
   pickupAt?: IsoTime;
   finishAt: IsoTime;

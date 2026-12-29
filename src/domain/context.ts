@@ -37,6 +37,8 @@ export function uniqueIds(ids: string[]) {
 export function checkWindow(ctx: Context, p: Parcel, w: DeliveryWindow) {
   const { state } = ctx;
   if (!w || !isDay(w.day) || !isTime(w.from) || !isTime(w.to) || w.from >= w.to) fail("missing_field", "window");
+  const pickup = ctx.localTime(p.pickupAt ?? p.createdAt);
+  if (w.day < pickup.day || (w.day === pickup.day && w.from < pickup.time)) fail("wrong_status", "window");
   if (windowEnd(w) < Date.parse(ctx.at)) fail("wrong_status", "window");
   const area = state.areas.find(a => a.id === p.buyer.areaId);
   if (!area?.active || area.paused) fail("area_unavailable", "areaId");
@@ -44,6 +46,10 @@ export function checkWindow(ctx: Context, p: Parcel, w: DeliveryWindow) {
 
 export function windowText(w: DeliveryWindow | null) {
   return w ? `${w.day} ${w.from}-${w.to}` : "";
+}
+
+export function driverRecipient(driver: User): Message["to"] {
+  return { kind: "driver", userId: driver.id, name: driver.name.en, address: driver.phone ?? driver.id };
 }
 
 // All writers share a private draft and a single timestamp.
@@ -145,7 +151,7 @@ export class Context {
     const a = p.assignee;
     if (a?.kind !== "driver") return;
     const driver = this.state.users.find(u => u.id === a.userId)!;
-    this.send("pickup_cancelled_driver", { kind: "driver", name: driver.name.en, address: driver.phone ?? driver.id },
+    this.send("pickup_cancelled_driver", driverRecipient(driver),
       { parcelId: p.id, shop: this.state.shops.find(s => s.id === p.shopId)!.name.en }, { parcelId: p.id });
   }
 

@@ -1,6 +1,6 @@
 import { active, assigned, has, managesArea, managesRuns, seesDriver } from "./access";
 import type { DayBoard, DomainApi, PlanStop, RunPoint, RunView } from "./api";
-import { defaultOrigin, estimate, pickupKey, project, routeTools, type Work } from "./routing";
+import { defaultOrigin, estimate, openBy, pickupKey, project, routeTools, type Work } from "./routing";
 import { pickupOf } from "./pickups";
 import { pickupSpot, townPins } from "./places";
 import { forDriver, visible } from "./reads";
@@ -9,11 +9,6 @@ import type { AppState, Day, Holder, Parcel, Shop } from "./types";
 
 const onDay = (at: string, day: Day) => dayOf(new Date(at)) === day;
 const stopOrder = (a: Parcel, b: Parcel) => (a.stopOrder ?? Infinity) - (b.stopOrder ?? Infinity);
-
-// Include overdue work on the schedule until someone resolves it.
-function openBy(p: Parcel, day: Day) {
-  return isOpen(p) && (p.window?.day ?? dayOf(new Date(p.createdAt))) <= day;
-}
 
 function courier(holder: Holder | undefined) {
   return holder?.kind === "driver" ? holder.userId : holder?.kind === "carrier" ? "carrier" : null;
@@ -50,7 +45,7 @@ export const runFor: DomainApi["runFor"] = (s, actor, driverId, day, now) => {
 
   const id = driverId ?? "carrier";
   const live = day === dayOf(now);
-  const { workFor, instant } = routeTools(s.areas);
+  const { workFor, instant } = routeTools(s.areas, day);
   const work: Work[] = [];
   const collected = new Map<string, Visit[]>();
   const shops = new Map(s.shops.map(shop => [shop.id, shop]));
@@ -89,7 +84,7 @@ export const runFor: DomainApi["runFor"] = (s, actor, driverId, day, now) => {
       }
     }
     const actionable = current && nextStep(p) !== "decide";
-    if (actionable && p.status !== "returning") toCollectAgorot += p.amountDueAgorot;
+    if (actionable && p.status !== "returning" && (!p.window || p.window.day <= day)) toCollectAgorot += p.amountDueAgorot;
     if (pickup || actionable) {
       const w = workFor(parcel, shops.get(p.shopId)!, areas.get(p.buyer.areaId)!);
       if (pickup) {

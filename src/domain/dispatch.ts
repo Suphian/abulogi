@@ -1,6 +1,6 @@
 import { assigned, canAssignDriver, currentBuyerIssue, inArea } from "./access";
 import { hold } from "./buyer";
-import { checkWindow, fail, movable, required, status, uniqueIds, windowText, type Context, type Handlers } from "./context";
+import { checkWindow, driverRecipient, fail, movable, required, status, uniqueIds, windowText, type Context, type Handlers } from "./context";
 import { canReviseRoadStop, reviewedStops } from "./disruptions";
 import { pickupOf } from "./pickups";
 import { isCurrentPlan } from "./planner";
@@ -54,7 +54,7 @@ function reorder(driverId: string, parcels: Parcel[]) {
 }
 
 function notifyDriver(ctx: Context, u: User, parcels: Parcel[]) {
-  ctx.send("driver_assigned", { kind: "driver", name: u.name.en, address: u.phone ?? u.id },
+  ctx.send("driver_assigned", driverRecipient(u),
     { parcelIds: parcels.map(p => p.id).join(", "), count: String(parcels.length),
       windows: parcels.map(p => windowText(p.window)).join(", ") });
 }
@@ -68,7 +68,7 @@ function notifyRun(ctx: Context, p: Parcel, template: "delivery_revised" | "road
   if (!user) return;
   // Keep the same parcel/window pairing as driver assignments for scoped conversations.
   const window = windowText(p.window);
-  ctx.send(template, { kind: "driver", name: user.name.en, address: user.phone ?? user.id },
+  ctx.send(template, driverRecipient(user),
     { parcelId: p.id, parcelIds: p.id, window, windows: window, count: "1" }, { parcelId: p.id });
 }
 
@@ -89,9 +89,23 @@ function reviseWindow(ctx: Context, p: Parcel, window: DeliveryWindow) {
   notifyRun(ctx, p, "delivery_revised");
 }
 
+function assignmentId(p: Parcel) {
+  return p.history.findLast(e => e.type === "assigned")?.id;
+}
+
+/** Capture each assignment from the parcels shown when cancellation was opened. */
+export function pickupCancellation(...parcels: Parcel[]) {
+  return { type: "cancelPickup" as const, parcelIds: parcels.map(p => p.id),
+    assignmentIds: Object.fromEntries(parcels.map(p => [p.id, assignmentId(p) ?? ""])) };
+}
+
 export const dispatch = {
-  cancelPickup(ctx, { parcelIds, reason }) {
+  cancelPickup(ctx, { parcelIds, assignmentIds, reason }) {
     for (const p of ctx.parcels(parcelIds)) {
+      status(p, "confirmed");
+      if (!assignmentIds?.[p.id] || assignmentIds[p.id] !== assignmentId(p)) {
+        fail("assignment_changed", undefined, p.id);
+      }
       if (p.assignee?.kind === "driver") {
         const cancelled = p.cancelledDrivers ??= [];
         if (!cancelled.includes(p.assignee.userId)) cancelled.push(p.assignee.userId);

@@ -1,6 +1,8 @@
+import { SCHEMA_VERSION } from "@/domain/types";
+
 export type StorageSource = () => Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
-export const stateKey = "abulogi.state";
+export const stateKey = "abulogi.state.v" + SCHEMA_VERSION;
 export const sessionKey = "abulogi.session";
 export const codesKey = "abulogi.sign-in";
 export const signUpKey = "abulogi.sign-up";
@@ -32,10 +34,13 @@ export function storedItem<T>(source: StorageSource, key: string, valid: (value:
     return value;
   }
 
-  function persist(next: T | null) {
+  function persist(next: T | null, current?: (saved: T | null) => boolean) {
     if (memoryOnly) return false;
     try {
       const json = next === null ? null : JSON.stringify(next);
+      // Serialization can take time. Check for another tab's write after it.
+      if (current && !current(read())) return "stale";
+      if (memoryOnly) return false;
       if (json === null) source().removeItem(key);
       else source().setItem(key, json);
       raw = json;
@@ -46,12 +51,14 @@ export function storedItem<T>(source: StorageSource, key: string, valid: (value:
     }
   }
 
-  function write(next: T | null) {
-    if (!persist(next)) {
+  function save(next: T | null, current?: (saved: T | null) => boolean, requireStorage = false) {
+    const saved = persist(next, current);
+    if (saved === false && !requireStorage) {
       value = next;
       memoryOnly = true;
     }
+    return saved;
   }
 
-  return { read, write, persist, get memoryOnly() { return memoryOnly; } };
+  return { read, write(next: T | null) { save(next); }, save, get memoryOnly() { return memoryOnly; } };
 }

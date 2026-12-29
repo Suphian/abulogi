@@ -142,13 +142,13 @@ export function useRun() {
   return useCallback((command: Command, options?: {
     success?: Text2 | string;
     /** Plainer words than the usual ones, chosen from what another tab may have changed. */
-    failure?: (latest: AppState) => Text2;
+    failure?: (latest: AppState, field?: string) => Text2;
   }) => {
     const drafts = command.type === "markPickedUp"
       ? store.getSnapshot()?.pickupDrafts.filter(d => d.parcelId === command.parcelId) : undefined;
     const result = store.run(actor, command);
     const success = options?.success;
-    if (!result.ok) toast(t(options?.failure?.(store.getSnapshot()!.state)
+    if (!result.ok) toast(t(options?.failure?.(store.getSnapshot()!.state, result.error.field)
       ?? (result.error.field === "photoStorage" ? dataStrings.photoStorage : errorText[result.error.code])), "bad");
     else if (success) toast(typeof success === "string" ? success : t(success), "good");
     if (result.ok && drafts) for (const draft of drafts) {

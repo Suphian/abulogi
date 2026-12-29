@@ -1,6 +1,6 @@
 import { active, assigned, can, canAssignDriver, dispatchScope, inArea, seesDriver } from "./access";
 import type { DayPlan, DomainApi, PlanReason, PlanRun, PlanStop } from "./api";
-import { blocked, byOrder, distance, estimate, insertions, MINUTE, routeTools, startPoint, type Point, type Work } from "./routing";
+import { blocked, byOrder, distance, estimate, insertions, MINUTE, openBy, pickupKey, routeTools, startPoint, type Point, type Work } from "./routing";
 import { assignmentAllowed, dayOf, isDay, isOpen } from "./rules";
 import type { Actor, AppState, Command, Id, Parcel, User } from "./types";
 import { fits } from "./vehicles";
@@ -92,7 +92,10 @@ const uncovered = (routes: Route[], p: Parcel): PlanReason =>
 
 // Do not add a pickup that would break a booking, even with room in the vehicle.
 function slotFor(r: Route, stop: Work) {
-  if (stop.scheduled <= r.startAt && !r.work.some(w => w.pickup && w.scheduled > r.startAt)) return r.work.length;
+  // In the current round an appended ASAP pickup runs after all pickups already
+  // promised. A parcel at the very same visit adds no pickup time either.
+  if (stop.scheduled <= r.startAt && !r.work.some(w => w.pickup && w.scheduled > r.startAt) &&
+    (!stop.scheduled || r.work.some(w => w.pickup && pickupKey(w) === pickupKey(stop)))) return r.work.length;
   return insertions(r.work, [stop], r.start, r.startAt).next().value?.index ?? -1;
 }
 
@@ -212,7 +215,7 @@ function leaveOut(routes: Map<Id, Route>, excluded: Set<Id>) {
 export const suggestPlan: DomainApi["suggestPlan"] = (state, actor, day, now, excludedDrivers = []) => {
   const viewer = active(state, actor);
   if (!viewer || !can(state, actor, "assignParcels") || !isDay(day)) return null;
-  const { instant, workFor } = routeTools(state.areas);
+  const { instant, workFor } = routeTools(state.areas, day);
   const startAt = dayOf(now) === day ? +now : instant(day, "00:00");
   const excluded = new Set(excludedDrivers);
   const routes = new Map<Id, Route>();
@@ -231,7 +234,7 @@ export const suggestPlan: DomainApi["suggestPlan"] = (state, actor, day, now, ex
     const current = p.assignee?.kind === "driver" ? routes.get(p.assignee.userId) : undefined;
     // Count all occupied slots, including held, future and out-of-scope work.
     if (current) current.load++;
-    if (!dispatchScope(viewer, p.buyer.areaId) || (p.window?.day ?? dayOf(new Date(p.createdAt))) > day) continue;
+    if (!dispatchScope(viewer, p.buyer.areaId) || !openBy(p, day)) continue;
     const area = areas.get(p.buyer.areaId);
     const shop = state.shops.find(s => s.id === p.shopId);
     const reason = blocked(p, area);

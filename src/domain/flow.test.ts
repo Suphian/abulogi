@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { pickupCancellation } from "./dispatch";
 import { create, dispatch, draft, driver, fixture, other, proof, receipt, shop, user, window } from "./fixtures";
 import { buyerView, exceptionsFor, execute, trackFor, type Command, type ParcelStatus } from "./index";
 
@@ -8,7 +9,7 @@ const pickup = { type: "markPickedUp", parcelId } as const;
 const send = { type: "startDelivery", parcelIds } as const;
 const complete = { type: "completeDelivery", parcelId, receipt, ...proof } as const;
 const fail = { type: "reportFailure", parcelId, reason: "no_money", owner: "dispatch", note: "private" } as const;
-const retry = { type: "scheduleRetry", parcelId, buyerAgreed: true, window: { ...window, to: "14:00" } } as const;
+const retry = { type: "scheduleRetry", parcelId, buyerAgreed: true, window: { ...window, from: "13:00", to: "14:00" } } as const;
 const back = { type: "startReturn", parcelId, reason: "Exchange" } as const;
 const hand = { type: "handBackReturn", parcelId, receivedBy: "Samar" } as const;
 const request = { type: "requestReturn", parcelId, reason: "Exchange" } as const;
@@ -23,8 +24,8 @@ const cases: [string, Command, ParcelStatus[], ParcelStatus?][] = [
   [shop, { type: "cancelParcel", parcelId, reason: "New size" }, before, "cancelled"],
   [shop, request, moving],
   [dispatch, assign, before, "confirmed"],
-  [dispatch, { type: "cancelPickup", parcelIds }, ["confirmed"], "submitted"],
-  [dispatch, { type: "changeWindow", parcelId, window }, ["confirmed", "picked_up", "out_for_delivery"]],
+  [dispatch, pickupCancellation(), ["confirmed"], "submitted"],
+  [dispatch, { type: "changeWindow", parcelId, window: { ...window, from: "12:00" } }, ["confirmed", "picked_up", "out_for_delivery"]],
   [driver, pickup, ["confirmed"], "picked_up"],
   [driver, send, ["picked_up"], "out_for_delivery"],
   [driver, complete, ["out_for_delivery"], "delivered"],
@@ -38,8 +39,10 @@ describe.each(cases)("%s %o", (who, command, allowed, next) => {
   it.each(states)("from %s", status => {
     const f = fixture();
     f.run(shop, create);
+    if (command.type === "cancelPickup") f.run(dispatch, assign);
     const p = { ...f.parcel(), status, assignee: assign.assignee, window };
-    const result = execute({ ...f.s, parcels: [p] }, user(who), command, f.env);
+    const action = command.type === "cancelPickup" ? pickupCancellation(p) : command;
+    const result = execute({ ...f.s, parcels: [p] }, user(who), action, f.env);
     if (allowed.includes(status)) {
       expect(result.ok && result.value.parcels[0].status).toBe(next ?? status);
     } else expect(result).toMatchObject({ ok: false, error: { code: "wrong_status" } });

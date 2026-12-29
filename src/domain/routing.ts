@@ -1,7 +1,7 @@
 import { assigned } from "./access";
 import type { PlanReason, PlanStop } from "./api";
 import { pickupSpot, townPins } from "./places";
-import { assignmentAllowed, dayOf, isDay, isTime, nextStep, windowEnd } from "./rules";
+import { assignmentAllowed, dayOf, isDay, isOpen, isTime, nextStep, windowEnd } from "./rules";
 import type { AppState, Area, Day, Id, LatLng, Parcel, Shop, User } from "./types";
 
 // Estimates for the local map, without live traffic.
@@ -37,6 +37,7 @@ export type Work = {
   parcel: Parcel;
   spot: ReturnType<typeof pickupSpot>;
   pickup: Point | null;
+  pickupOnly?: boolean;
   scheduled: number;
   end: Point;
   from: number;
@@ -45,7 +46,14 @@ export type Work = {
 
 export const byOrder = (a: Work, b: Work) => (a.parcel.stopOrder ?? Infinity) - (b.parcel.stopOrder ?? Infinity);
 
-export function routeTools(areas: readonly Area[] = []) {
+// Keep overdue work in the run. A revised delivery day never moves the pickup.
+export function openBy(p: Parcel, day: Day) {
+  if (!isOpen(p)) return false;
+  if (p.status === "submitted" || p.status === "confirmed") return dayOf(new Date(p.pickupAt ?? p.createdAt)) <= day;
+  return (p.window?.day ?? dayOf(new Date(p.createdAt))) <= day;
+}
+
+export function routeTools(areas: readonly Area[] = [], day?: Day) {
   const times = new Map<string, number>();
   function instant(date: Day, time: string) {
     const key = date + time;
@@ -61,10 +69,12 @@ export function routeTools(areas: readonly Area[] = []) {
     const spot = pickupSpot(p, shop, areas);
     const origin = spot.at ?? area.center;
     const back = p.status === "returning";
+    const pickup = p.status === "submitted" || p.status === "confirmed" ? project(origin) : null;
+    const pickupOnly = !!(pickup && day && p.window && p.window.day > day);
     return {
-      parcel: p, spot, pickup: p.status === "submitted" || p.status === "confirmed" ? project(origin) : null,
+      parcel: p, spot, pickup, pickupOnly,
       scheduled: p.pickupAt ? Date.parse(p.pickupAt) : 0,
-      end: project(back ? origin : destination(p.buyer, area)),
+      end: project(back || pickupOnly ? origin : destination(p.buyer, area)),
       ...timesFor(p),
     };
   }
@@ -119,20 +129,22 @@ export function estimate(work: Work[], start: Point, time: number, stops?: PlanS
         }
       }
       visit.ids.push(parcel.id);
-      if (scheduled > now && visit.at > scheduled + routing.pickupGrace * MINUTE) {
+      if (scheduled && visit.at > scheduled + routing.pickupGrace * MINUTE) {
         missedPickups.push(parcel.id);
         if (visit.stop) visit.stop.late = true;
       }
     }
     for (; i < end; i++) {
       const w = work[i], back = w.parcel.status === "returning";
+      if (w.pickupOnly) continue;
       const at = arrive(w.end, w.from);
       if (at > w.to) lateIds.push(w.parcel.id);
       stops?.push({ kind: back ? "return" : "delivery", name: back ? w.spot.name : w.parcel.buyer.locality,
         parcelIds: [w.parcel.id], at: new Date(at).toISOString(), late: at > w.to });
     }
   }
-  return { distanceKm, finish: time, late: lateIds.length + missedPickups.length, lateIds, missedPickups,
+  const late = missedPickups.length ? new Set([...lateIds, ...missedPickups]).size : lateIds.length;
+  return { distanceKm, finish: time, late, lateIds, missedPickups,
     activeMinutes: travel(distanceKm) / MINUTE + service };
 }
 

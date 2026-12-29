@@ -234,6 +234,10 @@ export const errorText: Record<ErrorCode, Text2> = {
     en: "This action is unavailable. Check the current status and try again.",
     ar: "هذا الإجراء غير متاح الآن. راجع الحالة الحالية وحاول مرة أخرى.",
   },
+  assignment_changed: {
+    en: "Pickup assignment changed. Nothing was cancelled.",
+    ar: "تغيّر السائق المكلّف بالاستلام. لم نُلغِ الاستلام.",
+  },
   on_hold: {
     en: "Delivery is on hold. Ask dispatch to lift the hold first.",
     ar: "التوصيل معلّق. اطلب من قسم التوصيل رفع التعليق أولًا.",

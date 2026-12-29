@@ -1,10 +1,10 @@
 import { expect, it } from "vitest";
 import {
   admin, approver, create, dispatch, draft, driver, finance, fixture, freeze, other, owner,
-  proof, receipt, shop, user, window,
+  proof, receipt, shop, user, waiting, window,
 } from "./fixtures";
 import {
-  createSeedState, dayBoard, dayOf, driverLocationsFor, exceptionsFor, ownerReport, parcelFor, runFor,
+  createSeedState, dayBoard, dayOf, driverLocationsFor, exceptionsFor, ownerReport, parcelFor, runFor, suggestPlan,
   type Actor, type DayBoard, type Parcel, type RunView,
 } from "./index";
 
@@ -208,6 +208,43 @@ it("keeps early pickups in the live flow on the right booking day", () => {
   expect(run(f).points.find(p => p.state === "current")?.kind).toBe("delivery");
   expect(run(f).expectedEnd).toBeNull();
   expect(dayBoard(f.s, dispatcher, "2026-12-26", f.now)?.areas[0].planned).toBe(1);
+});
+
+it("refuses delivery windows before the booked pickup, down to the local minute", () => {
+  const f = fixture();
+  const tomorrow = "2026-12-26";
+  const id = waiting(f, shop, { pickupAt: tomorrow + "T10:30:00Z" });
+  assign(f, [id]);
+  const change = { type: "changeWindow", parcelId: id } as const;
+  f.blocked(dispatch, { ...change, window }, "wrong_status");
+  f.blocked(dispatch, { ...change, window: { ...window, day: tomorrow, from: "12:29" } }, "wrong_status");
+  f.run(dispatch, { ...change, window: { ...window, day: tomorrow, from: "12:30" } });
+});
+
+it("uses the submission minute as the earliest start for an immediate pickup", () => {
+  const f = fixture();
+  f.now.setUTCSeconds(35);
+  assign(f, [submit(f)]);
+  const change = { type: "changeWindow", parcelId } as const;
+  f.blocked(dispatch, { ...change, window: { ...window, from: "11:59" } }, "wrong_status");
+  f.run(dispatch, { ...change, window: { ...window, from: "12:00" } });
+});
+
+it("keeps a pickup on today's run and plan when its delivery moves to tomorrow", () => {
+  const f = fixture();
+  const tomorrow = "2026-12-26";
+  const id = waiting(f, shop, { pickupAt: day + "T11:00:00Z" });
+  assign(f, [id]);
+  f.run(dispatch, { type: "changeWindow", parcelId: id, window: { ...window, day: tomorrow } });
+  const plan = (date: string) => suggestPlan(f.s, dispatcher, date, f.now)!.runs.flatMap(r => r.stops);
+  const pickup = [{ kind: "shop", parcelIds: [id] }];
+  expect(run(f).points).toMatchObject(pickup);
+  expect(run(f).toCollectAgorot).toBe(0);
+  expect(plan(day)).toMatchObject(pickup);
+  f.run(driver, { type: "markPickedUp", parcelId: id });
+  const dropoff = [{ kind: "delivery", parcelIds: [id] }];
+  expect(runFor(f.s, user(driver), driver, tomorrow, f.now)?.points).toMatchObject(dropoff);
+  expect(plan(tomorrow)).toMatchObject(dropoff);
 });
 
 function ids(ps: Parcel[]) {

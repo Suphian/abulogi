@@ -1,4 +1,5 @@
 import { expect, test as base, type Locator, type Page } from "@playwright/test";
+import { stateKey } from "../../src/data/storage";
 import { assign, button, chooseLanguage, createOrder, field, fillOrder, offlineTiles, start, stop, switchPerson, trackingNumber } from "./helpers";
 
 // Chrome only draws the map without a graphics card when it is told to.
@@ -283,17 +284,17 @@ test("parcels and a draft saved before pickup locations still open", async ({ pa
   await start(page, "Sameer");
   await page.goto("/shop/new");
   await expect(chosen(page)).toBeVisible();
-  await page.evaluate(key => {
-    const state = JSON.parse(localStorage.getItem("abulogi.state")!);
+  await page.evaluate(({ draftKey, stateKey }) => {
+    const state = JSON.parse(localStorage.getItem(stateKey)!);
     for (const shop of state.shops) delete shop.pickupPlaces;
     for (const parcel of state.parcels) delete parcel.pickup;
-    localStorage.setItem("abulogi.state", JSON.stringify(state));
-    sessionStorage.setItem(key, JSON.stringify({ submitKey: "old-draft", fields: {
+    localStorage.setItem(stateKey, JSON.stringify(state));
+    sessionStorage.setItem(draftKey, JSON.stringify({ submitKey: "old-draft", fields: {
       name: "Test Buyer", phone: "0569000999", areaId: "hebron", locality: "Hebron", landmark: "Sample shop",
       mapPin: "https://maps.app.goo", contents: "Running shoes", size: "small",
       invoiceNumber: "", payment: "on_delivery", itemAgorot: "150", feeAgorot: "20", prepaidAgorot: "",
     } }));
-  }, draftKey);
+  }, { draftKey, stateKey });
   await page.reload();
   await expect(field(page, "Buyer name")).toHaveValue("Test Buyer");
   // The shop's address is its first location. A half-typed link leaves the pin to be set.

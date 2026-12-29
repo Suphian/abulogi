@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { stateKey } from "../../src/data/storage";
 import { button, fillOrder, offlineTiles, start } from "./helpers";
 
 for (const lang of ["en", "ar"] as const) {
@@ -28,11 +29,11 @@ for (const lang of ["en", "ar"] as const) {
     await expect(button(page, lang === "en" ? "Clear filters" : "مسح الفلاتر")).toBeVisible();
     await checkAction();
 
-    await page.evaluate(() => {
-      const state = JSON.parse(localStorage.getItem("abulogi.state")!);
+    await page.evaluate(key => {
+      const state = JSON.parse(localStorage.getItem(key)!);
       state.parcels = [];
-      localStorage.setItem("abulogi.state", JSON.stringify(state));
-    });
+      localStorage.setItem(key, JSON.stringify(state));
+    }, stateKey);
     await page.goto("/shop/shipments");
     await expect(page.getByText(lang === "en" ? "No shipments yet" : "لا توجد شحنات بعد")).toBeVisible();
     await checkAction();

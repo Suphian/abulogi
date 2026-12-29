@@ -1,12 +1,13 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { button, createOrder, offlineTiles, start, stop, switchPerson } from "./helpers";
+import { stateKey } from "../../src/data/storage";
+import { button, createOrder, offlineTiles, start, stop, switchPerson, wholeDay } from "./helpers";
 
 const work = (page: Page) => page.getByRole("region", { name: "New work" });
 const online = (page: Page) => page.getByRole("switch", { name: "Online", exact: true });
 const cards = (page: Page) => work(page).getByRole("listitem");
 // One parcel's own card. A longer trip can hold the same parcel too.
 const card = (page: Page, from: string, to: string) =>
-  cards(page).filter({ hasText: from }).filter({ hasText: to }).filter({ hasNotText: "in total" });
+  cards(page).filter({ hasText: from, has: page.getByText(to, { exact: true }) }).filter({ hasNotText: "in total" });
 const accept = (page: Page) => cards(page).getByRole("button", { name: /^Accept/ });
 const showAll = (page: Page) => button(work(page), "Show all").click();
 const told = (page: Page, text: string) => expect(page.getByText(text, { exact: true })).toBeVisible();
@@ -24,20 +25,10 @@ function driver(team: Locator, name: string, status: "Online" | "Offline") {
   return team.getByRole("button", { name: new RegExp(name + " " + status) });
 }
 
-/** Gives every stop the whole day, so no job is left out because it would make a driver late. */
-async function wholeDay(page: Page) {
-  await page.evaluate(() => {
-    const state = JSON.parse(localStorage.getItem("abulogi.state")!);
-    for (const p of state.parcels) if (p.window) p.window = { ...p.window, from: "08:00", to: "22:00" };
-    localStorage.setItem("abulogi.state", JSON.stringify(state));
-  });
-  await page.reload();
-}
-
 /** Four orders wait: one customer buys from three shops, and one more is for tomorrow at 10. */
 async function threeShops(page: Page) {
-  await page.evaluate(() => {
-    const state = JSON.parse(localStorage.getItem("abulogi.state")!);
+  await page.evaluate(key => {
+    const state = JSON.parse(localStorage.getItem(key)!);
     type Row = { status: string; hold: unknown };
     const waits = (p: Row) => p.status === "submitted" && !p.hold;
     const sample = state.parcels.find(waits);
@@ -47,8 +38,8 @@ async function threeShops(page: Page) {
       ...["shop-shoes", "shop-phones", "shop-home"].map((shopId, i) => order(i + 1, { shopId })),
       order(4, { shopId: "shop-home", feeAgorot: 4500, pickupAt: "2026-12-28T08:00:00.000Z",
         window: { day: "2026-12-28", from: "10:00", to: "13:00" } })];
-    localStorage.setItem("abulogi.state", JSON.stringify(state));
-  });
+    localStorage.setItem(key, JSON.stringify(state));
+  }, stateKey);
   await page.reload();
 }
 
@@ -91,7 +82,8 @@ test("a driver goes online, rejects one job, takes a new one and keeps it offlin
     await showAll(phone);
     const job = card(phone, "Dar Home Goods", "Beit Ummar");
     await expect(job.getByRole("heading", { name: /^You earn ₪\d+$/ })).toBeVisible();
-    await expect(job).toContainText(/about \d+ km extra/);
+    await expect(job).toContainText("Dar Home Goods · Dura");
+    await expect(job).toContainText(/about \d+ km/);
     await button(job, "Reject").click();
     await expect(job).toHaveCount(0);
     await expect(work(phone)).toContainText("3 new jobs");
@@ -103,6 +95,8 @@ test("a driver goes online, rejects one job, takes a new one and keeps it offlin
     id = await createOrder(merchant);
     const job = card(phone, "Khutwa Shoes", "Hebron");
     await expect(job).toContainText("ASAP");
+    await expect(job).toContainText("Khutwa Shoes · Hebron");
+    await expect(job).not.toContainText(/Store|Warehouse|Pinned spot/);
     // His own pay is the only amount he sees.
     expect((await job.innerText()).match(/₪/g)).toHaveLength(1);
     await expect(job).not.toContainText(/Test Buyer|Opposite|\d{7}|150/);
@@ -191,6 +185,28 @@ test("the driver who answers second is told someone else took it", async ({ page
   await button(theirs, "Accept").click();
   await told(second, "Someone else took it first");
   await expect(theirs).toHaveCount(0);
+});
+
+test("answering an old card shows the changed job and asks again", async ({ page }) => {
+  await start(page, "Dana");
+  await wholeDay(page);
+  await showAll(page);
+  const job = card(page, "Dar Home Goods", "Beit Ummar");
+  await expect(job).toContainText("Large");
+  // The shop has saved an edit but this tab has not received its storage event yet.
+  await page.evaluate(key => {
+    const state = JSON.parse(localStorage.getItem(key)!);
+    const order = state.parcels.find((p: { status: string; shopId: string; hold: unknown }) =>
+      p.status === "submitted" && !p.hold && p.shopId === "shop-home");
+    order.size = "medium";
+    state.revision++;
+    localStorage.setItem(key, JSON.stringify(state));
+  }, stateKey);
+  await button(job, "Accept").click();
+  await told(page, "This job changed");
+  await expect(job).toContainText("Medium");
+  await button(job, "Reject").click();
+  await expect(job).toHaveCount(0);
 });
 
 test("a double tap takes one job and touches nothing that moves up", async ({ page }) => {
