@@ -163,7 +163,8 @@ describe("design guard", () => {
     ]);
   });
 
-  it("keeps visual styles in src/ui", () => {
+  // Reads every source file, which takes longer when the computer is busy.
+  it("keeps visual styles in src/ui", { timeout: 30_000 }, () => {
     const files = ts.sys.readDirectory(
       "src", [".ts", ".tsx", ".js", ".jsx", ".mts", ".mjs", ".css"],
       ["app/globals.css"], ["features/**/*", "components/**/*", "app/**/*"],
