@@ -50,15 +50,22 @@ export function runSections(run: RunView, assigned: Parcel[]) {
   const dropoffs = new Map([...deliveries, ...returns].map(p => [p.id, p]));
   // Keep consecutive deliveries selectable together, without moving a later pickup ahead of them.
   const route: (typeof pickups[number] | { parcels: Parcel[] })[] = [];
-  let pickup = 0;
+  const numbers = new Map<string, number>();
+  let pickup = 0, number = 0;
   for (const point of run.points) {
     if (point.doneAt) continue;
+    // A delivery still awaiting collection has a place in the route even
+    // though only its pickup is actionable in the list.
+    number++;
     if (point.kind === "shop") {
-      route.push(pickups[pickup++]);
+      const visit = pickups[pickup++];
+      for (const p of visit.parcels) numbers.set(p.id, number);
+      route.push(visit);
       continue;
     }
     const parcel = dropoffs.get(point.parcelIds[0]);
     if (!parcel) continue;
+    numbers.set(parcel.id, number);
     const last = route.at(-1);
     if (last && !("shop" in last)) last.parcels.push(parcel);
     else route.push({ parcels: [parcel] });
@@ -66,7 +73,7 @@ export function runSections(run: RunView, assigned: Parcel[]) {
   const grouped = new Set([...route.flatMap(group => group.parcels), ...done].map(p => p.id));
   const holds = assigned.filter(p => !grouped.has(p.id) && (p.hold || nextStep(p) === "decide"));
   const other = assigned.filter(p => !grouped.has(p.id) && !holds.includes(p));
-  return { pickups, deliveries, returns, route, done, holds, other };
+  return { pickups, deliveries, returns, route, numbers, done, holds, other };
 }
 
 export type Sections = ReturnType<typeof runSections>;

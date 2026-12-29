@@ -16,6 +16,12 @@ test("a shop raises the fee, sees a driver cancel and follows the next driver th
   const driver = await context.newPage();
   await offlineTiles(driver);
   await start(driver, "Dana");
+  // Start from the default Hebron origin. The sample position in Bethlehem
+  // puts this immediate delivery beyond the three-hour window.
+  await button(driver, "Location").click();
+  const location = driver.getByRole("dialog", { name: "Location" });
+  await button(location, "Stop sharing").click();
+  await button(location, "Close").click();
   await fillOrder(page);
   await field(page, "Delivery fee").fill("40");
   await button(page, "Create parcel").click();
