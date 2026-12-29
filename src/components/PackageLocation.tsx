@@ -62,7 +62,7 @@ export function PackageLocation({ where }: { where: Whereabouts }) {
       </div>
       {driver?.old && <Text tone="muted" size="small">{t(words.seen, { time: formatRelative(driver.seenAt, now, lang) })}</Text>}
       {map.points.length + map.vehicles.length > 0 && (
-        <div className="ui-map-room h-64 [--ui-map-height:100%] sm:h-80">
+        <div className={`ui-map-room ${driver ? "h-64" : "h-48"} [--ui-map-height:100%] sm:h-80`}>
           <LiveMap {...map} routes={routes} lang={lang} focus="all" label={t(words.map)}
             note={driver?.simulated ? t(shared.simulated) : undefined}
             words={{

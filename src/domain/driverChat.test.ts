@@ -113,6 +113,21 @@ describe("a recipient and the driver holding their parcel", () => {
     expect(JSON.stringify(chatsFor(f.s, user(driver)))).not.toContain("Hello Dana");
   });
 
+  it("keeps an old assignee off a shipment put back on the board", () => {
+    const { f, recipient, card, posted, give } = setup();
+    posted();
+    give(driver);
+    const key = card()!.key;
+    f.run(recipient(), say(key, "Blue gate"));
+    const waiting = structuredClone(f.s);
+    waiting.parcels[0].status = "submitted";
+    for (const [actor, contact] of [[user(driver), "recipient:" + id], [recipient(), key]] as const) {
+      expect(driverChatsFor(waiting, actor)).toEqual([]);
+      expect(relayFor(waiting, actor, id)).toBeNull();
+      expect(execute(waiting, actor, say(contact), f.env)).toMatchObject({ ok: false, error: { code: "not_allowed" } });
+    }
+  });
+
   it("starts fresh when the private link changes", () => {
     const { f, recipient, card, job, give, posted } = setup();
     posted();

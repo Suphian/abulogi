@@ -114,7 +114,7 @@ test("the first screen of a small phone says what is happening, where it is and 
   for (const [lang, arrives] of [["en", "Arrives today by 12:00"], ["ar", "يصل اليوم قبل 12:00"]] as const) {
     await chooseLanguage(buyer, lang);
     await buyer.evaluate(() => scrollTo(0, 0));
-    for (const part of [title, buyer.getByText(arrives), place, map]) await expect(part).toBeInViewport({ ratio: 1 });
+    for (const part of [title, buyer.getByText(arrives), place, map, card, answer]) await expect(part).toBeInViewport({ ratio: 1 });
     // Below that: who brings it, what they need to know, and the details.
     const tops = await Promise.all([title, place, map, card, answer, shop, history].map(async part => (await part.boundingBox())!.y));
     expect(tops).toEqual([...tops].sort((a, b) => a - b));

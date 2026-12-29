@@ -32,7 +32,7 @@ const threadOf = (p: Parcel, driverId: string) => "driver:" + p.buyerToken + ":"
 
 // A driver who cancels the pickup is out. One whose shop cancels the shipment can still read what was said.
 const drives = (p: Parcel, driverId: string) =>
-  assigned(p, driverId) || (p.status === "cancelled" && p.lastDriver === driverId);
+  (p.status !== "submitted" && assigned(p, driverId)) || (p.status === "cancelled" && p.lastDriver === driverId);
 
 // They may write until the parcel is delivered, returned or cancelled.
 const closed = (p: Parcel, driver: User) => !isOpen(p) || driver.status !== "active" || !has(driver, "driver");
