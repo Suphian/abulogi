@@ -78,7 +78,6 @@ export function callPair(state: AppState, p: Parcel) {
 // cannot authorize an inbound call and is never persisted.
 export type RelaySnapshot = AppState & {
   myCalls?: { actor: Actor; codes: Record<Id, string> };
-  buyerStopsAhead?: number | null;
 };
 
 export function codeFor(s: RelaySnapshot, actor: Actor, p: Parcel) {

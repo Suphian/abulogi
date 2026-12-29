@@ -15,7 +15,7 @@ test("a private customer link drops the merchant name even in a signed-in tab", 
 });
 
 test("a customer confirms availability and requests a new day from the tracking link", async ({ page: staff, context }) => {
-  await staff.clock.setFixedTime(new Date("2026-12-27T08:00:00Z"));
+  await context.clock.setFixedTime(new Date("2026-12-27T08:00:00Z"));
   await start(staff, "Hala");
   const page = await context.newPage();
   await offlineTiles(page);

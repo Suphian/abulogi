@@ -47,7 +47,8 @@ const numberOf = (phone: string) => localNumber(phone)!.slice(1);
 
 it("answers what, where and when first, then who brings it, then asks, sums up and folds the rest away", () => {
   const text = words();
-  expect(text).toMatch(/ABU-1\|On the way\|Arrives today by 15:00\|On its way to you\|\[map\]\|Karam\|/);
+  expect(text).toContain(showTrackingNumber(f.parcel().trackingNumber));
+  expect(text).toMatch(/\|On the way\|Arrives today by 15:00\|On its way to you\|\[map\]\|Karam\|/);
   expect(text).toMatch(/\|Karam\|Your driver\|Ford Transit\| · \|DEMO-01\|Message\|Call\|.*Confirm availability/);
   expect(text).toMatch(/Confirm availability.*Reschedule delivery.*Refuse delivery.*Shop\|.*Total\|/);
   expect(text).toMatch(/Total\|.*Tracking history.*Delivery notifications.*Help & feedback/);
@@ -86,10 +87,11 @@ it("shows what was paid, what is still owed and what came back", () => {
   expect(page()).not.toMatch(/Private note|PRIVATE/);
 });
 
-it("asks for nothing at the door when the item is paid, or when the package is not coming", () => {
+it("charges delivery on a prepaid order and nothing on a refused one", () => {
   f = fixture();
-  f.out({ ...draft, payment: "prepaid", amountDueAgorot: 0 });
-  expect(summary()).toMatch(/Item\|Paid\|Delivery\|₪0\|Total\|₪0$/);
+  f.out({ ...draft, payment: "prepaid", itemAgorot: 0, prepaidAgorot: 20000 });
+  expect(summary()).toMatch(/Item\|Paid\|Delivery\|₪20\|Total\|₪20\| at the door$/);
+  expect(page()).not.toMatch(/₪200|2.5%|You get/);
   f = fixture();
   f.out();
   f.run(buyer(), { type: "buyerRefuse", reason: "Wrong order" });
@@ -102,14 +104,14 @@ it("says when it arrives and who brings it once a driver has it, and takes both 
   f = fixture();
   f.run(shop, { ...create, draft: { ...draft, pickupAt: "2026-12-26T08:00:00Z" } });
   const { name, phone } = f.s.users.find(user => user.id === driver)!;
-  expect(words()).toMatch(/ABU-1\|Finding a driver\|At the shop\|\[map\]/);
+  expect(words()).toMatch(/\|Finding a driver\|At the shop\|\[map\]/);
   f.run(dispatch, assign);
   // The driver waits outside, but is not on the way to this door yet.
   f.run(driver, { type: "shareLocation", at: { lat: 31.5561, lng: 35.1012 }, source: "phone" });
   expect(words()).toMatch(/Pickup confirmed\|Arrives tomorrow by 13:00\|At the shop\|\[map\]\|Karam\|.*DEMO-01\|Message\|Call\|/);
   expect(drawn.map).toMatchObject({ vehicles: [], points: [{ kind: "area", tag: "Hebron" }] });
   f.run(driver, { type: "cancelPickup", parcelIds });
-  expect(words()).toMatch(/ABU-1\|Finding a driver\|At the shop\|\[map\]/);
+  expect(words()).toMatch(/\|Finding a driver\|At the shop\|\[map\]/);
   expect(words()).not.toMatch(/Arrives|Karam|Your driver|DEMO-01|\|Message\||\|Call\|/);
   expect(drawn.map).toMatchObject({ vehicles: [], routes: [] });
   expect(page()).not.toContain(name.en);

@@ -139,7 +139,8 @@ it("counts open assignments, and sends one assignment message", () => {
   f.run(other, send);
   f.run(dispatch, { type: "reorderStops", driverId: other, parcelIds: [...both].reverse() });
   const stopsAhead = () => whereabouts(f.s, parcelId, "live", f.now)?.stopsAhead;
-  expect(stopsAhead()).toBe(1);
+  // One pickup and one drop-off come before this delivery.
+  expect(stopsAhead()).toBe(2);
   f.run(shop, { type: "cancelParcel", parcelId: "ABU-2", reason: "Mistake" });
   // Nobody hears that they are next without a position to show for it.
   expect(stopsAhead()).toBeNull();

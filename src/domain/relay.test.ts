@@ -56,35 +56,29 @@ it("requires separate random codes for the two ends of a call, even with a recog
   for (const { code } of [relay, customer]) expect(publicData).not.toContain(code);
 });
 
-it("prints the driver's own line and code on the run list, never the recipient's number or code", () => {
+it("keeps private codes and recipient contacts out of all run sheets", () => {
   const f = assigned({ phone: "052 000 0001", whatsapp: "+962 79 000 0001", email: "safa@example.test" });
   f.run(dispatch, { type: "changeWindow", parcelId: id, window });
   const p = f.parcel();
   const [theirs, mine] = pair(f.s);
-  const line = { number: relayFor(f.s, d, id)!.number, code: mine };
   for (const who of [dispatch, "u-owner"]) {
     const copy = scopeContacts(f.s, user(who));
     for (const s of [f.s, copy]) {
-      expect(manifestRow(s, user(who), p).call, who).toEqual(line);
+      expect(manifestRow(p)).not.toHaveProperty("call");
       const paper = manifestCsv(s, user(who), driver, window.day)!;
-      expect(paper.split("\r\n")[0]).toBe('\uFEFF"Stop","Parcel","Window","Buyer","Private line","Driver code","Locality","Landmark","Due ILS"');
-      expect(paper).toContain(`"'${line.number}","${codeText(mine)}"`);
-      for (const secret of [theirs, codeText(theirs), "520000001", "790000001", p.buyer.email!]) expect(paper).not.toContain(secret);
+      expect(paper.split("\r\n")[0]).toBe('\uFEFF"Stop","Parcel","Window","Buyer","Locality","Landmark","Due ILS"');
+      for (const secret of [mine, codeText(mine), theirs, codeText(theirs), "520000001", "790000001", p.buyer.email!]) expect(paper).not.toContain(secret);
     }
     // Staff still see how to reach the recipient, but the recipient's code is theirs alone.
     expect(copy.parcels[0].buyer).toEqual(p.buyer);
-    expect(JSON.stringify(copy)).not.toContain(theirs);
+    expectGone(copy, [mine, theirs]);
   }
-  // Nobody else gets a code from the same row, not even the driver before asking for their own.
   for (const who of [shop, admin, "u-finance", other, driver]) {
-    expect(manifestRow(f.s, user(who), p).call, who).toBeUndefined();
     expect(manifestCsv(f.s, user(who), driver, window.day), who).toBeNull();
   }
-  expect(manifestRow(f.s, buyer(f.s), p).call).toBeUndefined();
   // Dispatch in another area has no business with this run.
   const limited = structuredClone(f.s);
   limited.users.find(u => u.id === dispatch)!.areaIds = ["bethlehem"];
-  expect(manifestRow(limited, user(dispatch), p).call).toBeUndefined();
   expect(JSON.stringify(scopeContacts(limited, user(dispatch)))).not.toContain(mine);
 });
 
@@ -204,7 +198,7 @@ it("gives a day plan's new stops their codes and leaves the others alone", () =>
   const f = assigned();
   const before = pair(f.s);
   f.run(shop, { ...create, submitKey: "two", draft: { ...draft, invoiceNumber: "two" } });
-  for (const p of f.s.parcels) f.run(dispatch, { type: "changeWindow", parcelId: p.id, window });
+  f.run(dispatch, { type: "changeWindow", parcelId: id, window });
   expect(relayFor(f.s, { kind: "buyer", token: f.parcel("ABU-2").buyerToken }, "ABU-2")).toBeNull();
   const { runs } = suggestPlan(f.s, user(dispatch), window.day, f.now)!;
   f.run(dispatch, { type: "applyPlan", day: window.day, runs } as Command);
@@ -286,7 +280,7 @@ it("disambiguates family phones, two drivers and a multi-stop run, normalizing b
     kind: "connect", callerId: dialed, to: numberOf(f.s, other), from: "buyer",
   });
   const second = relayFor(f.s, { kind: "buyer", token: f.parcel("ABU-2").buyerToken }, "ABU-2")!;
-  expect(incomingCall(f.s, { caller: draft.buyer.phone, dialed, code: second.code }))
+  expect(incomingCall(f.s, { caller: draft.buyer.phone!, dialed, code: second.code }))
     .toMatchObject({ kind: "connect", to: numberOf(f.s, driver) });
   const caller = numberOf(f.s, driver);
   expect(incomingCall(f.s, { caller, dialed, code })).toMatchObject({ kind: "retry" });
@@ -352,10 +346,10 @@ describe("numbers from other countries", () => {
       const copy = scopeContacts(f.s, actor);
       for (const s of [f.s, copy]) {
         expect(relayFor(s, actor, id)).toBeNull();
-        expect(chatsFor(s, actor).find(c => c.parcelId === id)).toMatchObject({ closed: false });
+        expect(chatsFor(s, actor).find(c => c.parcelId === id && (c.kind === "driver" || c.kind === "recipient"))).toMatchObject({ closed: false });
       }
     }
-    expect(manifestRow(f.s, user(dispatch), f.parcel()).call).toBeUndefined();
+    expect(manifestRow(f.parcel())).not.toHaveProperty("call");
     for (const actor of anyone) expect(JSON.stringify(scopeContacts(f.s, actor))).not.toMatch(/"(buyer|driver)":"\d{10}"/);
   });
 });

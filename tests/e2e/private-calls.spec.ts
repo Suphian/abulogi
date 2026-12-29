@@ -1,14 +1,16 @@
 import { expect, test, type Page } from "@playwright/test";
-import { buyerLink, offlineTiles, start, stop } from "./helpers";
-
-const label = "Your call code (demo)";
+import { button, buyerLink, offlineTiles, start, stop } from "./helpers";
 
 async function code(page: Page) {
-  const privateCode = page.getByRole("group", { name: label });
-  await expect(privateCode).toBeVisible();
-  const text = (await privateCode.innerText()).replace(/\s/g, "");
-  const digits = text.match(/\d{10}$/)?.[0];
-  if (!digits) throw new Error("Missing private call code");
+  await button(page, "Call").click();
+  const dialog = page.getByRole("dialog", { name: /^Call / });
+  const code = dialog.getByText(/^\d{5} \d{5}$/);
+  await expect(code).toBeVisible();
+  const digits = (await code.innerText()).replace(/\s/g, "");
+  await page.emulateMedia({ media: "print" });
+  await expect(code).toBeHidden();
+  await page.emulateMedia({ media: "screen" });
+  await button(dialog, "Close").click();
   return digits;
 }
 
@@ -27,8 +29,6 @@ test("only the customer and assigned driver see their own codes, including in a 
   expect(buyerCode).not.toBe(driverCode);
   await driver.reload();
   expect(await code(driver)).toBe(buyerCode);
-  await driver.emulateMedia({ media: "print" });
-  await expect(driver.getByRole("group", { name: label })).toHaveCount(0);
   await page.goto("/dispatch/manifest/u-driver-2");
   await expect(page.getByRole("main")).toContainText("ABU-1023");
   for (const media of ["screen", "print"] as const) {

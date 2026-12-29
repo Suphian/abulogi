@@ -73,8 +73,8 @@ it("splits what is due at the door into the item and the delivery, and never int
   const { amountDueAgorot, feeAgorot } = f.parcel();
   expect(feeAgorot).toBeGreaterThan(0);
   expect(page()).toMatchObject({ amountDueAgorot, feeAgorot, itemAgorot: amountDueAgorot - feeAgorot, size: draft.size });
-  // The shop has the money for the item already and still pays for the delivery itself.
+  // A prepaid item still leaves the delivery fee at the door.
   const prepaid = fixture();
-  prepaid.run(shop, { ...create, draft: { ...draft, payment: "prepaid", amountDueAgorot: 0 } });
-  expect(buyerView(prepaid.s, prepaid.parcel().buyerToken)).toMatchObject({ amountDueAgorot: 0, feeAgorot: 0, itemAgorot: 0 });
+  prepaid.run(shop, { ...create, draft: { ...draft, payment: "prepaid", itemAgorot: 0, prepaidAgorot: 20000 } });
+  expect(buyerView(prepaid.s, prepaid.parcel().buyerToken)).toMatchObject({ amountDueAgorot: feeAgorot, feeAgorot, itemAgorot: 0 });
 });

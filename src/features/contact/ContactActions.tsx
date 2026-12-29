@@ -44,7 +44,7 @@ function CallSheet({ name, line, onClose }: { name: string; line: Relay; onClose
       <Stack gap={2}>
         {/* Not a link, because nothing answers yet. */}
         <CallNumber value={line.number} />
-        <Text>{t(words.code)} <Ltr>{codeText(line.code)}</Ltr></Text>
+        <div className="print:hidden"><Text>{t(words.code)} <Ltr>{codeText(line.code)}</Ltr></Text></div>
         <Text>{t(words.hidden)}</Text>
         <SimulatedNote>{t(words.pretend)}</SimulatedNote>
       </Stack>

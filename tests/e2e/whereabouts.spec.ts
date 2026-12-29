@@ -85,7 +85,7 @@ test("the page follows the package while two drivers and dispatch work in other 
   await nothingElse();
 
   await stop(karam, "ABU-1020");
-  await deliver(karam, 210, "MAP-210");
+  await deliver(karam, 230, "MAP-230");
   await expect(place).toHaveText("You’re next");
   await expect(map.getByRole("img", { name: "You" })).toBeVisible();
   await expect(map.getByText("Driver positions are simulated")).toBeVisible();
@@ -96,7 +96,7 @@ test("the page follows the package while two drivers and dispatch work in other 
   await nothingElse();
 
   await stop(karam, "ABU-1023");
-  await deliver(karam, 95, "MAP-95");
+  await deliver(karam, 120, "MAP-120");
   await expect(title).toHaveText("Delivered");
   await expect(place).toHaveText("Delivered in Beit Jala");
   for (const over of [map, card]) await expect(over).toHaveCount(0);

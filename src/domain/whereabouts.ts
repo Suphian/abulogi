@@ -1,5 +1,6 @@
 import { assigned } from "./access";
-import { pickupOf, townPins } from "./places";
+import { pickupOf } from "./pickups";
+import { townPins } from "./places";
 import { dayOf, isOpen, nextStep, windowEnd } from "./rules";
 import { runFor } from "./runs";
 import type { AppState, Day, DriverLocation, Id, IsoTime, LatLng, Parcel, ParcelEventType, Text2, Vehicle } from "./types";
@@ -62,7 +63,7 @@ function givesAway(s: AppState, p: Parcel, fix: DriverLocation) {
   return s.parcels.some(q => {
     const from = pickupOf(s, q), { mapPin, locality } = q.buyer;
     const theirs = isOpen(q) && assigned(q, fix.userId);
-    if ((theirs && near(from.at, apart.passing)) || justLeft(q, ["returned"], from.at, from.address)) return true;
+    if ((theirs && near(from.at, apart.passing)) || justLeft(q, ["returned"], from.at, from.locality ?? q.buyer.locality)) return true;
     return q.id !== p.id && ((theirs && near(mapPin, apart.passing)) ||
       justLeft(q, ["delivered", "attempt_failed"], mapPin, locality));
   });
@@ -72,7 +73,10 @@ function approach(s: AppState, p: Parcel, now: Date): { stopsAhead: number | nul
   const unknown = { stopsAhead: null, fix: null };
   const { holder } = p;
   if (nextStep(p) !== "deliver" || holder.kind !== "driver") return unknown;
-  // The same order that the driver and dispatch follow, with pickups first.
+  // With incomplete route data there is no safe way to tell who is next.
+  if (s.parcels.some(q => assigned(q, holder.userId) &&
+    (!s.areas.some(a => a.id === q.buyer.areaId) || !s.shops.some(shop => shop.id === q.shopId)))) return unknown;
+  // Count the exact sequence of pickups and drop-offs the driver sees.
   const run = runFor(s, { kind: "user", userId: holder.userId }, holder.userId, dayOf(now), now);
   const before = run?.points.filter(point => !point.doneAt)
     .findIndex(point => point.kind === "delivery" && point.parcelIds.includes(p.id)) ?? -1;
@@ -105,12 +109,23 @@ function placeOf(p: Parcel): Whereabouts["place"] {
 export function whereabouts(s: AppState, parcelId: Id, detail: Detail, now: Date): Whereabouts | null {
   const p = s.parcels.find(p => p.id === parcelId);
   if (!p) return null;
+  // A private page receives only the result computed with the driver's other stops.
+  const scoped = (s as AppState & { buyerWhereabouts?: Whereabouts }).buyerWhereabouts;
+  if (scoped) {
+    const { driver } = scoped;
+    if (detail !== "live") return { ...scoped, driver: null, stopsAhead: null };
+    if (!driver) return scoped;
+    const seen = new Date(driver.seenAt);
+    if (dayOf(seen) !== dayOf(now)) return { ...scoped, driver: null, stopsAhead: null };
+    return { ...scoped, driver: { ...driver, old: !driver.simulated && +now - +seen >= oldAfterMinutes * 60_000 } };
+  }
   const place = placeOf(p);
   const nothing: Whereabouts = { place, town: null, at: null, stopsAhead: null, driver: null };
   switch (place) {
     case "waiting": case "coming": case "shop": case "returned": {
       // A shop can be someone's home, so never its address or the exact spot.
-      const town = pickupOf(s, p).address;
+      const town = s.shops.find(shop => shop.id === p.shopId)?.address;
+      if (!town) return nothing;
       const at = middleOf(s, town);
       return at ? { ...nothing, town, at } : nothing;
     }

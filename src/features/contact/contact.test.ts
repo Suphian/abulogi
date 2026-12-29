@@ -67,7 +67,7 @@ describe.each([["all the data", true], ["the copy behind each side's screens", f
     f.run(dispatch, { type: "assignParcels", parcelIds: [id], assignee: { kind: "driver", userId: driver } });
     actor = user(driver);
     const html = stop();
-    expect(text(html)).toMatch(/Khutwa Shoes Call Navigate Safa Recipient Message Call/);
+    expect(text(html)).toMatch(/Call Navigate Safa Recipient Message Call.*Shop Khutwa Shoes/);
     expect(shows(html, f.s.shops.find(s => s.id === f.parcel().shopId)!.phone)).toBe(true);
     expect(shows(html, f.parcel().buyer.phone!)).toBe(false);
   });

@@ -129,8 +129,7 @@ test("after delivery both sides can read the chat and nobody can write or call",
 
   await switchPerson(page, "Karam");
   await stop(page, id);
-  const due = await page.getByRole("definition").filter({ hasText: /^₪\d+$/ }).textContent();
-  await deliver(page, Number(due!.slice(1)), "CHAT-1");
+  await deliver(page, 230, "CHAT-1");
 
   // The recipient still has the chat open.
   const theirs = buyer.getByRole("dialog");

@@ -2,10 +2,9 @@ import { active, assigned, dispatchScope, has, inArea, seesDriver, seesParcel, s
 import type { BuyerView, DomainApi, ExceptionItem, TrackEvent } from "./api";
 import { canReply } from "./buyer";
 import { hideCopies, maskMessage, privateText, withoutContacts } from "./redaction";
-import type { RelaySnapshot } from "./relay";
 import { balanceOf, driverPayFor, itemDue, payable, paymentSteps, sharesFor, shiftAmounts } from "./money";
 import { phoneMatches } from "./phone";
-import { dayOf, isOpen, lateSince, nextStep, normalized } from "./rules";
+import { dayOf, isOpen, lateSince, normalized } from "./rules";
 import { trackingNumberFrom } from "./trackingNumber";
 import type { Actor, AppState, Buyer, MoneyEntry, Parcel, User } from "./types";
 
@@ -81,8 +80,8 @@ export function visible(p: Parcel, user: User, shopId = user.shopId): Parcel {
     delete p.prepaidAgorot;
   }
   if (has(user, "dispatcher") && inArea(user, p.buyer.areaId)) return { ...p };
-  if (has(user, "owner", "finance", "admin", "payout_approver")) return { ...p, buyer: buyerForDriver(p, driverId), buyerToken: "", trackingNumber: "" };
-  if (has(user, "merchant") && user.shopId === p.shopId) {
+  if (has(user, "owner", "finance", "admin", "payout_approver")) return { ...p, buyerToken: "", trackingNumber: "" };
+  if (own) {
     return { ...p, cancelledDrivers: undefined, buyerToken: "", hold: p.hold && withoutNote(p.hold),
       history: p.history.map(withoutNote), attempts: p.attempts.map(withoutNote),
       entries: p.entries.map(withoutNote), balanceWaived: p.balanceWaived && { ...p.balanceWaived, reason: "" } };
@@ -142,16 +141,6 @@ export const trackFor: DomainApi["trackFor"] = (s, a, id) => {
   const place = p.pickup?.locality;
   return place ? events.map(e => e.type === "picked_up" ? { ...e, place } : e) : events;
 };
-
-export function stopsAheadFor(s: RelaySnapshot, p: Parcel) {
-  if (s.buyerStopsAhead !== undefined) return s.buyerStopsAhead;
-  const driverId = p.assignee?.kind === "driver" && p.assignee.userId;
-  const order = p.stopOrder;
-  return nextStep(p) === "deliver" && driverId && order !== null
-    ? s.parcels.filter(q => assigned(q, driverId) && isOpen(q) && nextStep(q) !== "decide" &&
-      q.stopOrder !== null && q.stopOrder < order).length
-    : null;
-}
 
 export function buyerView(s: AppState, token: string): BuyerView | null {
   const p = s.parcels.find(p => token && p.buyerToken === token);

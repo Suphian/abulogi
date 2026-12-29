@@ -6,11 +6,11 @@ import { placeLabel, placeText } from "@/components/PickupPlace";
 import { placeWords } from "@/components/PickupPlace/strings";
 import { manifestCsv, shopsFor, type Parcel } from "@/domain";
 import { windowText } from "@/domain/context";
-import { codeText, manifestRow } from "@/domain/contacts";
+import { manifestRow } from "@/domain/contacts";
 import { pickupOf, placeTitle } from "@/domain/pickups";
 import { csv } from "@/i18n/csv";
 import { formatDay, parcelStatus, shopLabelText } from "@/i18n";
-import { Button, DataTable, EmptyState, Ltr, PhoneNumber, Row, Skeleton, Text, Workspace, type Column } from "@/ui";
+import { Button, DataTable, EmptyState, Ltr, Row, Skeleton, Text, Workspace, type Column } from "@/ui";
 import { Icon } from "@/ui/icons";
 import { CsvDownload } from "./CsvDownload";
 import { boardParcels, manifestStops, driverKey } from "./model";
@@ -31,7 +31,7 @@ function Manifest({ driverId }: { driverId: string }) {
     </Workspace>
   );
   const shops = shopsFor(state, actor);
-  const stops = manifestStops(boardParcels(board), driverId, day).map(p => ({ ...manifestRow(state, actor, p), place: shopEnd(p), label: placeLabel(p) }));
+  const stops = manifestStops(boardParcels(board), driverId, day).map(p => ({ ...manifestRow(p), place: shopEnd(p), label: placeLabel(p) }));
   /** Where the driver collects this parcel, or takes it back. Other stops do not need it. */
   function shopEnd(p: Parcel) {
     const shop = shops.find(shop => shop.id === p.shopId);
@@ -41,8 +41,8 @@ function Manifest({ driverId }: { driverId: string }) {
   }
   // Only active deliveries and pickups need collection.
   const download = csv([
-    [s.stop, s.parcel, s.window, s.buyer, s.privateLine, s.driverCode, s.town, s.landmark, fileWords.due, placeWords.place].map(text => t(text)),
-    ...stops.map(p => [p.stopOrder ?? "", p.id, windowText(p.window), say(p.buyer.name), p.call?.number, p.call && codeText(p.call.code),
+    [s.stop, s.parcel, s.window, s.buyer, s.town, s.landmark, fileWords.due, placeWords.place].map(text => t(text)),
+    ...stops.map(p => [p.stopOrder ?? "", p.id, windowText(p.window), say(p.buyer.name),
       t(p.buyer.locality), say(p.buyer.landmark), (p.amountDueAgorot / 100).toFixed(2), p.place]),
   ]);
   const active = new Set([...run.pickups.flatMap(group => group.parcels), ...run.deliveries].map(p => p.id));
@@ -56,10 +56,6 @@ function Manifest({ driverId }: { driverId: string }) {
       </Text>}</>;
     } },
     { key: "buyer", header: t(s.buyer), cell: p => <bdi>{say(p.buyer.name)}</bdi> },
-    { key: "call", header: t(s.privateLine), cell: p => p.call && <>
-      <PhoneNumber value={p.call.number} />
-      <div>{t(s.code)} <Ltr className="whitespace-nowrap">{codeText(p.call.code)}</Ltr></div>
-    </> },
     { key: "town", header: t(s.town), cell: p => t(p.buyer.locality) },
     { key: "landmark", header: t(s.landmark), cell: p => <bdi>{say(p.buyer.landmark)}</bdi> },
     { key: "collect", header: t(s.collect), cell: p => active.has(p.id) ? <Money agorot={p.amountDueAgorot} />

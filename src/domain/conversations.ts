@@ -73,7 +73,7 @@ export function conversationsFor(state: AppState, actor: Actor | null, now?: Dat
           ? "/b/" + encodeURIComponent(parcel.buyerToken) : undefined;
         add("buyer-" + buyerKey(parcel.buyer), { kind: "buyer", name: parcel.buyer.name }, {
           ...entry, message: { ...message, link,
-            values: values.tracking ? { ...values, tracking: parcel.trackingNumber } : values },
+            values: values.tracking ? { ...values, tracking: link ? parcel.trackingNumber : "" } : values },
         });
         break;
       }

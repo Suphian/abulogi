@@ -64,7 +64,6 @@ const signIn = { path: "/sign-in", en: "Sign in to AbuLogi", ar: "الدخول �
 const signUp = { path: "/sign-up", en: "Create account", ar: "إنشاء حساب" };
 const track = { path: "/track", en: "Track a parcel", ar: "تتبّع طردًا" };
 /** The shop of the parcel behind buyerLink(). */
-const buyerPage = { en: "Wasla Phone Accessories", ar: "وصلة لإكسسوارات الجوال" };
 const denied = { en: "You don’t have access to this page", ar: "لا تملك صلاحية فتح هذه الصفحة" };
 // The private page opens with how the delivery is going. Dana has accepted ABU-1023.
 const buyerTitle = { en: "Pickup confirmed", ar: "تم تأكيد الاستلام" };

@@ -164,9 +164,9 @@ describe("buyers without a phone", () => {
     expect(threads.map(t => [...new Set(t.entries.flatMap(e => e.parcelIds))].sort())).toContainEqual(ids);
     expect(threads).toHaveLength(2);
     expect(threads.find(t => t.needsAnswer)!.entries.some(e => e.type === "message")).toBe(true);
-    // The driver takes the list along. It has a private line for the one with a phone, and a contact for nobody.
+    // Call codes belong only in the signed-in stop and recipient page.
     const list = manifestCsv(f.s, user(dispatch), driver, window.day)!;
-    expect(list.match(/"\d{5} \d{5}"/g)).toHaveLength(1);
+    expect(list).not.toMatch(/"\d{5} \d{5}"/);
     for (const secret of [address!, phone, phone.slice(1), address!.slice(-9)]) expect(list).not.toContain(secret);
   });
 
