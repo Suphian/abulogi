@@ -5,17 +5,17 @@ import { useLang } from "@/i18n";
 import { Tag, type SelectOption } from "@/ui";
 import { words } from "./strings";
 
-/** Whether a driver is open to new work, always in words. */
-export const onlineWord = (driver: Pick<User, "online">) => driver.online ? words.online : words.offline;
+/** Account status does not depend on the driver’s alert preference. */
+export const onlineWord = (driver: Pick<User, "status">) => driver.status === "active" ? words.online : words.offline;
 
-export function OnlineTag({ driver }: { driver: Pick<User, "online"> }) {
+export function OnlineTag({ driver }: { driver: Pick<User, "status"> }) {
   const { t } = useLang();
-  return <Tag tone={driver.online ? "info" : "neutral"}>{t(onlineWord(driver))}</Tag>;
+  return <Tag tone={driver.status === "active" ? "info" : "neutral"}>{t(onlineWord(driver))}</Tag>;
 }
 
-/** A driver picker under Online and Offline headings, in the same order inside each. Offline drivers can still be chosen. */
+/** Group active accounts first. */
 export function onlineFirst(options: readonly SelectOption[], drivers: readonly User[], lang: Lang): SelectOption[] {
   return [true, false].flatMap(online => options
-    .filter(option => !!drivers.find(d => d.id === option.value)?.online === online)
-    .map(option => ({ ...option, group: onlineWord({ online })[lang] })));
+    .filter(option => (drivers.find(d => d.id === option.value)?.status === "active") === online)
+    .map(option => ({ ...option, group: (online ? words.online : words.offline)[lang] })));
 }

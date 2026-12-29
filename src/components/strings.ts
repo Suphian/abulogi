@@ -2,6 +2,8 @@ import type { Text2 } from "@/domain";
 
 export const screens = {
   shopHome: { en: "Overview", ar: "نظرة عامة" },
+  driverHome: { en: "Overview", ar: "نظرة عامة" },
+  driverOffers: { en: "Paths to Opportunity", ar: "دروب الرزق" },
   shopCustomers: { en: "Customers", ar: "العملاء" },
   shopReports: { en: "Sales reports", ar: "تقارير المبيعات" },
   newParcel: { en: "New parcel", ar: "طرد جديد" },
@@ -88,8 +90,8 @@ export const words = {
   dispatch: { en: "Dispatch", ar: "التوصيل" },
   admin: { en: "Settings", ar: "الإعدادات" },
   driver: { en: "Driver", ar: "السائق" },
-  online: { en: "Online", ar: "متصل" },
-  offline: { en: "Offline", ar: "غير متصل" },
+  online: { en: "Active", ar: "نشط" },
+  offline: { en: "Inactive", ar: "غير نشط" },
   shop: { en: "Shop", ar: "المتجر" },
   left: { en: "{count} left", ar: "تبقّى {count}" },
   light: { en: "Light", ar: "فاتح" },

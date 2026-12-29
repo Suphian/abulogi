@@ -41,7 +41,7 @@ function itinerary(s: AppState, d: User, now: Date) {
   const held = s.parcels.filter(p => assigned(p, d.id)).map(work).sort(byOrder);
   const run = (items = held) => estimate(items, startPoint(s, d, now), +now);
   const before = run();
-  const eligible = s.parcels.filter(p => p.status === "submitted" && d.online && held.length < d.maxStops! &&
+  const eligible = s.parcels.filter(p => p.status === "submitted" && held.length < d.maxStops! &&
     inArea(d, p.buyer.areaId) && fits(d, p) &&
     Array.from({ length: held.length + 1 }, (_, i) => i).some(i => {
       const next = run([...held.slice(0, i), work(p), ...held.slice(i)]);
@@ -77,7 +77,7 @@ it("generated days preserve singles, promises, quotes, capacity and exclusive cu
         const won = state.parcels.filter(p => card.parcelIds.includes(p.id));
         expect(won.every(p => assigned(p, d.id))).toBe(true);
         expect(won.reduce((sum, p) => sum + p.feeAgorot, 0)).toBe(card.payAgorot);
-        const rival = drivers.find(r => r.online && r.id !== d.id)!;
+        const rival = drivers.find(r => r.id !== d.id)!;
         expect(execute(state, user(rival.id), cmd, env).ok).toBe(false);
       }
     }

@@ -42,7 +42,8 @@ export function frameNav(menu: WorkspaceMenu, lang: Lang) {
     })),
   });
   section("office", ["reports", "money", "settings"]);
-  section("driver", ["stops", "parcels", "shift"]);
+  const driverTabs: Page[] = ["driverHome", "driverOffers", "stops", "parcels", "shift"];
+  section("driver", driverTabs);
   section("shop", ["shopHome", "shipments", "services", "shopCustomers", "shopReports", "payouts"]);
 
   // New parcel belongs to Shipments on desktop and has its own phone tab.
@@ -68,7 +69,7 @@ export function frameNav(menu: WorkspaceMenu, lang: Lang) {
   const shopTabs: Page[] = ["shopHome", "shipments", "newParcel"];
   const priority: Page[] = shipments && menu.current?.href.startsWith("/shop") ? shopTabs
     : today ? ["route", "map", "exceptions", byLabel.has("money") ? "money" : "find"]
-    : byLabel.has("stops") ? ["stops", "parcels", "shift"]
+    : byLabel.has("stops") ? driverTabs
     : shipments ? shopTabs
     : ["reports", "money", "settings"];
   const tabs = priority.flatMap(key => byLabel.get(key) ?? []);

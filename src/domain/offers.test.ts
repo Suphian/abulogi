@@ -395,7 +395,7 @@ it("counts real viewers, suggests a whole-shekel raise after five minutes and re
 
 it("does not prompt for a raise without supply and updates only a current tracking link", () => {
   const { f, post, status } = market();
-  for (const u of f.s.users) u.online = false;
+  for (const u of f.s.users) if (u.roles.includes("driver")) u.maxStops = 0;
   const id = post();
   f.s.messages.push({ id: "sent", at: f.now.toISOString(), to: { kind: "buyer", name: "A", address: draft.buyer.phone! },
     channel: "whatsapp", template: "tracking_buyer", link: "/b/" + f.parcel().buyerToken, parcelId: id, values: {} });

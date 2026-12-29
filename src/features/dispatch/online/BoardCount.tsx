@@ -12,7 +12,7 @@ export function BoardCount() {
   const overdue = waiting.filter(row => row.overdue).length;
   return (
     <div className="flex flex-wrap gap-2 px-4 py-3 lg:pt-0">
-      <Tag>{t(words.online, { count: driversFor(state, actor).filter(d => d.online).length })}</Tag>
+      <Tag>{t(words.online, { count: driversFor(state, actor).filter(d => d.status === "active").length })}</Tag>
       <Tag>{t(words.finding, { count: waiting.length })}</Tag>
       {overdue > 0 && <Tag tone="warn">{t(words.overdue, { count: overdue })}</Tag>}
     </div>

@@ -14,8 +14,10 @@ export const stops = {
 
 export const words = {
   title: { en: "New work", ar: "طلبات جديدة" },
-  goOnline: { en: "Go online", ar: "اتصل الآن" },
-  offline: { en: "Go online to get new work", ar: "كن متصلًا لتصلك طلبات جديدة" },
+  notifications: { en: "Notifications", ar: "الإشعارات" },
+  alertsOn: { en: "New job alerts on while the app is open", ar: "ستصلك إشعارات الطلبات الجديدة أثناء فتح التطبيق" },
+  alertsOff: { en: "New job alerts muted", ar: "تم كتم إشعارات الطلبات الجديدة" },
+  newOffer: { en: "New delivery opportunity", ar: "فرصة توصيل جديدة" },
   none: { en: "No new work right now", ar: "لا توجد طلبات جديدة الآن" },
   earn: { en: "You earn {amount}", ar: "أجرتك {amount}" },
   earnTotal: { en: "You earn {amount} in total", ar: "أجرتك الإجمالية {amount}" },

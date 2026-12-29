@@ -10,6 +10,8 @@ import { parcelFor, trackFor, type Message, type Role, type User } from "@/domai
 import { useLang } from "@/i18n";
 import { AppFrame, Avatar, Button, Dialog, EmptyState, IconButton, List, Menu, Row, Stack, Text, useToast, Welcome } from "@/ui";
 import { useShopNotices } from "@/data/shopNotices";
+import { useOfferNotices } from "@/data/offerAlerts";
+import { words as offerWords } from "@/features/driver/online/strings";
 import { MessageText } from "@/features/messages/MessageText";
 import { shipmentPath } from "@/features/shop/shop";
 import { PhoneLink } from "./links";
@@ -64,8 +66,8 @@ function useThemeItems() {
   }));
 }
 
-function MerchantTools({ children, onSearch }: {
-  children: ReactNode; onSearch: () => void;
+function WorkspaceTools({ children, onSearch, settingsHref }: {
+  children: ReactNode; onSearch: () => void; settingsHref?: string;
 }) {
   const router = useRouter();
   const { lang, setLang, t } = useLang();
@@ -77,7 +79,7 @@ function MerchantTools({ children, onSearch }: {
     <IconButton label={t(words.search)} icon={<Icon name="search" />} onClick={onSearch} />
     <div dir={dir} title={t(screens.settings)}>
       <Menu label={t(screens.settings)} trigger={<Icon name="settings" size={21} />} items={[
-        { key: "shop", title: t(screens.shopSettings), icon: <Icon name="shop" />, onChoose: () => router.push("/shop/settings") },
+        ...(settingsHref ? [{ key: "shop", title: t(screens.shopSettings), icon: <Icon name="shop" />, onChoose: () => router.push(settingsHref) }] : []),
         ...themes,
       ]} />
     </div>
@@ -127,6 +129,15 @@ function LiveMessage({ message }: { message: Message }) {
   return <MessageText message={message} language={lang} preview compact={!desktop} />;
 }
 
+function DriverNotices() {
+  const toast = useToast();
+  const { t } = useLang();
+  useOfferNotices(useCallback((signal: AbortSignal) => {
+    toast(t(offerWords.newOffer), "good", { href: "/driver?view=available", signal });
+  }, [toast, t]));
+  return null;
+}
+
 function SignedIn({ user, path, children }: { user: User; path: string; children: ReactNode }) {
   const { lang, t } = useLang();
   const desktop = useDesktop();
@@ -143,9 +154,10 @@ function SignedIn({ user, path, children }: { user: User; path: string; children
   const destination = path === "/dispatch" || path === "/driver" ? path + "?" + params : path;
   const menu = useMemo(() => workspaceFor(state, user, destination, now), [state, user, destination, now]);
   const nav = frameNav(menu, lang);
-  const home = landingPath(user.roles);
   const merchant = path === "/shop" || path.startsWith("/shop/");
-  const showTools = merchant && menu.permitted;
+  const driver = menu.permitted && (path === "/driver" || path.startsWith("/driver/"));
+  const home = driver ? "/driver" : landingPath(user.roles);
+  const showTools = (merchant && menu.permitted) || driver;
   const profile = workspaceLabel(path, user)?.[lang];
   const shared = path === "/messages" || path === "/features";
   const back = useTrail(user.id);
@@ -154,14 +166,14 @@ function SignedIn({ user, path, children }: { user: User; path: string; children
   const switchPerson = () => setOverlay("people");
   const account = <AccountMenu user={user} compact={desktop && showTools} phone={!desktop}
     onSwitch={switchPerson} onReset={() => setOverlay("reset")} />;
-  const tools = desktop && showTools && <MerchantTools onSearch={() => setOverlay("search")}>
+  const shopSettings = !driver ? menu.visible.find(page => page.label === "shopSettings") : undefined;
+  const tools = desktop && showTools && <WorkspaceTools settingsHref={shopSettings?.href} onSearch={() => setOverlay("search")}>
     {account}
-  </MerchantTools>;
-  const shopSettings = menu.visible.find(page => page.label === "shopSettings");
+  </WorkspaceTools>;
   const shop = menu.visible.some(page => page.label === "shipments");
   const phoneFooter = <>
     <div className="ui-nav-section">
-      <Link className="ui-nav-link" href={shop ? "/messages?chat=inbox" : "/messages"} aria-current={path === "/messages" ? "page" : undefined}>
+      <Link className="ui-nav-link" href={shop || driver ? "/messages?chat=inbox" : "/messages"} aria-current={path === "/messages" ? "page" : undefined}>
         <Icon name="messages" />{t(screens.messages)}
       </Link>
       {shopSettings && (
@@ -169,7 +181,7 @@ function SignedIn({ user, path, children }: { user: User; path: string; children
           <Icon name="settings" />{t(screens.shopSettings)}
         </Link>
       )}
-      {shop && (
+      {(shop || driver) && (
         <button type="button" className="ui-nav-link" aria-haspopup="dialog" onClick={() => setOverlay("support")}>
           <Icon name="call" />{t(words.customerSupport)}
         </button>
@@ -194,8 +206,9 @@ function SignedIn({ user, path, children }: { user: User; path: string; children
     // Icon also reacts to hover and presses. Keep chrome still without masking
     // one-off feedback supplied by the screen itself.
     <MotionConfig isStatic>
+      {user.roles.includes("driver") && <DriverNotices key={user.id} />}
       <AppFrame
-        fullWidthBrand={merchant}
+        fullWidthBrand={merchant || driver}
         key={path}
         {...nav}
         brand={<><Brand label={t(words.app)} href={home} profile={profile} />{tools}</>}
@@ -244,8 +257,10 @@ function SignedIn({ user, path, children }: { user: User; path: string; children
             </div>
             <Button href="/messages?chat=support" onClick={close} icon={<Icon name="messages" />}>{t(words.chatSupport)}</Button>
           </div>
-          <Text>{t(words.parcelHelp)}</Text>
-          <Button variant="quiet" href="/shop/shipments" onClick={close}>{t(words.chooseShipment)}</Button>
+          {driver ? <Button variant="quiet" href="/driver?view=parcels" onClick={close}>{t(screens.parcels)}</Button> : <>
+            <Text>{t(words.parcelHelp)}</Text>
+            <Button variant="quiet" href="/shop/shipments" onClick={close}>{t(words.chooseShipment)}</Button>
+          </>}
         </Stack>
       </Dialog>
       <Dialog open={overlay === "people"} title={t(words.switch)} closeLabel={t(words.close)} onClose={close}>

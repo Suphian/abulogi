@@ -12,7 +12,7 @@ const menuFor = (name: string, path: string) => workspaceFor(state, user(name), 
 const grants = (...commands: Command["type"][]) => (name: Command["type"]) => commands.includes(name);
 
 const dispatch = ["Today", "Parcels", "Problems", "Karam", "Dana", "Tariq"];
-const driver = ["Deliveries", "Parcels", "End shift"];
+const driver = ["Overview", "Paths to Opportunity", "Deliveries", "Parcels", "End shift"];
 const shop = ["Overview", "Shipments", "Services", "Customers", "Sales reports", "Payouts"];
 const money = ["/office/money", "/office/close", "/office/settlements"];
 const settings = ["/office/users", "/office/shops", "/office/rates", "/office/history"];
@@ -44,7 +44,7 @@ describe("role menus", () => {
     const menu = navigation("/shop/shipments/ABU-001/edit", ["merchant", "driver"], grants("createParcel", "endShift"));
     expect(menu.current?.href).toBe("/shop/shipments");
     expect(menu.visible.map(item => item.href)).toEqual([
-      "/driver", "/driver?view=parcels", "/driver/shift", "/shop", "/shop/shipments",
+      "/driver", "/driver?view=overview", "/driver?view=available", "/driver?view=parcels", "/driver/shift", "/shop", "/shop/shipments",
       "/shop/customers", "/shop/reports", "/shop/services", "/shop/returns", "/shop/new", "/shop/payouts",
     ]);
     expect(menu.permitted).toBe(true);
@@ -87,7 +87,8 @@ const addresses: [string, string, string[]][] = [
   ["/office/rates", "Settings", administrators],
   ["/office/history", "Settings", administrators],
   ["/driver", "Deliveries", drivers],
-  ["/driver?view=available", "Deliveries", drivers],
+  ["/driver?view=overview", "Overview", drivers],
+  ["/driver?view=available", "Paths to Opportunity", drivers],
   ["/driver?view=parcels", "Parcels", drivers],
   ["/driver/shift", "End shift", drivers],
   ["/driver/stops/ABU-1020", "Deliveries", drivers],

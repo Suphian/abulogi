@@ -22,8 +22,8 @@ export function noTakersAt(p: Parcel) {
     p.pickupAt ? Date.parse(p.pickupAt) - matching.leadMinutes * MINUTE : 0);
 }
 
-export function online(driver: User) {
-  return driver.status === "active" && has(driver, "driver") && driver.online === true;
+export function eligibleDriver(driver: User) {
+  return driver.status === "active" && has(driver, "driver");
 }
 
 function key(ids: Id[], pay: number) {
@@ -94,7 +94,7 @@ export function prepareMarket(state: AppState, now: Date) {
     }
   }
   const passes = new Map<Id, Set<string>>();
-  const live = new Set(state.users.filter(online).map(d => d.id));
+  const live = new Set(state.users.filter(eligibleDriver).map(d => d.id));
   for (const a of state.offerAnswers ?? []) {
     if (a.accepted || a.superseded || !live.has(a.driverId)) continue;
     if (!passes.has(a.driverId)) passes.set(a.driverId, new Set());
@@ -102,7 +102,7 @@ export function prepareMarket(state: AppState, now: Date) {
   }
 
   function forDriver(driver: User) {
-    const room = online(driver) ? (driver.maxStops ?? Infinity) - (loads.get(driver.id) ?? 0) : 0;
+    const room = eligibleDriver(driver) ? (driver.maxStops ?? Infinity) - (loads.get(driver.id) ?? 0) : 0;
     const original = (held.get(driver.id) ?? []).sort(byOrder);
     const start = startPoint(state, driver, now);
     const before = estimate(original, start, +now);
@@ -224,7 +224,7 @@ function card(c: Candidate, driver: User): DriverOffer {
 
 export const offersFor: DomainApi["offersFor"] = (state: OfferState, actor, now) => {
   const driver = active(state, actor);
-  if (!driver || !online(driver)) return [];
+  if (!driver || !eligibleDriver(driver)) return [];
   if (state.driverOffers) return state.driverOffers.userId === driver.id ? state.driverOffers.cards : [];
   return prepareMarket(state, now).forDriver(driver).choices().map(c => card(c, driver));
 };
@@ -240,7 +240,7 @@ export function audience(state: OfferState, now: Date, include: (p: Parcel) => b
   }
   const market = prepareMarket(state, now);
   const rows = market.waiting.filter(w => include(w.parcel)).map(w => ({ w, drivers: 0, possible: 0 }));
-  for (const driver of state.users.filter(online)) {
+  for (const driver of state.users.filter(eligibleDriver)) {
     const run = market.forDriver(driver);
     for (const row of rows) {
       if (!run.single(row.w)) continue;
@@ -261,7 +261,7 @@ export const unclaimedFor: DomainApi["unclaimedFor"] = (state, actor, now) => {
 };
 
 function answer(ctx: Context, { parcelIds: ids, terms }: Pick<DriverOffer, "parcelIds" | "terms">, accepted: boolean) {
-  if (!online(ctx.user)) fail("not_allowed");
+  if (!eligibleDriver(ctx.user)) fail("not_allowed");
   uniqueIds(ids);
   const market = prepareMarket(ctx.state, new Date(ctx.at));
   const run = market.forDriver(ctx.user);

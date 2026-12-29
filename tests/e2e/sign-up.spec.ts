@@ -121,7 +121,8 @@ test("a new driver sees only a waiting screen until staff approve", async ({ pag
   // The waiting page opens by itself.
   await expect(page).toHaveURL("/driver");
   await expect(heading(page)).toHaveText("Deliveries");
-  const online = page.getByRole("switch", { name: "Online", exact: true });
+  await page.goto("/driver?view=overview");
+  const online = page.getByRole("switch", { name: "Notifications", exact: true });
   await expect(online).not.toBeChecked();
   await online.check();
   await expect(online).toBeChecked();

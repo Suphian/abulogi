@@ -52,6 +52,7 @@ export const words = {
   areaMap: { en: "Area map", ar: "خريطة المنطقة" },
   find: { en: "Find parcel", ar: "ابحث عن الطرد" },
   cashInHand: { en: "Cash in hand", ar: "النقد معك" },
+  activeParcels: { en: "Active parcels", ar: "الطرود قيد التنفيذ" },
   left: { en: "{n} stops left", ar: "المحطات المتبقية {n}" },
   oneLeft: { en: "1 stop left", ar: "بقيت محطة واحدة" },
   map: { en: "Show map", ar: "عرض الخريطة" },

@@ -23,7 +23,7 @@ export async function wholeDay(page: Page) {
   await page.evaluate(key => {
     const state = JSON.parse(localStorage.getItem(key)!);
     for (const p of state.parcels) if (p.window) p.window.to = "22:00";
-    for (const user of state.users) if (user.id === "u-driver-3") user.online = false;
+    for (const user of state.users) if (user.id === "u-driver-3") user.maxStops = 0;
     localStorage.setItem(key, JSON.stringify(state));
   }, stateKey);
   await page.reload();

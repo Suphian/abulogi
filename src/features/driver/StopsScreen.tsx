@@ -4,12 +4,14 @@ import { Suspense, useState } from "react";
 import { redirect, useRouter, useSearchParams } from "next/navigation";
 import { Money } from "@/components";
 import { useLang } from "@/i18n";
-import { Button, IconButton, SearchInput, Skeleton, Text, Workspace, useToast } from "@/ui";
+import { Button, Card, IconButton, SearchInput, Skeleton, Stack, Text, Workspace, useToast } from "@/ui";
+import { screens } from "@/components/strings";
+import { NextStop } from "./NextStop";
 import { Icon } from "@/ui/icons";
 import { MissingStop, useDriverDay, usePermission } from "./driver";
 import { DriverTools } from "./DriverTools";
 import { Location } from "./Location";
-import { NewWork, OnlineSwitch } from "./online/NewWork";
+import { NewWork, NotificationSwitch } from "./online/NewWork";
 import { words as onlineWords } from "./online/strings";
 import { parcelId } from "./qr";
 import { activeJobs, scanId, stopPath } from "./route";
@@ -32,15 +34,37 @@ function Stops() {
   const available = params.get("view") === "available" && !id;
   const [query, setQuery] = useState("");
   const [map, setMap] = useState(false);
-  const [location, setLocation] = useState<boolean | "online">(false);
-  const title = t(parcelsView ? words.parcels : onlineWords.deliveries);
+  const [location, setLocation] = useState(false);
+  const title = t(available ? screens.driverOffers : parcelsView ? words.parcels : onlineWords.deliveries);
   // Older bookmarks still open the same delivery as a full page.
   if (id) redirect(stopPath(id));
   if (!day) return <Workspace title={title}><MissingStop /></Workspace>;
   const { run } = day;
   const canShare = !parcelsView && allowed("shareLocation") && allowed("stopSharingLocation");
 
-  function onOnline() { if (!run.position) setLocation("online"); }
+
+  if (params.get("view") === "overview") {
+    const totals = [
+      [words.activeParcels, activeJobs(day.sections)],
+      [words.done, day.sections.done.length],
+      [words.cashInHand, <Money key="cash" agorot={run.inHandAgorot} />],
+      [words.earnedToday, <Money key="earned" agorot={day.earnings.todayAgorot} />],
+    ] as const;
+    return <Workspace title={t(screens.driverHome)} actions={<NotificationSwitch />}>
+      <Stack>
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          {totals.map(([label, value]) => <Card key={label.en}>
+            <Stack gap={1}>
+              <Text tone="muted">{t(label)}</Text>
+              <Text size="title" strong>{value}</Text>
+            </Stack>
+          </Card>)}
+        </div>
+        <NextStop day={day} map={false} selecting={false} />
+        <Button href="/driver" icon={<Icon name="route" />}>{t(onlineWords.deliveries)}</Button>
+      </Stack>
+    </Workspace>;
+  }
 
   function open(stop: string) {
     if (!parcelId(stop)) {
@@ -57,13 +81,13 @@ function Stops() {
         <Text size="small" tone="muted">{t(words.cashInHand)}</Text>
         <Text strong><Money agorot={run.inHandAgorot} /></Text>
       </Button>
-    ) : <OnlineSwitch onOnline={onOnline} />}>
+    ) : undefined}>
       <div className={parcelsView ? undefined : "ui-task-view"}>
-        {canShare && <Location route={run} open={!!location} setOpen={setLocation}
-          why={location === "online" ? t(onlineWords.closer) : undefined} />}
-        {!parcelsView && <NewWork onOnline={onOnline} available={available} mine={activeJobs(day.sections)}
-          tools={!available && <DriverTools route={run} open={open} map={map} setMap={setMap} setLocationOpen={setLocation} />} />}
-        {!available && <>
+        {available ? <NewWork /> : <>
+          {canShare && <Location route={run} open={location} setOpen={setLocation} />}
+          {!parcelsView && <div className="flex justify-end px-4 pb-3">
+            <DriverTools route={run} open={open} map={map} setMap={setMap} setLocationOpen={setLocation} />
+          </div>}
           {parcelsView && <div className="ui-work-bar">
             <form className="min-w-0 max-w-md flex-1" onSubmit={e => {
               e.preventDefault();

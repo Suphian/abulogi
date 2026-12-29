@@ -38,6 +38,8 @@ export const destinations: Destination[] = [
   { href: "/office/history", label: "history", parent: "settings", icon: "clock", access: ["inviteUser"] },
 
   { href: "/driver", label: "stops", icon: "route", access: driver },
+  { href: "/driver?view=overview", label: "driverHome", icon: "home", access: driver },
+  { href: "/driver?view=available", label: "driverOffers", icon: "map", access: driver },
   { href: "/driver?view=parcels", label: "parcels", icon: "parcel", access: driver },
   { href: "/driver/shift", label: "shift", icon: "wallet", access: driver },
   { href: "/shop", label: "shopHome", icon: "home", access: shop },

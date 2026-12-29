@@ -68,6 +68,12 @@
   font-weight: 500;
 }
 .ui-bottom > .ui-nav-link .ui-count { display: none; }
+.ui-bottom:has([data-long-label]) > .ui-nav-link {
+  justify-content: flex-start;
+  min-block-size: 55px;
+  line-height: 16px;
+}
+.ui-bottom > .ui-nav-link[data-long-label] { flex-grow: 1.5; }
 .ui-bottom > [aria-current] { color: var(--color-focus); font-weight: 650; }
 .ui-bottom > [aria-current] svg { stroke-width: var(--stroke-active); }
 
@@ -139,6 +145,9 @@ dialog.ui-side .ui-row-action { scroll-margin-block-start: calc(93px + env(safe-
     scroll-padding-block-end: var(--bottom-space);
   }
   .ui-frame:has(.ui-bottom) { padding-block-end: var(--bottom-space); }
+  html:has(.ui-bottom [data-long-label]) {
+    --bottom-space: calc(62px + max(6px, env(safe-area-inset-bottom)));
+  }
   .ui-work-title {
     flex-wrap: wrap;
     padding-block: max(5px, calc(51px - env(safe-area-inset-top))) 2px;

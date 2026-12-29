@@ -47,18 +47,38 @@ test("merchant can reach support from the desktop sidebar or phone menu", async 
   }
 });
 
-test("merchant header controls stay together and work in both languages", async ({ page }) => {
+for (const role of ["merchant", "driver"])
+test(role + " header controls stay together and work in both languages", async ({ page }) => {
   test.setTimeout(60000);
+  const driver = role === "driver";
   const phone = (page.viewportSize()?.width ?? 1024) < 600;
   await page.setViewportSize({ width: phone ? 360 : 1024, height: 800 });
-  await start(page, "Sameer", "en");
+  const person = driver ? "Karam" : "Sameer";
+  const destination = driver ? "/driver/shift" : "/shop/shipments";
+  await start(page, person, "en");
   const tools = page.locator(phone ? ".ui-phone-tools" : ".ui-brand-tools:visible");
   const buttons = tools.getByRole("button");
   await expect(buttons).toHaveCount(phone ? 2 : 5);
   for (const ar of [false, true]) {
+    const name = ar ? (driver ? "كرم" : "سمير") : person;
+    if (driver) {
+      await page.goto(destination);
+      await page.locator(".ui-home-link:visible").click();
+      await expect(page).toHaveURL("/driver");
+      const overview = page.getByRole("link", { name: ar ? "نظرة عامة" : "Overview", exact: true });
+      // The local Next.js badge covers the lower corner of the first phone tab.
+      await overview.click(phone ? { position: { x: 60, y: 10 } } : {});
+      await expect(page).toHaveURL("/driver?view=overview");
+      await expect(page.getByRole("main")).toContainText(ar ? "أجرتك اليوم" : "Earned today");
+      await expect(page.getByRole("main")).toContainText(ar ? "النقد معك" : "Cash in hand");
+      const offers = ar ? "دروب الرزق" : "Paths to Opportunity";
+      await page.getByRole("link", { name: offers, exact: true }).click();
+      await expect(page).toHaveURL("/driver?view=available");
+      await expect(page.getByRole("heading", { name: offers, exact: true })).toBeVisible();
+    }
     const labels = phone ? (ar ? ["بحث", "القائمة"] : ["Search", "Menu"])
-      : ar ? ["بحث", "الإعدادات", "الرسائل", "سمير", "English"]
-      : ["Search", "Settings", "Messages", "Sameer", "العربية"];
+      : ar ? ["بحث", "الإعدادات", "الرسائل", name, "English"]
+      : ["Search", "Settings", "Messages", name, "العربية"];
     for (const [index, name] of labels.entries()) await expect(buttons.nth(index)).toHaveAccessibleName(name);
     expect(await tools.evaluate(el => {
       const brand = el.parentElement!;
@@ -73,10 +93,11 @@ test("merchant header controls stay together and work in both languages", async 
     if (phone) {
       for (const box of boxes) expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
       const menu = await openPhoneMenu(page);
-      await menu.getByRole("button", { name: ar ? "سمير" : "Sameer" }).click();
+      await menu.getByRole("button", { name }).click();
       await expect(menu.getByRole("menuitem", { name: ar ? "تبديل المستخدم" : "Switch person" })).toBeVisible();
     } else await buttons.nth(1).click();
     await expect(page.getByRole("menuitemcheckbox")).toHaveCount(3);
+    if (driver) await expect(page.getByRole("menuitem", { name: /Shop settings|إعدادات المتجر/ })).toHaveCount(0);
     await page.getByRole("menuitemcheckbox").first().click();
     if (!phone) {
       await buttons.nth(3).click();
@@ -95,14 +116,14 @@ test("merchant header controls stay together and work in both languages", async 
       await buttons.nth(2).click();
     }
     await expect(page).toHaveURL("/messages?chat=inbox");
-    await expect(page).toHaveTitle(ar ? "أبو لوجي التاجر" : "AbuLogi Merchant");
+    await expect(page).toHaveTitle(driver ? (ar ? "أبو لوجي السائق" : "AbuLogi Driver") : (ar ? "أبو لوجي التاجر" : "AbuLogi Merchant"));
     await page.getByRole("main").getByRole("link", { name: ar ? "خدمة العملاء" : "Customer support" }).click();
     await expect(page).toHaveURL("/messages?chat=support");
     await expect(page.getByRole("textbox", { name: ar ? "اكتب رسالة" : "Write a message" })).toBeVisible();
-    await page.goto("/shop/shipments");
+    await page.goto(destination);
     await chooseLanguage(page, ar ? "en" : "ar");
     await expect(page.locator("html")).toHaveAttribute("lang", ar ? "en" : "ar");
-    await expect(page).toHaveURL("/shop/shipments");
+    await expect(page).toHaveURL(destination);
   }
 });
 

@@ -74,7 +74,7 @@ it("stays online through a delivery and a change of person elsewhere", () => {
   expect(isOnline(f, driver)).toBe(true);
 });
 
-it("offers nothing offline, while the driver keeps and finishes the shipments already accepted", () => {
+it("drivers can still browse, accept and reject with the old offline flag", () => {
   const f = working();
   const mine = waiting(f);
   f.run(driver, { type: "acceptOffer", ...f.offer(driver, mine) });
@@ -83,9 +83,10 @@ it("offers nothing offline, while the driver keeps and finishes the shipments al
 
   const accepted = f.parcel(mine), last = f.offer(driver, open);
   f.run(driver, { type: "setOnline", online: false });
+  expect(offers(f, driver).map(o => o.parcelIds)).toEqual([[open]]);
+  expect(execute(f.s, user(driver), { type: "acceptOffer", ...last }, f.env).ok).toBe(true);
+  f.run(driver, { type: "passOffer", ...last });
   expect(offers(f, driver)).toEqual([]);
-  f.blocked(driver, { type: "acceptOffer", ...last }, "not_allowed");
-  f.blocked(driver, { type: "passOffer", ...last }, "not_allowed");
   expect(f.parcel(mine)).toEqual(accepted);
   expect(pickups(f)).toEqual([mine]);
   // It is not back on the board for anyone else.
@@ -99,12 +100,13 @@ it("offers nothing offline, while the driver keeps and finishes the shipments al
   expect(isOnline(f, driver)).toBe(false);
 });
 
-it("offers work to online drivers only: their pay and both ends of the trip, nothing about the customer or the shop's money", () => {
+it("offers work to active drivers only: their pay and both ends of the trip, nothing about the customer or the shop's money", () => {
   const f = working();
   const id = waiting(f);
   const { feeAgorot, amountDueAgorot, buyerToken } = f.parcel(id);
   const buyer = { kind: "buyer", token: buyerToken } as const;
-  for (const who of [other, dispatch, owner, admin, shop, buyer]) expect(offers(f, who)).toEqual([]);
+  expect(offers(f, other)).toHaveLength(1);
+  for (const who of [dispatch, owner, admin, shop, buyer]) expect(offers(f, who)).toEqual([]);
   const [offer] = offers(f, driver);
   const { name } = f.s.shops.find(s => s.id === "shop-shoes")!;
   expect(offer).toMatchObject({ parcelIds: [id], payAgorot: feeAgorot,
@@ -213,10 +215,10 @@ it("refuses work the driver was not offered", () => {
 it("removes a rejected offer for that driver only", () => {
   const f = working();
   const id = waiting(f);
-  expect(unclaimed(f)).toMatchObject([{ parcelId: id, drivers: 1 }]);
+  expect(unclaimed(f)).toMatchObject([{ parcelId: id, drivers: 2 }]);
   f.run(driver, { type: "passOffer", ...f.offer(driver, id) });
   expect(offers(f, driver)).toEqual([]);
-  expect(unclaimed(f)).toMatchObject([{ parcelId: id, drivers: 0 }]);
+  expect(unclaimed(f)).toMatchObject([{ parcelId: id, drivers: 1 }]);
   f.run(other, { type: "setOnline", online: true });
   expect(offers(f, other).flatMap(o => o.parcelIds)).toEqual([id]);
 });
@@ -248,5 +250,5 @@ it("opens on a sample driver with work to answer, so there is something to see",
   expect(f.s.users.filter(u => u.online).map(u => u.id)).toEqual([other, "u-driver-3"]);
   expect(offers(f, "u-driver-3").length).toBeGreaterThan(0);
   expect(offers(f, other).length).toBeGreaterThan(0);
-  expect(offers(f, driver)).toEqual([]);
+  expect(offers(f, driver).length).toBeGreaterThan(0);
 });

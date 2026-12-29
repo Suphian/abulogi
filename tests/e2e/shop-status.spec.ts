@@ -31,7 +31,7 @@ test("a shop raises the fee, sees a driver cancel and follows the next driver th
   const main = page.getByRole("main");
   const qr = main.getByRole("link", { name: "Show QR code" });
   await expect(main.getByText("Finding a driver", { exact: true }).first()).toBeVisible();
-  await expect(main.getByText("1 driver can see it")).toBeVisible();
+  await expect(main.getByText("2 drivers can see it")).toBeVisible();
   await expect(qr).toHaveAttribute("href", path + "/label");
   await expect(main.getByRole("group", { name: "Shipment map" })).toBeVisible();
   await qr.click();
@@ -91,9 +91,8 @@ test("a shop raises the fee, sees a driver cancel and follows the next driver th
   await button(driver, "Cancel pickup").click();
   await button(driver.getByRole("dialog", { name: "Cancel pickup?" }), "Cancel pickup").click();
   await expect(notice).toContainText("another driver");
-  await expect(row).toContainText("No drivers available");
+  await expect(row).toContainText("1 driver can see it");
   await switchPerson(driver, "Karam");
-  await driver.getByRole("switch", { name: "Online", exact: true }).check();
   await expect(row).toContainText("1 driver can see it");
   await notice.click();
   await expect(page).toHaveURL(path);
