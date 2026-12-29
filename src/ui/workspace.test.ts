@@ -2,7 +2,12 @@ import { createElement as h } from "react";
 import { renderToStaticMarkup as render } from "react-dom/server";
 import { expect, it } from "vitest";
 import { matchingCommands } from "./menus";
-import { GroupedList, Line, Progress, StateIcon, VehicleArt, type LineGroup } from "./index";
+import {
+  ChoiceLine, GroupedList, Line, Progress, StateIcon, Switch, VehicleArt, type LineGroup, type VehicleShape,
+} from "./index";
+import { Vehicle } from "./map/vehicle";
+
+const vehicles: VehicleShape[] = ["foot", "bicycle", "motorbike", "car", "taxi", "van"];
 
 it("matches translated search terms, marks, tatweel and spelling variants", () => {
   const groups = [{ key: "a", title: "One", items: [
@@ -33,9 +38,22 @@ it("keeps a real row control separate from the checkbox and action", () => {
 it("names meaningful drawings and hides redundant icons", () => {
   expect(render(h(StateIcon, { shape: "dashed" }))).toContain('aria-hidden="true"');
   expect(render(h(StateIcon, { shape: "moving", label: "Now" }))).toContain('aria-label="Now"');
-  for (const kind of ["motorbike", "van", "car"] as const) {
+  const drawn = vehicles.map(kind => {
     expect(render(h(VehicleArt, { kind, label: kind }))).toContain(`aria-label="${kind}"`);
-  }
+    return render(h(VehicleArt, { kind, label: "" }));
+  });
+  expect(new Set(drawn).size).toBe(vehicles.length);
+  expect(new Set(vehicles.map(kind => render(h(Vehicle, { kind, angle: 0 })))).size).toBe(vehicles.length);
+});
+
+it("names a one-line choice with its value and a switch by its label", () => {
+  const line = render(h(ChoiceLine, { label: "Vehicle", value: "Any" }));
+  expect(line).toMatch(/^<button type="button" aria-haspopup="dialog"/);
+  expect(line.replace(/<[^>]+>/g, " ").trim().split(/\s+/)).toEqual(["Vehicle", "Any"]);
+  const on = render(h(Switch, { label: "Fragile", checked: true, onChange() {} }));
+  expect(on).toMatch(/^<label .*role="switch".*<\/label>$/);
+  expect(on).toContain('checked=""');
+  expect(render(h(Switch, { label: "Fragile", checked: false, onChange() {} }))).not.toContain("checked=");
 });
 
 it("bounds the drawn and spoken progress together", () => {

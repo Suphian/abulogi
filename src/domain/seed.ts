@@ -131,7 +131,7 @@ export function createSeedState(env: Env): AppState {
     [phones]: [[demo.charger.ar, 6500], [demo.headphones.ar, 13000], [demo.phoneCase.ar, 5500], [demo.powerBank.ar, 9500]],
     [home]: [[demo.cups.ar, 11000], [demo.cooker.ar, 19000], [demo.blanket.ar, 16500], [demo.scale.ar, 7000]],
   };
-  function order(shopId: string, areaId: string, price?: number, age = 0) {
+  function order(shopId: string, areaId: string, price?: number, age = 0, extra?: Pick<Parcel, "vehicles" | "fragile">) {
     const i = s.parcels.length;
     const [contents, usual] = goods[shopId][s.parcels.filter(p => p.shopId === shopId).length % goods[shopId].length];
     const amount = price ?? usual;
@@ -145,7 +145,7 @@ export function createSeedState(env: Env): AppState {
       contents, invoiceNumber: "INV-" + (201 + i), size: shopId === home ? "large" : "small",
       buyer: { name: names[i % names.length], locality, areaId, mapPin, phone: "0569000" + (101 + i),
         landmark: landmarks[i % landmarks.length] },
-      payment: amount ? "on_delivery" : "prepaid", amountDueAgorot: amount,
+      payment: amount ? "on_delivery" : "prepaid", amountDueAgorot: amount, ...extra,
     } }, age + 48);
     return s.parcels.at(-1)!;
   }
@@ -249,7 +249,7 @@ export function createSeedState(env: Env): AppState {
   const failed = route(order(shoes, "dura"), d1, "out");
   run(d1, { type: "reportFailure", parcelId: failed.id, reason: "no_answer", owner: "dispatch" }, 2);
   run(dispatch, { type: "arriveAtHub", parcelIds: [failed.id] }, 1.25);
-  const retry = route(order(home, "halhul"), d2, "out");
+  const retry = route(order(home, "halhul", undefined, 0, { fragile: true }), d2, "out");
   run(d2, { type: "reportFailure", parcelId: retry.id, reason: "buyer_not_home", owner: "buyer" }, 2);
   const retryEnd = timeOf(clock(0)) > "18:00" ? "23:59" : "18:00";
   run(dispatch, { type: "scheduleRetry", parcelId: retry.id, window: { day: today, from: "15:00", to: retryEnd },
@@ -281,7 +281,7 @@ export function createSeedState(env: Env): AppState {
   for (const areaId of ["halhul", "hebron", "bethlehem"]) route(order(phones, areaId), d2, "confirmed");
   route(order(home, "dura"), d1, "picked_up", 0, d2, 0.75);
   route(order(shoes, "hebron"), d1, "collected");
-  const awaiting = order(home, "halhul");
+  const awaiting = order(home, "halhul", undefined, 0, { vehicles: ["car", "van"] });
   run(dispatch, { type: "confirmParcel", parcelId: awaiting.id, window }, 25);
   run("u-shop-shoes", { type: "openIssue", parcelId: first.id, kind: "help", topic: "where_is_it",
     note: demo.arrival.ar }, 0.1);

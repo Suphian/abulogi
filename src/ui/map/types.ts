@@ -1,3 +1,4 @@
+import type { VehicleShape } from "../types";
 import type { LatLng } from "./geometry";
 
 export type MapRoute = {
@@ -32,7 +33,7 @@ export type MapPoint = {
 export type MapVehicle = {
   key: string;
   at: LatLng;
-  kind: "car" | "van" | "motorbike";
+  kind: VehicleShape;
   label: string;
   /** Shown beside the name: how fresh the position is, in a word or two. */
   tag?: string;

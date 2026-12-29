@@ -1,4 +1,5 @@
 import { parseShekels, type Area, type LatLng, type Parcel, type ParcelDraft, type ParcelSize, type PaymentType } from "@/domain";
+import { carryDraft, carryFields, type CarryFields } from "./carry/fields";
 
 const number = "([+-]?\\d{1,3}(?:\\.\\d+)?)";
 const pair = new RegExp("^" + number + "\\s*,\\s*" + number + "$");
@@ -38,7 +39,7 @@ export function parseMapPin(input: string): LatLng | null {
   }
 }
 
-export interface DraftFields {
+export interface DraftFields extends CarryFields {
   name: string;
   phone: string;
   areaId: string;
@@ -67,6 +68,7 @@ export function fieldsFor(parcel?: Parcel): DraftFields {
     payment: parcel?.payment ?? "on_delivery",
     amountDueAgorot: parcel?.amountDueAgorot ? String(parcel.amountDueAgorot / 100) : "",
     prepaidAgorot: parcel?.prepaidAgorot === undefined ? "" : String(parcel.prepaidAgorot / 100),
+    ...carryFields(parcel),
   };
 }
 
@@ -82,6 +84,7 @@ export function toDraft(fields: DraftFields, area?: Area): ParcelDraft {
     prepaidAgorot: payment === "prepaid" && fields.prepaidAgorot.trim()
       ? parseShekels(fields.prepaidAgorot) ?? NaN : undefined,
     stock: fields.stockSku ? { sku: fields.stockSku, quantity: Number(westernDigits(fields.stockQuantity)) } : undefined,
+    ...carryDraft(fields),
     buyer: {
       name, phone, areaId, landmark, locality: locality ?? { en: "", ar: "" },
       mapPin: parseMapPin(fields.mapPin) ?? undefined,

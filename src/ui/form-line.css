@@ -1,0 +1,43 @@
+.ui-form-line {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: max(36px, var(--target-size));
+  padding: 4px 10px;
+  border: var(--border-control);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  text-align: start;
+  cursor: pointer;
+}
+.ui-form-line-name { flex: 1 0 auto; font-weight: 550; }
+.ui-form-line-value { min-inline-size: 0; font-size: 16px; line-height: 1.4; text-align: end; }
+button.ui-form-line > .ui-icon { color: var(--color-muted); }
+
+.ui-switch {
+  appearance: none;
+  display: grid;
+  flex: none;
+  align-items: center;
+  inline-size: 44px;
+  block-size: 26px;
+  padding: 3px;
+  border: var(--border-control);
+  border-radius: var(--radius-pill);
+  background: var(--color-canvas);
+  cursor: inherit;
+  transition: background-color var(--duration-ui);
+}
+.ui-switch::before {
+  content: "";
+  inline-size: 18px;
+  block-size: 18px;
+  border-radius: 50%;
+  background: var(--color-control-line);
+  transition: margin var(--duration-ui);
+}
+.ui-switch:checked { background: var(--color-accent); border-color: var(--color-accent); }
+.ui-switch:checked::before { margin-inline-start: calc(100% - 18px); background: var(--color-on-accent); }

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { SimulatedNote, When } from "@/components";
 import { auditFor, type User } from "@/domain";
-import { errorText, role, userStatus } from "@/i18n";
+import { carryWords, errorText, role, userStatus } from "@/i18n";
 import {
   Avatar, Button, Chips, Divider, EmptyState, Facts, GroupedList, Ltr, Row, SearchInput,
   Select, Stack, Text, Timeline,
@@ -14,6 +14,8 @@ import { change, Disclosure, Missing, Office, useAction, useOffice } from "./com
 import { expiring, matches } from "./helpers";
 import { OfficeWorkspace as Workspace } from "./OfficeWorkspace";
 import { accessEvents, w } from "./strings";
+import { words as vehicleWords } from "./vehicle/strings";
+import { VehicleForm, VehicleText } from "./vehicle/VehicleForm";
 
 export function UsersScreen() {
   return <Office roles={["admin", "owner"]}><People /></Office>;
@@ -44,6 +46,8 @@ function People() {
     : id === null ? undefined : !person ? panel(id, t(w.people), <Missing />, close)
     : edit === "roles" && allowed("changeRoles") && person.id !== self.id ? panel(id + edit, t(w.changeRoles), <AccessForm person={person} close={back} />, back)
     : edit === "phone" && allowed("changePhone") ? panel(id + edit, t(w.changePhone), <PhoneForm person={person} close={back} />, back)
+    : edit === "vehicle" && allowed("setVehicle") && person.roles.includes("driver")
+      ? panel(id + edit, t(vehicleWords.change), <VehicleForm person={person} close={back} />, back)
     : panel(id, t(person.name), <Profile person={person} />, close);
   const filtered = !!(status || query || grant);
   const expired = (user: User) => !!user.inviteExpiresAt && Date.parse(user.inviteExpiresAt) <= now.getTime();
@@ -103,6 +107,7 @@ function Profile({ person }: { person: User }) {
     <Facts items={[
       { key: "roles", label: t(w.roles), value: person.roles.map(r => t(role[r])).join(t(w.separator)) },
       ...(scope(person) ? [{ key: "scope", label: t(w.scope), value: scope(person) }] : []),
+      ...(person.roles.includes("driver") ? [{ key: "vehicle", label: t(carryWords.vehicle), value: <VehicleText vehicle={person.vehicle} /> }] : []),
       ...(person.roles.includes("driver") && person.maxStops != null ? [{ key: "limit", label: t(w.limit), value: person.maxStops }] : []),
       ...(person.email ? [{ key: "email", label: t(w.email), value: <Ltr>{person.email}</Ltr> }] : []),
       ...(person.phone ? [{ key: "phone", label: t(w.phone), value: <Ltr>{person.phone}</Ltr> }] : []),
@@ -120,6 +125,8 @@ function Profile({ person }: { person: User }) {
       <Button onClick={() => submit({ type: "reactivateUser", userId })}>{t(w.reactivate)}</Button>}
     {!own && allowed("changeRoles") && <Button variant="secondary" onClick={() => change({ edit: "roles" })}>{t(w.changeRoles)}</Button>}
     {allowed("changePhone") && <Button variant="secondary" onClick={() => change({ edit: "phone" })}>{t(w.changePhone)}</Button>}
+    {person.roles.includes("driver") && allowed("setVehicle") &&
+      <Button variant="secondary" onClick={() => change({ edit: "vehicle" })}>{t(vehicleWords.change)}</Button>}
     {!own && !lastOwner && person.status === "active" && allowed("suspendUser") &&
       <Button variant="quiet" onClick={() => submit({ type: "suspendUser", userId })}>{t(w.suspend)}</Button>}
     <Divider />

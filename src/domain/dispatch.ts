@@ -6,6 +6,7 @@ import { isCurrentPlan } from "./planner";
 import { assignmentAllowed, isOpen } from "./rules";
 import { shopTown } from "./shop";
 import type { DeliveryWindow, Parcel, User } from "./types";
+import { fits } from "./vehicles";
 
 function driver(ctx: Context, id: string) {
   return ctx.state.users.find(u => u.id === id && canAssignDriver(ctx.user, u)) ?? fail("not_found");
@@ -18,6 +19,7 @@ function assign(ctx: Context, parcels: Parcel[], to: User | null, moving = new S
   for (const p of parcels) {
     if (!assignmentAllowed(p)) fail("wrong_status", undefined, p.id);
     if (to && !inArea(to, p.buyer.areaId)) fail("area_unavailable");
+    if (to && !fits(to, p)) fail("vehicle_not_allowed", undefined, p.id);
     p.assignee = to ? { kind: "driver", userId: to.id } : { kind: "carrier" };
     p.stopOrder = to ? ++order : null;
   }

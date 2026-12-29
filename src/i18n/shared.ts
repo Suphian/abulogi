@@ -1,7 +1,7 @@
 import type {
   DriverUpdateKind, ErrorCode, FailureOwner, FailureReason, HoldReason, Issue, LedgerRow, MoneyEntry,
   MoneyStatus, ParcelEventType, ParcelSize, ParcelStatus, PaymentMethod, PaymentType, Role, ShopLabel,
-  Holder, NextStep, RunView, Text2, UserStatus,
+  Holder, NextStep, RunView, Text2, UserStatus, VehicleKind,
 } from "@/domain";
 
 export const holderText: Record<Holder["kind"], Text2> = {
@@ -138,6 +138,20 @@ export const parcelSize: Record<ParcelSize, Text2> = {
   large: { en: "Large", ar: "كبير" },
 };
 
+export const vehicleKind: Record<VehicleKind, Text2> = {
+  foot: { en: "On foot", ar: "مشيًا" },
+  bicycle: { en: "Bicycle", ar: "دراجة هوائية" },
+  motorbike: { en: "Motorbike", ar: "دراجة نارية" },
+  car: { en: "Car", ar: "سيارة" },
+  taxi: { en: "Taxi", ar: "تاكسي" },
+  van: { en: "Van", ar: "فان" },
+};
+
+export const carryWords = {
+  vehicle: { en: "Vehicle", ar: "وسيلة النقل" },
+  fragile: { en: "Fragile", ar: "قابل للكسر" },
+} satisfies Record<string, Text2>;
+
 export const paymentType: Record<PaymentType, Text2> = {
   prepaid: { en: "Prepaid", ar: "مدفوع مسبقًا" },
   on_delivery: { en: "Pay on delivery", ar: "الدفع عند الاستلام" },
@@ -165,6 +179,7 @@ export const parcelEventType: Record<ParcelEventType, Text2> = {
   confirmed: parcelStatus.confirmed,
   window_changed: { en: "Delivery window changed", ar: "تغيّر موعد التوصيل" },
   assigned: { en: "Assigned for delivery", ar: "تم تحديد من سيوصّل الطرد" },
+  unassigned: { en: "Driver removed", ar: "أُلغي تعيين السائق" },
   picked_up: parcelStatus.picked_up,
   arrived_hub: { en: "Arrived at sorting hub", ar: "وصل الطرد إلى مركز الفرز" },
   out_for_delivery: parcelStatus.out_for_delivery,
@@ -282,6 +297,10 @@ export const errorText: Record<ErrorCode, Text2> = {
   driver_full: {
     en: "This driver has no room for more stops. Choose another driver.",
     ar: "وصل السائق للحد الأقصى من المحطات. اختر سائقًا آخر.",
+  },
+  vehicle_not_allowed: {
+    en: "This driver’s vehicle can’t take this parcel. Choose another driver.",
+    ar: "وسيلة نقل هذا السائق لا تناسب الطرد. اختر سائقًا آخر.",
   },
   area_full: {
     en: "This area is fully booked that day. Choose another day.",

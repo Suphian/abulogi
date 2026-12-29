@@ -2,6 +2,7 @@ import { inArea, shopOf } from "./access";
 import { checkWindow, fail, required, status, type Context, type Handlers } from "./context";
 import { feeFor, isAmount, mobile, nextInvoiceNumber, normalized, validPoint } from "./rules";
 import type { Parcel, ParcelDraft } from "./types";
+import { allowedVehicles, releaseMisfit, vehicleKinds } from "./vehicles";
 
 // Quantity is available stock. An order reserves it once, before pickup.
 function reserveStock(ctx: Context, shopId: string, stock: ParcelDraft["stock"]) {
@@ -43,6 +44,7 @@ function order(ctx: Context, draft: ParcelDraft, shopId: string, editing?: Parce
   required(buyer.locality?.ar, "locality");
   if (buyer.mapPin && !validPoint(buyer.mapPin)) fail("missing_field", "mapPin");
   if (!["small", "medium", "large"].includes(size)) fail("missing_field", "size");
+  if (draft.vehicles?.some(kind => !vehicleKinds.includes(kind))) fail("missing_field", "vehicles");
   if (!isAmount(amountDueAgorot) ||
     !(payment === "prepaid" ? amountDueAgorot === 0 : payment === "on_delivery" && amountDueAgorot > 0)) {
     fail("bad_amount", "amountDueAgorot");
@@ -61,6 +63,7 @@ function order(ctx: Context, draft: ParcelDraft, shopId: string, editing?: Parce
   }
   if (editing) restoreStock(ctx, editing);
   return { shopId, invoiceNumber, contents: required(draft.contents, "contents"), size,
+    vehicles: allowedVehicles(draft.vehicles, size, false), fragile: draft.fragile || undefined,
     stock: reserveStock(ctx, shopId, draft.stock),
     prepaidAgorot: draft.prepaidAgorot,
     buyer: { ...buyer, phone, name, landmark }, payment, amountDueAgorot,
@@ -124,6 +127,7 @@ export const shop = {
     Object.assign(p, next);
     p.buyerReply = { state: "waiting" };
     ctx.event(p, "edited");
+    releaseMisfit(ctx, p);
     if (p.window) ctx.notify(p, "buyer_confirm_request", "buyer");
   },
   cancelParcel(ctx, { parcelId, reason }) {

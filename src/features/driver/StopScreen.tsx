@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import {
-  HolderText, MapLink, Money, ParcelStateIcon, PhoneLink, WindowText,
+  FragileMark, HolderText, MapLink, Money, ParcelStateIcon, PhoneLink, WindowText,
 } from "@/components";
 import { PackagePhoto } from "@/components/PackagePhoto";
 import { useActor, useAppState, useCurrentUser } from "@/data";
@@ -88,6 +88,7 @@ export function StopDetail({ parcel }: { parcel: Parcel }) {
         <Ltr>{parcel.id}</Ltr>
         <Text tone="muted">{t(parcelStatus[status])}</Text>
         {inHand && <HandoffCode id={parcel.id} />}
+        {parcel.fragile && <FragileMark />}
       </Row>
       {hold && <Notice tone="warn" title={t(holdReason[hold.reason])}>{hold.note && say(hold.note)}</Notice>}
       {target === "hub" ? (

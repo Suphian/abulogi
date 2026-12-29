@@ -3,6 +3,7 @@ import type { DayPlan, DomainApi, PlanReason, PlanRun, PlanStop } from "./api";
 import { townPins } from "./places";
 import { assignmentAllowed, dayOf, isDay, isOpen, isTime, nextStep, windowEnd } from "./rules";
 import type { Actor, AppState, Area, Command, Day, Id, LatLng, Parcel, Settings, Shop, User } from "./types";
+import { fits } from "./vehicles";
 
 // Local estimates, not live road routing. Project lat/lng once around the hub.
 const ROAD_FACTOR = 1.35;
@@ -156,6 +157,13 @@ function blocked(p: Parcel, area?: Area): PlanReason | null {
 
 const spare = (r: Route) => r.load < (r.driver.maxStops ?? Infinity);
 
+// The area and the vehicle both count. What a driver already holds stays with them.
+const covers = ({ driver }: Route, p: Parcel) => inArea(driver, p.buyer.areaId) &&
+  (fits(driver, p) || (p.holder.kind === "driver" && p.holder.userId === driver.id));
+
+const uncovered = (routes: Route[], p: Parcel): PlanReason =>
+  routes.some(r => inArea(r.driver, p.buyer.areaId)) ? "no_vehicle" : "no_driver";
+
 function nearestDriver(routes: Route[], stop: Work) {
   let best: Route | undefined, km = Infinity;
   for (const r of routes) {
@@ -187,7 +195,7 @@ function findSpace(routes: Route[], candidates: Route[], stop: Work, seen = new 
     seen.add(from);
     for (const w of from.work) {
       if (!assignmentAllowed(w.parcel)) continue;
-      const others = routes.filter(r => !seen.has(r) && inArea(r.driver, w.parcel.buyer.areaId));
+      const others = routes.filter(r => !seen.has(r) && covers(r, w.parcel));
       const to = findSpace(routes, others, w, seen);
       if (to) {
         transfer(w, from, to);
@@ -206,7 +214,7 @@ function balance(routes: Route[], overloadOnly = false) {
     for (const from of routes.slice().sort((a, b) => b.load - a.load)) {
       for (const w of from.work.slice().reverse()) {
         if (!assignmentAllowed(w.parcel)) continue;
-        const to = nearestDriver(routes.filter(r => r !== from && inArea(r.driver, w.parcel.buyer.areaId)
+        const to = nearestDriver(routes.filter(r => r !== from && covers(r, w.parcel)
           && (from.load > (from.driver.maxStops ?? Infinity) || (!overloadOnly && from.load - r.load >= 3))), w);
         if (to) {
           transfer(w, from, to);
@@ -222,11 +230,10 @@ function balance(routes: Route[], overloadOnly = false) {
 function repairCoverage(routes: Route[]) {
   for (const from of routes) {
     for (const w of from.original) {
-      const area = w.parcel.buyer.areaId;
-      if (inArea(from.driver, area) || !from.work.includes(w)) continue;
+      if (covers(from, w.parcel) || !from.work.includes(w)) continue;
       from.work.splice(from.work.indexOf(w), 1);
       from.load--;
-      const to = findSpace(routes, routes.filter(r => inArea(r.driver, area)), w) ?? from;
+      const to = findSpace(routes, routes.filter(r => covers(r, w.parcel)), w) ?? from;
       to.work.push(w);
       to.load++;
     }
@@ -325,7 +332,7 @@ export const suggestPlan: DomainApi["suggestPlan"] = (state, actor, day, now, ex
     } else if (p.holder.kind === "driver") {
       unassigned.push({ parcelId: p.id, reason: "no_driver" });
     } else {
-      pending.push({ stop, drivers: all.filter(r => inArea(r.driver, area.id)) });
+      pending.push({ stop, drivers: all.filter(r => covers(r, p)) });
     }
   }
   for (const r of all) r.work = r.original.sort(byOrder).slice();
@@ -336,7 +343,7 @@ export const suggestPlan: DomainApi["suggestPlan"] = (state, actor, day, now, ex
   for (const { stop, drivers } of pending) {
     const to = findSpace(all, drivers, stop);
     if (!to) {
-      unassigned.push({ parcelId: stop.parcel.id, reason: drivers.length ? "driver_full" : "no_driver" });
+      unassigned.push({ parcelId: stop.parcel.id, reason: drivers.length ? "driver_full" : uncovered(all, stop.parcel) });
     } else {
       to.work.push(stop);
       to.load++;
@@ -344,7 +351,7 @@ export const suggestPlan: DomainApi["suggestPlan"] = (state, actor, day, now, ex
   }
   balance(all);
   if (excluded.size) leaveOut(routes, excluded);
-  const revision = JSON.stringify([day, versions, all.map(r => [r.driver.id, r.driver.maxStops, r.driver.areaIds])]);
+  const revision = JSON.stringify([day, versions, all.map(r => [r.driver.id, r.driver.maxStops, r.driver.areaIds, r.driver.vehicle?.kind])]);
   const runs: PlanRun[] = [];
   let savedKm = 0, fewerLate = 0, newlyAssigned = 0;
   for (const r of all) {
@@ -352,11 +359,12 @@ export const suggestPlan: DomainApi["suggestPlan"] = (state, actor, day, now, ex
     // Unresolved coverage changes still occupy capacity but must not be
     // reordered, including when the receiving driver has been left out.
     for (const w of r.work.slice()) {
-      if (inArea(r.driver, w.parcel.buyer.areaId)) continue;
+      if (covers(r, w.parcel)) continue;
       r.work.splice(r.work.indexOf(w), 1);
       r.original.splice(r.original.indexOf(w), 1);
-      const covered = all.some(other => !excluded.has(other.driver.id) && inArea(other.driver, w.parcel.buyer.areaId));
-      unassigned.push({ parcelId: w.parcel.id, reason: covered ? "driver_full" : "no_driver" });
+      const others = all.filter(other => !excluded.has(other.driver.id));
+      unassigned.push({ parcelId: w.parcel.id,
+        reason: others.some(other => covers(other, w.parcel)) ? "driver_full" : uncovered(others, w.parcel) });
     }
     if (!r.original.length && !r.work.length) continue;
     const retained = new Set(r.work);

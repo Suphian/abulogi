@@ -7,7 +7,7 @@ import { Disclosure, Money, PersonLinks, useParcelOptions } from "@/components";
 import { updateText } from "@/components/ParcelTrack";
 import { driverAvatar, duration } from "@/components/parcelLine";
 import { parcelsFor, type DayBoard, type DayPlace, type RunView } from "@/domain";
-import { formatRelative, formatTime, parcelEventType, plural, runTiming, useLang } from "@/i18n";
+import { formatRelative, formatTime, parcelEventType, plural, runTiming, useLang, vehicleKind } from "@/i18n";
 import {
   Avatar, EmptyState, Facts, GroupedList, Line, Ltr, Menu, Meter, Pill, Progress, Row, Stack, Tag, Text, Timeline,
   type Tone,
@@ -107,7 +107,8 @@ export function RunPanel({ run, board, onAll, onSelect }: PanelProps) {
                 {run.late > 0 && timing !== "late" && <Tag tone="warn">{t(runTiming.late)} {run.late}</Tag>}
               </Row>
               {driver?.vehicle && (
-                <Text tone="muted" size="small"><bdi>{driver.vehicle.name}</bdi> · <Ltr>{driver.vehicle.plate}</Ltr></Text>
+                <Text tone="muted" size="small"><bdi>{driver.vehicle.name ?? t(vehicleKind[driver.vehicle.kind])}</bdi>
+                  {driver.vehicle.plate && <> · <Ltr>{driver.vehicle.plate}</Ltr></>}</Text>
               )}
             </Stack>
           </Row>

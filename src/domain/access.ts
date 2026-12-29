@@ -28,7 +28,7 @@ export const permissions: Record<Command["type"], Grant[]> = {
   matchRemittance: finance, resolveShortage: finance, preparePayout: finance,
   approvePayout: approve, rejectPayout: approve, confirmPayoutSent: finance,
   sendOverdueNotices: finance, inviteUser: admin, resendInvite: admin, acceptInvite: admin,
-  changeRoles: admin, changePhone: admin, suspendUser: admin, reactivateUser: admin,
+  changeRoles: admin, changePhone: admin, setVehicle: admin, suspendUser: admin, reactivateUser: admin,
   signOutDevice: accounts, signOutEverywhere: accounts, saveShop: admin,
   saveArea: admin, saveSettings: admin,
   optimizeRoute: ["driver"], saveStock: shop, buyerComplaint: ["buyer"], buyerSupport: ["buyer"], buyerRating: ["buyer"],

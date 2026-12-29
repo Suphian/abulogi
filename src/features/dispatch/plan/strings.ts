@@ -24,6 +24,7 @@ export const reasonText = {
   on_hold: { en: "On hold", ar: "التوصيل معلّق" },
   needs_review: { en: "Needs review", ar: "بحاجة لمراجعة" },
   no_driver: { en: "No driver for this area", ar: "لا يوجد سائق للمنطقة" },
+  no_vehicle: { en: "No driver with the right vehicle", ar: "لا يوجد سائق بوسيلة نقل مناسبة" },
   driver_full: { en: "Drivers at capacity", ar: "حمولة السائقين مكتملة" },
   missing_window: { en: "Set a delivery time", ar: "حدّد موعد التوصيل" },
 } satisfies Record<PlanReason, Text2>;

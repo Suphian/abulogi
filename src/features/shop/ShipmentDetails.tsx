@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Disclosure, HolderText, MapLink, Money, MoneyTimeline, NextStepText, PhoneLink,
+  Disclosure, FragileMark, HolderText, MapLink, Money, MoneyTimeline, NextStepText, PhoneLink,
   ShopStatusPill, When, WindowText,
 } from "@/components";
 import { PackagePhoto, PackagePhotoTrack } from "@/components/PackagePhoto";
@@ -11,7 +11,9 @@ import { useNow } from "@/data";
 import { balanceOf, dayOf, issuesFor, nextStep, type Parcel } from "@/domain";
 import { buyerPayment } from "@/domain/money";
 import { lateSince } from "@/domain/rules";
-import { failureOwner, failureReason, formatDay, holdReason, issueTopic, parcelSize, paymentMethod, runTiming, useLang } from "@/i18n";
+import {
+  carryWords, failureOwner, failureReason, formatDay, holdReason, issueTopic, parcelSize, paymentMethod, runTiming, useLang, vehicleList,
+} from "@/i18n";
 import { Divider, Facts, Ltr, Pill, Row, Section, SignatureView, Stack, Text } from "@/ui";
 import { ParcelActions } from "./ParcelActions";
 import { parcelAmounts } from "./presentation";
@@ -36,6 +38,7 @@ export function ShipmentDetails({ parcel, panel }: Props) {
           <Row gap={1}>
             <ShopStatusPill parcel={parcel} />
             {lateSince(parcel, now) && <Pill tone="warn">{t(runTiming.late)}</Pill>}
+            {parcel.fragile && <FragileMark />}
           </Row>
         </Row>
         <Section compact>
@@ -69,7 +72,7 @@ export function ShipmentDetails({ parcel, panel }: Props) {
 
 function ShipmentRecords({ parcel, panel }: Props) {
   const { state, actor } = useShop();
-  const { t, say } = useLang();
+  const { t, lang, say } = useLang();
   const { buyer, proof, id } = parcel;
   const area = state.areas.find(item => item.id === buyer.areaId);
   const issues = issuesFor(state, actor).filter(issue => issue.parcelId === id);
@@ -99,6 +102,7 @@ function ShipmentRecords({ parcel, panel }: Props) {
             { key: "landmark", label: t(words.landmark), value: <bdi>{say(buyer.landmark)}</bdi> },
             ...(panel && buyer.mapPin ? [{ key: "pin", label: t(words.mapPin), value: <MapLink pin={buyer.mapPin} /> }] : []),
             { key: "size", label: t(words.size), value: t(parcelSize[parcel.size]) },
+            ...(parcel.vehicles ? [{ key: "vehicle", label: t(carryWords.vehicle), value: vehicleList(parcel.vehicles, lang) }] : []),
             ...(parcel.stock ? [
               { key: "product", label: t(words.stockSku), value: <Ltr>{parcel.stock.sku}</Ltr> },
               { key: "units", label: t(words.stockQuantity), value: parcel.stock.quantity },

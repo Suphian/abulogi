@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { useActor, useAppState, useNow } from "@/data";
 import { dayOf, parcelsFor, type RunView } from "@/domain";
-import { formatRelative, formatTime, runTiming, useLang } from "@/i18n";
+import { formatRelative, formatTime, runTiming, useLang, vehicleKind } from "@/i18n";
 import { Facts, Ltr, Pill, Progress, Row, Stack, Text, VehicleArt, type Tone } from "@/ui";
 import { PersonLinks } from "./links";
 import { driverAvatar, duration } from "./parcelLine";
@@ -19,6 +19,7 @@ export function RunSummary({ run, actions }: { run: RunView; actions?: ReactNode
   const now = useNow();
   const driver = run.who.kind === "driver" ? run.who.user : null;
   const vehicle = driver?.vehicle;
+  const vehicleName = vehicle && (vehicle.name ?? t(vehicleKind[vehicle.kind]));
   const name = driver ? t(driver.name) : t(words.carrier);
   const { timing, startedAt, expectedEnd, latestUpdate, load } = run;
   // load.open includes assigned pickups and parcels waiting at the hub.
@@ -38,13 +39,13 @@ export function RunSummary({ run, actions }: { run: RunView; actions?: ReactNode
       <Row className="justify-between" gap={2}>
         {vehicle && (
           <Stack gap={0}>
-            <Text strong><bdi>{vehicle.name}</bdi></Text>
-            <Text tone="muted"><Ltr>{vehicle.plate}</Ltr></Text>
+            <Text strong><bdi>{vehicleName}</bdi></Text>
+            {vehicle.plate && <Text tone="muted"><Ltr>{vehicle.plate}</Ltr></Text>}
           </Stack>
         )}
         <Pill tone={tone[timing]}>{t(runTiming[timing])}</Pill>
       </Row>
-      {vehicle && <VehicleArt kind={vehicle.kind} label={vehicle.name} />}
+      {vehicle && vehicleName && <VehicleArt kind={vehicle.kind} label={vehicleName} />}
       <Row gap={2}>
         {driver && driverAvatar(driver, lang, "large")}
         <Stack gap={0} className="min-w-0 flex-1">

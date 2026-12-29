@@ -1,7 +1,7 @@
-import type { AuditEntry, Lang, Role, Settings } from "@/domain";
+import type { AuditEntry, Lang, Role, Settings, VehicleKind } from "@/domain";
 import { sayText } from "@/domain/demoText";
 import { w, week } from "@/features/office/strings";
-import { formatMoney, parcelSize, role } from "@/i18n";
+import { formatMoney, parcelSize, role, vehicleKind } from "@/i18n";
 import { settings, words } from "./strings";
 
 export const isolate = (value: string) => "\u2066" + value + "\u2069";
@@ -56,5 +56,6 @@ export function describeChange(action: AuditEntry["action"], value: string | und
       }
     }).join(separator);
   }
+  if (action === "setVehicle") return (vehicleKind[value as VehicleKind] ?? words.unknown)[lang];
   return action === "changePhone" ? isolate(value) : sayText(value, lang);
 }

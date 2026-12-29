@@ -8,6 +8,7 @@ import { Checkbox, Field, PhoneInput, Select, Stack, Text, TextInput } from "@/u
 import { Names, NumericInput, Save, useAction, useOffice } from "./common";
 import { names, value } from "./helpers";
 import { w } from "./strings";
+import { VehicleFields, vehicleFrom } from "./vehicle/VehicleForm";
 
 export function PhoneForm({ person, close }: { person: User; close: () => void }) {
   const { t } = useLang();
@@ -49,6 +50,7 @@ export function AccessForm({ person, close }: { person?: User; close: () => void
         type: "inviteUser", roles, name: names(data), phone: value(data, "phone") || undefined,
         email: value(data, "email") || undefined, shopId, areaIds,
         maxStops: driver && value(data, "limit") ? Number(value(data, "limit")) : undefined,
+        vehicle: driver ? vehicleFrom(data) : undefined,
       }, { after: close });
     }
   }}>
@@ -78,6 +80,7 @@ export function AccessForm({ person, close }: { person?: User; close: () => void
             defaultChecked={person?.areaIds?.includes(area.id)} />)}
         </fieldset>
       </Field>}
+      {driver && !person && <VehicleFields />}
       {driver && !person && <Field label={t(w.limit)}>
         <NumericInput name="limit" />
       </Field>}

@@ -78,3 +78,11 @@ Suphian looked at the first full version and found too many side features, which
 - **Address reuse** offers the last successful drop-off for the same phone number at this shop. The merchant chooses whether to apply it.
 - **Payment follow-ups** in Money assign a collector and due date to a remaining balance. Due and overdue reminders clear when the balance is paid or waived.
 - **Return inspection** records sellable, damaged or missing. Only sellable units go back into stock. A shop can review a claim for a damaged or missing item.
+
+## Vehicles and fragile parcels (Dec 28, 2026)
+
+- **The shop says who may carry a parcel.** One line on the form, “Vehicle: Any”, opens six kinds: on foot, bicycle, motorbike, car, taxi and van. A large box always needs a car, a taxi or a van. The same rule is ready for heavy boxes.
+- **Fragile is a yes or no.** Nobody is asked what is inside. The shop, dispatch and the driver see a word and a picture. The buyer sees neither.
+- **The limit is real.** `fits(driver, parcel)` in `src/domain/vehicles.ts` is the one rule. Dispatch sees which drivers fit, Plan day follows it, and the screen says when nobody does. It adds to the area rule. A driver with no vehicle on file gets only parcels anyone may carry. The outside carrier is not limited.
+- **A change before pickup** that rules out the chosen driver takes them off the parcel, and the history says so. A parcel already with a driver stays there.
+- **Staff set a driver’s vehicle** when they invite the driver, or later in Settings → People.

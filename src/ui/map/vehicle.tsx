@@ -10,7 +10,24 @@ export function Vehicle({ kind, angle }: { kind: MapVehicle["kind"]; angle: numb
     <svg aria-hidden="true" width="40" height="40" viewBox="-20 -20 40 40"
       fill={paint} stroke={glass} strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round">
       <g transform={`rotate(${angle})`}>
-        {kind === "motorbike" ? (
+        {kind === "foot" ? (
+          <>
+            <path d="M-9 1Q-10-8-5-10M9 1Q10-8 5-10" strokeWidth="3" fill="none" />
+            <rect x="-6.5" y="-17" width="13" height="9" rx="2" />
+            <path d="M-3-12.5H3" stroke={stripe} />
+            <ellipse rx="11" ry="6" cy="3" />
+            <circle r="5" cy="2" fill={stripe} />
+          </>
+        ) : kind === "bicycle" ? (
+          <>
+            <path d="M0-18V-6M0 7V18" strokeWidth="3" />
+            <path d="M-8-6Q0-10 8-6" strokeWidth="2.5" fill="none" />
+            <ellipse rx="7" ry="4.5" />
+            <circle r="4" cy="-1" fill={stripe} />
+            <rect x="-5.5" y="6" width="11" height="8" rx="2" />
+            <path d="M-2.5 10H2.5" stroke={stripe} />
+          </>
+        ) : kind === "motorbike" ? (
           <>
             <g fill={glass}>
               <rect x="-2.5" y="-18" width="5" height="11" rx="2.5" />
@@ -36,6 +53,7 @@ export function Vehicle({ kind, angle }: { kind: MapVehicle["kind"]; angle: numb
                 <path d="M-6-8Q0-10 6-8L5-3H-5ZM-5 7H5L6 11Q0 13-6 11Z" fill={glass} />
                 <rect x="-5" y="-2" width="10" height="8" rx="2" fill={stripe} stroke="none" />
                 <path d="M-5-13H-3M3-13H5" stroke={stripe} />
+                {kind === "taxi" && <rect x="-6.5" width="13" height="4" rx="1.5" />}
               </>
             )}
           </>

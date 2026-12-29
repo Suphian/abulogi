@@ -86,6 +86,7 @@ function examples(role: Role | "buyer") {
     resendInvite: { type: "resendInvite", userId: "u-invited" }, acceptInvite: { type: "acceptInvite", userId: "u-invited" },
     changeRoles: { type: "changeRoles", userId: dispatch, roles: ["finance"] },
     changePhone: { type: "changePhone", userId: driver, phone: "0569000001", verifiedWith: "SMS" },
+    setVehicle: { type: "setVehicle", userId: driver, vehicle: { kind: "van" } },
     suspendUser: { type: "suspendUser", userId: driver }, reactivateUser: { type: "reactivateUser", userId: "u-suspended" },
     signOutDevice: { type: "signOutDevice", userId, sessionId: "device" },
     signOutEverywhere: { type: "signOutEverywhere", userId },

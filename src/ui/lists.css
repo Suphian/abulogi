@@ -83,6 +83,9 @@
 .ui-line-title { font-weight: 550; }
 .ui-line-note, .ui-line-time { color: var(--color-muted); font-size: var(--text-small); margin-block-start: 2px; }
 .ui-line-note:empty { display: none; }
+/* A picture and word that lead the note keep the note's own size. */
+.ui-line-note .ui-text:has(> .ui-icon) { font-size: inherit; line-height: inherit; }
+.ui-line-note .ui-icon { vertical-align: -2px; }
 .ui-line-id, .ui-line-meta, .ui-line-tags, .ui-line-person { display: none; }
 .ui-line-extra:is([data-separated="true"], :not(:first-child))::before { content: ", "; }
 .ui-line-extra:is([data-separated="true"], :not(:first-child)):lang(ar)::before { content: "، "; }

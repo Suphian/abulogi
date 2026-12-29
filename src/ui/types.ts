@@ -49,6 +49,9 @@ export type CodeInputProps = TextInputProps;
 export type PasswordInputProps = TextInputProps;
 export type CheckboxProps = TextInputProps & { label?: string };
 export type SearchInputProps = TextInputProps & { label?: string };
+/** value is what is chosen now, in words. */
+export type ChoiceLineProps = ComponentPropsWithRef<"button"> & { label: string; value: string };
+export type SwitchProps = TextInputProps & { label: string; icon?: ReactNode };
 export type RadioOption<T extends string = string> = {
   value: T;
   title: ReactNode;
@@ -258,8 +261,10 @@ export type ProgressProps = {
 };
 /** A thin bar for a row in a list. value is 0 to 1. */
 export type MeterProps = { label: string; value: number; moving?: boolean };
+/** Every drawing of a vehicle covers all of these. */
+export type VehicleShape = "foot" | "bicycle" | "motorbike" | "car" | "taxi" | "van";
 /** Side view of a vehicle, drawn. */
-export type VehicleArtProps = { kind: "car" | "van" | "motorbike"; label: string };
+export type VehicleArtProps = { kind: VehicleShape; label: string };
 
 export type CommandItem = {
   key: string; title: string; note?: string; icon?: ReactNode;

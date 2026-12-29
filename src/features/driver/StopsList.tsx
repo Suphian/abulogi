@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { parcelLine, useParcelOptions } from "@/components";
+import { FragileNote, parcelLine, useParcelOptions } from "@/components";
 import type { Parcel } from "@/domain";
 import { useLang } from "@/i18n";
 import { Button, EmptyState, GroupedList, IconButton, Ltr, Row, StateIcon, type LineGroup, type StateShape } from "@/ui";
@@ -74,9 +74,9 @@ export function StopsList({ day, selected, parcelsView, map, open }: Props) {
           title: <>{route && <span className="me-1"><Ltr>{t(words.number, { n: number })}</Ltr></span>}
             {reference && <span className="me-2 lg:hidden"><Ltr>{id}</Ltr></span>}
             {buyer.name ? <bdi>{say(buyer.name)}</bdi> : line.title}</>,
-          note: buyer.landmark
+          note: <>{parcel.fragile && <FragileNote />}{buyer.landmark
             ? <><span className="me-1 lg:hidden">{t(buyer.locality)}</span><bdi>{say(buyer.landmark)}</bdi></>
-            : line.note,
+            : line.note}</>,
           meta: line.meta?.map(column => ({ ...column, phone: !buyer.landmark })),
           end: paid ? t(words.paid) : line.end,
         };

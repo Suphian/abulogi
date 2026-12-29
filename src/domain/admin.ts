@@ -1,8 +1,9 @@
 import { emailFor } from "./identity";
-import { has } from "./access";
+import { assigned, has } from "./access";
 import { fail, required, type Context, type Handlers } from "./context";
 import { isAmount, isTime, mobile, validPoint } from "./rules";
 import type { Role, Text2, User } from "./types";
+import { checkedVehicle, releaseMisfit } from "./vehicles";
 
 function target(ctx: Context, id: string) {
   ctx.audit("user", id);
@@ -63,7 +64,8 @@ export const admin = {
     if (ctx.state.users.some(u => u.email && emailFor(u.email) === email)) fail("contact_taken", "email");
     if (c.maxStops !== undefined && !isAmount(c.maxStops)) fail("bad_amount", "maxStops");
     const user: User = { ...access, id: ctx.env.newId(), name: c.name, status: "invited",
-      phone: number, email, maxStops: c.maxStops, sessions: [] };
+      phone: number, email, maxStops: c.maxStops, sessions: [],
+      vehicle: c.vehicle && c.roles.includes("driver") ? checkedVehicle(c.vehicle) : undefined };
     ctx.state.users.push(user);
     sendInvite(ctx, user);
   },
@@ -99,6 +101,14 @@ export const admin = {
     ctx.audit("user", userId, u.phone ?? "", next);
     u.phone = next;
     endSessions(ctx, u);
+  },
+  setVehicle(ctx, { userId, vehicle }) {
+    const u = target(ctx, userId);
+    if (!has(u, "driver")) fail("wrong_status");
+    const next = vehicle && checkedVehicle(vehicle);
+    ctx.audit("user", userId, u.vehicle?.kind, next?.kind);
+    u.vehicle = next;
+    for (const p of ctx.state.parcels) if (assigned(p, userId)) releaseMisfit(ctx, p);
   },
   suspendUser(ctx, { userId }) {
     if (userId === ctx.by) fail("own_access");

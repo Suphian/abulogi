@@ -46,7 +46,7 @@ Import from `@/ui`. The [exports](index.ts) and [prop types](types.ts) are the c
 | `Facts` | `items` of `{ key, label, value }` form a description list. |
 | `Progress` | `label`, `value` from 0 to 1, optional `start`, `end`, `startNote`, `endNote`, `status` and `moving`. Reserve moving orange for travel on the road. |
 | `Meter` | `label`, `value` from 0 to 1, optional `moving`. A thin bar for one row of a list. Say the same thing in words beside it. |
-| `VehicleArt` | `kind` is car, van or motorbike. Pass a translated `label`. The drawing faces the reading direction. |
+| `VehicleArt` | `kind` is foot, bicycle, motorbike, car, taxi or van. Pass a translated `label`. The drawing faces the reading direction. |
 
 ## Menus
 
@@ -66,6 +66,8 @@ Set `data-theme` on the document element to `light` or `dark`. Remove it to foll
 | `TextInput`, `TextArea`, `PhoneInput`, `PasswordInput`, `DayInput`, `TimeInput`, `MoneyInput`, `CodeInput` | Native props and change events. Read `event.currentTarget.value`. Money stays a string until the screen parses it. Code accepts six digits. |
 | `SearchInput`, `Checkbox` | Native input props and `label?`. Checkbox also accepts children and uses `checked`. |
 | `Select` | Native select props and `options: { value, label, disabled? }[]` |
+| `ChoiceLine` | `label`, `value` in words, native button props. One line that opens a dialog with several choices. |
+| `Switch` | `label`, `icon?`, native checkbox props. One line that is on or off. |
 | `RadioCards` | `name`, `options: { value, title, detail?, disabled? }[]`, `value?` or `defaultValue?`, `onChange?(value)` |
 | `Tabs`, `Chips` | `options: { value, label, disabled?, controls? }[]`, `value`, `onChange(value)`, `label?`. Values are strings. Use `controls` for a panel ID. |
 | `Segments` | `options: { value, label, icon? }[]`, `value`, `onChange(value)`, `label`. Two or three views of the same content, such as a list and a map. |

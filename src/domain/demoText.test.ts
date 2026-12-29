@@ -13,7 +13,7 @@ function seedStrings(value: unknown, path = ""): [string, string][] {
 // Machine keys, enum values and references aren't prose. Check everything
 // else, including plain strings embedded in history and message snapshots.
 function machineField(path: string, value: string) {
-  if (/\.(id|shopId|areaId|userId|submitKey|roles|kind|type|status|channel|template|topic|action|track|size|money|payment|stage|method|state|owner|source|next)$/.test(path)) return true;
+  if (/\.(id|shopId|areaId|userId|submitKey|roles|kind|type|status|channel|template|topic|action|track|size|vehicles|money|payment|stage|method|state|owner|source|next)$/.test(path)) return true;
   if (/\.(vehicle\.(plate|name)|email|signaturePath|link)$/.test(path)) return true;
   if (/\.(hold|attempts|values)\.reason$/.test(path) && /^[a-z_]+$/.test(value)) return true;
   if (/\.to\.(name|address)$/.test(path) && ["finance", "dispatch"].includes(value)) return true;

@@ -4,7 +4,8 @@ import { useState } from "react";
 import { useParcelOptions } from "@/components";
 import { driversFor, type Parcel } from "@/domain";
 import { useLang } from "@/i18n";
-import { Button, Dialog, Field, GroupedList, Ltr, Select, Stack, Text, TextArea } from "@/ui";
+import { Button, Dialog, Field, GroupedList, Ltr, Notice, Select, Stack, Text, TextArea } from "@/ui";
+import { driverChoices } from "./drivers/choices";
 import { driverKey, scanIds } from "./model";
 import { dispatchLine, Failure, ParcelIds, useDispatch, useSave } from "./shared";
 import { s } from "./strings";
@@ -16,14 +17,16 @@ export function Assignment({ parcels, current, staying = [], onClose, onSaved }:
   current?: { key: string; name: string };
   staying?: Parcel[];
 }) {
-  const { state, actor, t } = useDispatch();
+  const { state, actor, t, lang } = useDispatch();
   const { save, error, reset } = useSave(onSaved ?? onClose);
   const [value, setValue] = useState("");
   const options = useParcelOptions();
+  const other = (key: string) => current?.key !== key && !parcels.every(p => driverKey(p.assignee) === key);
+  const drivers = driverChoices(parcels, driversFor(state, actor).filter(d => other(d.id)), lang);
   const targets = [
-    ...driversFor(state, actor).map(d => ({ value: d.id, label: t(d.name) })),
-    { value: "carrier", label: [t(s.carrier), t(state.settings.carrierName)].join(" · ") },
-  ].filter(d => current?.key !== d.value && !parcels.every(p => driverKey(p.assignee) === d.value));
+    ...drivers.options,
+    ...(other("carrier") ? [{ value: "carrier", label: [t(s.carrier), t(state.settings.carrierName)].join(" · ") }] : []),
+  ];
   const ids = parcels.map(p => p.id);
   return (
     <Dialog open onClose={onClose} closeLabel={t(s.close)} title={t(current ? s.changeDriver : s.assign)}>
@@ -41,10 +44,11 @@ export function Assignment({ parcels, current, staying = [], onClose, onSaved }:
             }]} />
           )}
           {!ids.length ? <Text tone="muted">{t(s.allHeld)}</Text> : <>
-            <Field label={t(s.chooseDriver)}>
+            <Field label={t(s.chooseDriver)} hint={drivers.needs}>
               <Select value={value} required onChange={event => { reset(); setValue(event.target.value); }}
                 options={[{ value: "", label: t(s.choose), disabled: true }, ...targets]} />
             </Field>
+            {drivers.nobody && <Notice tone="warn" title={t(drivers.nobody)} />}
             {value === "carrier" && <Text tone="muted">{t(s.simulated)}</Text>}
             <Failure error={error} />
             <Button type="submit" disabled={!value}>{t(s.saveAssignment)}</Button>

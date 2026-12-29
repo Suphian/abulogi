@@ -16,6 +16,9 @@ import {
 } from "@/ui";
 import { Icon } from "@/ui/icons";
 import { address } from "./address/strings";
+import { carryDraft } from "./carry/fields";
+import { FragileSwitch } from "./carry/FragileSwitch";
+import { VehicleLine } from "./carry/VehicleLine";
 import { amountFor, fieldsFor, parseMapPin, toDraft, westernDigits, type DraftFields } from "./draft";
 import { shipmentPath, useShop } from "./shop";
 import { business, words } from "./strings";
@@ -33,6 +36,8 @@ function loadDraft(key: string, parcel?: Parcel) {
       saved.fields.prepaidAgorot ??= fields.prepaidAgorot;
       saved.fields.stockSku ??= fields.stockSku;
       saved.fields.stockQuantity ??= fields.stockQuantity;
+      saved.fields.vehicles ??= fields.vehicles;
+      saved.fields.fragile ??= fields.fragile;
     }
     if (saved && typeof saved.submitKey === "string" &&
       Object.keys(fields).every(field => typeof saved.fields?.[field] === "string") &&
@@ -78,6 +83,7 @@ export function ParcelForm({ parcel }: { parcel?: Parcel }) {
     const timer = window.setTimeout(() => router.replace(destination), 320);
     return () => window.clearTimeout(timer);
   }, [destination, router]);
+  const carry = carryDraft(fields);
 
   useEffect(() => {
     if (sent.current || fields === initial.fields) return;
@@ -243,6 +249,11 @@ export function ParcelForm({ parcel }: { parcel?: Parcel }) {
           <Field {...label("size")}>
             <Select {...input("size")} options={sizes.map(value => ({ value, label: t(parcelSize[value]) }))} />
           </Field>
+        </Grid>
+        <Grid gap={3}>
+          <VehicleLine value={carry.vehicles} size={fields.size} heavy={false}
+            onChange={kinds => change({ vehicles: kinds.join(",") })} />
+          <FragileSwitch checked={carry.fragile} onChange={on => change({ fragile: on ? "yes" : "" })} />
         </Grid>
         <Grid gap={3} className="items-start">
           <Field {...label("payment")}>

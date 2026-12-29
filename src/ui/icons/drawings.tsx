@@ -413,6 +413,13 @@ export const drawings = {
       <Path d="M12 9v4 M12 17h.01" variants={warning()} />
     </>
   ),
+  // The glass printed on boxes, drawn for this app. The crack tells it from a drink.
+  fragile: (
+    <Group variants={once({ rotate: [0, -8, 6, -3, 0] }, 0.7)}>
+      <path d="M6.5 2.5h11V8a5.5 5.5 0 0 1-11 0Z M12 13.5v8 M7.5 21.5h9" />
+      <Path d="m13 2.5-2.5 3.5 3 1.5-2 3" variants={redraw(0.2)} />
+    </Group>
+  ),
   hub: (
     <>
       <path d="M18 21V10a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1v11" />

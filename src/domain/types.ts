@@ -29,11 +29,14 @@ export type Role =
 
 export type UserStatus = "invited" | "active" | "suspended";
 
+export type VehicleKind = "foot" | "bicycle" | "motorbike" | "car" | "taxi" | "van";
+
 export interface Vehicle {
-  kind: "car" | "van" | "motorbike";
+  kind: VehicleKind;
   /** Make and model, e.g. "Ford Transit". */
-  name: string;
-  plate: string;
+  name?: string;
+  /** Nobody on foot has one. */
+  plate?: string;
 }
 
 export interface DeviceSession {
@@ -281,6 +284,7 @@ export type ParcelEventType =
   | "confirmed"
   | "window_changed"
   | "assigned"
+  | "unassigned"
   | "picked_up"
   | "arrived_hub"
   | "out_for_delivery"
@@ -345,6 +349,9 @@ export interface Parcel {
   createdAt: IsoTime;
   contents: string;
   size: ParcelSize;
+  /** The only kinds of vehicle that may carry it. Missing means anyone. */
+  vehicles?: VehicleKind[];
+  fragile?: boolean;
   buyer: Buyer;
   payment: PaymentType;
   /** Exactly what the buyer pays at the door. 0 when prepaid. */
@@ -549,6 +556,9 @@ export interface ParcelDraft {
   invoiceNumber: string;
   contents: string;
   size: ParcelSize;
+  /** The shop's choice. Missing or empty means anyone the box allows. */
+  vehicles?: VehicleKind[];
+  fragile?: boolean;
   buyer: Buyer;
   payment: PaymentType;
   amountDueAgorot: Agorot;
@@ -644,7 +654,9 @@ export type Command =
       shopId?: Id;
       areaIds?: Id[];
       maxStops?: number;
+      vehicle?: Vehicle;
     }
+  | { type: "setVehicle"; userId: Id; vehicle?: Vehicle }
   | { type: "resendInvite"; userId: Id }
   | { type: "acceptInvite"; userId: Id }
   | { type: "changeRoles"; userId: Id; roles: Role[]; shopId?: Id; areaIds?: Id[] }
@@ -689,6 +701,7 @@ export type ErrorCode =
   | "duplicate_reference"
   | "area_unavailable"
   | "driver_full"
+  | "vehicle_not_allowed" // the shop or the box rules out what the driver drives
   | "area_full"
   | "retry_used"
   | "buyer_not_agreed"

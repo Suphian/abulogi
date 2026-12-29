@@ -1,3 +1,5 @@
+import { carryWords } from "@/i18n";
+
 export const business = {
   sales: {"en":"Sales reports","ar":"تقارير المبيعات"},
   inventory: {"en":"Inventory","ar":"المخزون"},
@@ -138,6 +140,8 @@ export const words = {
   unlinked: { en: "No product linked", ar: "بدون ربط بالمخزون" },
   unavailableProduct: { en: "{sku} · No longer available", ar: "{sku} · لم يعد متاحًا" },
   size: { en: "Size", ar: "الحجم" },
+  vehicles: carryWords.vehicle,
+  fragile: carryWords.fragile,
   invoiceNumber: { en: "Invoice number", ar: "رقم الفاتورة" },
   changeNumber: { en: "Change", ar: "تغيير" },
   keepNumber: { en: "Cancel", ar: "إلغاء" },

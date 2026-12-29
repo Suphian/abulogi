@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { MapLink, Money, NextStepText, ParcelStatusPill, PhoneLink } from "@/components";
+import { FragileMark, MapLink, Money, NextStepText, ParcelStatusPill, PhoneLink } from "@/components";
 import { PackagePhoto, PackagePhotoTrack } from "@/components/PackagePhoto";
 import { updateText } from "@/components/ParcelTrack";
 import { paymentWords, words } from "@/components/strings";
@@ -26,6 +26,7 @@ function ParcelSummary({ parcel, late }: { parcel: Parcel; late: boolean }) {
         <Row gap={1}>
           <ParcelStatusPill status={parcel.status} />
           {late && <Pill tone="warn">{t(runTiming.late)}</Pill>}
+          {parcel.fragile && <FragileMark />}
         </Row>
       </Stack>
     </PackagePhoto>

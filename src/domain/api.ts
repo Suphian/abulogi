@@ -246,7 +246,7 @@ export interface PlanRun {
   revision: string;
 }
 
-export type PlanReason = "on_hold" | "area_unavailable" | "driver_full" | "no_driver"
+export type PlanReason = "on_hold" | "area_unavailable" | "driver_full" | "no_driver" | "no_vehicle"
   | "needs_review" | "missing_window" | "attempt_failed" | "return_requested" | "reschedule_requested"
   | "buyer_refused" | "road_closed" | "check_order" | "unconfirmed";
 

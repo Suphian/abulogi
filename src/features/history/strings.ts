@@ -91,6 +91,7 @@ export const sentences: Record<Command["type"], Text2> = {
   acceptInvite: { en: "{who} accepted an invitation", ar: "{who} · قُبلت الدعوة" },
   changeRoles: { en: "{who} changed access for {what}", ar: "{who} · تغيّرت صلاحيات {what}" },
   changePhone: { en: "{who} changed the phone number for {what}", ar: "{who} · تغيّر رقم جوال {what}" },
+  setVehicle: { en: "{who} changed the vehicle for {what}", ar: "{who} · تغيّرت وسيلة نقل {what}" },
   suspendUser: { en: "{who} suspended {what}", ar: "{who} · أُوقف حساب {what}" },
   reactivateUser: { en: "{who} reactivated {what}", ar: "{who} · أُعيد تفعيل حساب {what}" },
   signOutDevice: { en: "{who} signed {what} out on one device", ar: "{who} · سُجّل خروج {what} من جهاز واحد" },

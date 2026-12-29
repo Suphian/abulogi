@@ -10,8 +10,8 @@ import { words as driverWords } from "@/features/driver/strings";
 import { w as officeWords } from "@/features/office/strings";
 import { words as shopWords } from "@/features/shop/strings";
 import {
-  entryStage, failureOwner, failureReason, holdReason, issueTopic, ledgerKind, parcelEventType, parcelSize,
-  paymentMethod, role, shopLabelText, useLang,
+  carryWords, entryStage, failureOwner, failureReason, holdReason, issueTopic, ledgerKind, parcelEventType, parcelSize,
+  paymentMethod, role, shopLabelText, useLang, vehicleList,
 } from "@/i18n";
 import { Button, Divider, Facts, Ltr, Row, Section, SignatureView, type FactsProps } from "@/ui";
 import { p as parcelWords } from "./parcels/strings";
@@ -72,6 +72,7 @@ export function ParcelRecords({ parcel: p, shop, activeIssue, onResolve }: {
     <>
       <Records title={w.order} records={[{ key: "order", items: [
         row(s.invoice, <Ltr>{p.invoiceNumber}</Ltr>), row(s.size, t(parcelSize[p.size])),
+        ...(p.vehicles ? [row(carryWords.vehicle, vehicleList(p.vehicles, lang))] : []),
         amount(s.fee, p.feeAgorot), ...(p.returnFeeAgorot ? [amount(s.returnFee, p.returnFeeAgorot)] : []),
       ] }]} />
       <Records title={s.issues} records={issues.map(issue => ({

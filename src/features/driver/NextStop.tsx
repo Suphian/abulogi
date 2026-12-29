@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { MapLink, Money, PhoneLink, RunMap, WindowText } from "@/components";
+import { FragileMark, MapLink, Money, PhoneLink, RunMap, WindowText } from "@/components";
 import { PackagePhoto } from "@/components/PackagePhoto";
 import { useActor, useAppState } from "@/data";
 import { shopsFor } from "@/domain";
@@ -43,6 +43,7 @@ export function NextStop({ day, map, secondary, selecting }: {
         <bdi>{say(parcel.contents)}</bdi><Text size="small" tone="muted"><Ltr>{parcel.id}</Ltr></Text>
       </Row> },
   ];
+  const fragile = parcels.filter(p => p.fragile);
   const due = outstanding(parcel);
   const details = hub ? [] : toShop && shop
     ? [{ key: "address", label: t(words.address), value: t(shop.address) }]
@@ -78,6 +79,9 @@ export function NextStop({ day, map, secondary, selecting }: {
               </MapLink>
             </div>
           </div>
+          {fragile.length > 0 && <Row gap={2}>
+            <FragileMark />{(pickup ? pickup.total : parcels.length) > 1 && fragile.map(p => <Ltr key={p.id}>{p.id}</Ltr>)}
+          </Row>}
           <Facts items={pickup ? details : [...contents, ...details]} />
           {!secondary && !selecting && kind !== "depart" && <>
             {parcels.length > 1 && <Field label={t(words.photoParcel)}>
