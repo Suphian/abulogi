@@ -82,7 +82,7 @@ function users(now: number): User[] {
     user("shop-shoes", demo.sameer, "merchant", 1, "shop-shoes"),
     user("shop-phones", demo.omar, "merchant", 2, "shop-phones"),
     user("shop-home", demo.lina, "merchant", 3, "shop-home"),
-    { ...user("driver-1", demo.karam, "driver", 4),
+    { ...user("driver-1", demo.karam, "driver", 4), online: true,
       vehicle: { kind: "van", name: "Ford Transit", plate: "DEMO-01" } },
     { ...user("driver-2", demo.dana, "driver", 5),
       vehicle: { kind: "car", name: "Skoda Fabia", plate: "DEMO-02" } },

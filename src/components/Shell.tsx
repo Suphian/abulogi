@@ -4,11 +4,14 @@ import { redirect, usePathname, useRouter, useSearchParams } from "next/navigati
 import Link from "next/link";
 import Image from "next/image";
 import { MotionConfig } from "motion/react";
-import { createContext, useContext, useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { resetDemo, signOut, useActor, useApplicant, useAppState, useCurrentUser, useNow } from "@/data";
-import { parcelFor, trackFor, type Role, type User } from "@/domain";
+import { parcelFor, trackFor, type Message, type Role, type User } from "@/domain";
 import { useLang } from "@/i18n";
-import { AppFrame, Avatar, Button, Dialog, EmptyState, IconButton, List, Menu, Row, Stack, Text, Welcome } from "@/ui";
+import { AppFrame, Avatar, Button, Dialog, EmptyState, IconButton, List, Menu, Row, Stack, Text, useToast, Welcome } from "@/ui";
+import { useShopNotices } from "@/data/shopNotices";
+import { MessageText } from "@/features/messages/MessageText";
+import { shipmentPath } from "@/features/shop/shop";
 import { PhoneLink } from "./links";
 import { Brand, Masthead, PhoneBrand } from "@/ui/identity";
 import { Icon } from "@/ui/icons";
@@ -117,11 +120,22 @@ function AccountMenu({ user, onSwitch, onReset, compact }: {
 
 type Overlay = "search" | "people" | "reset" | "support" | { parcelId: string } | null;
 
+function LiveMessage({ message }: { message: Message }) {
+  const { lang } = useLang();
+  return <MessageText message={message} language={lang} preview />;
+}
+
 function SignedIn({ user, path, children }: { user: User; path: string; children: ReactNode }) {
   const { lang, t } = useLang();
   const state = useAppState();
   const actor = useActor();
   const now = useNow();
+  const toast = useToast();
+  const show = useCallback((message: Message & { parcelId: string }, signal: AbortSignal) => {
+    toast(<LiveMessage message={message} />, message.template === "pickup_accepted" ? "good" : "warn",
+      { href: shipmentPath(message.parcelId), signal });
+  }, [toast]);
+  useShopNotices(user.id, show);
   const params = useSearchParams();
   const destination = path === "/dispatch" || path === "/driver" ? path + "?" + params : path;
   const menu = useMemo(() => workspaceFor(state, user, destination, now), [state, user, destination, now]);

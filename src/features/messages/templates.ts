@@ -83,7 +83,10 @@ export const templates: Record<MessageTemplate, Template> = {
     expiry: time(v.expiresAt, v.expiresAt, lang),
   })),
   raise_fee_shop: message("raise_fee_shop", (v, lang) => ({ amount: money(v.amount, lang) })),
-  pickup_accepted: message("pickup_accepted", (v, lang) => ({ window: windowText(v.window, lang) })),
+  pickup_accepted: message("pickup_accepted", (v, lang) => ({
+    pickup: v.pickupAt ? translate(words.pickupAt, lang, { time: time(v.pickupAt, v.pickupAt, lang) }) + " " : "",
+    window: windowText(v.window, lang),
+  })),
   pickup_cancelled_shop: message("pickup_cancelled_shop"),
   pickup_cancelled_driver: message("pickup_cancelled_driver"),
   driver_assigned: message("driver_assigned", (v, lang) => {

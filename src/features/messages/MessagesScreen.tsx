@@ -76,7 +76,7 @@ function Updates({ userId }: { userId: string }) {
       side={id === null ? undefined : {
         title: desktop || !selected ? title : [title, t(words.pretend)].join(" · "),
         closeLabel: t(words.close), onClose: () => filter(to),
-        children: selected ? <MessageDetail key={selected.entries[0].id} thread={selected} current={id} onSelect={open} />
+        children: selected ? <MessageDetail key={selected.entries[0].id} thread={selected} current={id} onSelect={open} onClose={() => filter(to)} />
           : <EmptyState title={t(words.missing)} action={reset} />,
       }}
     >

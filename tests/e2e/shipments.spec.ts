@@ -51,7 +51,7 @@ test("a waiting shipment already has a pickup code", async ({ page }) => {
   const results = "/shop/shipments?q=ABU-1032";
   await page.goto(results);
   const list = page.getByRole("region", { name: "Shipments" });
-  await expect(list).toContainText("Finding a driver");
+  await expect(list).toContainText("Nobody has accepted yet");
   await page.getByRole("link", { name: "Show QR code" }).click();
   await expect(page).toHaveURL(/\/shop\/shipments\/ABU-1032\/label/);
   await expect(page.getByRole("img", { name: "Parcel QR code" })).toBeVisible();

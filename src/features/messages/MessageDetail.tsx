@@ -6,6 +6,7 @@ import { useActor, useAppState, useCurrentUser, useRun } from "@/data";
 import { parcelFor, type Text2 } from "@/domain";
 import { answerId, type Conversation, type ConversationEntry } from "@/domain/conversations";
 import { parcelLink } from "@/features/people/links";
+import { RaiseFee } from "@/features/shop/PickupStatus";
 import { errorText, useLang } from "@/i18n";
 import { Button, Field, Ltr, Row, Stack, Tag, Text, TextArea } from "@/ui";
 import { ProfileLink } from "@/ui/profile";
@@ -51,8 +52,8 @@ function Answer({ entry, onSelect }: {
   </form>;
 }
 
-export function MessageDetail({ thread, current, onSelect }: {
-  thread: Conversation; current: string; onSelect: (id: string) => void;
+export function MessageDetail({ thread, current, onSelect, onClose }: {
+  thread: Conversation; current: string; onSelect: (id: string) => void; onClose: () => void;
 }) {
   const { t, lang, say } = useLang();
   const state = useAppState();
@@ -72,8 +73,13 @@ export function MessageDetail({ thread, current, onSelect }: {
   function content(entry: ConversationEntry) {
     if (entry.type === "message") {
       const message = entry.message;
+      const waiting = message.template === "raise_fee_shop" && message.parcelId
+        ? parcelFor(state, actor, message.parcelId) : null;
       return <Stack gap={2}>
         <Text as="p"><MessageText message={message} language={lang} links={links} /></Text>
+        {waiting && waiting.shopId === user.shopId &&
+          <RaiseFee parcel={waiting} suggestion={Number(message.values.amount)}
+            onRaised={entry.id === current ? onClose : undefined} />}
         {message.link && message.to.kind === "buyer" &&
           <Button href={message.link} variant="quiet">{t(words.open)}</Button>}
       </Stack>;

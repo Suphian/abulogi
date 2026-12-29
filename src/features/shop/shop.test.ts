@@ -183,6 +183,18 @@ describe("parcel lists", () => {
     expect(parcelFor(state, actor, "ABU-1002")).toBeNull();
   });
 
+  it("puts unanswered trips first in Waiting and Needs attention, and separates each trip stage", () => {
+    const boards = new Map([[submitted.id, { state: "no_takers" as const, since: submitted.createdAt, drivers: 1 }]]);
+    for (const filter of ["waiting", "problem", "all"] as const) {
+      const sections = shipmentSections(parcels, filter, "", null, boards);
+      expect(sections[0]).toMatchObject({ key: "noTakers", items: [submitted] });
+    }
+    expect(bucket(submitted)).toBe("finding");
+    expect(bucket({ ...submitted, status: "confirmed" })).toBe("pickup");
+    expect(bucket({ ...submitted, status: "picked_up" })).toBe("collectedAtShop");
+    expect(bucket({ ...submitted, status: "out_for_delivery" })).toBe("moving");
+  });
+
   it("keeps a lone shipment, a search result and a selected shipment visible", () => {
     const parcel = parcels.find(p => p.status === "delivered")!;
     expect(shipmentSections([], "all", "", null)).toEqual([]);

@@ -87,10 +87,17 @@ html:has(dialog[open]) { overflow: hidden; }
   margin-inline: auto;
   inline-size: min(360px, calc(100% - 36px));
   pointer-events: none;
-  border-radius: var(--radius-control);
+  display: grid;
+  gap: 6px;
+}
+.ui-toast .ui-notice {
+  background: var(--color-raised);
   box-shadow: var(--shadow-overlay);
 }
-.ui-toast .ui-notice { background: var(--color-raised); }
+.ui-toast a { pointer-events: auto; border-radius: var(--radius-control); }
+.ui-toast a .ui-notice { min-block-size: 44px; }
+.ui-toast bdi { white-space: nowrap; }
+.ui-toast a:hover .ui-strong { text-decoration: underline; }
 .ui-menu-trigger, .ui-menu button, .ui-options [role="option"], .ui-command-dismiss {
   display: flex;
   align-items: center;

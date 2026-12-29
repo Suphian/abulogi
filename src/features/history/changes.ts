@@ -47,6 +47,7 @@ export function describeChange(action: AuditEntry["action"], value: string | und
   scopeNames: Map<string, string>) {
   if (value === undefined) return "";
   if (!value) return words.unset[lang];
+  if (action === "raiseFee") return isolate(formatMoney(Number(value), lang));
   if (action === "changeRoles") {
     return value.split(", ").map(key => Object.hasOwn(role, key) ? role[key as Role][lang]
       : scopeNames.get(key) ?? words.unknown[lang]).join(separator);
