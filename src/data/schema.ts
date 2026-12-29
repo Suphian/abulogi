@@ -1,8 +1,9 @@
-import { SCHEMA_VERSION, type AppState, type Role } from "@/domain";
+import { SCHEMA_VERSION, type AppState, type Role, type UserStatus } from "@/domain";
 
 const roleNames: readonly Role[] = [
   "owner", "admin", "dispatcher", "finance", "payout_approver", "merchant", "driver",
 ];
+const statuses: readonly unknown[] = ["active", "invited", "suspended", "pending", "declined"] satisfies UserStatus[];
 
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -23,7 +24,7 @@ function point(value: unknown) {
 function person(user: Record<string, unknown>) {
   return text(user.name) &&
     Array.isArray(user.roles) && user.roles.every((role) => roleNames.includes(role)) &&
-    (user.status === "active" || user.status === "invited" || user.status === "suspended") &&
+    statuses.includes(user.status) &&
     (user.phone === undefined || typeof user.phone === "string") &&
     (user.email === undefined || typeof user.email === "string") &&
     rows(user.sessions) && user.sessions.every((device) =>

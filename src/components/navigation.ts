@@ -1,6 +1,6 @@
 import {
   can, dayBoard, dayOf, exceptionsFor, homePathFor, payableParcels, payoutLineFor, payoutsFor, remittancesFor,
-  runFor, shopsFor, type AppState, type Command, type Parcel, type Role, type User,
+  runFor, shopsFor, usersFor, type AppState, type Command, type Parcel, type Role, type User,
 } from "@/domain";
 import { orderedProblems } from "@/features/dispatch/ExceptionsScreen";
 import type { IconName } from "@/ui/icons";
@@ -159,6 +159,9 @@ export function workspaceFor(state: AppState, user: User, path: string, now: Dat
   const tasks = has("dailyClose") || has("settlements") ? moneyTasks(state, actor) : null;
   const waiting = tasks && Object.values(tasks).reduce((sum, count) => sum + count, 0);
   if (waiting) counts.money = waiting;
+  // People is the first page in Settings, and new drivers come first there.
+  const applicants = usersFor(state, actor).filter(person => person.status === "pending").length;
+  if (applicants) counts.settings = applicants;
   const drivers = board?.runs.flatMap(run => run.who.kind === "driver"
     ? [{ user: run.who.user, href: "/dispatch?driver=" + encodeURIComponent(run.who.user.id) }]
     : []) ?? [];

@@ -51,7 +51,11 @@ export function describeChange(action: AuditEntry["action"], value: string | und
     return value.split(", ").map(key => Object.hasOwn(role, key) ? role[key as Role][lang]
       : scopeNames.get(key) ?? words.unknown[lang]).join(separator);
   }
+  if (action === "addPayoutAccount") return value.replace(/^(.+) (\d{4})$/, (_, bank, last4) =>
+    sayText(bank, lang) + separator + isolate(last4));
   if (action === "saveShop") {
+    // Only its numbers until the shop has given its bank details.
+    if (!value.includes(" ")) return numbers(value);
     const match = value.match(/^(\S+) (.+) (\d{4})$/);
     return match ? [numbers(match[1]), sayText(match[2], lang), isolate(match[3])].join(separator) : words.partial[lang];
   }

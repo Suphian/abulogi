@@ -54,6 +54,7 @@ export const areas = {
   map: { en: "Live map", ar: "الخريطة المباشرة" },
   icons: { en: "Icons", ar: "الأيقونات" },
   deploy: { en: "Deployment", ar: "النشر" },
+  signup: { en: "Create account", ar: "إنشاء حساب" },
 } satisfies Record<string, Text2>;
 
 export const notes = {
@@ -349,6 +350,14 @@ export const names = {
   "logistics.shop-profile": { en: "Shop page with parcels and payouts", ar: "صفحة المتجر وطروده ومستحقاته" },
   "logistics.buyer-profile": { en: "Buyer page with deliveries and landmarks", ar: "صفحة المستلم وتوصيلاته والعلامات القريبة" },
   "logistics.questions": { en: "Shop questions that need an answer", ar: "استفسارات المتاجر بانتظار الرد" },
+  "signup.account": { en: "Merchants and drivers create their own account", ar: "إنشاء حساب للتاجر أو السائق" },
+  "signup.unknown": { en: "Offer an account to an unknown phone or email", ar: "عرض إنشاء حساب لرقم أو بريد غير مسجّل" },
+  "signup.merchant": { en: "Shop, name and pickup town", ar: "المتجر والاسم وبلدة الاستلام" },
+  "signup.bank": { en: "Ask for bank details before a payout is sent", ar: "طلب البيانات البنكية قبل تحويل الدفعة" },
+  "signup.driver": { en: "Driver name, vehicle and areas", ar: "اسم السائق ووسيلة نقله ومناطقه" },
+  "signup.approval": { en: "Staff approve or decline new drivers", ar: "قبول السائقين الجدد أو رفضهم" },
+  "signup.invited": { en: "An invited phone opens its invitation", ar: "فتح الدعوة لصاحب الرقم المدعو" },
+  "signup.resume": { en: "Continue an unfinished sign-up", ar: "متابعة تسجيل غير مكتمل" },
   "logistics.history": { en: "Search and download history", ar: "البحث في سجل النشاط وتنزيله" },
   "logistics.qr": { en: "Paperless pickup by QR code", ar: "استلام برمز من الجوال دون طباعة" },
   "logistics.bulk": { en: "Import orders from Excel or CSV", ar: "استيراد الطلبات من إكسل أو CSV" },

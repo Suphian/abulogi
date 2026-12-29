@@ -9,6 +9,7 @@ import { expiring } from "./helpers";
 import { w } from "./strings";
 
 const links = {
+  newDrivers: "/office/users?status=pending",
   shortages: "/office/close?status=short",
   matchQueue: "/office/close?status=submitted",
   approveQueue: "/office/settlements?status=prepared&review=1",
@@ -22,6 +23,7 @@ export function WorkQueue({ moneyOnly = false }: { moneyOnly?: boolean }) {
   const { tasks } = useWorkspaceMenu();
   const counts = {
     ...tasks,
+    newDrivers: !moneyOnly && allowed("approveDriver") ? users.filter(u => u.status === "pending").length : 0,
     expiring: !moneyOnly && allowed("resendInvite") ? users.filter(u => expiring(u, now)).length : 0,
   };
   const pending = (Object.keys(links) as (keyof typeof links)[]).filter(key => counts[key]);

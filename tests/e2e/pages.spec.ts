@@ -63,6 +63,7 @@ const shared = [
   { path: "/messages", en: "Messages", ar: "الرسائل" },
 ];
 const signIn = { path: "/sign-in", en: "Sign in to AbuLogi", ar: "الدخول إلى أبو لوجي" };
+const signUp = { path: "/sign-up", en: "Create account", ar: "إنشاء حساب" };
 const denied = { en: "You don’t have access to this page", ar: "لا تملك صلاحية فتح هذه الصفحة" };
 const labelPath = "/shop/shipments/ABU-1031/label";
 
@@ -169,7 +170,7 @@ for (const lang of ["en", "ar"] as const) {
     test("public pages and the private buyer link without an account", async ({ page, context }) => {
       const errors = watchErrors(page);
       await start(page, undefined, lang);
-      for (const item of [signIn, ...shared]) await checkPage(page, lang, item.path, item[lang]);
+      for (const item of [signIn, signUp, ...shared]) await checkPage(page, lang, item.path, item[lang]);
       await checkPage(page, lang, "/", signIn[lang]);
       await expect(page).toHaveURL("/sign-in");
 

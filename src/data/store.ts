@@ -3,11 +3,13 @@ import { updateDemoAccounts } from "@/domain/seed";
 import { photosFor, scopePhotos } from "@/domain/photos";
 import { photoStorage } from "./photoStorage";
 import { isAppState, isTabSession, type TabSession } from "./schema";
-import { codesKey, sessionKey, stateKey, storedItem, type StorageSource } from "./storage";
+import { codesKey, sessionKey, signUpKey, stateKey, storedItem, type StorageSource } from "./storage";
 
 export interface Snapshot {
   state: AppState;
   user: User | null;
+  /** Signed in, but staff have not approved them. They get one screen and nothing else. */
+  applicant: User | null;
   memoryOnly: boolean;
   pickupDrafts: readonly PickupDraft[];
   photoResetFailed: boolean;
@@ -16,12 +18,20 @@ export interface Snapshot {
 export type PickupDraft = { id: string; parcelId: string; blob: Blob };
 
 // A user id alone would sign the person back in after a suspension was lifted.
-export function sessionUser(state: AppState, tab: TabSession | null): User | null {
+function sessionPerson(state: AppState, tab: TabSession | null): User | null {
   if (!tab) return null;
   const user = state.users.find((user) => user.id === tab.userId);
-  return user?.status === "active" && user.sessions.some((session) => session.id === tab.sessionId)
-    ? user
-    : null;
+  return user?.sessions.some((session) => session.id === tab.sessionId) ? user : null;
+}
+
+export function sessionUser(state: AppState, tab: TabSession | null): User | null {
+  const person = sessionPerson(state, tab);
+  return person?.status === "active" ? person : null;
+}
+
+function sessionApplicant(state: AppState, tab: TabSession | null): User | null {
+  const person = sessionPerson(state, tab);
+  return person?.status === "pending" || person?.status === "declined" ? person : null;
 }
 
 const denied = { ok: false, error: { code: "not_allowed" } } as const;
@@ -70,9 +80,11 @@ export function createStore({ local, session, env, createSeedState, execute }: S
   function publish(state: AppState) {
     const current = tab.read();
     const user = sessionUser(state, current);
-    if (current && !user) tab.write(null);
+    const applicant = sessionApplicant(state, current);
+    if (current && !user && !applicant) tab.write(null);
     const memoryOnly = app.memoryOnly || tab.memoryOnly;
-    if (snapshot && published === state && snapshot.user === user && snapshot.memoryOnly === memoryOnly &&
+    if (snapshot && published === state && snapshot.user === user && snapshot.applicant === applicant &&
+        snapshot.memoryOnly === memoryOnly &&
         snapshot.pickupDrafts === pickupDrafts && snapshot.photoResetFailed === photoResetFailed) return;
     const actor = user && { kind: "user" as const, userId: user.id };
     if (pickupDrafts.length) {
@@ -81,7 +93,7 @@ export function createStore({ local, session, env, createSeedState, execute }: S
     }
     // Keep the full state for commands. Only expose the scoped copy to screens.
     published = state;
-    snapshot = { state: scopePhotos(state, actor), user, memoryOnly, pickupDrafts, photoResetFailed };
+    snapshot = { state: scopePhotos(state, actor), user, applicant, memoryOnly, pickupDrafts, photoResetFailed };
     listeners.forEach((listener) => listener());
   }
 
@@ -108,7 +120,8 @@ export function createStore({ local, session, env, createSeedState, execute }: S
   function run(actor: Actor | null, command: Command): Result<AppState> {
     // A storage event from another tab can still be in the event queue.
     const state = latest();
-    const result = actor && (actor.kind === "buyer" || sessionUser(state, tab.read())?.id === actor.userId)
+    const result = actor && (actor.kind === "buyer" ||
+        (actor.kind === "user" && sessionUser(state, tab.read())?.id === actor.userId))
       ? execute(state, actor, command, env)
       : denied;
     if (result.ok && result.value !== state) {
@@ -125,7 +138,7 @@ export function createStore({ local, session, env, createSeedState, execute }: S
 
   function endSession(state: AppState) {
     const current = tab.read();
-    if (!current || !sessionUser(state, current)) return state;
+    if (!current || !sessionPerson(state, current)) return state;
     const actor = { kind: "user", userId: current.userId } as const;
     const { userId, sessionId } = current;
     const result = execute(state, actor, { type: "signOutDevice", userId, sessionId }, env);
@@ -169,6 +182,20 @@ export function createStore({ local, session, env, createSeedState, execute }: S
     return { ok: true, value: account };
   }
 
+  // Only for a phone, and an email if there is one, that a code has just confirmed.
+  function signUp(contact: { phone: string; email?: string },
+      details: Omit<Extract<Command, { type: "signUp" }>, "type">): Result<User> {
+    const state = latest();
+    const result = execute(state, { kind: "visitor", ...contact }, { type: "signUp", ...details }, env);
+    if (!result.ok) {
+      publish(state);
+      return result;
+    }
+    app.write(result.value);
+    const known = new Set(state.users.map((user) => user.id));
+    return signIn(result.value.users.find((user) => !known.has(user.id))!.id);
+  }
+
   function resetDemo() {
     photoResetFailed = false;
     pickupDrafts = [];
@@ -181,6 +208,7 @@ export function createStore({ local, session, env, createSeedState, execute }: S
     tab.write(null);
     try {
       local().removeItem(codesKey);
+      local().removeItem(signUpKey);
     } catch {
       // The sign-in page also works with storage turned off.
     }
@@ -188,5 +216,5 @@ export function createStore({ local, session, env, createSeedState, execute }: S
     return cleared;
   }
 
-  return { getSnapshot: () => snapshot, subscribe, refresh, run, preparePickup, signIn, signOut, resetDemo };
+  return { getSnapshot: () => snapshot, subscribe, refresh, run, preparePickup, signIn, signUp, signOut, resetDemo };
 }

@@ -189,6 +189,10 @@ export const w = {
   expires: { en: "Expires", ar: "تنتهي في" },
   expiresSoon: { en: "Expires soon", ar: "تنتهي قريبًا" },
   expired: { en: "Expired", ar: "منتهية" },
+  newDrivers: { en: "Drivers to approve", ar: "سائقون بانتظار الموافقة" },
+  approveDriver: { en: "Approve driver", ar: "قبول السائق" },
+  declineDriver: { en: "Decline", ar: "رفض" },
+  noBank: { en: "No bank details", ar: "لا توجد بيانات بنكية" },
   suspend: { en: "Suspend", ar: "إيقاف الحساب" },
   reactivate: { en: "Reactivate", ar: "إعادة التفعيل" },
   roles: { en: "Roles", ar: "الصلاحيات" },
@@ -237,6 +241,9 @@ export const parcelCount = {
 };
 
 export const accessEvents = {
+  signUp: { en: "Account created", ar: "أُنشئ الحساب" },
+  approveDriver: { en: "Driver approved", ar: "قُبل السائق" },
+  declineDriver: { en: "Driver declined", ar: "رُفض السائق" },
   inviteUser: { en: "Invitation sent", ar: "أُرسلت الدعوة" },
   resendInvite: { en: "Invitation resent", ar: "أُعيد إرسال الدعوة" },
   acceptInvite: { en: "Invitation accepted", ar: "قُبلت الدعوة" },

@@ -3,6 +3,7 @@ import { fail, required, type Context, type Handlers } from "./context";
 import { addEntry, bankReference, handOver } from "./entries";
 import { balanceOf, isOverdue, outstanding, payable, payoutLineFor } from "./money";
 import { dayOf, isAmount, isDay } from "./rules";
+import { hasPayoutAccount } from "./signup";
 import type { Parcel, Payout, Shop } from "./types";
 
 function match(ctx: Context, id: string, resolving: boolean, note?: string) {
@@ -142,11 +143,12 @@ export const finance = {
   },
   confirmPayoutSent(ctx, { payoutId, reference }) {
     const batch = payout(ctx, payoutId, "approved");
+    const shop = ctx.state.shops.find(s => s.id === batch.shopId)!;
+    if (!hasPayoutAccount(shop)) fail("no_bank_details");
     batch.reference = bankReference(ctx.state, reference);
     batch.paidAt = ctx.at;
     batch.status = "paid";
     moveLines(ctx, batch, "settle");
-    const shop = ctx.state.shops.find(s => s.id === batch.shopId)!;
     notices(ctx, shop, batch.lines.map(l => l.parcelId), batch.netAgorot, batch);
   },
   sendOverdueNotices(ctx) {

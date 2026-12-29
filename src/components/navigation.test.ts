@@ -186,6 +186,13 @@ describe("work waiting for this person", () => {
     expect(workspaceFor({ ...state, payouts: [] }, user("approver"), "/office", now).counts).toEqual({});
   });
 
+  it("counts drivers waiting for approval for the people who can approve them", () => {
+    const asked = { ...state, users: [...state.users, { ...user("driver-1"), id: "u-new", status: "pending" as const }] };
+    const waiting = (name: string) => workspaceFor(asked, user(name), landingPath(user(name).roles), now).counts.settings;
+    for (const name of administrators) expect(waiting(name), name).toBe(1);
+    for (const name of ["dispatch", "finance", "driver-1", "shop-shoes"]) expect(waiting(name), name).toBeUndefined();
+  });
+
   it("links scoped matches to the right workspace, with an office-only dialog fallback", () => {
     const shop = user("shop-shoes");
     const actor = { kind: "user", userId: shop.id } as const;

@@ -11,18 +11,24 @@ import {
 } from "./index";
 
 const base = fixture(true);
+const newDriver: Extract<Command, { type: "signUp" }> = { type: "signUp", name: "Nabil",
+  account: { kind: "driver", vehicle: "car", areaIds: ["dura"] } };
+base.run({ kind: "visitor", phone: "0599000097" }, newDriver);
 const s = freeze(base.s);
+const applicant = s.users.at(-1)!.id;
+const noBank = s.shops.map(x => ({ ...x, payoutAccount: { bank: "", last4: "", updatedAt: "" } }));
 const mine = s.parcels.find(p => p.shopId === "shop-shoes" && p.status === "out_for_delivery")!;
 const foreign = s.parcels.find(p => p.shopId === "shop-phones" && p.status === "submitted" && !p.hold)!;
 const buyer: Actor = { kind: "buyer", token: mine.buyerToken };
-const roleActors: Record<Role | "buyer", Actor> = {
+const roleActors: Record<Role | "buyer" | "visitor", Actor> = {
+  visitor: { kind: "visitor", phone: "0599000096" },
   admin: user(admin), dispatcher: user(dispatch), finance: user(finance), owner: user(owner),
   merchant: user(shop), driver: user(driver), payout_approver: user(approver), buyer,
 };
 const commands = Object.keys(permissions) as Command["type"][];
 
 // Each allowed grant gets an executable example. Use the carrier for dispatch's scans.
-function examples(role: Role | "buyer") {
+function examples(role: Role | "buyer" | "visitor") {
   const parcelId = mine.id, parcelIds = [parcelId];
   const held = s.parcels.find(p => p.hold?.reason === "other")!;
   const failed = s.parcels.find(p => p.status === "attempt_failed")!;
@@ -35,6 +41,8 @@ function examples(role: Role | "buyer") {
   const userId = role === "merchant" ? shop : role === "driver" ? driver :
     role === "buyer" ? "" : "u-" + (role === "payout_approver" ? "approver" : role === "dispatcher" ? "dispatch" : role);
   return {
+    signUp: newDriver, addPayoutAccount: { type: "addPayoutAccount", bank: "Bank", last4: "1234" },
+    approveDriver: { type: "approveDriver", userId: applicant }, declineDriver: { type: "declineDriver", userId: applicant },
     addParcelPhoto: { type: "addParcelPhoto", parcelId, photoId: "picture-1", stage: "delivery" },
     createParcel: create, editParcel: { type: "editParcel", parcelId: submitted.id, draft },
     cancelParcel: { type: "cancelParcel", parcelId: submitted.id, reason: "Exchange" },
@@ -103,7 +111,7 @@ function examples(role: Role | "buyer") {
   } satisfies { [K in Command["type"]]: Extract<Command, { type: K }> };
 }
 
-describe.each(Object.keys(roleActors) as (Role | "buyer")[])("%s grants", role => {
+describe.each(Object.keys(roleActors) as (Role | "buyer" | "visitor")[])("%s grants", role => {
   const a = roleActors[role];
   const samples = examples(role);
   it.each(commands)("%s", type => {
@@ -115,6 +123,7 @@ describe.each(Object.keys(roleActors) as (Role | "buyer")[])("%s grants", role =
     if (type === "handBackReturn") parcel.status = "returning";
     const state = { ...s, parcels: s.parcels.map(p => p === mine && permissions[type].includes("driver") ? parcel :
       type === "requestPickup" ? { ...p, pickupRequested: false } : p),
+      shops: type === "addPayoutAccount" ? noBank : s.shops,
       users: s.users.map(u => ({ ...u, sessions: [{ id: "device", device: "Phone", lastSeenAt: base.now.toISOString() }] })) };
     const actor = type === "inspectReturn" && role === "merchant" ? user("u-shop-phones") : a;
     const result = execute(freeze(state), actor, samples[type], base.env);
@@ -158,6 +167,12 @@ it("scopes every merchant read and command, including mixed batches and sign-out
     if (type === "sendChat") {
       const forged = { ...samples.sendChat, contact: "customer:" + foreign.id };
       expect(execute(s, a, forged, base.env)).toMatchObject({ ok: false, error: { code: "not_allowed" } });
+      continue;
+    }
+    if (type === "addPayoutAccount") {
+      const forged = { ...samples.addPayoutAccount, shopId: foreign.shopId };
+      const result = execute({ ...s, shops: noBank }, a, forged, base.env);
+      expect(result.ok && result.value.shops.filter(x => x.payoutAccount.last4).map(x => x.id)).toEqual([mine.shopId]);
       continue;
     }
     if (type === "importOrders") {

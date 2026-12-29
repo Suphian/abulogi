@@ -5,6 +5,7 @@ import { WhatsAppField } from "@/components";
 import type { Shop } from "@/domain";
 import { sayText } from "@/domain/demoText";
 import { contactFields, mobile, phoneMatches, whatsappFor } from "@/domain/phone";
+import { hasPayoutAccount } from "@/domain/signup";
 import { shopUrl } from "@/features/people/links";
 import { userStatus, useStoredField } from "@/i18n";
 import { Button, Chips, EmptyState, Field, GroupedList, Ltr, PhoneInput, PhoneNumber, SearchInput, Select, Stack, StateIcon, TextInput } from "@/ui";
@@ -37,7 +38,7 @@ function Shops() {
       icon: <StateIcon shape={key === "active" ? "done" : "closed"} />,
       meta: [{ key: "phone", value: <PhoneNumber value={contactFields(s).phone} />, width: 140, phone: true },
         { key: "address", value: t(s.address), width: 165 }],
-      endNote: <bdi>{say(s.payoutAccount.bank)}</bdi>, end: <Ltr>{s.payoutAccount.last4}</Ltr>,
+      endNote: hasPayoutAccount(s) ? <bdi>{say(s.payoutAccount.bank)}</bdi> : t(w.noBank), end: <Ltr>{s.payoutAccount.last4}</Ltr>,
       selected: s.id === id, href: shopUrl(s.id),
     }));
     return lines.length ? [{
@@ -65,6 +66,8 @@ export function ShopForm({ shop, close }: { shop?: Shop; close: () => void }) {
   const { input: contactInput, raw: contactName } = useStoredField(shop?.contactName);
   const { submit, feedback, pending } = useAction();
   const numbers = contactFields(shop ?? {});
+  // A shop that signed up adds these itself. Staff can still save its other details.
+  const needsBank = !shop || hasPayoutAccount(shop);
   return <><form onSubmit={event => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
@@ -89,8 +92,8 @@ export function ShopForm({ shop, close }: { shop?: Shop; close: () => void }) {
       <Field label={t(w.status)}><Select name="status" defaultValue={shop?.status}
         options={["active", "suspended"].map(value => ({ value, label: t(value === "active" ? w.active : userStatus.suspended) }))} /></Field>
       <Disclosure title={t(w.account)} open={!shop}>
-        <Field label={t(w.bank)}><TextInput required name="bank" dir="auto" {...bankInput} /></Field>
-        <Field label={t(w.last4)}><NumericInput required name="last4" minLength={4} maxLength={4} defaultValue={shop?.payoutAccount.last4} /></Field>
+        <Field label={t(w.bank)}><TextInput required={needsBank} name="bank" dir="auto" {...bankInput} /></Field>
+        <Field label={t(w.last4)}><NumericInput required={needsBank} name="last4" minLength={4} maxLength={4} defaultValue={shop?.payoutAccount.last4} /></Field>
       </Disclosure>
       <Save secondary={pending} />
     </Stack>

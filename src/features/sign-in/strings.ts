@@ -40,6 +40,9 @@ export const words = {
     en: "Couldn’t sign in. Check your details or contact support.",
     ar: "تعذّر تسجيل الدخول. تأكد من بياناتك أو تواصل مع الدعم.",
   },
+  create: { en: "Create account", ar: "إنشاء حساب" },
+  noAccount: { en: "No account yet", ar: "لا يوجد حساب بعد" },
+  known: { en: "You already have an account", ar: "لديك حساب بالفعل" },
   close: { en: "Close", ar: "إغلاق" },
 } satisfies Record<string, Text2>;
 

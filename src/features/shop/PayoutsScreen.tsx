@@ -2,13 +2,15 @@
 
 import { Suspense } from "react";
 import { Money, parcelLine, useParcelOptions } from "@/components";
-import { isOverdue, parcelsFor, payableParcels, payoutsFor, shopTotals, statementCsv, type Payout } from "@/domain";
+import { isOverdue, parcelsFor, payableParcels, payoutsFor, shopsFor, shopTotals, statementCsv, type Payout } from "@/domain";
+import { hasPayoutAccount } from "@/domain/signup";
 import { formatDay, useLang } from "@/i18n";
 import {
   Button, EmptyState, GroupedList, Ltr, Skeleton, StateIcon, Tag, Workspace,
   type LineGroup, type WorkspaceProps,
 } from "@/ui";
 import { Icon } from "@/ui/icons";
+import { BankDetails } from "./BankDetails";
 import { downloadCsv } from "./download";
 import { changeParams, useParcelPanel } from "./panels";
 import { pendingAmount } from "./presentation";
@@ -30,6 +32,7 @@ function PayoutList() {
   const payouts = payoutsFor(state, actor).filter(p => p.shopId === shopId)
     .sort((a, b) => b.preparedAt.localeCompare(a.preparedAt));
   const totals = shopId && shopTotals(state, actor, shopId, options.now);
+  const needsBank = shopsFor(state, actor).some(s => s.id === shopId && !hasPayoutAccount(s));
   const transfers = payouts.filter(item => item.status !== "paid");
   const history = payouts.filter(item => item.status === "paid");
   const payoutId = params.get("payout");
@@ -94,11 +97,12 @@ function PayoutList() {
   }
   return (
     <Workspace title={t(words.payouts)} side={side ?? payoutSide} actions={shopId && parcels.length > 0 && (
-      <Button icon={<Icon name="download" />} onClick={download} aria-label={t(words.statement)}>
+      <Button variant={needsBank ? "secondary" : undefined} icon={<Icon name="download" />} onClick={download} aria-label={t(words.statement)}>
         <span className="sm:hidden">{t(words.shortStatement)}</span>
         <span className="hidden sm:inline">{t(words.statement)}</span>
       </Button>
     )}>
+      {needsBank && <BankDetails />}
       {totals && (groups.length > 0 || totals.owedAgorot !== 0) && <Totals totals={totals} />}
       <GroupedList label={t(words.payouts)} groups={groups} empty={<EmptyState title={t(words.noPayouts)} />} />
     </Workspace>

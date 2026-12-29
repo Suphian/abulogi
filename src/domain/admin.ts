@@ -3,6 +3,7 @@ import { assigned, has } from "./access";
 import { accountNumbers } from "./contact";
 import { fail, required, type Context, type Handlers } from "./context";
 import { isAmount, isTime, mobile, validPoint } from "./rules";
+import { checkPayoutAccount } from "./signup";
 import type { Role, Text2, User } from "./types";
 import { checkedVehicle, releaseMisfit } from "./vehicles";
 
@@ -86,6 +87,7 @@ export const admin = {
   changeRoles(ctx, { userId, roles, shopId, areaIds }) {
     if (userId === ctx.by) fail("own_access");
     const u = target(ctx, userId);
+    if (u.status === "pending" || u.status === "declined") fail("wrong_status");
     if (!roles.includes("owner")) protectOwner(ctx, u);
     const access = grants(ctx, roles, shopId ?? u.shopId, areaIds ?? u.areaIds, u);
     const description = (a: Pick<User, "roles" | "areaIds" | "shopId">) =>
@@ -141,13 +143,13 @@ export const admin = {
     if (shop.at && !validPoint(shop.at)) fail("missing_field", "at");
     const id = current?.id ?? ctx.env.newId();
     const { bank, last4 } = shop.payoutAccount;
-    required(bank, "bank");
-    if (!/^\d{4}$/.test(last4)) fail("missing_field", "last4");
     const old = current?.payoutAccount;
+    // A shop that signed up itself may not have any yet. Once given, they stay.
+    if (bank || last4 || !old || old.last4) checkPayoutAccount(bank, last4);
     const updatedAt = old && old.bank === bank && old.last4 === last4 ? old.updatedAt : ctx.at;
     const next = { ...shop, ...accountNumbers(shop.phone, shop.whatsapp), id, payoutAccount: { bank, last4, updatedAt } };
-    ctx.audit("shop", id, old ? [numbers(current), old.bank, old.last4].join(" ") : "",
-      [numbers(next), bank, last4].join(" "));
+    ctx.audit("shop", id, old ? [numbers(current), old.bank, old.last4].filter(Boolean).join(" ") : "",
+      [numbers(next), bank, last4].filter(Boolean).join(" "));
     if (current) Object.assign(current, next);
     else ctx.state.shops.push(next);
   },

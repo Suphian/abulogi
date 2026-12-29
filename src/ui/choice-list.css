@@ -1,0 +1,8 @@
+.ui-choice-list .ui-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.ui-choice-list .ui-list-row {
+  padding: 20px 18px;
+  gap: 16px;
+  --icon-size: 28px;
+}
+.ui-choice-list .ui-strong { font-size: 18px; font-weight: 650; }
+.ui-choice-list .ui-row-trailing { --icon-size: 20px; }

@@ -55,6 +55,8 @@ function People() {
   const expired = (user: User) => !!user.inviteExpiresAt && Date.parse(user.inviteExpiresAt) <= now.getTime();
   const urgent = users.some(u => u.status === "invited" && (expiring(u, now) || expired(u)));
   const order: User["status"][] = urgent ? ["invited", "active", "suspended"] : ["active", "invited", "suspended"];
+  if (users.some(u => u.status === "pending")) order.unshift("pending");
+  order.push("declined");
   const groups = order.flatMap(key => {
     if (status && status !== key && status !== "expiring") return [];
     const lines = users.filter(u => u.status === key && (status !== "expiring" || expiring(u, now)) &&
@@ -76,7 +78,8 @@ function People() {
     actions={!side && allowed("inviteUser") && <Button icon={<Icon name="add" />} onClick={() => change({ user: "new" })}>{t(w.invite)}</Button>}
     bar={<>
       <Chips label={t(w.status)} value={status} onChange={status => change({ status, user: null, edit: null })}
-        options={[{ value: "", label: t(w.all) }, ...Object.entries(userStatus).map(([value, text]) => ({ value, label: t(text) })),
+        options={[{ value: "", label: t(w.all) }, ...Object.entries(userStatus)
+            .filter(([value]) => value === status || users.some(u => u.status === value)).map(([value, text]) => ({ value, label: t(text) })),
           ...(status === "expiring" ? [{ value: "expiring", label: t(w.expiring) }] : [])]} />
       <div className="ms-auto flex w-full min-w-0 gap-2 lg:max-w-md lg:flex-1">
         <div className="min-w-0 flex-1"><Select aria-label={t(w.roles)} value={grant}
@@ -103,6 +106,7 @@ function Profile({ person }: { person: User }) {
   const { phone, whatsapp } = contactFields(person);
   const userId = person.id;
   const own = userId === self.id;
+  const applicant = person.status === "pending" || person.status === "declined";
   const lastOwner = person.status === "active" && person.roles.includes("owner") &&
     !users.some(u => u.id !== person.id && u.status === "active" && u.roles.includes("owner"));
   const history = auditFor(state, actor).filter(entry => entry.subject.kind === "user" && entry.subject.id === userId &&
@@ -124,15 +128,19 @@ function Profile({ person }: { person: User }) {
     {feedback}
     {own && <Text tone="muted">{t(errorText.own_access)}</Text>}
     {!own && lastOwner && <Text tone="muted">{t(errorText.last_owner)}</Text>}
+    {applicant && allowed("approveDriver") &&
+      <Button onClick={() => submit({ type: "approveDriver", userId }, { success: accessEvents.approveDriver })}>{t(w.approveDriver)}</Button>}
+    {person.status === "pending" && allowed("declineDriver") && <Button variant="secondary"
+      onClick={() => submit({ type: "declineDriver", userId }, { success: accessEvents.declineDriver })}>{t(w.declineDriver)}</Button>}
     {person.status === "invited" && allowed("resendInvite") && <>
       <Button onClick={() => submit({ type: "resendInvite", userId }, { success: accessEvents.resendInvite })}>{t(w.resend)}</Button>
       <SimulatedNote>{t(w.simulatedMessages)}</SimulatedNote>
     </>}
     {!own && person.status === "suspended" && allowed("reactivateUser") &&
       <Button onClick={() => submit({ type: "reactivateUser", userId })}>{t(w.reactivate)}</Button>}
-    {!own && allowed("changeRoles") && <Button variant="secondary" onClick={() => change({ edit: "roles" })}>{t(w.changeRoles)}</Button>}
-    {allowed("changePhone") && <Button variant="secondary" onClick={() => change({ edit: "phone" })}>{t(w.changePhone)}</Button>}
-    {person.roles.includes("driver") && allowed("setVehicle") &&
+    {!own && !applicant && allowed("changeRoles") && <Button variant="secondary" onClick={() => change({ edit: "roles" })}>{t(w.changeRoles)}</Button>}
+    {!applicant && allowed("changePhone") && <Button variant="secondary" onClick={() => change({ edit: "phone" })}>{t(w.changePhone)}</Button>}
+    {!applicant && person.roles.includes("driver") && allowed("setVehicle") &&
       <Button variant="secondary" onClick={() => change({ edit: "vehicle" })}>{t(vehicleWords.change)}</Button>}
     {!own && !lastOwner && person.status === "active" && allowed("suspendUser") &&
       <Button variant="quiet" onClick={() => submit({ type: "suspendUser", userId })}>{t(w.suspend)}</Button>}

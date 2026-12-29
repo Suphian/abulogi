@@ -27,7 +27,8 @@ export type Role =
   | "merchant"
   | "driver";
 
-export type UserStatus = "invited" | "active" | "suspended";
+/** Pending and declined are for drivers who signed up themselves. Staff approve them first. */
+export type UserStatus = "invited" | "active" | "suspended" | "pending" | "declined";
 
 export type VehicleKind = "foot" | "bicycle" | "motorbike" | "car" | "taxi" | "van";
 
@@ -69,8 +70,15 @@ export interface User {
   sessions: DeviceSession[];
 }
 
-/** Who is doing something. A buyer has no account, only the private link token. */
-export type Actor = { kind: "user"; userId: Id } | { kind: "buyer"; token: string };
+/** Who is doing something. A buyer has no account, only the private link token.
+ * A visitor has no account yet, only the phone, and maybe an email, a code confirmed. */
+export type Actor = { kind: "user"; userId: Id } | { kind: "buyer"; token: string }
+  | { kind: "visitor"; phone: string; email?: string };
+
+/** What a person gives to open their own account. Staff are invited instead. */
+export type NewAccount =
+  | { kind: "merchant"; shopName: string; pickup: { address: Text2; at?: LatLng } }
+  | { kind: "driver"; vehicle: VehicleKind; areaIds: Id[] };
 
 // ---------- Company setup ----------
 
@@ -85,6 +93,7 @@ export interface Shop {
   /** Where drivers pick up. Missing means dispatch only has the address. */
   at?: LatLng;
   status: "active" | "suspended";
+  /** Empty until a shop that signed up itself adds it. No payout is sent before that. */
   payoutAccount: { bank: string; last4: string; updatedAt: IsoTime };
   /** The shop's own choices. Missing on shops saved before this existed. */
   defaults?: ParcelDefaults;
@@ -601,6 +610,8 @@ export interface ReceiptInput {
 export type RoadReview = { areaId: Id; parcels: { id: Id; lastEventId: Id }[] };
 
 export type Command =
+  // Someone new
+  | { type: "signUp"; name: string; account: NewAccount }
   | { type: "addParcelPhoto"; parcelId: Id; photoId: Id; stage: ParcelPhoto["stage"] }
   // Shop
   | { type: "createParcel"; submitKey: string; draft: ParcelDraft }
@@ -611,6 +622,7 @@ export type Command =
   | { type: "requestReturn"; parcelId: Id; reason: string } // after pickup
   | { type: "requestPickup"; parcelIds: Id[] }
   | { type: "openIssue"; parcelId: Id; kind: Issue["kind"]; topic: Issue["topic"]; note: string }
+  | { type: "addPayoutAccount"; bank: string; last4: string } // once, when there is none
   // Dispatch
   | { type: "confirmParcel"; parcelId: Id; window: DeliveryWindow }
   | { type: "changeWindow"; parcelId: Id; window: DeliveryWindow }
@@ -675,6 +687,8 @@ export type Command =
   | { type: "setVehicle"; userId: Id; vehicle?: Vehicle }
   | { type: "resendInvite"; userId: Id }
   | { type: "acceptInvite"; userId: Id }
+  | { type: "approveDriver"; userId: Id }
+  | { type: "declineDriver"; userId: Id }
   | { type: "changeRoles"; userId: Id; roles: Role[]; shopId?: Id; areaIds?: Id[] }
   | { type: "changePhone"; userId: Id; phone: string; whatsapp?: string; verifiedWith: string }
   | { type: "suspendUser"; userId: Id }
@@ -727,6 +741,7 @@ export type ErrorCode =
   | "own_payout" // cannot approve a payout you prepared
   | "own_access" // cannot change your own roles or status
   | "payout_not_positive"
+  | "no_bank_details"
   | "invite_expired"
   | "last_owner";
 

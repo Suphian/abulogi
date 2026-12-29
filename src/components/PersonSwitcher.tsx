@@ -3,7 +3,6 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { signIn, useAppState, useCurrentUser } from "@/data";
-import { demoBuyerToken } from "@/domain/seed";
 import type { User } from "@/domain";
 import { errorText, role, useLang } from "@/i18n";
 import { Avatar, Button, Dialog, List, ListRow, Row, Section, Text, useToast } from "@/ui";
@@ -19,8 +18,7 @@ const demoIds = [
 
 export function PersonSwitcher({ onSwitch }: { onSwitch?: () => void }) {
   const { t } = useLang();
-  const state = useAppState();
-  const { users } = state;
+  const { users } = useAppState();
   const current = useCurrentUser();
   const toast = useToast();
   const router = useRouter();
@@ -69,7 +67,6 @@ export function PersonSwitcher({ onSwitch }: { onSwitch?: () => void }) {
     const path = landingPath(user.roles);
     groups[path === "/shop" ? "merchant" : path === "/driver" ? "driver" : "staff"].people.push(user);
   }
-  const token = demoBuyerToken(state);
   const active = group && groups[group];
 
   return (
@@ -82,11 +79,6 @@ export function PersonSwitcher({ onSwitch }: { onSwitch?: () => void }) {
         {!!groups.driver.people.length && (
           <ListRow title={t(words.driverPlatform)} detail={t(words.driverWork)}
             leading={<Icon name="truck" />} trailing={<Icon name="forward" />} onClick={() => setGroup("driver")} />
-        )}
-        {token && (
-          <ListRow title={t(words.customerPlatform)} detail={t(words.customerWork)}
-            leading={<Icon name="parcel" />} trailing={<Icon name="forward" />}
-            href={"/b/" + encodeURIComponent(token)} />
         )}
       </List>
       {!!groups.staff.people.length && (

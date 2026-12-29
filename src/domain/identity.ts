@@ -12,11 +12,15 @@ export function identityFor(value: string) {
   return emailFor(value) ?? mobile(value);
 }
 
-// Never select an arbitrary account if older demo data has a shared contact.
-export function personFor(users: User[], identity: string) {
-  const matches = users.filter(user => identity.includes("@")
+export function peopleFor(users: User[], identity: string) {
+  return users.filter(user => identity.includes("@")
     ? user.email && emailFor(user.email) === identity
     : user.phone && mobile(user.phone) === identity);
+}
+
+// Never select an arbitrary account if older demo data has a shared contact.
+export function personFor(users: User[], identity: string) {
+  const matches = peopleFor(users, identity);
   return matches.length === 1 ? matches[0] : undefined;
 }
 

@@ -6,6 +6,7 @@ import { Money, ShopStatusPill } from "@/components";
 import { screens } from "@/components/strings";
 import { useNow } from "@/data";
 import { dayOf, parcelsFor, shopsFor, shopTotals } from "@/domain";
+import { hasPayoutAccount } from "@/domain/signup";
 import { useLang } from "@/i18n";
 import { BarList, Ltr, Text, Workspace } from "@/ui";
 import { Icon } from "@/ui/icons";
@@ -20,6 +21,7 @@ export function HomeScreen() {
   const now = useNow();
   const shop = shopsFor(state, actor).find(s => s.id === shopId);
   const totals = shop && shopTotals(state, actor, shop.id, now);
+  const needsBank = !!totals && totals.owedAgorot > 0 && !hasPayoutAccount(shop);
   const parcels = parcelsFor(state, actor).filter(p => p.shopId === shopId);
   const rows = (filter: Filter) => shipmentSections(parcels, filter, "", null).flatMap(group => group.items);
   const waiting = rows("waiting");
@@ -60,7 +62,12 @@ export function HomeScreen() {
               <h2>{t(words.problem)}</h2>
               <Link href={filterHref("problem", "")}>{t(words.viewAll)} <Icon name="forward" /></Link>
             </header>
-            {!attention.length && <Text tone="muted">{t(words.noAttention)}</Text>}
+            {!attention.length && !needsBank && <Text tone="muted">{t(words.noAttention)}</Text>}
+            {needsBank && (
+              <Link className="ui-summary-item" href="/shop/payouts">
+                <Icon name="wallet" /><span>{t(words.addBank)}</span><Icon name="forward" />
+              </Link>
+            )}
             {attention.slice(0, 3).map(p => (
               <Link key={p.id} className="ui-summary-item" href={shipmentPath(p.id)}>
                 <Icon name="exceptions" />

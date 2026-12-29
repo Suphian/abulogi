@@ -154,8 +154,6 @@ export const words = {
   merchantWork: { en: "Create and track shipments", ar: "إضافة الشحنات ومتابعتها" },
   driverPlatform: { en: "Driver", ar: "السائق" },
   driverWork: { en: "View stops and deliver parcels", ar: "عرض المحطات وتسليم الطرود" },
-  customerPlatform: { en: "Customer", ar: "المستلم" },
-  customerWork: { en: "Track a sample parcel", ar: "تتبّع طرد تجريبي" },
   internal: { en: "Internal staff", ar: "فريق الشركة" },
   signIn: { en: "Sign in", ar: "تسجيل الدخول" },
   signOut: { en: "Sign out", ar: "تسجيل الخروج" },

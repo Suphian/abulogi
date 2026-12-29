@@ -93,3 +93,11 @@ Suphian looked at the first full version and found too many side features, which
 - **056 and 059** work under +970 and +972, and are the same person under both. 050 to 055 and 058 only work under +972. Sources: [Israel’s numbering plan](https://data.gov.il/dataset/israel-numbering-plan) and Jordan’s notices to the ITU.
 - **WhatsApp** is the phone unless the person gives another number, which can also be Jordanian (+962). WhatsApp buttons open the number with its own code.
 - **A buyer** needs a phone, a WhatsApp number or an email. Any one is enough. Matching uses the phone first, then WhatsApp, then the email.
+
+## Create an account (Dec 28, 2026)
+
+- **Merchants and drivers** can create their own account from Sign in: who they are, a phone and a pretend code, then a few details. An unknown phone or email at sign-in leads to the same steps. People receiving a parcel need no account.
+- **A merchant** gives the shop name, their name and a pickup town, and can create a parcel right away. The shop adds its bank details on Payouts. A payout cannot be marked as sent before that.
+- **A driver** gives their name, vehicle and areas, then sees one waiting screen until an admin or owner approves the request in People. A declined driver can still be approved.
+- **Staff accounts stay by invitation.** An invited phone opens its invitation. A phone that already has an account goes to Sign in. One phone has one account.
+- **Nothing typed gets lost.** Unfinished details stay in this browser until the account exists. The steps never ask for a password.

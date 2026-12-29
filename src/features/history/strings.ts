@@ -49,6 +49,10 @@ export const shopChoices: Record<keyof ShopChange, Text2> = {
 // Arabic entries put the person beside a short description so they read
 // naturally without guessing the gender of the person from their name.
 export const sentences: Record<Command["type"], Text2> = {
+  signUp: { en: "{who} created an account", ar: "{who} · أُنشئ الحساب" },
+  approveDriver: { en: "{who} approved {what}", ar: "{who} · قُبل طلب {what}" },
+  declineDriver: { en: "{who} declined {what}", ar: "{who} · رُفض طلب {what}" },
+  addPayoutAccount: { en: "{who} added bank details for shop {what}", ar: "{who} · أُضيفت البيانات البنكية لمتجر {what}" },
   sendChat: { en: "{who} sent a chat message", ar: "أرسل {who} رسالة" },
   addParcelPhoto: { en: "{who} added a photo to {what}", ar: "{who} · أُضيفت صورة للطرد {what}" },
   createParcel: { en: "{who} created {what}", ar: "{who} · سُجّل الطرد {what}" },

@@ -1,7 +1,7 @@
 import type { Actor, AppState, Command, Issue, Parcel, Role, User } from "./types";
 import { isOpen } from "./rules";
 
-type Grant = Role | "buyer";
+type Grant = Role | "buyer" | "visitor";
 const shop: Grant[] = ["merchant"];
 const dispatch: Grant[] = ["dispatcher", "owner"];
 const transport: Grant[] = [...dispatch, "driver"];
@@ -11,6 +11,7 @@ const admin: Grant[] = ["admin", "owner"];
 const accounts: Grant[] = ["owner", "admin", "dispatcher", "finance", "payout_approver", "merchant", "driver"];
 
 export const permissions: Record<Command["type"], Grant[]> = {
+  signUp: ["visitor"], approveDriver: admin, declineDriver: admin, addPayoutAccount: shop,
   sendChat: [...accounts, "buyer"],
   assignBalance: finance, inspectReturn: shop, importOrders: shop,
   addParcelPhoto: [...transport, "admin", "merchant"],
@@ -113,6 +114,7 @@ export function can(state: AppState, actor: Actor, type: Command["type"]) {
   if (actor.kind === "buyer") {
     return grants.includes("buyer") && !!actor.token && state.parcels.some(p => p.buyerToken === actor.token);
   }
+  if (actor.kind === "visitor") return grants.includes("visitor");
   const user = active(state, actor);
   return !!user && user.roles.some(role => grants.includes(role) && (role !== "merchant" || !!shopOf(state, user)));
 }

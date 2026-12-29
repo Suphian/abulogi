@@ -9,10 +9,12 @@ import { words } from "./strings";
 type Props = {
   identity: string;
   initial: ReturnType<typeof requestCode>;
+  /** What the button does next, when it isn't signing in. */
+  action?: string;
   onVerified: () => void;
 };
 
-export function CodeForm({ identity, initial, onVerified }: Props) {
+export function CodeForm({ identity, initial, action, onVerified }: Props) {
   const { t } = useLang();
   const [challenge, setChallenge] = useState<Challenge | null>(initial.challenge);
   const [now, setNow] = useState(initial.now);
@@ -85,7 +87,7 @@ export function CodeForm({ identity, initial, onVerified }: Props) {
                 }}
               />
             </Field>
-            <Button full type="submit">{t(words.method)}</Button>
+            <Button full type="submit">{action ?? t(words.method)}</Button>
           </>
         ) : (
           <Notice tone="warn" title={t(words.expiresError)} />

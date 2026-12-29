@@ -5,6 +5,7 @@ import {
   dayOf, isOverdue, parcelsFor, payableParcels, payoutLineFor, payoutsFor, shopTotals, statementCsv,
   type Parcel, type Payout, type PayoutLine, type Shop,
 } from "@/domain";
+import { hasPayoutAccount } from "@/domain/signup";
 import { errorText } from "@/i18n";
 import { Button, EmptyState, Facts, Field, GroupedList, Ltr, Row, Stack, Text, TextArea, TextInput } from "@/ui";
 import { Icon } from "@/ui/icons";
@@ -63,7 +64,8 @@ export function ShopDetails({ shop, editable }: { shop?: Shop; editable?: boolea
   const due = overdue ? parcelsFor(state, actor).filter(p => p.shopId === shop.id && isOverdue(p, state.settings, now)) : [];
   return <>
     <Row className="justify-between"><Text strong>{t(shop.name)}</Text>
-      <Text tone="muted"><bdi>{say(shop.payoutAccount.bank)}</bdi> <Ltr>{shop.payoutAccount.last4}</Ltr></Text>
+      <Text tone="muted">{hasPayoutAccount(shop) ? <><bdi>{say(shop.payoutAccount.bank)}</bdi> <Ltr>{shop.payoutAccount.last4}</Ltr></>
+        : t(w.noBank)}</Text>
     </Row>
     {overdue && summary && <>
       <Facts items={[
@@ -119,13 +121,13 @@ export function PayoutDetails({ batch, editable }: { batch?: Payout; editable?: 
     {batch.rejection && <Text><bdi>{say(batch.rejection.note)}</bdi></Text>}
     {batch.paidAt && <SimulatedNote>{t(w.simulated)} <When at={batch.paidAt} /></SimulatedNote>}
     <Lines lines={lines} batch={batch} />
-    {editable ? <BatchActions batch={batch} /> : (allowed("preparePayout") || allowed("approvePayout")) &&
+    {editable ? <BatchActions batch={batch} payable={hasPayoutAccount(shop)} /> : (allowed("preparePayout") || allowed("approvePayout")) &&
       <Button href={"/office/settlements?payout=" + encodeURIComponent(batch.id)} variant="secondary">{t(w.settlements)}</Button>}
     <Statement shop={shop} />
   </>;
 }
 
-function BatchActions({ batch }: { batch: Payout }) {
+function BatchActions({ batch, payable }: { batch: Payout; payable: boolean }) {
   const { t, self, allowed, params } = useOffice();
   const { submit, feedback, pending } = useAction();
   const payoutId = batch.id;
@@ -152,7 +154,8 @@ function BatchActions({ batch }: { batch: Payout }) {
       {prepared && own && <Text tone="muted">{t(errorText.own_payout)}</Text>}
       {prepared && !own && allowed("approvePayout") &&
         <Button onClick={() => submit({ type: "approvePayout", payoutId }, { after })}>{t(w.approve)}</Button>}
-      {approved && allowed("confirmPayoutSent") && <form onSubmit={event => {
+      {approved && !payable && <Text tone="muted">{t(errorText.no_bank_details)}</Text>}
+      {approved && payable && allowed("confirmPayoutSent") && <form onSubmit={event => {
         event.preventDefault();
         const reference = value(new FormData(event.currentTarget), "reference");
         submit({ type: "confirmPayoutSent", payoutId, reference }, {

@@ -12,23 +12,27 @@ import { photos } from "./photos";
 import { shop } from "./shop";
 import { importOrders } from "./orders";
 import { shopSettings } from "./shopSettings";
+import { newcomer, signup } from "./signup";
 import type { Actor, AppState, Command, Env, Result } from "./types";
 
 const handlers: Handlers = {
-  ...shop, ...dispatch, ...driver, ...finance, ...carrier, ...admin, ...buyer, ...photos, ...shopSettings, sendChat,
-  importOrders,
+  ...shop, ...dispatch, ...driver, ...finance, ...carrier, ...admin, ...buyer, ...photos, ...shopSettings, ...signup,
+  sendChat, importOrders,
 };
 
 // Only execute's private copy and the fresh seed use this writer.
 export function applyCommand(state: AppState, actor: Actor, command: Command, env: Env) {
   const person = actor.kind === "buyer"
     ? state.parcels.find(p => actor.token && p.buyerToken === actor.token)
+    : actor.kind === "visitor" ? newcomer(actor, env)
     : state.users.find(u => u.id === actor.userId);
   if (!person) fail(actor.kind === "buyer" ? "not_found" : "not_allowed");
   // The sign-in store consumes a verified invitation before opening a session.
   const accepting = command.type === "acceptInvite" && "roles" in person &&
     person.status === "invited" && person.id === command.userId;
-  if (!accepting && !can(state, actor, command.type)) {
+  // A driver waiting for approval may still sign out of their own phone.
+  const leaving = command.type === "signOutDevice" && actor.kind === "user" && actor.userId === command.userId;
+  if (!accepting && !leaving && !can(state, actor, command.type)) {
     if (command.type === "approvePayout" && "roles" in person && person.status === "active" &&
       state.payouts.some(b => b.id === command.payoutId && b.preparedBy === person.id)) {
       fail("own_payout");

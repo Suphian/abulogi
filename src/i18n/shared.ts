@@ -105,6 +105,8 @@ export const userStatus: Record<UserStatus, Text2> = {
   invited: { en: "Invited", ar: "بانتظار قبول الدعوة" },
   active: { en: "Active", ar: "نشط" },
   suspended: { en: "Suspended", ar: "موقوف" },
+  pending: { en: "Waiting for approval", ar: "بانتظار الموافقة" },
+  declined: { en: "Declined", ar: "مرفوض" },
 };
 
 export const failureReason: Record<FailureReason, Text2> = {
@@ -338,6 +340,7 @@ export const errorText: Record<ErrorCode, Text2> = {
     en: "The payout must be above zero after fees. Check the parcels in this batch.",
     ar: "يجب أن يبقى مبلغ للدفع بعد خصم الرسوم. راجع طرود الدفعة.",
   },
+  no_bank_details: { en: "The shop hasn’t added its bank details yet.", ar: "لم يُضف المتجر بياناته البنكية بعد." },
   invite_expired: {
     en: "This invitation has expired. Ask an admin for a new one.",
     ar: "انتهت صلاحية الدعوة. اطلب دعوة جديدة من مدير النظام.",

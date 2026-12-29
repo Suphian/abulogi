@@ -31,6 +31,7 @@ const store = createStore({
 });
 
 export const signIn = store.signIn;
+export const signUp = store.signUp;
 export const signOut = store.signOut;
 export const resetDemo = store.resetDemo;
 
@@ -106,6 +107,11 @@ export function useAppState() {
 
 export function useCurrentUser() {
   return useData().user;
+}
+
+/** A driver who signed up and still waits, or was declined. Never the current user. */
+export function useApplicant() {
+  return useData().applicant;
 }
 
 function useOptionalActor() {

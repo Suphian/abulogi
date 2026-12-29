@@ -102,7 +102,7 @@ const demos = {
 } as const;
 
 const additions = new Set<Area>([
-  "logistics", "track", "payments", "phones", "updates", "language", "map", "icons", "deploy",
+  "logistics", "track", "payments", "phones", "updates", "language", "map", "icons", "deploy", "signup",
 ]);
 
 // Link to a visible example in the conversation, even after a demo reset.
@@ -495,4 +495,14 @@ export const features: Feature[] = [
   feature("logistics.address", 78, "new"),
   feature("payments.follow-up", 79, "outstanding"),
   feature("logistics.inspection", 80, "inspection"),
+
+  // Create an account
+  feature("signup.account", 99, "phone", "simulated", "code"),
+  feature("signup.unknown", 99, "phone"),
+  feature("signup.merchant", 100, "phone"),
+  feature("signup.bank", 100, "payouts"),
+  feature("signup.driver", 101, "driverLogin"),
+  feature("signup.approval", 101, "users"),
+  feature("signup.invited", 102, "phone"),
+  feature("signup.resume", 103, "phone"),
 ];

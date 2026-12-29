@@ -21,18 +21,19 @@ function signInPage(accounts: User[]) {
     createElement(ToastProvider, null, createElement(SignInScreen))));
 }
 
-it("presents three experiences, with staff separate from shared sign-in", () => {
+it("presents merchants and drivers, with staff separate from shared sign-in", () => {
   const page = signInPage(seed.users);
   const labels = page.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
-  expect(labels).toMatch(/Merchant .*Driver .*Customer .*Internal staff .*Email or phone number Password/);
-  expect(page).toContain('/b/');
+  expect(labels).toMatch(/Merchant .*Driver .*Internal staff .*Email or phone number Password .*Get code Create account/);
+  // People receiving a parcel use their private link. They have no account.
+  expect(page).not.toMatch(/Customer|\/b\//);
+  expect(page).toContain('href="/sign-up"');
   expect(page).not.toMatch(/Nour|Hala|Karam|Sameer|Maha/);
   expect(page).not.toContain('role="tab"');
 });
 
-it("keeps tracking available without exposing suspended or invited accounts", () => {
+it("doesn't expose suspended or invited accounts", () => {
   const page = signInPage(seed.users.filter(user => user.status !== "active"));
   expect(page).not.toMatch(/Internal staff|Merchant|Driver/);
-  expect(page).toContain("Customer");
   expect(page).toContain("Email or phone number");
 });

@@ -1,22 +1,23 @@
 import { expect, test } from "@playwright/test";
 import { button, buyerLink, field, start } from "./helpers";
 
-test("a private customer link drops the merchant name even in a signed-in tab", async ({ page }) => {
-  await start(page);
-  const tracking = await page.getByRole("link", { name: "Customer", exact: true }).getAttribute("href");
-  await button(page, "Merchant").click();
-  await button(page.getByRole("dialog"), /^Sameer\s/).click();
+test("a private customer link drops the merchant name even in a signed-in tab", async ({ page, context }) => {
+  const staff = await context.newPage();
+  await start(staff, "Hala");
+  const tracking = await buyerLink(staff);
+  await start(page, "Sameer");
   await expect(page).toHaveTitle("AbuLogi Merchant");
-  await page.goto(tracking!);
+  await page.goto(tracking);
   await expect(page.getByRole("main")).toContainText("ABU-1023");
   await expect(page).toHaveTitle("AbuLogi");
   await expect(page.locator(".ui-profile-brand")).toHaveCount(0);
 });
 
-test("a customer confirms availability and requests a new day from the tracking link", async ({ page }) => {
-  await page.clock.setFixedTime(new Date("2026-12-27T08:00:00Z"));
-  await start(page);
-  await page.getByRole("link", { name: "Customer", exact: true }).click();
+test("a customer confirms availability and requests a new day from the tracking link", async ({ page: staff, context }) => {
+  await staff.clock.setFixedTime(new Date("2026-12-27T08:00:00Z"));
+  await start(staff, "Hala");
+  const page = await context.newPage();
+  await page.goto(await buyerLink(staff));
   await expect(page.getByRole("main")).toContainText("ABU-1023");
   const summary = page.getByRole("main").locator("header");
   await expect(summary.getByRole("img", { name: "AbuLogi", exact: true })).toBeVisible();

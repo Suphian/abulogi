@@ -30,9 +30,10 @@ it("leaves a panel for another page only when that page opened it", () => {
 });
 
 it("has a name for every page, except the dispatch list on another day", () => {
+  // Nobody who is signed in is led back to signing in or up.
   const pages = readdirSync("src/app/(shell)", { recursive: true, encoding: "utf8" })
     .map(file => "/" + file.replaceAll("\\", "/"))
-    .filter(file => file.endsWith("/page.tsx") && file !== "/sign-in/page.tsx")
+    .filter(file => file.endsWith("/page.tsx") && !/^\/sign-(in|up)\//.test(file))
     .map(file => file.replace("/page.tsx", "").replace(/\[\w+\]/, "ABU-1"));
   expect(pages).toContain("/shop/shipments/ABU-1/edit");
   expect(pages.filter(page => !pageAt(page))).toEqual([]);

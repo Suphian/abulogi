@@ -5,13 +5,14 @@ import Link from "next/link";
 import Image from "next/image";
 import { MotionConfig } from "motion/react";
 import { createContext, useContext, useEffect, useId, useMemo, useState, type ReactNode } from "react";
-import { resetDemo, signOut, useActor, useAppState, useCurrentUser, useNow } from "@/data";
+import { resetDemo, signOut, useActor, useApplicant, useAppState, useCurrentUser, useNow } from "@/data";
 import { parcelFor, trackFor, type Role, type User } from "@/domain";
 import { useLang } from "@/i18n";
 import { AppFrame, Avatar, Button, Dialog, EmptyState, IconButton, List, Menu, Row, Stack, Text, Welcome } from "@/ui";
 import { PhoneLink } from "./links";
 import { Brand, Masthead, PhoneBrand } from "@/ui/identity";
 import { Icon } from "@/ui/icons";
+import { WaitingScreen } from "@/features/sign-up/WaitingScreen";
 import { Commands } from "./Commands";
 import { ConfirmDialog, LanguageToggle } from "./common";
 import { frameNav } from "./frameNav";
@@ -231,27 +232,38 @@ function SignedIn({ user, path, children }: { user: User; path: string; children
 
 export function Shell({ children }: { children: ReactNode }) {
   const user = useCurrentUser();
+  const applicant = useApplicant();
   const path = usePathname();
   const { t } = useLang();
+  const entry = path === "/sign-in" || path === "/sign-up";
   if (user) {
-    if (path === "/sign-in") redirect(landingPath(user.roles));
+    if (entry) redirect(landingPath(user.roles));
     return <SignedIn key={user.id} user={user} path={path}>{children}</SignedIn>;
   }
-  if (path !== "/sign-in" && path !== "/messages" && path !== "/features") redirect("/sign-in");
+  // Before the paths are checked, so no address shows an unapproved driver anything else.
+  if (applicant) return (
+    <Welcome>
+      <main className="flex flex-col gap-4 pb-4">
+        <Masthead label={t(words.app)} slogan={t(words.slogan)} badge={t(words.prototype)} action={<LanguageToggle />} compact />
+        <div className="px-4"><WaitingScreen person={applicant} /></div>
+      </main>
+    </Welcome>
+  );
+  if (!entry && path !== "/messages" && path !== "/features") redirect("/sign-in");
   const page = (
     <main className="flex flex-col gap-4 pb-4">
       <Masthead label={t(words.app)} href={path === "/sign-in" ? undefined : "/sign-in"}
         slogan={t(words.slogan)} badge={t(words.prototype)}
         action={<LanguageToggle />} compact={path !== "/sign-in"} />
-      <div className={path === "/sign-in" ? "px-4" : "mx-auto w-full max-w-3xl px-4"}>
+      <div className={entry ? "px-4" : "mx-auto w-full max-w-3xl px-4"}>
         {children}
       </div>
-      <Row className="justify-center">
-        {path !== "/sign-in" && <Button variant="quiet" href="/sign-in">{t(words.signIn)}</Button>}
+      {path !== "/sign-up" && <Row className="justify-center">
+        {!entry && <Button variant="quiet" href="/sign-in">{t(words.signIn)}</Button>}
         {path !== "/features" && <Button variant="quiet" href="/features">{t(screens.featureMap)}</Button>}
         {path !== "/messages" && <Button variant="quiet" href="/messages">{t(screens.messages)}</Button>}
-      </Row>
+      </Row>}
     </main>
   );
-  return path === "/sign-in" ? <Welcome>{page}</Welcome> : page;
+  return entry ? <Welcome>{page}</Welcome> : page;
 }
