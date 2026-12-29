@@ -25,8 +25,9 @@ it("presents merchants and drivers, with staff separate from shared sign-in", ()
   const page = signInPage(seed.users);
   const labels = page.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
   expect(labels).toMatch(/Merchant .*Driver .*Internal staff .*Email or phone number Password .*Get code Create account/);
-  // People receiving a parcel use their private link. They have no account.
+  // People receiving a parcel use their private link or their tracking number. They have no account.
   expect(page).not.toMatch(/Customer|\/b\//);
+  expect(page).toContain('href="/track"');
   expect(page).toContain('href="/sign-up"');
   expect(page).not.toMatch(/Nour|Hala|Karam|Sameer|Maha/);
   expect(page).not.toContain('role="tab"');

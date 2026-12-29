@@ -10,6 +10,7 @@ import { nextInvoiceFor } from "@/domain/merchant";
 import { lastDropOffFor } from "@/domain/merchantHistory";
 import { mobile } from "@/domain/rules";
 import { parcelDefaultsFor } from "@/domain/shopSettings";
+import { SendTracking } from "@/features/tracking/SendTracking";
 import { errorText, parcelSize, useLang } from "@/i18n";
 import {
   Button, Divider, EmptyState, Field, Grid, Ltr, MoneyInput, Notice, PhoneInput,
@@ -40,6 +41,7 @@ function loadDraft(key: string, parcel?: Parcel) {
       saved.fields.prepaidAgorot ??= fields.prepaidAgorot;
       saved.fields.vehicles ??= fields.vehicles;
       saved.fields.fragile ??= fields.fragile;
+      saved.fields.tracking ??= fields.tracking;
     }
     if (saved && typeof saved.submitKey === "string" &&
       Object.keys(fields).every(field => typeof saved.fields?.[field] === "string") &&
@@ -167,7 +169,7 @@ export function ParcelForm({ parcel }: { parcel?: Parcel }) {
     const draft = toDraft(fields, area);
     const result = run(parcel
       ? { type: "editParcel", parcelId: parcel.id, draft }
-      : { type: "createParcel", submitKey: initial.submitKey, draft },
+      : { type: "createParcel", submitKey: initial.submitKey, draft, sendTracking: fields.tracking === "yes" },
     { success: parcel && words.saved });
     if (!result.ok) return show({ field: result.error.field, message: errorText[result.error.code] });
     const saved = parcel ?? parcelsFor(result.value, actor).find(
@@ -261,6 +263,8 @@ export function ParcelForm({ parcel }: { parcel?: Parcel }) {
             </Field>
           )}
         </Grid>
+        {!parcel && <SendTracking checked={fields.tracking === "yes"}
+          onChange={on => change({ tracking: on ? "yes" : "" })} />}
         <Divider />
         <Stack gap={ownNumber ? 4 : 2}>
           <Row gap={2} role="group" aria-label={t(words.invoiceNumber)} className={ownNumber ? "items-end" : undefined}>

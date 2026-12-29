@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { button, buyerLink, field, start } from "./helpers";
+import { button, buyerLink, field, start, trackingNumber } from "./helpers";
 
 test("a private customer link drops the merchant name even in a signed-in tab", async ({ page, context }) => {
   const staff = await context.newPage();
@@ -8,7 +8,7 @@ test("a private customer link drops the merchant name even in a signed-in tab", 
   await start(page, "Sameer");
   await expect(page).toHaveTitle("AbuLogi Merchant");
   await page.goto(tracking);
-  await expect(page.getByRole("main")).toContainText("ABU-1023");
+  await expect(page.getByText(trackingNumber)).toBeVisible();
   await expect(page).toHaveTitle("AbuLogi");
   await expect(page.locator(".ui-profile-brand")).toHaveCount(0);
 });
@@ -18,13 +18,14 @@ test("a customer confirms availability and requests a new day from the tracking 
   await start(staff, "Hala");
   const page = await context.newPage();
   await page.goto(await buyerLink(staff));
-  await expect(page.getByRole("main")).toContainText("ABU-1023");
+  await expect(page.getByText(trackingNumber)).toBeVisible();
   const summary = page.getByRole("main").locator("header");
   await expect(summary.getByRole("img", { name: "AbuLogi", exact: true })).toBeVisible();
   await expect(summary.getByText("Confirmed", { exact: true })).toBeVisible();
   await expect(summary.getByText(/10:00–14:00/)).toBeVisible();
   await expect(summary.getByText("₪95", { exact: true })).toBeVisible();
   await expect(page.getByText("Wasla Phone Accessories", { exact: true })).toBeVisible();
+  await expect(page.getByRole("main")).not.toContainText("Power bank");
   await page.getByRole("link", { name: "Track parcel" }).click();
   await expect(page.getByRole("list", { name: "Where the parcel is" })).toBeVisible();
   await button(page, "Confirm availability").click();

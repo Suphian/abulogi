@@ -14,6 +14,7 @@ import { CodeForm } from "./CodeForm";
 import { requestCode } from "./codes";
 import { clearDraft, forgetKnown, keepContact, readDraft } from "@/features/sign-up/draft";
 import { identityFor, peopleFor, personFor } from "@/domain/identity";
+import { TrackLink } from "@/features/tracking/TrackLink";
 import { demoPassword, help, words } from "./strings";
 
 type Step =
@@ -96,6 +97,7 @@ export function SignInScreen() {
           <Recovery />
         </Stack>
       </Card>
+      <TrackLink />
     </EntryLayout>
   );
 }

@@ -198,6 +198,47 @@ describe("the shared demo", () => {
   });
 });
 
+describe("tracking numbers in saved data", () => {
+  it("numbers parcels saved before this once, in any tab, and never changes them", () => {
+    const { store, local, read, write } = browser();
+    const current = demo(env);
+    const saved = structuredClone(current);
+    for (const p of saved.parcels) delete (p as Partial<typeof p>).trackingNumber;
+    write(saved);
+    store.refresh();
+    expect(read()).toEqual(current);
+    expect(createSeedState).not.toHaveBeenCalled();
+    local.setItem.mockClear();
+    store.refresh();
+    browser(local).store.refresh();
+    expect(local.setItem).not.toHaveBeenCalled();
+    expect(read()).toEqual(current);
+  });
+
+  it("keeps the wait after five wrong answers through a reload and into other tabs", () => {
+    const { store, local, read, write } = browser();
+    write(demo(env));
+    const p = read().parcels.find(p => p.id === "ABU-1020")!;
+    const right = p.buyer.phone!.slice(-4);
+    for (let i = 0; i < 4; i++) expect(store.confirmRecipient(p.trackingNumber, "0000")).toEqual({ status: "incorrect" });
+    expect(store.confirmRecipient(p.trackingNumber, "0000")).toMatchObject({ status: "locked" });
+    const reloaded = browser(local).store;
+    expect(reloaded.confirmRecipient(p.trackingNumber, right)).toMatchObject({ status: "locked" });
+    expect(store.confirmRecipient("4827 3915 0648", right)).toEqual({ status: "incorrect" });
+  });
+
+  it("opens the private page without signing anyone in or writing a thing", () => {
+    const { store, local, read, write } = browser();
+    write(demo(env));
+    const p = read().parcels.find(p => p.id === "ABU-1020")!;
+    local.setItem.mockClear();
+    expect(store.confirmRecipient(p.trackingNumber, p.buyer.phone!.slice(-4))).toEqual({ status: "valid", path: "/b/" + p.buyerToken });
+    expect(local.setItem).not.toHaveBeenCalled();
+    store.refresh();
+    expect(store.getSnapshot()?.user).toBeNull();
+  });
+});
+
 describe("package photos across tabs", () => {
   const actor = { kind: "user", userId: "u-driver-1" } as const;
   const command = { type: "addParcelPhoto", parcelId: "ABU-1020", photoId: "test-photo", stage: "delivery" } as const;

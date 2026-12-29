@@ -72,6 +72,18 @@ describe("message wording", () => {
       .not.toMatch(/private|unable to pay/i);
     expect(templates.payout_paid({ ...values, reference: "" }, "en")).not.toContain("Transfer");
   });
+  it("tells the recipient the new total when the delivery fee changes", () => {
+    const update: Message = { ...messages.find(m => m.to.kind === "buyer")!, template: "fee_changed_buyer",
+      channel: "sms", link: "/b/a1b2", values: { ...values, tracking: "482739150648", amount: "22500" } };
+    const read = (message: Message, lang: "en" | "ar") => renderMessage(message, lang).replace(/[\u2066\u2069]/g, "");
+    expect(read(update, "en")).toBe("The delivery fee changed. You now pay ₪225 at the door. "
+      + "Track your parcel from Demo shop: 4827 3915 0648 /b/a1b2 For help, call 0599000000.");
+    expect(read(update, "ar")).toBe("تغيّرت أجرة التوصيل. المطلوب عند الاستلام الآن ₪225. "
+      + "تتبّع طردك من متجر تجريبي: 4827 3915 0648 /b/a1b2 للمساعدة اتصل على 0599000000.");
+    expect(previewMessage(update, "en")).toMatch(/Demo shop: \u20664827 3915 0648\u2069\.$/);
+    // In an email the number itself is the link.
+    expect(read({ ...update, channel: "email" }, "en")).toContain("Demo shop: 4827 3915 0648. For help");
+  });
   it("names recipients and gives accurate advice about prepayment, refusals and delays", () => {
     const shop = messages.find(m => m.to.kind === "shop")!;
     const dispatch = messages.find(m => m.to.kind === "dispatch")!;

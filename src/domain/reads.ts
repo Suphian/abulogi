@@ -4,6 +4,7 @@ import { canReply } from "./buyer";
 import { balanceOf, payable, paymentSteps } from "./money";
 import { phoneMatches } from "./phone";
 import { isOpen, lateSince, nextStep, normalized } from "./rules";
+import { trackingNumberFrom } from "./trackingNumber";
 import type { Actor, AppState, MoneyEntry, Parcel, User } from "./types";
 
 function driverEntry(e: MoneyEntry): MoneyEntry {
@@ -14,7 +15,7 @@ function driverEntry(e: MoneyEntry): MoneyEntry {
 export function forDriver(p: Parcel, driverId: string): Parcel {
   const needsBuyer = assigned(p, driverId) && ["confirmed", "picked_up", "out_for_delivery"].includes(p.status);
   const result: Parcel = {
-    ...p, buyerToken: "", submitKey: "", feeAgorot: 0, returnFeeAgorot: 0,
+    ...p, buyerToken: "", trackingNumber: "", submitKey: "", feeAgorot: 0, returnFeeAgorot: 0,
     entries: p.entries.filter(e => e.kind === "payment" && e.by === driverId).map(driverEntry),
     history: p.history.filter(e => e.track === "parcel" ||
       (e.by === driverId && ["payment_collected", "part_payment", "balance_paid"].includes(e.type))),
@@ -52,7 +53,7 @@ export function visible(p: Parcel, user: User): Parcel {
     delete p.prepaidAgorot;
   }
   if (has(user, "dispatcher") && inArea(user, p.buyer.areaId)) return { ...p };
-  if (has(user, "owner", "finance", "admin", "payout_approver")) return { ...p, buyerToken: "" };
+  if (has(user, "owner", "finance", "admin", "payout_approver")) return { ...p, buyerToken: "", trackingNumber: "" };
   if (has(user, "merchant") && user.shopId === p.shopId) {
     return { ...p, buyerToken: "", hold: p.hold && withoutNote(p.hold),
       history: p.history.map(withoutNote), attempts: p.attempts.map(withoutNote),
@@ -74,7 +75,10 @@ export const parcelFor: DomainApi["parcelFor"] = (s, a, id) => {
 
 export const searchParcels: DomainApi["searchParcels"] = (s, a, query) => {
   const text = normalized(query);
-  return parcelsFor(s, a).filter(({ id, invoiceNumber, buyer }) =>
+  // The number a recipient reads out over the phone, matched in full.
+  const number = trackingNumberFrom(query);
+  const tracked = number && s.parcels.find(p => p.trackingNumber === number)?.id;
+  return parcelsFor(s, a).filter(({ id, invoiceNumber, buyer }) => id === tracked ||
     [id, invoiceNumber, buyer.name, buyer.phone, buyer.email].some(value => value && normalized(value).includes(text)) ||
     phoneMatches(query, buyer.phone, buyer.whatsapp));
 };
@@ -129,7 +133,7 @@ export function buyerView(s: AppState, token: string): BuyerView | null {
   const support = requests(feedback?.support);
   const alerts = s.messages.filter(m => m.to.kind === "buyer" && m.parcelId === p.id && m.link === "/b/" + token)
     .map(({ at, template, values }) => ({ at, template, values })).reverse();
-  return { stars: feedback?.stars, complaints, support, alerts, parcelId: p.id, shopName: shop.name, contents: p.contents, status: p.status,
+  return { stars: feedback?.stars, complaints, support, alerts, parcelId: p.id, trackingNumber: p.trackingNumber, shopName: shop.name, contents: p.contents, status: p.status,
     onHold: !!p.hold, window: p.window, amountDueAgorot: p.amountDueAgorot, payment: p.payment,
     landmark: p.buyer.landmark, locality: p.buyer.locality, reply: p.buyerReply,
     supportPhone: s.settings.supportPhone, canReply: canReply(p), track: steps, stopsAhead,

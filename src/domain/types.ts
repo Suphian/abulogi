@@ -401,6 +401,8 @@ export interface Parcel {
   /** Order in the driver's route, 1 first. */
   stopOrder: number | null;
   buyerToken: string;
+  /** For the recipient, e.g. "482739150648". Never changes. Blank for everyone but dispatch and the parcel's own shop. */
+  trackingNumber: string;
   buyerReply: BuyerReply;
   attempts: Attempt[];
   retryUsed: boolean;
@@ -510,6 +512,8 @@ export type MessageTemplate =
   | "driver_update_dispatch"
   | "delivered_buyer"
   | "support_reply_buyer"
+  | "tracking_buyer"
+  | "fee_changed_buyer"
   | "delivered_shop"
   | "part_paid_shop"
   | "balance_paid_shop"
@@ -553,6 +557,8 @@ export interface AppState {
   balanceFollowUps?: { parcelId: Id; userId: Id; dueDay: Day; by: Id; at: IsoTime }[];
   returnInspections?: { parcelId: Id; condition: "sellable" | "damaged" | "missing"; by: Id; at: IsoTime }[];
   chats?: { id: Id; thread: string; sender: Id; text: string; at: IsoTime }[];
+  /** Wrong answers before "Contact driver" on the public tracking page. */
+  recipientChecks?: { parcelId: Id; failures: number; lockedUntil: IsoTime | null }[];
   feedback?: { token: string; stars?: number; ratedAt?: IsoTime; complaints: Id[]; support?: Id[] }[];
   /** Raise SCHEMA_VERSION when this shape changes. Browsers with older data start over. */
   schemaVersion: number;
@@ -614,7 +620,7 @@ export type Command =
   | { type: "signUp"; name: string; account: NewAccount }
   | { type: "addParcelPhoto"; parcelId: Id; photoId: Id; stage: ParcelPhoto["stage"] }
   // Shop
-  | { type: "createParcel"; submitKey: string; draft: ParcelDraft }
+  | { type: "createParcel"; submitKey: string; draft: ParcelDraft; sendTracking?: boolean }
   | { type: "importOrders"; rows: ParcelDraft[] }
   | { type: "inspectReturn"; parcelId: Id; condition: "sellable" | "damaged" | "missing" }
   | { type: "editParcel"; parcelId: Id; draft: ParcelDraft }

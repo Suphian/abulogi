@@ -101,3 +101,14 @@ Suphian looked at the first full version and found too many side features, which
 - **A driver** gives their name, vehicle and areas, then sees one waiting screen until an admin or owner approves the request in People. A declined driver can still be approved.
 - **Staff accounts stay by invitation.** An invited phone opens its invitation. A phone that already has an account goes to Sign in. One phone has one account.
 - **Nothing typed gets lost.** Unfinished details stay in this browser until the account exists. The steps never ask for a password.
+
+## Tracking for the recipient (Dec 28, 2026)
+
+- **Every parcel has a tracking number**, twelve digits in groups of four. It comes from the parcel's own random link, so nobody can work it out from another number or from the ABU number. It never changes.
+- **Track a parcel** is public, so it shows only the shop, the steps, the delivery time, the destination town and where the parcel is. Never the recipient, the driver, what is inside or any amount. It accepts spaces, dashes and Arabic digits.
+- **The steps** are waiting for a driver, driver confirmed, picked up, on the way and delivered. A problem, a return and a cancellation are said plainly.
+- **Contact driver** shows while a driver has the parcel. The last four digits of the recipient's phone or WhatsApp number open their private page, or their email address if that is all there is. Five wrong answers mean a five-minute wait. The shop knows those digits too, so once there is a server a code sent to the recipient should replace them.
+- **Sending.** A new parcel sends the number and the private link through WhatsApp, text message or email, whichever was given first in that order. The shop can turn that off. If the delivery fee changes, a recipient who was sent tracking gets the new total.
+- **The shop's own message.** **Send** on the parcel opens the shop's own apps with the message written, and **Copy link** copies the address. Both lead to the public page. A shop never gets the private link, because whoever holds it can confirm, refuse or complain as the recipient.
+- **Staff.** Dispatch sees the number and the private link. The owner and admins can read the message, but without either.
+- **One browser.** There is no server, so on another device both links find nothing. Both pages and the Send window say so until parcels live in a real database.

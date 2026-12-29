@@ -31,6 +31,9 @@ export async function offlineTiles(page: Page) {
   });
 }
 
+/** How every page writes a tracking number. */
+export const trackingNumber = /^\d{4} \d{4} \d{4}$/;
+
 export function button(scope: Page | Locator, name: string | RegExp) {
   return scope.getByRole("button", { name, exact: typeof name === "string" });
 }

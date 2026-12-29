@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { buyerLink, start, stop, switchPerson, unfold } from "./helpers";
+import { buyerLink, start, stop, switchPerson, trackingNumber, unfold } from "./helpers";
 
 test("a private shipment URL does not cross shops", async ({ page }) => {
   const path = "/shop/shipments/ABU-1023";
@@ -47,11 +47,11 @@ test("changing one character of a private buyer link reveals no order data", asy
   const path = await buyerLink(page);
   const buyer = await context.newPage();
   await buyer.goto(path);
-  await expect(buyer.getByText("ABU-1023", { exact: true })).toBeVisible();
+  await expect(buyer.getByText(trackingNumber)).toBeVisible();
   await buyer.goto(path.slice(0, -1) + (path.endsWith("0") ? "1" : "0"));
   await expect(buyer.getByRole("heading", { name: "This link won’t open" })).toBeVisible();
   await expect(buyer.getByRole("main")).toHaveText(
-    /^(?:العربية\s*)?This link won’t open\s*Check the link or ask the shop for a new one\.$/,
+    /^(?:العربية\s*)?This link won’t open\s*Check the link or ask the shop for a new one\.\s*Prototype: a parcel opens only in the browser that created it\.$/,
   );
   await expect(buyer.getByRole("link")).toHaveCount(0);
 });

@@ -1,9 +1,9 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import { dayOf } from "@/domain";
-import { conversationsFor } from "@/domain/conversations";
-import { dispatch, fixture, user } from "@/domain/fixtures";
+import { dayOf, type Message } from "@/domain";
+import { conversationsFor, type ConversationEntry } from "@/domain/conversations";
+import { create, dispatch, fixture, owner, shop, user } from "@/domain/fixtures";
 import { conversationDays } from "./days";
 import { MessageText } from "./MessageDetail";
 
@@ -34,4 +34,39 @@ it.each(["en", "ar"] as const)("links only permitted parcel IDs inside a multi-s
   expect(html).toContain("ABU-102");
   expect(html.match(/<a /g)).toHaveLength(1);
   expect(renderToStaticMarkup(createElement(MessageText, { message, language }))).not.toContain("<a ");
+});
+
+it.each(["en", "ar"] as const)("makes the tracking tappable the way each app allows it in %s", language => {
+  const f = fixture();
+  f.run(shop, { ...create, sendTracking: true });
+  const { trackingNumber, buyerToken } = f.parcel();
+  const link = "/b/" + buyerToken;
+  const shown = trackingNumber.replace(/(.{4})(.{4})(.{4})/, "$1 $2 $3");
+  const draw = (message: Message) => renderToStaticMarkup(createElement(MessageText, { message, language, links: new Map() }));
+  const read = (who: string) => conversationsFor(f.s, user(who)).flatMap(t => t.entries)
+    .find((entry): entry is Extract<ConversationEntry, { type: "message" }> => entry.type === "message")!.message;
+  const sent = read(dispatch);
+  for (const template of ["tracking_buyer", "fee_changed_buyer"] as const) {
+    const message = { ...sent, template, values: { ...sent.values, amount: "22500" } };
+    // Only web addresses can be tapped in WhatsApp and text messages, so one follows the number.
+    for (const channel of ["sms", "whatsapp"] as const) {
+      const html = draw({ ...message, channel });
+      expect(html).toContain(`<bdi class="whitespace-nowrap" dir="ltr">${shown}</bdi> `
+        + `<bdi dir="ltr"><a class="ui-profile-link" href="${link}">${link}</a>`);
+      // A full stop after the address could end up inside the link.
+      expect(html.split("</a>")[1]).toMatch(language === "en" ? /^<\/bdi> For help/ : /^<\/bdi> للمساعدة/);
+      expect(html.match(/<a /g)).toHaveLength(1);
+    }
+    const email = draw({ ...message, channel: "email" });
+    expect(email).toContain(`href="${link}">${shown}</a>`);
+    expect(email.match(/<a /g)).toHaveLength(1);
+    expect(email.replace(/<[^>]*>/g, "")).not.toContain(link);
+  }
+  // The owner may read the message, but gets neither the private link nor the number.
+  const seen = read(owner);
+  for (const template of ["tracking_buyer", "fee_changed_buyer"] as const) {
+    const html = draw({ ...seen, template, values: { ...seen.values, amount: "22500" } });
+    expect(html).not.toMatch(/\/b\/|<a |\d{4} \d{4}|\d{12}/);
+    expect(html).toContain(language === "en" ? "Track your parcel from Khutwa Shoes. For help" : "تتبّع طردك من أحذية خطوة. للمساعدة");
+  }
 });

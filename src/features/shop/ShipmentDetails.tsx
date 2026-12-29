@@ -11,6 +11,7 @@ import { useNow } from "@/data";
 import { balanceOf, dayOf, issuesFor, nextStep, type Parcel } from "@/domain";
 import { buyerPayment } from "@/domain/money";
 import { lateSince } from "@/domain/rules";
+import { TrackingNumber } from "@/features/tracking/TrackingNumber";
 import {
   carryWords, failureOwner, failureReason, formatDay, holdReason, issueTopic, parcelSize, paymentMethod, runTiming, useLang, vehicleList,
 } from "@/i18n";
@@ -63,6 +64,7 @@ export function ShipmentDetails({ parcel, panel }: Props) {
       <Stack gap={2}>
         <Divider />
         <Text as="h2" strong size="lead" className="pt-1">{t(words.tracking)}</Text>
+        <TrackingNumber parcelId={parcel.id} />
         <PackagePhotoTrack parcel={parcel} />
       </Stack>
       <ShipmentRecords parcel={parcel} panel={panel} />

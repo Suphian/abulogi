@@ -168,7 +168,7 @@ test("the buyer refuses on the private page and dispatch sees the hold", async (
   const link = await buyerLink(page);
   const buyer = await context.newPage();
   await buyer.goto(link);
-  await expect(buyer.getByRole("main")).toContainText("ABU-1023");
+  await expect(buyer.getByRole("main")).toContainText("Wasla Phone Accessories");
   await button(buyer, "Refuse delivery").click();
   await field(buyer, "Reason").fill("Ordered by mistake");
   await button(buyer, "Confirm refusal").click();

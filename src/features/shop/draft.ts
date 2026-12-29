@@ -55,6 +55,7 @@ export interface DraftFields extends CarryFields {
   payment: PaymentType;
   amountDueAgorot: string;
   prepaidAgorot: string;
+  tracking: string;
 }
 
 export function fieldsFor(parcel?: Parcel): DraftFields {
@@ -69,6 +70,7 @@ export function fieldsFor(parcel?: Parcel): DraftFields {
     amountDueAgorot: parcel?.amountDueAgorot ? String(parcel.amountDueAgorot / 100) : "",
     prepaidAgorot: parcel?.prepaidAgorot === undefined ? "" : String(parcel.prepaidAgorot / 100),
     ...carryFields(parcel),
+    tracking: "yes",
   };
 }
 

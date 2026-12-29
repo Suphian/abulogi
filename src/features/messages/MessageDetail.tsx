@@ -5,13 +5,14 @@ import { useWorkspaceMenu } from "@/components/Shell";
 import { useActor, useAppState, useCurrentUser, useRun } from "@/data";
 import { parcelFor, type Lang, type Message, type Text2 } from "@/domain";
 import { answerId, type Conversation, type ConversationEntry } from "@/domain/conversations";
+import { showTrackingNumber } from "@/domain/trackingNumber";
 import { parcelLink } from "@/features/people/links";
 import { errorText, useLang } from "@/i18n";
 import { Button, Field, Ltr, PhoneNumber, Row, Stack, Tag, Text, TextArea } from "@/ui";
 import { ProfileLink } from "@/ui/profile";
 import { Thread } from "@/ui/thread";
 import { channels, recipients, words } from "./strings";
-import { previewMessage, renderMessage } from "./templates";
+import { previewMessage, renderMessage, trackingTap } from "./templates";
 
 export function useParticipant() {
   const { t, say } = useLang();
@@ -26,13 +27,18 @@ type ParcelLinks = Map<string, string>;
 export function MessageText({ message, language, links, preview }: {
   message: Message; language: Lang; links?: ParcelLinks; preview?: boolean;
 }) {
+  const tap = trackingTap(message);
+  const number = showTrackingNumber(message.values.tracking ?? "");
   return (preview ? previewMessage : renderMessage)(message, language).split(/\u2066(.*?)\u2069/g)
     .map((part, i) => {
       if (i % 2 === 0) return part;
       const ids = part.split(", ");
-      if (!links || !ids.some(id => links.has(id))) return <PhoneNumber key={i} value={part} />;
+      if (!links || !ids.some(id => links.has(id) || id === tap)) {
+        return part === number ? <Ltr key={i} className="whitespace-nowrap">{part}</Ltr>
+          : <PhoneNumber key={i} value={part} />;
+      }
       return <Ltr key={i}>{ids.map((id, index) => {
-        const href = links.get(id);
+        const href = id === tap ? message.link : links.get(id);
         return <Fragment key={id}>{index > 0 && words.separator[language]}
           {href ? <ProfileLink href={href}>{id}</ProfileLink> : id}
         </Fragment>;

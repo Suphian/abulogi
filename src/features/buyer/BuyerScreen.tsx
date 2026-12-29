@@ -4,6 +4,8 @@ import { LanguageToggle, Money, ParcelTrack, When, WindowText } from "@/componen
 import { updateText } from "@/components/ParcelTrack";
 import { useAppState } from "@/data";
 import { buyerView, type BuyerView } from "@/domain";
+import { showTrackingNumber } from "@/domain/trackingNumber";
+import { OneBrowserNote } from "@/features/tracking/OneBrowserNote";
 import { parcelStatus, paymentType, plural, useLang } from "@/i18n";
 import { Button, Divider, EmptyState, Facts, Ltr, Row, Stack, Text } from "@/ui";
 import { Icon } from "@/ui/icons";
@@ -15,7 +17,7 @@ import { next, stops, words } from "./strings";
 
 export function BuyerScreen({ token }: { token: string }) {
   const view = buyerView(useAppState(), token);
-  const { t, say } = useLang();
+  const { t } = useLang();
 
   return (
     <main className="ui-tracking-page mx-auto flex max-w-xl flex-col gap-3 px-3 pb-6 pt-3">
@@ -30,11 +32,8 @@ export function BuyerScreen({ token }: { token: string }) {
         <Stack gap={3} key={token}>
           <Row className="px-1">
             <Icon name="parcel" size="large" />
-            <Stack className="flex-1" gap={0}>
-              <Text as="h1" size="lead" strong><bdi>{say(view.contents)}</bdi></Text>
-              <Text tone="muted"><bdi>{t(view.shopName)}</bdi></Text>
-            </Stack>
-            <Text tone="muted"><Ltr>{view.parcelId}</Ltr></Text>
+            <Text as="h1" size="lead" strong className="flex-1"><bdi>{t(view.shopName)}</bdi></Text>
+            <Text tone="muted"><Ltr>{showTrackingNumber(view.trackingNumber)}</Ltr></Text>
           </Row>
           <div className="ui-tracking-actions grid grid-cols-2 gap-2">
             <Button href="#tracking" variant="secondary" icon={<Icon name="parcelSearch" />}>{t(words.track)}</Button>
@@ -47,7 +46,7 @@ export function BuyerScreen({ token }: { token: string }) {
           <History view={view} />
           <Service view={view} />
         </Stack>
-      ) : <EmptyState title={t(words.unavailable)} detail={t(words.check)} />}
+      ) : <EmptyState title={t(words.unavailable)} detail={t(words.check)} action={<OneBrowserNote />} />}
     </main>
   );
 }

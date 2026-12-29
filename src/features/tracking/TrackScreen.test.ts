@@ -1,0 +1,79 @@
+import { createElement as h } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { beforeEach, expect, it, vi } from "vitest";
+import { create, dispatch, draft, driver, fixture, proof, receipt, shop } from "@/domain/fixtures";
+import { showTrackingNumber } from "@/domain/trackingNumber";
+import { LanguageProvider } from "@/i18n";
+import { TrackScreen } from "./TrackScreen";
+
+let f: ReturnType<typeof fixture>;
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("@/data", () => ({
+  useNow: () => f.now, useAppState: () => f.s, useCurrentUser: () => null, confirmRecipient: vi.fn(),
+}));
+
+beforeEach(() => { f = fixture(); });
+
+function page(typed = f.parcel().trackingNumber) {
+  const html = renderToStaticMarkup(h(LanguageProvider, null, h(TrackScreen, { typed })));
+  return { html, text: html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ") };
+}
+
+it("shows progress and one button, with nothing private anywhere in the page", () => {
+  f.out({ ...draft, contents: "Blue vase" });
+  const { html, text } = page();
+  const p = f.parcel();
+  expect(text).toContain(`Khutwa Shoes ${showTrackingNumber(p.trackingNumber)}`);
+  expect(text).toMatch(/On the way Where it is With the driver Delivery Fri 25 Dec, 10:00–13:00 Destination Hebron Contact driver/);
+  expect(text).toContain("Today Waiting for a driver 12:00 Driver confirmed 12:00 Picked up 12:00 On the way 12:00 Next Delivered Track");
+  for (const secret of [p.id, p.buyerToken, "/b/", p.buyer.name, p.buyer.phone!, p.buyer.phone!.slice(-4), p.buyer.landmark,
+    p.contents, p.invoiceNumber, "₪", "Karam", f.s.users.find(u => u.id === driver)!.phone!, driver]) {
+    expect(html, secret).not.toContain(secret);
+  }
+  // Nothing here changes the parcel.
+  expect(html.match(/<button/g)).toHaveLength(4); // Language, contact, and the closed check: close and continue.
+  expect(text).not.toMatch(/Confirm availability|Reschedule|Refuse/);
+});
+
+it("starts by waiting for a driver, with nobody to contact yet", () => {
+  f.run(shop, create);
+  const { text } = page();
+  expect(text).toContain("Waiting for a driver Where it is At the shop");
+  expect(text).toContain("Today Waiting for a driver 12:00 Next Driver confirmed Picked up On the way Delivered Track");
+  expect(text).not.toContain("Contact driver");
+});
+
+it("ends at the door, with nobody left to contact", () => {
+  f.out();
+  f.run(driver, { type: "completeDelivery", parcelId: "ABU-1", receipt, ...proof });
+  expect(page().text).toMatch(/Delivered.*Where it is Delivered in Hebron/);
+  expect(page().text).not.toContain("Contact driver");
+});
+
+it("says plainly that a cancelled or returned parcel is not coming, and drops its delivery time", () => {
+  f.run(shop, create);
+  f.run(shop, { type: "cancelParcel", parcelId: "ABU-1", reason: "Exchange" });
+  expect(page().text).toMatch(/Cancelled This parcel won’t be delivered\./);
+  f = fixture();
+  f.out();
+  f.run(driver, { type: "reportFailure", parcelId: "ABU-1", reason: "buyer_refused", owner: "dispatch" });
+  expect(page().text).toMatch(/On the way 12:00 Delivery failed 12:00 Track/);
+  f.run(dispatch, { type: "startReturn", parcelId: "ABU-1", reason: "Refused" });
+  expect(page().text).toMatch(/Returning to shop This parcel won’t be delivered\./);
+  expect(page().text).not.toContain("10:00–13:00");
+  f.run(driver, { type: "handBackReturn", parcelId: "ABU-1", receivedBy: "Seller" });
+  expect(page().text).toMatch(/Returned to shop This parcel won’t be delivered\..*Where it is At the shop/);
+});
+
+it("opens an address typed with spaces or Arabic digits, and explains one it cannot find", () => {
+  f.out();
+  const shown = showTrackingNumber(f.parcel().trackingNumber);
+  const arabic = shown.replace(/\d/g, d => "٠١٢٣٤٥٦٧٨٩"[Number(d)]);
+  // Next passes this part of the address still encoded.
+  for (const typed of [shown, arabic]) expect(page(encodeURIComponent(typed)).text).toContain("Khutwa Shoes");
+  const missing = page(encodeURIComponent("1111 2222 3333"));
+  expect(missing.html).toContain('value="1111 2222 3333"');
+  expect(missing.text).toMatch(/We can’t find this number\. Check it and try again\..*opens only in the browser that created it/);
+  for (const odd of ["%E0%A4%A", "ABU-1", f.parcel().buyerToken]) expect(page(odd).text).toContain("We can’t find this number");
+  expect(page("").text).not.toMatch(/can’t find|only in the browser/);
+});

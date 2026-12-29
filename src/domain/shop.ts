@@ -3,6 +3,8 @@ import { buyerContact } from "./contact";
 import { checkWindow, fail, required, status, type Context, type Handlers } from "./context";
 import { buyerKeys } from "./identity";
 import { feeFor, isAmount, nextInvoiceNumber, normalized, validPoint } from "./rules";
+import { sendTracking } from "./trackingMessage";
+import { newTrackingNumber } from "./trackingNumber";
 import type { Parcel, ParcelDraft } from "./types";
 import { allowedVehicles, releaseMisfit, vehicleKinds } from "./vehicles";
 
@@ -62,7 +64,7 @@ export const shop = {
     (ctx.state.returnInspections ??= []).push({ parcelId, condition, at: ctx.at, by: ctx.by });
     ctx.audit("parcel", parcelId, undefined, condition);
   },
-  createParcel(ctx, { draft, submitKey }) {
+  createParcel(ctx, { draft, submitKey, sendTracking: sending }) {
     const { state } = ctx;
     const shopId = shopOf(state, ctx.user)?.id ?? fail("not_allowed");
     required(submitKey, "submitKey");
@@ -70,16 +72,19 @@ export const shop = {
       ctx.ignored = true;
       return;
     }
+    const buyerToken = ctx.env.newId();
     const p: Parcel = {
       ...order(ctx, draft, shopId), id: `ABU-${state.nextParcelNumber++}`, submitKey,
       createdAt: ctx.at, status: "submitted", money: "to_collect", returnFeeAgorot: 0,
       hold: null, window: null, pickupRequested: false, assignee: null, stopOrder: null,
       holder: { kind: "shop" }, holderSince: ctx.at,
-      buyerToken: ctx.env.newId(), buyerReply: { state: "waiting" }, attempts: [], retryUsed: false,
+      buyerToken, trackingNumber: newTrackingNumber(buyerToken, state.parcels),
+      buyerReply: { state: "waiting" }, attempts: [], retryUsed: false,
       returnRequest: null, entries: [], balanceWaived: null, history: [],
     };
     state.parcels.push(p);
     ctx.event(p, "submitted", { place: shopTown(ctx, p), holder: p.holder });
+    if (sending) sendTracking(ctx, p);
   },
   editParcel(ctx, { parcelId, draft }) {
     const p = ctx.parcel(parcelId);

@@ -31,6 +31,7 @@ export interface BuyerView {
   support: BuyerView["complaints"];
   alerts: Pick<import("./types").Message, "at" | "template" | "values">[];
   parcelId: Id;
+  trackingNumber: string;
   shopName: Shop["name"];
   contents: string;
   status: Parcel["status"];
