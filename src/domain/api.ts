@@ -242,6 +242,8 @@ export interface DriverOffer {
   parcelIds: Id[];
   /** Send back the terms the driver reviewed with either answer. */
   terms: string;
+  /** Group identical destinations before removing customer contacts. */
+  stopCount?: number;
   sizes: ParcelSize[];
   pickups: { name: Text2; town: Text2; parcelIds: Id[] }[];
   dropoffs: { town: Text2; parcelIds: Id[] }[];

@@ -10,6 +10,20 @@ export function trackingContact({ whatsapp, phone, email }: Pick<Buyer, "whatsap
   return null;
 }
 
+export type TrackingState = AppState & { sentTracking?: Record<Id, Message["channel"]> };
+
+/** A shop needs the channel for its own shipment, never a copy of the private message. */
+export function sentTracking(state: AppState, shopId: Id) {
+  const links = new Map(state.parcels.filter(p => p.shopId === shopId).map(p => [p.id, linkFor(p)]));
+  const sent: Record<Id, Message["channel"]> = {};
+  for (const m of state.messages) {
+    if (m.template === "tracking_buyer" && m.parcelId && m.link && links.get(m.parcelId) === m.link) {
+      sent[m.parcelId] = m.channel;
+    }
+  }
+  return sent;
+}
+
 const linkFor = (p: Parcel) => "/b/" + p.buyerToken;
 
 function tell(ctx: Context, p: Parcel, template: Message["template"], values: Message["values"] = {}) {
@@ -43,12 +57,13 @@ export function feeChanged(ctx: Context, p: Parcel) {
  * What a shop needs to send its customer the tracking itself. It never includes the private link:
  * whoever holds that can confirm, refuse or complain as the recipient.
  */
-export function trackingFor(state: AppState, actor: Actor, parcelId: Id) {
+export function trackingFor(state: TrackingState, actor: Actor, parcelId: Id) {
   const user = active(state, actor);
   const shop = user && shopOf(state, user);
   const p = state.parcels.find(p => p.id === parcelId);
   if (!shop || !p || p.shopId !== shop.id) return null;
   const { phone, whatsapp, email } = p.buyer;
-  return { number: p.trackingNumber, sent: lastSent(state, p)?.channel ?? null, shopName: shop.name,
+  const sent = state.sentTracking ? state.sentTracking[p.id] : lastSent(state, p)?.channel;
+  return { number: p.trackingNumber, sent: sent ?? null, shopName: shop.name,
     contacts: { ...(phone && { phone }), ...(whatsapp && { whatsapp }), ...(email && { email }) } };
 }

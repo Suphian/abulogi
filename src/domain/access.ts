@@ -111,8 +111,9 @@ export function openedByShop(state: AppState, p: Parcel, issue: Issue) {
 }
 
 /** Removing or replacing a contact rotates the private link. Never forward an old request to a new recipient. */
-export function currentBuyerIssue(state: AppState, issue: Issue) {
+export function currentBuyerIssue(state: AppState & { currentIssues?: string[] }, issue: Issue) {
   if (issue.openedBy !== "buyer") return false;
+  if (state.currentIssues) return state.currentIssues.includes(issue.id);
   const token = state.parcels.find(p => p.id === issue.parcelId)?.buyerToken;
   const feedback = state.feedback?.find(item => item.token === token);
   return !!feedback && (feedback.complaints.includes(issue.id) || !!feedback.support?.includes(issue.id));

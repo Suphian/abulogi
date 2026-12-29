@@ -5,7 +5,6 @@ import {
 } from "@/domain";
 import { create, draft, driver, finance, fixture, proof, receipt } from "@/domain/fixtures";
 import { customersFor, nextInvoiceFor } from "@/domain/merchant";
-import { offerTaken } from "@/domain/online";
 import { scopeState } from "@/domain/scope";
 import { codesKey, recipientCodeKey, sessionKey, stateKey } from "./storage";
 import { photoStorage, storePhoto } from "./photoStorage";
@@ -79,7 +78,8 @@ describe("the shared demo", () => {
       .toMatchObject({ ok: false, error: { code: "nothing_owed" } });
     expect(read().revision).toBe(before + 1);
     expect(read().parcels[0].entries.map(entry => entry.number)).toEqual([receipt.number, "Office"]);
-    expect(store.getSnapshot()!.state.parcels[0].entries.at(-1)?.number).toBe("Office");
+    expect(store.getSnapshot()!.state.parcels[0].collectionBalanceAgorot).toBe(0);
+    expect(JSON.stringify(store.getSnapshot())).not.toContain("Office");
   });
 
   it("keeps a version 2 tab's state separate, even after either tab writes", () => {
@@ -262,7 +262,7 @@ describe("the shared demo", () => {
     expect(result.ok).toBe(true);
     expect(read()).toMatchObject({ nextParcelNumber: 43, settings });
     expect(notified).toHaveBeenLastCalledWith(read());
-    expect(store.getSnapshot()?.state).toEqual({ ...read(), driverChats: [], runCalls: {} });
+    expect(store.getSnapshot()?.state).toEqual(scopeState(read(), owner, env.now()));
   });
 
   it("gives two open tabs different invoice numbers, even before one hears about the other", () => {
@@ -609,8 +609,8 @@ describe("a driver's switch across tabs", () => {
     store.run(karam, { type: "setOnline", online: true });
     const [{ parcelIds, terms }] = offersFor(store.getSnapshot()!.state, karam, env.now());
     expect(store.run(karam, { type: "acceptOffer", parcelIds, terms }).ok).toBe(true);
-    expect(offerTaken(other.getSnapshot()!.state, dana, parcelIds)).toBe(false);
+    expect(other.wasTaken(dana, parcelIds)).toBe(false);
     expect(other.run(dana, { type: "acceptOffer", parcelIds, terms }).ok).toBe(false);
-    expect(offerTaken(other.getSnapshot()!.state, dana, parcelIds)).toBe(true);
+    expect(other.wasTaken(dana, parcelIds)).toBe(true);
   });
 });

@@ -2,10 +2,9 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { words as shared } from "@/components/strings";
-import { useActor, useAppState, useCurrentUser, useNow, useRun } from "@/data";
+import { freshOffers, wasTaken, useActor, useAppState, useCurrentUser, useNow, useRun } from "@/data";
 import { watchRouteTimer } from "@/data/ticker";
-import { offersFor, type DriverOffer } from "@/domain";
-import { offerTaken } from "@/domain/online";
+import type { DriverOffer } from "@/domain";
 import { plural, useLang } from "@/i18n";
 import { Button, Card, Switch, Text } from "@/ui";
 import { OfferCard } from "./OfferCard";
@@ -30,7 +29,7 @@ function useOffers() {
       stop();
     };
   }, [online, state, minute]);
-  return useMemo(() => offersFor(state, actor, now), [state, actor, now]);
+  return useMemo(() => freshOffers(actor, now), [state, actor, now]);
 }
 
 /** True for a moment after the cards change. */
@@ -67,8 +66,8 @@ export function NewWork({ busy, main, onOnline }: {
   function answer({ parcelIds, terms }: DriverOffer, type: "acceptOffer" | "passOffer") {
     const result = run({ type, parcelIds, terms }, {
       success: type === "acceptOffer" ? words.added : undefined,
-      failure: (latest, field) => field === "offer_changed" ? words.changed
-        : offerTaken(latest, actor, parcelIds) ? words.taken : words.gone,
+      failure: (_, field) => field === "offer_changed" ? words.changed
+        : wasTaken(actor, parcelIds) ? words.taken : words.gone,
     });
     if (!result.ok && result.error.field === "offer_changed") setAll(true);
     section.current?.focus({ preventScroll: true });

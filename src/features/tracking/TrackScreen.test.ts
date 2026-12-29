@@ -2,6 +2,7 @@ import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { create, dispatch, driver, fixture, proof, receipt, shop } from "@/domain/fixtures";
+import { publicTracking } from "@/domain/publicTracking";
 import { showTrackingNumber } from "@/domain/trackingNumber";
 import { holderText, LanguageProvider } from "@/i18n";
 import { TrackScreen } from "./TrackScreen";
@@ -9,7 +10,7 @@ import { TrackScreen } from "./TrackScreen";
 let f: ReturnType<typeof fixture>;
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/data", () => ({
-  useNow: () => f.now, useAppState: () => f.s, useCurrentUser: () => null, recipientCodes: {},
+  useNow: () => f.now, useTrackingLookup: () => (input: string) => publicTracking(f.s, input), useCurrentUser: () => null, recipientCodes: {},
 }));
 
 beforeEach(() => { f = fixture(); });

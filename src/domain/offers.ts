@@ -2,12 +2,18 @@ import { active, assigned, can, dispatchScope, has, inArea } from "./access";
 import type { DomainApi, DriverOffer } from "./api";
 import { fail, uniqueIds, type Context, type Handlers } from "./context";
 import { acceptPickup } from "./dispatch";
+import { buyerKey } from "./identity";
 import { driverPayFor } from "./money";
 import { townCentre } from "./places";
 import { blocked, byOrder, destination, distance, estimate, insertions, MINUTE, pickupKey, project, routeTools, sameRound, startPoint, type Work } from "./routing";
 import { isOpen } from "./rules";
 import type { AppState, Id, Parcel, Text2, User } from "./types";
 import { fits } from "./vehicles";
+
+export type OfferState = AppState & {
+  driverOffers?: { userId: Id; cards: DriverOffer[] };
+  eligible?: { id: Id; drivers: number; possible: number }[];
+};
 
 export const matching = { waitMinutes: 5, leadMinutes: 120, maxBundle: 3, kmCost: 80, minuteCost: 50 };
 
@@ -199,21 +205,30 @@ function card(c: Candidate, driver: User): DriverOffer {
     earliest = Math.min(earliest, scheduled);
   }
   const terms = termsFor(c.items);
+  const customers = new Set(c.items.map(({ parcel: p }) => [buyerKey(p.buyer) ?? p.id, p.buyer.locality.en].join()));
   return {
     id: driver.id + ":" + terms, parcelIds, terms, sizes: c.items.map(w => w.parcel.size),
-    pickups: [...pickups.values()], dropoffs, payAgorot: c.pay, addedKm: tripKm(c.items),
+    stopCount: pickups.size + customers.size, pickups: [...pickups.values()], dropoffs, payAgorot: c.pay, addedKm: tripKm(c.items),
     ...(earliest && { pickupAt: new Date(earliest).toISOString() }), finishAt: new Date(c.finish).toISOString(),
   };
 }
 
-export const offersFor: DomainApi["offersFor"] = (state, actor, now) => {
+export const offersFor: DomainApi["offersFor"] = (state: OfferState, actor, now) => {
   const driver = active(state, actor);
   if (!driver || !online(driver)) return [];
+  if (state.driverOffers) return state.driverOffers.userId === driver.id ? state.driverOffers.cards : [];
   return prepareMarket(state, now).forDriver(driver).choices().map(c => card(c, driver));
 };
 
 // A pass removes a viewer, but the driver could still see a higher offer.
-export function audience(state: AppState, now: Date, include: (p: Parcel) => boolean) {
+export function audience(state: OfferState, now: Date, include: (p: Parcel) => boolean) {
+  if (state.eligible) {
+    const byId = new Map(state.eligible.map(row => [row.id, row]));
+    return state.parcels.flatMap(parcel => {
+      const row = byId.get(parcel.id);
+      return row && include(parcel) ? [{ parcel, drivers: row.drivers, possible: row.possible }] : [];
+    });
+  }
   const market = prepareMarket(state, now);
   const rows = market.waiting.filter(w => include(w.parcel)).map(w => ({ w, drivers: 0, possible: 0 }));
   for (const driver of state.users.filter(online)) {
@@ -224,14 +239,14 @@ export function audience(state: AppState, now: Date, include: (p: Parcel) => boo
       if (!run.passed([row.w], driverPayFor(row.w.parcel, state.settings))) row.drivers++;
     }
   }
-  return rows;
+  return rows.map(({ w, drivers, possible }) => ({ parcel: w.parcel, drivers, possible }));
 }
 
 export const unclaimedFor: DomainApi["unclaimedFor"] = (state, actor, now) => {
   const viewer = active(state, actor);
   if (!viewer || !can(state, actor, "assignParcels")) return [];
   return audience(state, now, p => dispatchScope(viewer, p.buyer.areaId))
-    .map(({ w: { parcel: p }, drivers }) => ({ parcelId: p.id, since: p.boardSince ?? p.createdAt,
+    .map(({ parcel: p, drivers }) => ({ parcelId: p.id, since: p.boardSince ?? p.createdAt,
       drivers, overdue: +now >= noTakersAt(p) }))
     .sort((a, b) => Date.parse(a.since) - Date.parse(b.since));
 };

@@ -1,19 +1,21 @@
-import { active, assigned, currentDriver, dispatchScope, has, managesArea, seesBuyer, shopOf } from "./access";
+import { active, assigned, currentBuyerIssue, currentDriver, has, managesArea, shopOf } from "./access";
+import { scopeCustomers } from "./customers";
+import { whereabouts, type Whereabouts } from "./whereabouts";
 import { balanceOf } from "./money";
-import { scopeChats } from "./chat";
+import { sentTracking, type TrackingState } from "./trackingMessage";
+import { chatsFor, scopeChats } from "./chat";
 import { conversationsFor } from "./conversations";
 import { driverChatsFor, firstName, type ScreenState } from "./driverChat";
 import {
-  auditFor, driverLocationsFor, driversFor, forDriver, issuesFor, payoutsFor, shopsFor, stopsAheadFor, usersFor,
+  auditFor, driverLocationsFor, driversFor, issuesFor, parcelsFor, payoutsFor, remittancesFor, shopsFor, usersFor,
 } from "./reads";
 import { hideCopies, privateText, withoutContacts } from "./redaction";
-import { callPair, codeFor, demoLine, type Relay, type RelaySnapshot } from "./relay";
+import { codeFor, type RelaySnapshot } from "./relay";
 import { SCHEMA_VERSION, type Actor, type AppState, type Id, type Parcel, type User } from "./types";
 
 export { withoutContacts } from "./redaction";
 
-/** One person's copy of the data. `runCalls` holds drivers' own codes, for the run lists dispatch prints. */
-type Snapshot = RelaySnapshot & ScreenState & { runCalls?: Record<Id, string> };
+type Snapshot = RelaySnapshot & TrackingState & ScreenState & { buyerWhereabouts?: Whereabouts; currentIssues?: Id[] };
 
 /** Paper may change hands. Only print the delivery details. */
 export function paperBuyer(p: Parcel) {
@@ -24,26 +26,10 @@ export function paperBuyer(p: Parcel) {
 /** Easier to read out and type than ten digits in a row. */
 export const codeText = (code: string) => code.slice(0, 5) + " " + code.slice(5);
 
-// Whoever plans the run may give the driver their own line and code, never the recipient's number or code.
-function runCall(state: Snapshot, actor: Actor, id: Id): Relay | undefined {
-  const user = active(state, actor);
-  const p = state.parcels.find(p => p.id === id);
-  if (!user || !p || !dispatchScope(user, p.buyer.areaId)) return;
-  const code = state.runCalls ? state.runCalls[id] : callPair(state, p)?.driver;
-  return code ? { number: demoLine, code } : undefined;
-}
-
-export function manifestRow(state: AppState, actor: Actor, p: Parcel) {
+export function manifestRow(p: Parcel) {
   const { id, stopOrder, window, status } = p;
-  const amountDueAgorot = balanceOf(p).balanceAgorot;
-  return { id, stopOrder, window, status, amountDueAgorot, hold: !!p.hold, buyer: paperBuyer(p),
-    call: runCall(state, actor, id) };
-}
-
-// Keep the sharing rule here so a later time or distance limit applies to every customer.
-export function mayFollow(state: AppState, parcel: Parcel, now: Date) {
-  void now;
-  return parcel.status === "out_for_delivery" && !!currentDriver(state, parcel);
+  return { id, stopOrder, window, status, amountDueAgorot: balanceOf(p).balanceAgorot,
+    hold: !!p.hold, buyer: paperBuyer(p) };
 }
 
 const blank = { en: "", ar: "" };
@@ -57,7 +43,7 @@ function empty(): AppState {
       payoutDueDays: 0, allowPartPayment: false, serviceFeeBps: 0,
     },
     users: [], shops: [], areas: [], parcels: [], issues: [], remittances: [], payouts: [],
-    driverLocations: [], messages: [], audit: [], chats: [], feedback: [],
+    driverLocations: [], messages: [], audit: [], chats: [], feedback: [], customers: [],
   };
 }
 
@@ -66,7 +52,7 @@ function publicState(s: AppState): AppState {
   const result = empty();
   result.settings.supportPhone = s.settings.supportPhone;
   result.areas = s.areas.map(({ id, name, localities, center, active }) => ({ id, name, localities, center, active,
-    feeAgorot: 0, costAgorot: 0, dailyCapacity: 0, cutoff: "", paused: null }));
+    feeAgorot: 0, dailyCapacity: 0, cutoff: "", paused: null }));
   return result;
 }
 
@@ -83,9 +69,10 @@ function customerParcel(p: Parcel, driver?: User): Parcel {
   return {
     id, shopId, createdAt, contents, size, payment, amountDueAgorot, status, money, window,
     buyerToken, buyerReply, buyer: withoutContacts(p.buyer), invoiceNumber: "", submitKey: "",
-    feeAgorot: 0, serviceFeeAgorot: 0, returnFeeAgorot: 0, attempts: [], retryUsed: false, returnRequest: null,
+    trackingNumber: p.trackingNumber, feeAgorot: p.feeAgorot, serviceFeeBps: 0, serviceFeeAgorot: 0,
+    returnFeeAgorot: 0, attempts: [], retryUsed: false, returnRequest: null,
     hold: hold && { reason: hold.reason, at: hold.at, by: "" },
-    assignee: driver ? { kind: "driver", userId: driver.id } : null, stopOrder: null,
+    assignee: driver || p.assignee?.kind === "carrier" ? p.assignee : null, stopOrder: null,
     holder: p.holder.kind === "driver" && p.holder.userId !== driver?.id ? { kind: "shop" } : p.holder,
     holderSince: p.holderSince,
     balanceWaived: balanceWaived && { amountAgorot: balanceWaived.amountAgorot, at: balanceWaived.at, by: "", reason: "" },
@@ -103,23 +90,18 @@ function customerState(s: AppState, actor: Extract<Actor, { kind: "buyer" }>, no
   if (!p) return publicState(s);
   const shop = s.shops.find(x => x.id === p.shopId);
   const driver = currentDriver(s, p);
-  const location = driver && mayFollow(s, p, now) && s.driverLocations.find(l => l.userId === driver.id);
   const feedback = s.feedback?.filter(f => f.token === token) ?? [];
   const requests = new Set(feedback.flatMap(f => [...f.complaints, ...f.support ?? []]));
   const result: Snapshot = empty();
   result.settings.supportPhone = s.settings.supportPhone;
-  result.buyerStopsAhead = stopsAheadFor(s, p);
+  result.buyerWhereabouts = whereabouts(s, p.id, "live", now) ?? undefined;
   const code = codeFor(s, actor, p);
   result.parcels = [customerParcel(p, driver)];
   if (shop) result.shops = [{ id: shop.id, name: shop.name, status: shop.status, phone: "", contactName: "",
     address: blank, payoutAccount: { bank: "", last4: "", updatedAt: "" } }];
   if (driver) result.users = [driverCard(driver)];
-  if (location) {
-    const { userId, lat, lng, at, source } = location;
-    result.driverLocations = [{ userId, lat, lng, at, source }];
-  }
   result.chats = scopeChats(s, actor);
-  result.driverChats = driverChatsFor(s, actor);
+  result.driverChats = p.status === "submitted" ? [] : driverChatsFor(s, actor);
   result.feedback = feedback;
   result.issues = s.issues.filter(i => i.parcelId === p.id && i.openedBy === "buyer" && requests.has(i.id))
     .map(i => ({ ...i, resolvedBy: undefined }));
@@ -132,72 +114,72 @@ function customerState(s: AppState, actor: Extract<Actor, { kind: "buyer" }>, no
 
 // Names and role membership support team chat. Only authorized account and
 // driver reads contribute contact details, vehicles or device sessions.
-function directory(s: AppState, actor: Actor): User[] {
+function directory(s: AppState, actor: Actor, parcels: Parcel[], issues: AppState["issues"]): User[] {
   const allowed = new Map([...driversFor(s, actor), ...usersFor(s, actor)].map(u => [u.id, u]));
-  return s.users.map(({ id, name, roles, status, areaIds, shopId }) => allowed.get(id) ??
-    { id, name, roles, status, areaIds, shopId, sessions: [] });
-}
-
-function runCalls(s: AppState, user: User) {
-  const codes: Record<Id, string> = {};
-  for (const p of s.parcels) {
-    const pair = dispatchScope(user, p.buyer.areaId) && callPair(s, p);
-    if (pair) codes[p.id] = pair.driver;
+  if (allowed.size === s.users.length) return s.users;
+  const contacts = new Set(chatsFor(s, actor).flatMap(({ key }) =>
+    key.startsWith("user:") || key.startsWith("request:") ? [key.slice(key.indexOf(":") + 1)] : []));
+  const drivers = new Set<Id>();
+  for (const p of parcels) {
+    if (p.assignee?.kind === "driver") drivers.add(p.assignee.userId);
+    for (const photo of p.photos ?? []) contacts.add(photo.by);
   }
-  return codes;
+  for (const issue of issues) contacts.add(issue.openedBy);
+  return s.users.flatMap(({ id, name, roles, status, areaIds, shopId, vehicle }) => {
+    const person = allowed.get(id);
+    if (person) return [person];
+    if (!contacts.has(id) && !drivers.has(id)) return [];
+    return [{ id, name, roles, status, areaIds, shopId, sessions: [], vehicle: drivers.has(id) ? vehicle : undefined }];
+  });
 }
 
-/** Commands always run against the private original, never this screen snapshot. */
+/** Commands always run against the private original, never this screen snapshot.
+ * Build an allowlist so new persisted fields, especially codes, stay private by default. */
 export function scopeContacts(s: AppState, actor: Actor | null, now = new Date(0)): Snapshot {
   if (!actor) return publicState(s);
   if (actor.kind === "buyer") return customerState(s, actor, now);
   const user = active(s, actor);
   if (!user) return publicState(s);
-  const drives = has(user, "driver");
-  const unrestricted = has(user, "owner", "admin");
-  // Chats with recipients come from the full data. The copy no longer has the links they are kept under.
-  const shared: Snapshot = { ...s, driverChats: privateText(s, actor, driverChatsFor(s, actor)) };
-  delete shared.callCodes;
-  delete shared.myCalls;
-  if (has(user, "owner", "dispatcher")) shared.runCalls = runCalls(s, user);
-  if (unrestricted && !drives && !s.chats?.length) return shared;
-  const codes: Record<string, string> = {};
-  const parcels: Parcel[] = [];
-  const managed = new Set<string>(), links = new Set<string>();
-  const stops: Parcel[] = [];
-  for (const p of s.parcels) {
-    const mine = drives && assigned(p, user.id);
-    const code = mine && codeFor(s, actor, p);
-    if (code) codes[p.id] = code;
-    if (seesBuyer(s, user, p)) {
-      if (managesArea(user, p.buyer.areaId)) {
-        managed.add(p.id);
-        links.add(p.buyerToken);
-        parcels.push(p);
-      } else parcels.push({ ...p, buyerToken: "" });
-    } else if (mine || (drives && (p.entries.some(e => e.by === user.id) || p.history.some(e => e.by === user.id)))) {
-      // Keep original payment stages for shift totals.
-      stops.push({ ...forDriver(p, user.id), entries: p.entries.map(e => ({ ...e, note: undefined })) });
-    }
-  }
-  const messages = conversationsFor(s, actor).flatMap(c => c.entries.flatMap(e => e.type === "message" ? [e.message] : []));
+
   const own = shopOf(s, user);
+  const parcels = parcelsFor(s, actor);
+  const managed = new Set(parcels.filter(p => managesArea(user, p.buyer.areaId)).map(p => p.id));
+  const byId = new Map(parcels.map(p => [p.id, p]));
+  const codes: Record<Id, string> = {};
+  if (has(user, "driver")) for (const p of s.parcels) {
+    if (!assigned(p, user.id)) continue;
+    const code = codeFor(s, actor, p);
+    if (code) codes[p.id] = code;
+  }
+
+  // Conversation reads redact private links, stale contacts and multi-area assignments.
+  // Preserve the source order for notifications that depend on the latest message.
+  const messages = new Map(conversationsFor(s, actor).flatMap(c => c.entries.flatMap(e =>
+    e.type === "message" ? [[e.id, e.message] as const] : [])));
   const locations = driverLocationsFor(s, actor);
-  const privateStops = privateText(s, actor, stops);
-  const visible = new Map([...parcels, ...privateStops].map(p => [p.id, p]));
-  return {
-    ...shared, myCalls: { actor, codes }, parcels: s.parcels.flatMap(p => visible.get(p.id) ?? []),
-    users: directory(s, actor), shops: shopsFor(s, actor), chats: scopeChats(s, actor), messages,
+  const issues = issuesFor(s, actor);
+  const currentIssues = issues.filter(i => currentBuyerIssue(s, i)).map(i => i.id);
+  const view: Snapshot = {
+    schemaVersion: s.schemaVersion, nextParcelNumber: s.nextParcelNumber,
+    settings: own || has(user, "owner", "admin", "finance", "payout_approver", "dispatcher")
+      ? s.settings : { ...s.settings, serviceFeeBps: 0 },
+    areas: s.areas, users: directory(s, actor, parcels, issues), shops: shopsFor(s, actor),
+    customers: scopeCustomers(s, actor).customers, parcels, issues,
+    sentTracking: own && sentTracking(s, own.id),
     shiftCarry: s.shiftCarry?.flatMap(c => {
       const parcelIds = c.parcelIds.filter(id => managed.has(id));
       return parcelIds.length ? [{ ...c, parcelIds }] : [];
     }),
     balanceFollowUps: has(user, "finance", "owner") ? s.balanceFollowUps : undefined,
-    returnInspections: s.returnInspections?.filter(i => own?.id && visible.get(i.parcelId)?.shopId === own.id),
-    audit: auditFor(s, actor), issues: issuesFor(s, actor), feedback: s.feedback?.filter(f => links.has(f.token)),
-    remittances: s.remittances.filter(r => unrestricted || has(user, "finance") ||
-      (drives && r.source.kind === "driver" && r.source.userId === user.id)),
-    payouts: payoutsFor(s, actor),
+    returnInspections: s.returnInspections?.filter(i => own && byId.get(i.parcelId)?.shopId === own.id),
+    audit: auditFor(s, actor), remittances: remittancesFor(s, actor), payouts: payoutsFor(s, actor),
     driverLocations: s.driverLocations.filter(l => l.userId === user.id || locations.includes(l)),
+    myCalls: { actor, codes }, chats: scopeChats(s, actor), driverChats: driverChatsFor(s, actor),
+    messages: s.messages.flatMap(m => messages.get(m.id) ?? []),
+    // Reports count ratings but never need the corresponding private link.
+    feedback: has(user, "owner") ? s.feedback?.map(({ stars, ratedAt }) =>
+      ({ stars, ratedAt, token: "", complaints: [] })) : undefined,
+    currentIssues,
   };
+  return privateText(s, actor, view);
 }

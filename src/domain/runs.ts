@@ -4,7 +4,7 @@ import { defaultOrigin, estimate, openBy, pickupKey, project, routeTools, type W
 import { stopCollection } from "./money";
 import { pickupOf } from "./pickups";
 import { pickupSpot, townPins } from "./places";
-import { forDriver, visible } from "./reads";
+import { forDriver, visible, type DriverState } from "./reads";
 import { areaLoad, dayOf, isOpen, lateSince, nextStep, windowEnd } from "./rules";
 import type { AppState, Day, Holder, Parcel, Shop } from "./types";
 
@@ -36,7 +36,7 @@ function stopPoint(s: AppState, p: Parcel, kind: "delivery" | "return", doneAt: 
     name: kind === "return" ? spot.name : p.buyer.locality, window: p.window, parcelIds: [p.id] };
 }
 
-export const runFor: DomainApi["runFor"] = (s, actor, driverId, day, now) => {
+export const runFor: DomainApi["runFor"] = (s: DriverState, actor, driverId, day, now) => {
   const viewer = active(s, actor);
   if (!viewer) return null;
   const own = driverId === viewer.id && has(viewer, "driver");
@@ -126,6 +126,7 @@ export const runFor: DomainApi["runFor"] = (s, actor, driverId, day, now) => {
     visits.push(...parcels.map(parcel => ({ parcel, doneAt: null })));
     return groupedPoint("shop-" + first.parcel.id, first.spot, visits);
   });
+  if (own && s.driverSummary?.userId === id) inHandAgorot = s.driverSummary.shift.totalAgorot;
   const points: RunPoint[] = [];
   for (const visits of collected.values()) {
     const first = visits[0].parcel;

@@ -31,6 +31,8 @@ const store = createStore({
   },
 });
 
+export const freshOffers = store.freshOffers;
+export const wasTaken = store.wasTaken;
 export const signIn = store.signIn;
 export const signUp = store.signUp;
 export const accountsFor = store.accountsFor;
@@ -64,7 +66,10 @@ function Clock({ children }: { children: ReactNode }) {
   const { user, state } = useData();
   const deadline = user?.shopId ? nextShopReminderAt(state, { kind: "user", userId: user.id }, now) : Infinity;
   useEffect(() => {
-    const tick = () => setNow(new Date());
+    const tick = () => {
+      store.refreshBoard();
+      setNow(new Date());
+    };
     const timer = window.setTimeout(tick, Math.min(60_000, deadline - Date.now()));
     document.addEventListener("visibilitychange", tick);
     return () => {
@@ -105,6 +110,11 @@ function useData() {
   return data;
 }
 
+export function useTrackingLookup() {
+  useData(); // Re-render when another tab changes a shipment.
+  return store.lookupTracking;
+}
+
 export function useAppState() {
   const { state } = useData();
   const token = useContext(BuyerContext);
@@ -119,7 +129,8 @@ export function useCurrentUser() {
 
 /** A driver who signed up and still waits, or was declined. Never the current user. */
 export function useApplicant() {
-  return useData().applicant;
+  const { applicant } = useData();
+  return useContext(BuyerContext) === null ? applicant : null;
 }
 
 function useOptionalActor() {
@@ -151,7 +162,7 @@ export function useRun() {
       ? store.getSnapshot()?.pickupDrafts.filter(d => d.parcelId === command.parcelId) : undefined;
     const result = store.run(actor, command);
     const success = options?.success;
-    if (!result.ok) toast(t(options?.failure?.(store.getSnapshot()!.state, result.error.field)
+    if (!result.ok) toast(t(options?.failure?.(store.stateFor(actor), result.error.field)
       ?? (result.error.field === "photoStorage" ? dataStrings.photoStorage : errorText[result.error.code])), "bad");
     else if (success) toast(typeof success === "string" ? success : t(success), "good");
     if (result.ok && drafts) for (const draft of drafts) {

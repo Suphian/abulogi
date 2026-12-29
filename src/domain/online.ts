@@ -17,7 +17,8 @@ export function offerTaken(state: AppState, actor: Actor, parcelIds: readonly Id
 }
 
 /** How many stops a card adds up to. Two shipments for one customer are one stop, and only the number gets out. */
-export function stopsOn(state: AppState, { pickups, parcelIds }: Pick<DriverOffer, "pickups" | "parcelIds">) {
+export function stopsOn(state: AppState, { pickups, parcelIds, stopCount }: Pick<DriverOffer, "pickups" | "parcelIds" | "stopCount">) {
+  if (stopCount !== undefined) return stopCount;
   const customers = state.parcels.filter(p => parcelIds.includes(p.id))
     .map(({ id, buyer }) => [buyerKey(buyer) ?? id, buyer.locality.en].join());
   return pickups.length + new Set(customers).size;

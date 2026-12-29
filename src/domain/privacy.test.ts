@@ -6,6 +6,8 @@ import { balanceFollowUpsFor, collectorsFor } from "./balanceFollowUps";
 import { briefingFor } from "./briefing";
 import { chatsFor } from "./chat";
 import { conversationsFor } from "./conversations";
+import { whereabouts } from "./whereabouts";
+import { pickupCancellation } from "./dispatch";
 import { driverChatsFor } from "./driverChat";
 import { codFor, customersFor, nextInvoiceFor, salesCsv, salesFor } from "./merchant";
 import { inspectionFor, lastDropOffFor } from "./merchantHistory";
@@ -44,6 +46,9 @@ function allReads(s: AppState, a: Actor, id: string, now: Date) {
     runFor: api.runFor(s, a, driver, day, now), dayBoard: api.dayBoard(s, a, day, now),
     driverLocationsFor: api.driverLocationsFor(s, a), shopTotals: api.shopTotals(s, a, shopId, now),
     ownerReport: api.ownerReport(s, a, day, day), auditFor: api.auditFor(s, a),
+    offersFor: api.offersFor(s, a, now), unclaimedFor: api.unclaimedFor(s, a, now),
+    boardStatusFor: api.boardStatusFor(s, a, id, now), boardNoticesFor: api.boardNoticesFor(s, a, now),
+    suggestFee: api.suggestFee(s, a, draft, now),
     previewCarrierRows: api.previewCarrierRows(s, a, []),
     statementCsv: api.statementCsv(s, a, shopId), ledgerCsv: api.ledgerCsv(s, a),
     manifestCsv: api.manifestCsv(s, a, driver, day),
@@ -98,7 +103,7 @@ it("checks the entire result of every read in both directions, including message
   const driverContacts = s.users.filter(u => u.roles.includes("driver")).flatMap(u => [u.phone!, u.email!]);
   for (const [reads, secrets] of [[driverReads, forbidden], [buyerReads, driverContacts]] as const) {
     for (const [name, result] of Object.entries(reads)) {
-      const json = JSON.stringify(result);
+      const json = JSON.stringify(result ?? null);
       expect(secrets.filter(value => json.includes(value)), name).toEqual([]);
     }
   }
@@ -121,15 +126,14 @@ it("masks pasted local, international and Arabic digits in directions, paper and
   // Their own number, and others that aren't on file.
   const formats = [phone, "+972 59-900-0099", "٠٥٩٩٠٠٠٠٩٩", "052-000-0001", "+962 79 000 0001"];
   const buyer = { kind: "buyer", token: f.parcel().buyerToken } as const;
-  f.run(dispatch, { type: "changeWindow", parcelId: id, window });
+  f.run(dispatch, { type: "changeWindow", parcelId: id, window: { ...window, from: "13:00", to: "16:00" } });
   f.run(buyer, { type: "buyerDirections", landmark: "Gate 5 " + formats.join(" / ") });
   const paper = api.manifestCsv(f.s, user(dispatch), driver, window.day)!;
   const label = paperBuyer(f.parcel());
-  const row = manifestRow(f.s, user(dispatch), f.parcel());
+  const row = manifestRow(f.parcel());
   expect(label).toEqual(row.buyer);
   expect(paper).toContain("Gate 5");
-  // The driver takes this along, so it has the driver's own code. The recipient's stays with the recipient.
-  expect(paper).toContain(codeText(relayFor(f.s, user(driver), id)!.code));
+  expect(paper).not.toContain(codeText(relayFor(f.s, user(driver), id)!.code));
   for (const written of [relayFor(f.s, buyer, id)!.code, codeText(relayFor(f.s, buyer, id)!.code)]) expect(paper).not.toContain(written);
   for (const value of formats) {
     expect(JSON.stringify([label, row])).not.toContain(value);
@@ -152,7 +156,7 @@ it("keeps staff notes and phone changes out of the other side's notifications", 
   expect(JSON.stringify(api.issuesFor(f.s, user(dispatch)))).toContain(phone);
   const p = f.parcel();
   const updated = { ...f.s, parcels: [{ ...p, buyer: { ...p.buyer, phone: "" } }] };
-  expect(manifestRow(updated, user(dispatch), updated.parcels[0]).call).toBeUndefined();
+  expect(manifestRow(updated.parcels[0])).not.toHaveProperty("call");
   expect(relayFor(updated, buyer, id)).toBeNull();
   expect(JSON.stringify(scopePhotos(updated, user(driver)))).not.toContain(p.buyer.phone);
 });
@@ -187,7 +191,7 @@ it("leaves a driver nothing of a recipient after the pickup is cancelled, by eit
     f.run(dispatch, { type: "assignParcels", parcelIds: [id], assignee: { kind: "driver", userId: driver } });
     const buyer = { kind: "buyer", token: f.parcel().buyerToken } as const;
     f.run(buyer, { type: "sendChat", contact: chatsFor(f.s, buyer).find(c => c.kind === "driver")!.key, text: "Blue door" });
-    f.run(who, { type: "cancelPickup", parcelIds: [id] });
+    f.run(who, pickupCancellation(f.parcel(id)));
     const copy = scopePhotos(f.s, user(driver));
     for (const state of [f.s, copy]) {
       const reads = JSON.stringify(allReads(state, user(driver), id, f.now));
@@ -238,7 +242,7 @@ it("gives signed-out, suspended or invalid readers the towns and the support lin
     // Signing up as a driver or a shop starts with a town.
     expect(areas.map(area => [area.id, area.name, area.localities, area.active]))
       .toEqual(s.areas.map(area => [area.id, area.name, area.localities, area.active]));
-    for (const area of areas) expect(area).toMatchObject({ feeAgorot: 0, costAgorot: 0, dailyCapacity: 0, cutoff: "", paused: null });
+    for (const area of areas) expect(area).toMatchObject({ feeAgorot: 0, dailyCapacity: 0, cutoff: "", paused: null });
     const { supportPhone, ...hidden } = settings;
     expect(supportPhone).toBe(s.settings.supportPhone);
     for (const value of [...Object.values(hidden), ...Object.values(hidden.companyName), ...Object.values(hidden.sizeSurchargeAgorot)]) {
@@ -272,14 +276,14 @@ it("shows just the current driver's first name and vehicle, and position only on
   const account = f.s.users.find(u => u.id === driver)!;
   account.name = { en: "  Karam Private", ar: "كرم خاص" };
   account.sessions.push({ id: "private-session", device: "secret", lastSeenAt: p.createdAt });
-  const location = f.s.driverLocations.find(l => l.userId === driver)!;
   for (const status of ["confirmed", "picked_up", "out_for_delivery", "attempt_failed", "returning",
     "submitted", "cancelled", "delivered", "returned"] as const) {
     p.status = status;
     const view = scopeContacts(f.s, a, f.now);
     const available = ["confirmed", "picked_up", "out_for_delivery", "attempt_failed", "returning"].includes(status);
     expect(view.parcels.map(q => q.id)).toEqual([p.id]);
-    expect(view.driverLocations).toEqual(status === "out_for_delivery" ? [location] : []);
+    expect(view.driverLocations).toEqual([]);
+    expect(view.buyerWhereabouts).toEqual(whereabouts(f.s, p.id, "live", f.now));
     expect(view.users).toEqual(available ? [{ id: driver, name: { en: "Karam", ar: "كرم" },
       roles: ["driver"], status: "active", sessions: [], vehicle: account.vehicle }] : []);
     // Nobody wrote, so there is nothing left to read once it's over.
@@ -309,7 +313,7 @@ it("binds both ends of a chat to the live assignment and link, including on old 
     const safe = scopePhotos(legacy, view);
     const chat = view.kind === "buyer" ? customerThread(safe) : driverThread(safe, other);
     expect(chat.messages.map(m => m.mine)).toEqual([view.kind === "buyer", view.kind !== "buyer"]);
-    const text = JSON.stringify([safe.chats, safe.driverChats, chat, chatsFor(legacy, view)]);
+    const text = JSON.stringify([safe.chats, driverChatsFor(safe, view), chat, chatsFor(legacy, view)]);
     expect(text).toContain("gate four");
     expect(text).toContain("arriving");
     expect(text).not.toMatch(/٤٣٢١|0355|@example\.test/);
@@ -338,7 +342,8 @@ it("binds both ends of a chat to the live assignment and link, including on old 
   // Once it's over, those two can still read it. Nobody else ever could.
   for (const state of completed) {
     for (const actor of [a, user(other)]) {
-      expect(driverChatsFor(scopePhotos(state, actor), actor)).toMatchObject([{ closed: true, messages: [{}, {}] }]);
+      expect(driverChatsFor(scopePhotos(state, actor), actor).find(chat => chat.parcelId === id))
+        .toMatchObject({ closed: true, messages: [{}, {}] });
       expect(words(state, actor)).toContain("gate four");
       expect(words(state, actor)).not.toMatch(/٤٣٢١|0355|@example\.test/);
     }
@@ -366,11 +371,12 @@ it("keeps private codes out of chats, support notes and printed directions even 
   // A ready-made answer has no text of its own.
   f.run(driver, { type: "sendChat", contact: "recipient:" + id, text: "", update: { kind: "running_late", minutesLate: 15 } });
   expect(chatsFor(f.s, a).find(c => c.kind === "driver")!.messages.map(m => m.text)).toEqual(["Dial …", "Dial …", ""]);
-  const everyone = [dispatch, shop, owner, admin, finance].map(who => ({ ...scopeContacts(f.s, user(who)), runCalls: {} }));
+  const everyone = [dispatch, shop, owner, admin, finance].map(who => scopeContacts(f.s, user(who)));
   const exposed = () => JSON.stringify([f.s.chats, f.s.issues, f.s.messages, f.s.audit, f.s.shiftCarry, f.s.remittances, f.parcel(),
-    manifestRow(f.s, user(shop), f.parcel()), ...everyone]).replace(/\s/g, "");
+    manifestRow(f.parcel()), ...everyone]).replace(/\s/g, "");
   for (const code of [customer, courier]) expect(exposed().includes(code)).toBe(false);
   expect(f.parcel().buyer.landmark).toBe("Gate 7 …");
+  f.run(a, { type: "buyerConfirm" });
   // The last words of a trip go to finance, the shop and the next day's list.
   f.run(driver, { type: "completeDelivery", parcelId: id, ...proof, signedBy: "Safa " + courier, partReason: "Pays later " + courier,
     receipt: { ...receipt, amountAgorot: 9000 } });
@@ -470,8 +476,8 @@ it("scans every account, private link and snapshot for unauthorized contacts acr
   });
   expect(secrets.length).toBeGreaterThan(6);
   expect(new Set(secrets.map(c => c.code)).size).toBe(secrets.length);
-  const paper = JSON.stringify(s.parcels.map(q => [paperBuyer(q), manifestRow(s, user(owner), q)]));
-  for (const { actor, code } of secrets) expect(paper.includes(code)).toBe(actor.kind === "user");
+  const paper = JSON.stringify(s.parcels.map(q => [paperBuyer(q), manifestRow(q)]));
+  for (const { code } of secrets) expect(paper).not.toContain(code);
   for (const { values } of contacts) expect(values.filter(value => paper.includes(value))).toEqual([]);
   freeze(s);
 
@@ -509,11 +515,8 @@ it("scans every account, private link and snapshot for unauthorized contacts acr
     expect(leaked.map(c => c.kind + "/" + c.id), JSON.stringify(a)).toEqual([]);
     for (const secret of secrets) {
       const mine = JSON.stringify(a) === JSON.stringify(secret.actor);
-      // Whoever plans that run may hand its driver a list with their own code.
-      const plans = secret.actor.kind === "user" && (role("owner") || role("dispatcher") &&
-        (!u?.areaIds?.length || u.areaIds.includes(s.parcels.find(q => q.id === secret.id)!.buyer.areaId)));
       const written = [secret.code, codeText(secret.code)].some(code => json.includes(code));
-      expect(written, JSON.stringify(a) + " " + secret.id).toBe(!!(mine || plans));
+      expect(written, JSON.stringify(a) + " " + secret.id).toBe(mine);
       if (mine) expect(relayFor(view, a, secret.id)?.code).toBe(secret.code);
     }
     if (a.kind === "buyer") {

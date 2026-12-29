@@ -9,7 +9,7 @@ import { townCentre } from "./places";
 import { feeChanged } from "./trackingMessage";
 import { destination, distance, project } from "./routing";
 import { isAmount, timeOf, validWeight } from "./rules";
-import type { AppState, Message, Parcel, Shop } from "./types";
+import type { AppState, Message, OfferAnswer, Parcel, Shop } from "./types";
 import { allowedVehicles, vehicleKinds } from "./vehicles";
 
 export const pricing = {
@@ -18,7 +18,17 @@ export const pricing = {
 };
 const whole = (amount: number) => Math.max(100, Math.round(amount / 100) * 100);
 
-function quote(state: AppState, shop: Shop, trip: FeeTrip | Parcel, now: Date) {
+type Sample = Pick<OfferAnswer, "areaId" | "size" | "tripKm" | "addedKm" | "accepted" | "feeAgorot">;
+export type PricingState = AppState & { priceHistory?: Sample[] };
+
+/** Anonymous inputs to quoting a new trip, without shipment or driver identifiers. */
+export function priceHistory(state: AppState): Sample[] {
+  return (state.offerAnswers ?? []).filter(a => a.parcelIds.length === 1)
+    .map(({ areaId, size, tripKm, addedKm, accepted, feeAgorot }) =>
+      ({ areaId, size, tripKm, addedKm, accepted, feeAgorot }));
+}
+
+function quote(state: PricingState, shop: Shop, trip: FeeTrip | Parcel, now: Date) {
   const area = state.areas.find(a => a.id === trip.buyer.areaId);
   if (!area?.active || area.paused) return null;
   if (!validWeight(trip.weightGrams)) return null;
@@ -37,8 +47,8 @@ function quote(state: AppState, shop: Shop, trip: FeeTrip | Parcel, now: Date) {
   // A bundle price is for a different job. Compare single answers within a
   // similar distance, downweighting cheap detours alongside an existing trip.
   let correction = 0, weight = pricing.prior;
-  for (const a of state.offerAnswers ?? []) {
-    if (a.parcelIds.length !== 1 || a.areaId !== area.id || a.size !== trip.size || km === null ||
+  for (const a of state.priceHistory ?? priceHistory(state)) {
+    if (a.areaId !== area.id || a.size !== trip.size || km === null ||
       Math.abs(a.tripKm - km) > Math.max(3, km * 0.3)) continue;
     const relevance = Math.min(1, (1 + a.addedKm) / (1 + km));
     const target = a.accepted ? a.feeAgorot : Math.max(base, a.feeAgorot * (1 + pricing.raise));
@@ -97,7 +107,7 @@ export const boardNoticesFor: DomainApi["boardNoticesFor"] = (state, actor, now)
   const viewer = active(state, actor), shop = viewer && shopOf(state, viewer);
   if (!shop) return [];
   const notices: Message[] = [];
-  for (const { w: { parcel: p }, drivers, possible } of audience(state, now, p => p.shopId === shop.id && +now >= noTakersAt(p))) {
+  for (const { parcel: p, drivers, possible } of audience(state, now, p => p.shopId === shop.id && +now >= noTakersAt(p))) {
     const { raiseToAgorot, since } = finding(state, p, now, drivers, possible);
     if (!raiseToAgorot) continue;
     notices.push({ id: "raise-" + p.id + "-" + since, parcelId: p.id, at: new Date(noTakersAt(p)).toISOString(),

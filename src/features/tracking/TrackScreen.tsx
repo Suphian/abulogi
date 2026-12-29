@@ -4,8 +4,8 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { LanguageToggle, WindowText } from "@/components";
 import { words as shared } from "@/components/strings";
-import { useAppState, useCurrentUser } from "@/data";
-import { publicTracking, type PublicTracking } from "@/domain/publicTracking";
+import { useTrackingLookup, useCurrentUser } from "@/data";
+import type { PublicTracking } from "@/domain/publicTracking";
 import { showTrackingNumber } from "@/domain/trackingNumber";
 import { useLang } from "@/i18n";
 import { Button, Divider, Facts, Field, Ltr, PageHeader, Row, Stack, Text, TextInput } from "@/ui";
@@ -24,8 +24,8 @@ function readable(part: string) {
 /** Anyone can open this, so everything on it comes from publicTracking(). */
 export function TrackScreen({ typed: part = "" }: { typed?: string }) {
   const typed = readable(part);
-  const state = useAppState();
-  const view = typed ? publicTracking(state, typed) : null;
+  const lookup = useTrackingLookup();
+  const view = typed ? lookup(typed) : null;
   return view ? <Page><Progress key={view.number} view={view} /></Page> : <Page><Find key={typed} typed={typed} /></Page>;
 }
 
@@ -45,13 +45,13 @@ function Page({ children }: { children: ReactNode }) {
 
 function Find({ typed }: { typed: string }) {
   const { t } = useLang();
-  const state = useAppState();
+  const lookup = useTrackingLookup();
   const router = useRouter();
   const [missing, setMissing] = useState(!!typed);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const found = publicTracking(state, String(new FormData(event.currentTarget).get("number") ?? ""));
+    const found = lookup(String(new FormData(event.currentTarget).get("number") ?? ""));
     if (found) router.push("/track/" + found.number);
     else setMissing(true);
   }

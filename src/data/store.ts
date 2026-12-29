@@ -1,11 +1,14 @@
 import type { Actor, AppState, Command, DomainApi, Env, Result, User } from "@/domain";
 import type { CodeView } from "@/domain/challenge";
+import { offersFor } from "@/domain/offers";
+import { offerTaken } from "@/domain/online";
+import { publicTracking } from "@/domain/publicTracking";
 import { withCustomers } from "@/domain/customers";
 import { photosFor } from "@/domain/photos";
 import { askForCode, checkCode, codeView } from "@/domain/recipientCode";
 import { scopeState } from "@/domain/scope";
 import { availableDemos, demoBuyerToken } from "@/domain/seed";
-import { peopleFor } from "@/domain/identity";
+import { identityFor, peopleFor } from "@/domain/identity";
 import { upgradeCallCodes } from "@/domain/relay";
 import { photoStorage } from "./photoStorage";
 import { isAppState, isSentCode, isTabSession, type TabSession } from "./schema";
@@ -78,13 +81,13 @@ export function createStore({ local, session, env, createSeedState, execute }: S
     return update(state => ({ state, result: null })).state;
   }
 
-  function publish(state: AppState) {
+  function publish(state: AppState, timed = false) {
     const current = tab.read();
     const user = sessionUser(state, current);
     const applicant = sessionApplicant(state, current);
     if (current && !user && !applicant) tab.write(null);
     const memoryOnly = app.memoryOnly || tab.memoryOnly;
-    if (snapshot && published === state && snapshot.user === user && snapshot.applicant === applicant &&
+    if (!timed && snapshot && published === state && snapshot.user === user && snapshot.applicant === applicant &&
         snapshot.memoryOnly === memoryOnly &&
         snapshot.pickupDrafts === pickupDrafts && snapshot.photoResetFailed === photoResetFailed) return;
     const actor = user && { kind: "user" as const, userId: user.id };
@@ -100,6 +103,11 @@ export function createStore({ local, session, env, createSeedState, execute }: S
 
   function refresh() {
     publish(latest());
+  }
+
+  // Counts can change even if no shipment is written, as a scheduled pickup approaches.
+  function refreshBoard() {
+    if (snapshot && "eligible" in snapshot.state) publish(latest(), true);
   }
 
   // Until the scan, previews are private to this tab and never serialized.
@@ -129,9 +137,30 @@ export function createStore({ local, session, env, createSeedState, execute }: S
     publish(state);
     if (failed) return { ok: false, error: { code: "not_allowed", field: "photoStorage" } };
     if (!result.ok) return result;
-    const value = actor?.kind === "user" && snapshot?.user?.id === actor.userId
-      ? snapshot.state : scopeState(state, actor, env.now());
-    return { ok: true, value };
+    return { ok: true, value: stateFor(actor) };
+  }
+
+  // A role change or sign-out can invalidate the session during a command.
+  function stateFor(actor: Actor | null) {
+    if (!published) throw new Error("No active browser snapshot");
+    if (actor?.kind === "buyer") return buyerState(actor.token);
+    return actor?.kind === "user" && snapshot?.user?.id === actor.userId
+      ? snapshot.state : scopeState(published, null);
+  }
+
+  function lookupTracking(input: string) {
+    return published && publicTracking(published, input);
+  }
+
+  // Re-evaluate time-sensitive offers and stale replies without disclosing other drivers' work.
+  function freshOffers(actor: Actor, now: Date) {
+    return published && actor.kind === "user" && snapshot?.user?.id === actor.userId
+      ? offersFor(published, actor, now) : [];
+  }
+
+  function wasTaken(actor: Actor, parcelIds: string[]) {
+    return !!published && actor.kind === "user" && snapshot?.user?.id === actor.userId &&
+      offerTaken(published, actor, parcelIds);
   }
 
   // A private link can be opened in a signed-in tab. Derive its view independently.
@@ -143,7 +172,9 @@ export function createStore({ local, session, env, createSeedState, execute }: S
 
   // Called after the simulated code check. Never return the directory or a contact.
   function accountsFor(identity: string) {
-    return peopleFor(latest().users, identity).map(({ id, status }) => ({ id, status }));
+    const key = identityFor(identity);
+    if (!key) return [];
+    return peopleFor(latest().users, key).map(({ id, status }) => ({ id, status }));
   }
 
   function demoLink(parcelId?: string) {
@@ -262,5 +293,5 @@ export function createStore({ local, session, env, createSeedState, execute }: S
   }
 
   return { getSnapshot: () => snapshot, buyerState, accountsFor, demoLink, demoAccounts, subscribe, refresh, run, recipientCodes,
-    preparePickup, signIn, signUp, signOut, resetDemo };
+    stateFor, lookupTracking, freshOffers, wasTaken, refreshBoard, preparePickup, signIn, signUp, signOut, resetDemo };
 }

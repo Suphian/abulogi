@@ -2,7 +2,8 @@ import { active, assigned, dispatchScope, has, inArea, seesDriver, seesParcel, s
 import type { BuyerView, DomainApi, ExceptionItem, TrackEvent } from "./api";
 import { canReply } from "./buyer";
 import { hideCopies, maskMessage, privateText, withoutContacts } from "./redaction";
-import { balanceOf, driverPayFor, itemDue, payable, paymentSteps, sharesFor, shiftAmounts } from "./money";
+import type { RelaySnapshot } from "./relay";
+import { balanceOf, driverPayFor, itemDue, payable, paymentSteps, receiptShare, shiftAmounts } from "./money";
 import { phoneMatches } from "./phone";
 import { dayOf, isOpen, lateSince, normalized } from "./rules";
 import { trackingNumberFrom } from "./trackingNumber";
@@ -240,14 +241,20 @@ export const driverLocationsFor: DomainApi["driverLocationsFor"] = (s, a) => {
 export const remittancesFor: DomainApi["remittancesFor"] = (s, a) =>
   has(active(s, a), "owner", "admin", "finance") ? s.remittances : [];
 
+function handovers(state: AppState, userId: string) {
+  return state.remittances
+    .filter(r => r.source.kind === "driver" && r.source.userId === userId)
+    .map(({ id, day, createdAt, method, expectedAgorot, receivedAgorot, status, entryIds, driverOwedAgorot, driverPaid }) =>
+      ({ day, receipt: { id, createdAt, method, expectedAgorot, receivedAgorot, status, driverOwedAgorot,
+        paid: !!driverPaid, entryIds: [...entryIds] } }));
+}
+
 /** Drivers can check their shift totals without seeing finance notes or other drivers' deposits. */
-export function driverHandovers(state: AppState, actor: Actor, day: string) {
+export function driverHandovers(state: DriverState, actor: Actor, day: string) {
   const user = active(state, actor);
   if (!user || !has(user, "driver")) return [];
-  return state.remittances
-    .filter(r => r.day === day && r.source.kind === "driver" && r.source.userId === user.id)
-    .map(({ id, createdAt, method, expectedAgorot, receivedAgorot, status, entryIds, driverOwedAgorot, driverPaid }) =>
-      ({ id, createdAt, method, expectedAgorot, receivedAgorot, status, driverOwedAgorot, paid: !!driverPaid, entryIds: [...entryIds] }));
+  const rows = state.driverSummary?.userId === user.id ? state.driverSummary.handovers : handovers(state, user.id);
+  return rows.filter(row => row.day === day).map(row => row.receipt);
 }
 
 export const payoutsFor: DomainApi["payoutsFor"] = (s, a) => {
@@ -260,25 +267,53 @@ export const payableParcels: DomainApi["payableParcels"] = (s, a, shopId) => {
   return parcelsFor(s, a).filter(p => p.shopId === shopId && payable(p));
 };
 
-export const cashInHand: DomainApi["cashInHand"] = (s, driverId) => {
+// A receipt taken by the office can earn a driver money. Only send the resulting
+// totals, not office receipt numbers, settlement records or commission amounts.
+function earnings(state: AppState, userId: string) {
+  const days: Record<string, number> = {};
+  const byParcel: [string, number][] = [];
+  function add(at: string, amount: number) {
+    if (!amount) return;
+    const day = dayOf(new Date(at));
+    days[day] = (days[day] ?? 0) + amount;
+  }
+  for (const p of state.parcels) {
+    if (!assigned(p, userId)) continue;
+    if (p.returnedTo) add(p.returnedTo.at, p.returnFeeAgorot);
+    let paid = 0;
+    for (const entry of p.entries) {
+      const share = receiptShare(p, entry, paid);
+      paid = share.paid;
+      add(entry.at, share.driver);
+    }
+    byParcel.push([p.id, driverPayFor(p, state.settings)]);
+  }
+  return { days, byParcel };
+}
+
+export function driverSummary(state: AppState, userId: string) {
+  const held = state.parcels.flatMap(p => p.entries.filter(e => e.by === userId && e.stage === "held").map(e => e.id));
+  return { userId, held, shift: shiftAmounts(state, userId), earnings: earnings(state, userId),
+    handovers: handovers(state, userId) };
+}
+
+export type DriverState = AppState & { driverSummary?: ReturnType<typeof driverSummary> };
+
+export const cashInHand: DomainApi["cashInHand"] = (s: DriverState, driverId) => {
   const d = active(s, { kind: "user", userId: driverId });
+  const summary = s.driverSummary?.userId === driverId ? s.driverSummary : undefined;
+  const held = summary && new Set(summary.held);
   const entries = !has(d, "driver") ? [] : s.parcels
-    .flatMap(p => p.entries.filter(e => e.by === driverId && e.stage === "held")
+    .flatMap(p => p.entries.filter(e => e.by === driverId && (held ? held.has(e.id) : e.stage === "held"))
       .map(entry => ({ parcel: forDriver(p, driverId), entry: driverEntry(entry) })));
-  return { entries, ...shiftAmounts(s, has(d, "driver") ? driverId : "") };
+  return { entries, ...summary?.shift ?? shiftAmounts(s, has(d, "driver") ? driverId : "") };
 };
 
-export function driverEarnings(state: AppState, actor: Actor, day: string) {
+export function driverEarnings(state: DriverState, actor: Actor, day: string) {
   const user = active(state, actor);
-  let todayAgorot = 0;
-  const byParcel = new Map<string, number>();
-  if (user && has(user, "driver")) for (const p of state.parcels) {
-    if (!assigned(p, user.id)) continue;
-    const onDay = (at: string) => dayOf(new Date(at)) === day;
-    todayAgorot += sharesFor(p, e => onDay(e.at), !!p.returnedTo && onDay(p.returnedTo.at)).feeAgorot;
-    byParcel.set(p.id, driverPayFor(p, state.settings));
-  }
-  return { todayAgorot, byParcel };
+  if (!user || !has(user, "driver")) return { todayAgorot: 0, byParcel: new Map<string, number>() };
+  const earned = state.driverSummary?.userId === user.id ? state.driverSummary.earnings : earnings(state, user.id);
+  return { todayAgorot: earned.days[day] ?? 0, byParcel: new Map(earned.byParcel) };
 }
 
 export const auditFor: DomainApi["auditFor"] = (s, a) => has(active(s, a), "owner", "admin") ? s.audit : [];
