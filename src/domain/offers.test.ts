@@ -163,11 +163,11 @@ it("does not let dispatch planning trade a promised pickup for a new one", () =>
 
 it("keeps the quoted rate across edits and raises, and locks the accepted trip", () => {
   const { f, post, status } = market();
-  const pickup = { name: { en: "Door", ar: "A" }, at: { lat: 31.531, lng: 35.102 } };
-  const id = post({ pickup });
+  const pickup = { landmark: "", name: { en: "Door", ar: "A" }, at: { lat: 31.531, lng: 35.102 } };
+  const id = post({ pickup: { once: pickup } });
   expect(f.parcel(id).boardSince).toBe(f.now.toISOString());
   f.run(admin, { type: "saveSettings", settings: { ...f.s.settings, serviceFeeBps: 500 } });
-  const fields = { ...draft, invoiceNumber: f.parcel(id).invoiceNumber, pickup, itemAgorot: 18000 };
+  const fields = { ...draft, invoiceNumber: f.parcel(id).invoiceNumber, itemAgorot: 18000 };
   f.run(shop, { type: "editParcel", parcelId: id, draft: fields });
   expect(f.parcel(id)).toMatchObject({ serviceFeeBps: 250, serviceFeeAgorot: 500 });
   f.now.setTime(+f.now + 300000);
@@ -180,7 +180,7 @@ it("keeps the quoted rate across edits and raises, and locks the accepted trip",
   expect(f.s.messages.slice(-2).map(m => m.template)).toEqual(["buyer_confirm_request", "pickup_accepted"]);
   f.blocked(shop, { type: "editParcel", parcelId: id, draft: fields }, "wrong_status");
   f.blocked(shop, { type: "editParcel", parcelId: id, draft: { ...fields, feeAgorot: 4000,
-    pickup: { ...pickup, at: { ...pickup.at, lat: 31.52 } } } }, "wrong_status");
+    pickup: { once: { ...pickup, at: { ...pickup.at, lat: 31.52 } } } } }, "wrong_status");
   f.now.setTime(+f.now + 60000);
   f.run(dispatch, { type: "reorderStops", driverId: driver, parcelIds: [id] });
   expect(status(id)?.since).toBe(since);
@@ -212,7 +212,7 @@ it("shows each collection and delivery in the same order on the offer, plan and 
 it("quotes three pickup places in driving order without exposing customer details", () => {
   const { f, post, cards, status } = market();
   const ids = [0, 1, 2].map(i => post({ feeAgorot: 2000 + i,
-    pickup: { name: { en: "Stop " + i, ar: "A" }, at: { lat: 31.536 + i / 1000, lng: 35.098 } } }));
+    pickup: { once: { landmark: "", name: { en: "Stop " + i, ar: "A" }, at: { lat: 31.536 + i / 1000, lng: 35.098 } } } }));
   const [deal, ...singles] = cards();
   expect(deal.parcelIds.slice().sort()).toEqual(ids);
   expect(deal.pickups).toHaveLength(3);
@@ -301,7 +301,7 @@ it("does not prompt for a raise without supply and updates only a current tracki
   for (const u of f.s.users) u.online = false;
   const id = post();
   f.s.messages.push({ id: "sent", at: f.now.toISOString(), to: { kind: "buyer", name: "A", address: draft.buyer.phone! },
-    channel: "whatsapp", template: "buyer_confirm_request", link: "/b/" + f.parcel().buyerToken, parcelId: id, values: {} });
+    channel: "whatsapp", template: "tracking_buyer", link: "/b/" + f.parcel().buyerToken, parcelId: id, values: {} });
   f.now.setTime(+f.now + 300000);
   expect(status(id)?.state).toBe("no_takers");
   expect(status(id)?.raiseToAgorot).toBeUndefined();

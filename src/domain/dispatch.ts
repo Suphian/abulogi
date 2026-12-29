@@ -2,6 +2,7 @@ import { assigned, canAssignDriver, currentBuyerIssue, inArea } from "./access";
 import { hold } from "./buyer";
 import { checkWindow, fail, movable, required, status, uniqueIds, windowText, type Context, type Handlers } from "./context";
 import { canReviseRoadStop, reviewedStops } from "./disruptions";
+import { pickupOf } from "./pickups";
 import { isCurrentPlan } from "./planner";
 import { assignmentAllowed, isOpen } from "./rules";
 import { shopTown } from "./shop";
@@ -23,6 +24,8 @@ export function acceptPickup(ctx: Context, p: Parcel, assignee: NonNullable<Parc
   p.stopOrder = order;
   p.status = "confirmed";
   if (first) {
+    // Freeze even the fallback address, which the office can edit later.
+    p.pickup ??= pickupOf(ctx.state, p);
     ctx.event(p, "confirmed", { place: shopTown(ctx, p) });
     ctx.notify(p, "buyer_confirm_request", "buyer");
   }

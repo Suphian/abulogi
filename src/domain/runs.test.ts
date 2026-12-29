@@ -46,9 +46,9 @@ function checkPoints(r: RunView) {
   }
 }
 
-it("groups shops once, keeps missing pins, and interleaves returns in stop order", () => {
+it("groups shops once, falls back to town centres, and interleaves returns in stop order", () => {
   const f = fixture();
-  delete f.s.shops[0].at;
+  delete f.s.shops[0].pickupPlaces![0].at;
   const one = submit(f, shop, "hebron", true);
   const two = submit(f, "u-shop-phones");
   const three = submit(f), four = submit(f);
@@ -64,7 +64,7 @@ it("groups shops once, keeps missing pins, and interleaves returns in stop order
   expect(r.deliveries.map(p => p.id)).toEqual([three, one]);
   expect(r.returns.map(p => p.id)).toEqual([two]);
   expect(r.points.filter(x => x.kind === "shop")).toHaveLength(3);
-  expect(r.points.find(p => p.state === "current")).toMatchObject({ kind: "shop", at: null, state: "current", parcelIds: [three, one, four, six] });
+  expect(r.points.find(p => p.state === "current")).toMatchObject({ kind: "shop", at: f.s.areas[0].center, state: "current", parcelIds: [three, one, four, six] });
   expect(r.points.slice(-6)).toMatchObject([
     { kind: "delivery", at: f.s.areas[0].center, parcelIds: [three] },
     { kind: "return", at: f.s.shops[1].at, parcelIds: [two] },
@@ -80,8 +80,9 @@ it("validates shop coordinates before putting them on a route", () => {
   const f = fixture();
   f.blocked(admin, { type: "saveShop", shop: { ...f.s.shops[0], at: { lat: 91, lng: 35 } } }, "missing_field");
   const at = { lat: 31.537, lng: 35.1 };
-  f.run(admin, { type: "saveShop", shop: { ...f.s.shops[0], at } });
-  assign(f, [submit(f)]);
+  // This shop has no list of its own, so the office's pin is where drivers go.
+  f.run(admin, { type: "saveShop", shop: { ...f.s.shops[2], at } });
+  assign(f, [submit(f, "u-shop-home")]);
   expect(run(f).points[0].at).toEqual(at);
 });
 

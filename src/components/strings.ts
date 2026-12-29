@@ -165,6 +165,7 @@ export const words = {
   more: { en: "More", ar: "المزيد" },
   windowPending: { en: "No time set", ar: "لم يُحدّد الموعد" },
   openMap: { en: "Open in Google Maps", ar: "افتح في خرائط جوجل" },
+  streetView: { en: "Street View", ar: "التجوّل الافتراضي" },
   parcelTrack: { en: "Where the parcel is", ar: "أين الطرد؟" },
   moneyTrack: { en: "Where the money is", ar: "أين المبلغ؟" },
   pretend: { en: "Pretend: no message is sent", ar: "للتجربة فقط، لن تُرسل أي رسالة" },

@@ -41,7 +41,11 @@ describe("today's stops", () => {
     expect(next!.parcels.map(destination)).toEqual(["shop", "shop", "shop", "shop"]);
     for (const parcelId of ids.slice(0, 3)) move({ type: "markPickedUp", parcelId });
     expect(read().sections.pickups[0]).toMatchObject({ total: 4, collected: 3 });
-    const picked = move({ type: "markPickedUp", parcelId: ids[3] });
+    const store = move({ type: "markPickedUp", parcelId: ids[3] });
+    expect(store.sections.pickups.map(p => p.place.name.en)).toEqual(["Warehouse"]);
+    expect(store.next).toMatchObject({ kind: "shop", parcels: [{}] });
+    ids.push(store.next!.parcels[0].id);
+    const picked = move({ type: "markPickedUp", parcelId: ids[4] });
     expect(picked.next?.kind).toBe("stop");
     expect(picked.sections.deliveries.filter(p => ids.includes(p.id)).every(startable)).toBe(true);
     expect(picked.sections.deliveries).toEqual(picked.run.deliveries);

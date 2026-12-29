@@ -147,7 +147,9 @@ export const admin = {
     // A shop that signed up itself may not have any yet. Once given, they stay.
     if (bank || last4 || !old || old.last4) checkPayoutAccount(bank, last4);
     const updatedAt = old && old.bank === bank && old.last4 === last4 ? old.updatedAt : ctx.at;
-    const next = { ...shop, ...accountNumbers(shop.phone, shop.whatsapp), id, payoutAccount: { bank, last4, updatedAt } };
+    // The shop keeps its own list of pickup places.
+    const next = { ...shop, ...accountNumbers(shop.phone, shop.whatsapp), id, payoutAccount: { bank, last4, updatedAt },
+      pickupPlaces: current?.pickupPlaces };
     ctx.audit("shop", id, old ? [numbers(current), old.bank, old.last4].filter(Boolean).join(" ") : "",
       [numbers(next), bank, last4].filter(Boolean).join(" "));
     if (current) Object.assign(current, next);

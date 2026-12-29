@@ -21,7 +21,7 @@ function day(seed: number, count: number, fleet: number) {
     const area = s.areas[draw(3)];
     const pickupAt = i % 5 ? undefined : new Date(+f.now + (30 + draw(5) * 20) * 60000).toISOString();
     return { ...f.parcel(), id: String(i), pickupAt, feeAgorot: 1000 + draw(3000),
-      pickup: { name: s.shops[0].name, at: { lat: 31.53 + draw(10) * 0.001, lng: 35.09 + draw(10) * 0.001 } },
+      pickup: { id: "place-" + i, landmark: "", name: s.shops[0].name, at: { lat: 31.53 + draw(10) * 0.001, lng: 35.09 + draw(10) * 0.001 } },
       buyer: { ...draft.buyer, areaId: area.id, locality: area.name },
       vehicles: i % 3 ? undefined : [vehicleKinds[draw(vehicleKinds.length)]] };
   });

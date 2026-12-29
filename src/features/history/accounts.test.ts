@@ -10,7 +10,8 @@ it("records new accounts, approvals and bank details in both languages", () => {
   f.run({ kind: "visitor", phone: "0599000097" }, { type: "signUp", name: "نبيل",
     account: { kind: "driver", vehicle: "car", areaIds: ["dura"] } });
   f.run({ kind: "visitor", phone: "+972599000098" }, { type: "signUp", name: "هدى",
-    account: { kind: "merchant", shopName: "مكتبة هدى", pickup: { address: dura } } });
+    account: { kind: "merchant", shopName: "مكتبة هدى",
+      pickup: { name: { en: "Store", ar: "المتجر" }, locality: dura, landmark: "بجانب المخبز" } } });
   const nabil = personFor(f.s.users, "0599000097")!, huda = personFor(f.s.users, "0599000098")!;
   f.run(admin, { type: "declineDriver", userId: nabil.id });
   f.run(admin, { type: "approveDriver", userId: nabil.id });

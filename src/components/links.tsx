@@ -68,6 +68,17 @@ type MapLinkProps = ({ pin: LatLng; place?: string } | { pin?: LatLng; place: st
   compact?: boolean;
 };
 
+/** Google may have no pictures of this spot, so nothing here promises one. */
+export function StreetViewLink({ pin }: { pin: LatLng }) {
+  const { t } = useLang();
+  return (
+    <Button variant="quiet" target="_blank" rel="noopener noreferrer" icon={<Icon name="streetView" />}
+      href={`https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${encodeURIComponent(`${pin.lat},${pin.lng}`)}`}>
+      {t(words.streetView)}
+    </Button>
+  );
+}
+
 export function MapLink({ pin, place, children, compact, directions }: MapLinkProps) {
   const { t } = useLang();
   const query = pin ? `${pin.lat},${pin.lng}` : place;

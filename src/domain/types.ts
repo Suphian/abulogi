@@ -78,7 +78,7 @@ export type Actor = { kind: "user"; userId: Id } | { kind: "buyer"; token: strin
 
 /** What a person gives to open their own account. Staff are invited instead. */
 export type NewAccount =
-  | { kind: "merchant"; shopName: string; pickup: { address: Text2; at?: LatLng } }
+  | { kind: "merchant"; shopName: string; pickup: Omit<PickupPlace, "id"> }
   | { kind: "driver"; vehicle: VehicleKind; areaIds: Id[] };
 
 // ---------- Company setup ----------
@@ -93,6 +93,8 @@ export interface Shop {
   address: Text2;
   /** Where drivers pick up. Missing means dispatch only has the address. */
   at?: LatLng;
+  /** Saved by the shop itself, the default first. Missing means the address above is its only pickup place. */
+  pickupPlaces?: PickupPlace[];
   status: "active" | "suspended";
   /** Empty until a shop that signed up itself adds it. No payout is sent before that. */
   payoutAccount: { bank: string; last4: string; updatedAt: IsoTime };
@@ -110,6 +112,23 @@ export interface ParcelDefaults {
   /** One choice on screen. A town brings its area along, the same pair a buyer's address holds. */
   town?: Pick<Buyer, "areaId" | "locality">;
 }
+
+/** Where a driver collects parcels: a store, a warehouse, a home. Buyers never see it. */
+export interface PickupPlace {
+  id: Id;
+  name: Text2;
+  /** One town or neighborhood. A spot pinned for one parcel may have none. */
+  locality?: Text2;
+  /** May be empty when there is a pin. */
+  landmark: string;
+  /** Missing means the driver only has the words. */
+  at?: LatLng;
+  /** The picture itself stays in the browser that took it. */
+  photoId?: Id;
+}
+
+/** One of the shop's saved places, or a spot for this parcel only. */
+export type PickupChoice = { placeId: Id } | { once: Omit<PickupPlace, "id"> };
 
 export interface Area {
   id: Id;
@@ -210,6 +229,25 @@ export interface Buyer {
   mapPin?: LatLng;
 }
 
+/** Someone a shop sends to again. A contact of that shop, not an account. */
+export interface Customer {
+  id: Id;
+  shopId: Id;
+  name: string;
+  /** One of these three is enough. */
+  phone?: string;
+  whatsapp?: string;
+  email?: string;
+  areaId?: Id;
+  locality?: Text2;
+  landmark?: string;
+  mapPin?: LatLng;
+  /** Parcels know nothing about this, so removing a customer cannot change them. */
+  parcelIds: Id[];
+  createdAt: IsoTime;
+  updatedAt: IsoTime;
+}
+
 export type BuyerReply =
   | { state: "waiting" }
   | { state: "confirmed"; at: IsoTime }
@@ -308,6 +346,7 @@ export type ParcelEventType =
   | "edited"
   | "cancelled"
   | "pickup_cancelled"
+  | "pickup_changed"
   | "confirmed"
   | "window_changed"
   | "assigned"
@@ -360,10 +399,7 @@ export interface ParcelEvent {
   holder?: Holder;
 }
 
-export interface PickupChoice { id?: Id; name: Text2; at?: LatLng | null }
-
 export interface TripDetails {
-  pickup?: PickupChoice;
   pickupAt?: IsoTime;
   weightGrams?: number;
   /** The shop's choice. Missing or empty means anyone the box allows. */
@@ -400,6 +436,8 @@ export interface Parcel extends TripDetails {
   /** A hold sits on top of the status. Lifting it leaves the status as it was. */
   hold: { reason: HoldReason; note?: string; at: IsoTime; by: string } | null;
   window: DeliveryWindow | null;
+  /** A copy, so removing the place later changes nothing here. Missing means the shop's address. */
+  pickup?: PickupPlace;
   boardSince?: IsoTime;
   raisedAt?: IsoTime;
   /** Drivers who gave this pickup back. */
@@ -411,6 +449,8 @@ export interface Parcel extends TripDetails {
   /** Order in the driver's route, 1 first. */
   stopOrder: number | null;
   buyerToken: string;
+  /** For the recipient, e.g. "482739150648". Never changes. Blank for everyone but dispatch and the parcel's own shop. */
+  trackingNumber: string;
   buyerReply: BuyerReply;
   attempts: Attempt[];
   retryUsed: boolean;
@@ -533,6 +573,8 @@ export type MessageTemplate =
   | "driver_update_dispatch"
   | "delivered_buyer"
   | "support_reply_buyer"
+  | "tracking_buyer"
+  | "fee_changed_buyer"
   | "delivered_shop"
   | "part_paid_shop"
   | "balance_paid_shop"
@@ -589,6 +631,9 @@ export interface AppState {
   balanceFollowUps?: { parcelId: Id; userId: Id; dueDay: Day; by: Id; at: IsoTime }[];
   returnInspections?: { parcelId: Id; condition: "sellable" | "damaged" | "missing"; by: Id; at: IsoTime }[];
   chats?: { id: Id; thread: string; sender: Id; text: string; at: IsoTime }[];
+  /** Wrong answers before "Contact driver" on the public tracking page. */
+  recipientChecks?: { parcelId: Id; failures: number; lockedUntil: IsoTime | null }[];
+  customers?: Customer[];
   feedback?: { token: string; stars?: number; ratedAt?: IsoTime; complaints: Id[]; support?: Id[] }[];
   /** Raise SCHEMA_VERSION when this shape changes. Browsers with older data start over. */
   schemaVersion: number;
@@ -622,6 +667,8 @@ export interface ParcelDraft extends TripDetails {
   /** Remaining item price, zero only for a prepaid item. */
   itemAgorot: Agorot;
   feeAgorot: Agorot;
+  /** Missing means the shop's default, or no change when editing. */
+  pickup?: PickupChoice;
 }
 
 export interface CarrierRow {
@@ -650,12 +697,16 @@ export type Command =
   | { type: "signUp"; name: string; account: NewAccount }
   | { type: "addParcelPhoto"; parcelId: Id; photoId: Id; stage: ParcelPhoto["stage"] }
   // Shop
-  | { type: "createParcel"; submitKey: string; draft: ParcelDraft }
+  | { type: "createParcel"; submitKey: string; draft: ParcelDraft; sendTracking?: boolean; customerId?: Id; updateCustomer?: Id }
   | { type: "importOrders"; rows: ParcelDraft[] }
   | { type: "inspectReturn"; parcelId: Id; condition: "sellable" | "damaged" | "missing" }
-  | { type: "editParcel"; parcelId: Id; draft: ParcelDraft }
+  | { type: "editParcel"; parcelId: Id; draft: ParcelDraft; customerId?: Id; updateCustomer?: Id }
   | { type: "cancelParcel"; parcelId: Id; reason: string } // before pickup only
   | { type: "requestReturn"; parcelId: Id; reason: string } // after pickup
+  | { type: "changePickup"; parcelId: Id; pickup: PickupChoice } // until a driver accepts
+  | { type: "savePickupPlace"; place: Omit<PickupPlace, "id"> & { id?: Id } }
+  | { type: "setDefaultPickupPlace"; placeId: Id }
+  | { type: "removePickupPlace"; placeId: Id }
   | { type: "openIssue"; parcelId: Id; kind: Issue["kind"]; topic: Issue["topic"]; note: string }
   | { type: "addPayoutAccount"; bank: string; last4: string } // once, when there is none
   // Dispatch
@@ -733,12 +784,14 @@ export type Command =
   | { type: "reactivateUser"; userId: Id }
   | { type: "signOutDevice"; userId: Id; sessionId: Id }
   | { type: "signOutEverywhere"; userId: Id }
-  | { type: "saveShop"; shop: Omit<Shop, "id" | "payoutAccount"> & { id?: Id; payoutAccount: { bank: string; last4: string } } }
+  | { type: "saveShop"; shop: Omit<Shop, "id" | "payoutAccount" | "pickupPlaces"> & { id?: Id; payoutAccount: { bank: string; last4: string } } }
   | { type: "saveArea"; area: Omit<Area, "id" | "paused"> & { id?: Id } }
   | { type: "saveSettings"; settings: Settings }
   // Buyer, from the private link
   | { type: "optimizeRoute"; expected?: Id[] }
   | { type: "saveShopSettings"; contactName: string; phone: string; whatsapp?: string; defaults: ParcelDefaults } // always the sender's own shop
+  | { type: "saveCustomer"; customer: Omit<Customer, "id" | "shopId" | "parcelIds" | "createdAt" | "updatedAt"> & { id?: Id } }
+  | { type: "removeCustomer"; customerId: Id }
   | { type: "buyerComplaint"; note: string }
   | { type: "buyerSupport"; note: string }
   | { type: "sendChat"; contact: string; text: string }
@@ -757,6 +810,7 @@ export type ErrorCode =
   | "bad_phone"
   | "bad_email"
   | "contact_taken"
+  | "customer_saved" // the shop already keeps this contact
   | "bad_amount"
   | "amount_over_limit"
   | "amount_mismatch" // more than the amount due, or a carrier row that does not match

@@ -6,6 +6,7 @@ import {
   FragileMark, HolderText, MapLink, Money, ParcelStateIcon, PhoneLink, When, WindowText,
 } from "@/components";
 import { PackagePhoto } from "@/components/PackagePhoto";
+import { placeFacts, placeLabel, PlaceLook, placeMap } from "@/components/PickupPlace";
 import { useActor, useAppState, useCurrentUser, useNow, useRun } from "@/data";
 import { driverEarnings } from "@/domain/reads";
 import { dayOf, pickupOf, shopsFor, type Parcel } from "@/domain";
@@ -53,17 +54,20 @@ export function StopDetail({ parcel }: { parcel: Parcel }) {
   const state = useAppState();
   const actor = useActor();
   const pay = driverEarnings(state, actor, dayOf(useNow())).byParcel.get(parcel.id);
-  const shop = pickupOf({ shops: shopsFor(state, actor) }, parcel);
+  const shop = shopsFor(state, actor).find(s => s.id === parcel.shopId);
   const target = assigned && destination(parcel);
+  const place = target === "shop" ? pickupOf(state, parcel) : null;
   const allowed = usePermission();
   const amount = outstanding(parcel);
   const pickup = assigned && status === "confirmed";
   const failed = status === "attempt_failed" && parcel.attempts.at(-1);
+  const from = shop ? [{ key: "shop", label: t(words.shop), value: t(shop.name) }] : [];
   const facts = [
     { key: "parcel", label: t(words.parcel), value: <bdi>{say(parcel.contents)}</bdi> },
     ...(pickup && parcel.pickupAt ? [
       { key: "pickupAt", label: t(words.pickupAt), value: <When at={parcel.pickupAt} /> },
     ] : []),
+    ...(place ? [...from, ...placeFacts(place, { t, say }, placeLabel(parcel))] : []),
     ...(pickup ? [
       { key: "size", label: t(words.parcelSize), value: t(parcelSize[parcel.size]) },
       { key: "buyer", label: t(words.buyer), value: <Row gap={1}>
@@ -76,12 +80,12 @@ export function StopDetail({ parcel }: { parcel: Parcel }) {
       value: amount ? <Text strong><Money agorot={amount} /></Text> : t(words.paid),
     }] : []),
     ...(pay !== undefined ? [{ key: "earn", label: t(words.earn), value: <Money agorot={pay} /> }] : []),
-    ...(buyer.landmark ? [{ key: "landmark", label: t(words.landmark), value: <bdi>{say(buyer.landmark)}</bdi> }] : []),
+    // On the way to the shop, the buyer's door would only mislead.
+    ...(buyer.landmark && !place ? [{ key: "landmark", label: t(words.landmark), value: <bdi>{say(buyer.landmark)}</bdi> }] : []),
     ...(parcel.window && !returnedTo ? [{
       key: "window", label: t(words.window), value: <WindowText window={parcel.window} />,
     }] : []),
-    ...(shop ? [{ key: "shop", label: t(words.shop), value: t(shop.name) }] : []),
-    ...(shop && target === "shop" ? [{ key: "address", label: t(words.address), value: t(shop.address) }] : []),
+    ...(place ? [] : from),
     { key: "holder", label: t(words.holder), value: <HolderText parcel={parcel} /> },
     ...(returnedTo ? [{ key: "received", label: t(words.receivedBy), value: <bdi>{say(returnedTo.name)}</bdi> }] : []),
     ...(failed ? [
@@ -99,10 +103,10 @@ export function StopDetail({ parcel }: { parcel: Parcel }) {
         {parcel.fragile && <FragileMark />}
       </Row>
       {hold && <Notice tone="warn" title={t(holdReason[hold.reason])}>{hold.note && say(hold.note)}</Notice>}
-      {target === "shop" && shop ? (
+      {place && shop ? (
         <Row>
           <PhoneLink phone={shop.phone}>{t(words.call)}</PhoneLink>
-          <MapLink directions pin={shop.at} place={t(shop.address)}>{t(words.navigate)}</MapLink>
+          <MapLink directions {...placeMap(place, { t, say })}>{t(words.navigate)}</MapLink>
         </Row>
       ) : buyer.name && (
         <Stack gap={2}>
@@ -119,6 +123,7 @@ export function StopDetail({ parcel }: { parcel: Parcel }) {
         </Stack>
       )}
       <Facts items={facts} />
+      {place && <PlaceLook place={place} />}
       {assigned && (
         <>
           <PackagePhoto parcel={parcel} driver stage={status === "picked_up" && !parcel.retryUsed ? "pickup" : undefined} />

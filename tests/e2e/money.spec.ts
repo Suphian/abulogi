@@ -40,10 +40,16 @@ test("the trip updates the suggested fee until the shop sets its own", async ({ 
   await expect(fee).toHaveValue("31");
   await page.getByLabel("Pickup time", { exact: true }).fill("2026-12-28T21:00");
   await expect(fee).toHaveValue("34");
-  await field(page, "Pickup place").fill("Sample shop");
-  await page.getByLabel(/Pickup pin/).fill("31.60, 35.10");
+  async function pin(name: string) {
+    await button(page.getByRole("group", { name, exact: true }), "Pin this location").click();
+    const dialog = page.getByRole("dialog", { name, exact: true });
+    await field(dialog, "Or paste a map link").fill("31.60, 35.10");
+    await button(dialog, "Confirm location").click();
+    await expect(dialog).toBeHidden();
+  }
+  await pin("Pick up from");
   await expect.poll(async () => Number(await fee.inputValue())).toBeGreaterThan(34);
-  await page.getByLabel(/^Map pin/).fill("31.60, 35.10");
+  await pin("Deliver to");
   await expect(fee).toHaveValue("34");
   await fee.fill("27.35");
   await weight.fill("3000");

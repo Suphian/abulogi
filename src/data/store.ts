@@ -1,6 +1,8 @@
 import type { Actor, AppState, Command, DomainApi, Env, Result, User } from "@/domain";
-import { updateDemoAccounts } from "@/domain/seed";
-import { photosFor, scopePhotos } from "@/domain/photos";
+import { withCustomers } from "@/domain/customers";
+import { photosFor } from "@/domain/photos";
+import { checkRecipient } from "@/domain/publicTracking";
+import { scopeState } from "@/domain/scope";
 import { photoStorage } from "./photoStorage";
 import { isAppState, isTabSession, type TabSession } from "./schema";
 import { codesKey, sessionKey, signUpKey, stateKey, storedItem, type StorageSource } from "./storage";
@@ -54,7 +56,7 @@ export function createStore({ local, session, env, createSeedState, execute }: S
   function latest() {
     const state = app.read();
     if (state) {
-      const updated = updateDemoAccounts(state);
+      const updated = withCustomers(state);
       if (updated !== state) app.write(updated);
       return updated;
     }
@@ -79,7 +81,7 @@ export function createStore({ local, session, env, createSeedState, execute }: S
     }
     // Keep the full state for commands. Only expose the scoped copy to screens.
     published = state;
-    snapshot = { state: scopePhotos(state, actor), user, applicant, memoryOnly, pickupDrafts, photoResetFailed };
+    snapshot = { state: scopeState(state, actor), user, applicant, memoryOnly, pickupDrafts, photoResetFailed };
     listeners.forEach((listener) => listener());
   }
 
@@ -119,7 +121,16 @@ export function createStore({ local, session, env, createSeedState, execute }: S
       } else app.write(result.value);
     }
     publish(result.ok ? result.value : state);
-    return result.ok ? { ok: true, value: scopePhotos(result.value, actor) } : result;
+    return result.ok ? { ok: true, value: scopeState(result.value, actor) } : result;
+  }
+
+  // Not a command: a wrong answer has to be saved too, and nobody is signed in.
+  function confirmRecipient(number: string, answer: string) {
+    const state = latest();
+    const check = checkRecipient(state, number, answer, env.now());
+    if (check.state !== state) app.write(check.state);
+    publish(check.state);
+    return check.result;
   }
 
   function endSession(state: AppState) {
@@ -202,5 +213,5 @@ export function createStore({ local, session, env, createSeedState, execute }: S
     return cleared;
   }
 
-  return { getSnapshot: () => snapshot, subscribe, refresh, run, preparePickup, signIn, signUp, signOut, resetDemo };
+  return { getSnapshot: () => snapshot, subscribe, refresh, run, confirmRecipient, preparePickup, signIn, signUp, signOut, resetDemo };
 }

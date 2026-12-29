@@ -38,13 +38,13 @@ export function destination(parcel: Parcel) {
 }
 
 export function runSections(run: RunView, assigned: Parcel[]) {
-  const pickups = run.pickups.map(({ shop, parcels }) => {
+  const pickups = run.pickups.map(({ shop, place, parcels }) => {
     const point = run.points.find(p => p.kind === "shop" && p.parcelIds.includes(parcels[0].id));
     // Only count packages still on this pickup, excluding earlier deliveries at the same shop.
     const collected = run.deliveries.filter(p => p.status === "picked_up" && !p.retryUsed &&
       point?.parcelIds.includes(p.id)).length;
     const total = parcels.length + collected;
-    return { shop, parcels, total, collected };
+    return { shop, place, parcels, total, collected };
   });
   const { deliveries, returns, doneToday: done } = run;
   const dropoffs = new Map([...deliveries, ...returns].map(p => [p.id, p]));

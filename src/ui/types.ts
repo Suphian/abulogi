@@ -290,7 +290,7 @@ export type MenuProps = {
   label?: string; trigger: ReactNode; disabled?: boolean;
   /** Instead of label: the ids of text that is already on the page. */
   labelledBy?: string;
-  items: readonly { key: string; title: ReactNode; icon?: ReactNode; onChoose: () => void; danger?: boolean; checked?: boolean }[];
+  items: readonly { key: string; title: ReactNode; note?: string; icon?: ReactNode; onChoose: () => void; danger?: boolean; checked?: boolean }[];
 };
 
 export type NavItem = {

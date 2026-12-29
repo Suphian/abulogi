@@ -5,7 +5,7 @@
   }
 }
 
-.root {
+.root, .picker {
   position: relative;
   isolation: isolate;
   overflow: clip;
@@ -14,7 +14,7 @@
   color: var(--map-ink);
 }
 
-.root .base, .overlay, .drawing {
+.root .base, .picker .base, .overlay, .drawing {
   position: absolute;
   inset: 0;
 }
@@ -248,6 +248,70 @@
   color: var(--map-ink);
 }
 .controls button + button { border-block-start: 1px solid var(--map-edge); }
+
+/* The pin's tip stands on the exact centre. It lifts a little while the map moves under it. */
+.picker {
+  block-size: clamp(15rem, 46svh, 25rem);
+  border-radius: var(--radius-panel);
+}
+.pin {
+  position: absolute;
+  z-index: 1;
+  inset-block-end: 50%;
+  inset-inline: 0;
+  margin-inline: auto;
+  inline-size: 36px;
+  block-size: 44px;
+  pointer-events: none;
+}
+.pin svg { display: block; transition: transform var(--duration-ui) ease-out; }
+.pin[data-moving="true"] svg { transform: translateY(-9px); }
+.pin::before {
+  content: "";
+  position: absolute;
+  inset-block-end: -3px;
+  inset-inline: 0;
+  margin-inline: auto;
+  inline-size: 9px;
+  block-size: 6px;
+  border-radius: 50%;
+  background: var(--map-ink);
+  opacity: 0.4;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pin svg { transition: none; }
+  .pin[data-moving="true"] svg { transform: none; }
+}
+.loading {
+  position: absolute;
+  inset-block-start: 14px;
+  inset-inline: 0;
+  display: grid;
+  place-items: center;
+  color: var(--map-muted);
+  pointer-events: none;
+}
+.tools {
+  position: absolute;
+  z-index: 2;
+  inset-inline: 8px;
+  inset-block-end: 40px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+.tools > * { position: static; pointer-events: auto; }
+.tools > div:first-child > :global(.ui-button) {
+  --button-bg: var(--map-paper);
+  --button-fg: var(--map-ink);
+  --button-height: 44px;
+  box-shadow: var(--shadow-overlay);
+}
+.picker .notice { inset-inline: 0; inset-block-start: 40%; }
+.picker .credit { inset-inline: 0; inset-block-end: 0; }
+.picker .credit a:not(:last-child) { flex: none; }
 
 .notice, .credit {
   position: absolute;

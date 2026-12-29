@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { FragileMark, MapLink, Money, PhoneLink, RunMap, WindowText } from "@/components";
 import { PackagePhoto } from "@/components/PackagePhoto";
+import { placeFacts, placeLabel, PlaceLook, placeMap } from "@/components/PickupPlace";
 import { useActor, useAppState } from "@/data";
 import { pickupOf, shopsFor } from "@/domain";
 import { useLang } from "@/i18n";
@@ -29,13 +30,13 @@ export function NextStop({ day, map, secondary, selecting }: {
   const parcel = parcels[0];
   const forPhoto = parcels.find(p => p.id === photoId) ?? parcel;
   const { buyer, window } = parcel;
-  const shop = pickupOf({ shops: shopsFor(state, actor) }, parcel);
+  const shop = shopsFor(state, actor).find(s => s.id === parcel.shopId);
   const pickup = kind === "shop" && sections.pickups[0];
   const toShop = kind === "shop" || parcel.status === "returning";
-  const place = toShop && shop ? shop : { name: buyer.locality, at: buyer.mapPin };
+  const stop = toShop ? pickupOf(state, parcel) : null;
   const phone = toShop ? shop?.phone : buyer.phone;
   const title = pickup ? t(pickup.total === 1 ? words.pickupOne : pickup.total === 2 ? words.pickupTwo
-    : words.pickupTitle, { count: pickup.total, shop: t(pickup.shop.name) }) : t(place.name);
+    : words.pickupTitle, { count: pickup.total, shop: t(pickup.shop.name) }) : t(toShop && shop ? shop.name : buyer.locality);
   const contents = [
     { key: "parcel", label: t(parcels.length > 1 ? words.parcels : words.parcel),
       value: parcels.length > 1 ? parcels.length : <Row gap={2}>
@@ -44,8 +45,8 @@ export function NextStop({ day, map, secondary, selecting }: {
   ];
   const fragile = parcels.filter(p => p.fragile);
   const due = outstanding(parcel);
-  const details = toShop && shop
-    ? [{ key: "address", label: t(words.address), value: t(shop.address) }]
+  const details = stop
+    ? placeFacts(stop, { t, say }, placeLabel(parcel))
     : [
       { key: "collect", label: t(words.collect), value: due
         ? <Text strong><Money agorot={due} /></Text> : t(words.paid) },
@@ -73,8 +74,8 @@ export function NextStop({ day, map, secondary, selecting }: {
             </div>
             <div className="flex shrink-0 gap-2">
               {phone && <PhoneLink phone={phone}><span className="sr-only">{t(words.call)}</span></PhoneLink>}
-              <MapLink directions pin={place.at} place={toShop && shop ? t(shop.address)
-                : t(buyer.locality) + " " + say(buyer.landmark)}>
+              <MapLink directions {...stop ? placeMap(stop, { t, say }) : { pin: buyer.mapPin,
+                place: t(buyer.locality) + " " + say(buyer.landmark) }}>
                 <span className={phone ? "sr-only" : undefined}>{t(words.navigate)}</span>
               </MapLink>
             </div>
@@ -83,6 +84,7 @@ export function NextStop({ day, map, secondary, selecting }: {
             <FragileMark />{(pickup ? pickup.total : parcels.length) > 1 && fragile.map(p => <Ltr key={p.id}>{p.id}</Ltr>)}
           </Row>}
           <Facts items={pickup ? details : [...contents, ...details]} />
+          {stop && !secondary && !selecting && <PlaceLook place={stop} />}
           {!secondary && !selecting && <>
             {parcels.length > 1 && <Field label={t(words.photoParcel)}>
               <Select value={forPhoto.id} onChange={event => setPhotoId(event.currentTarget.value)}

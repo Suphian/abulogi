@@ -15,7 +15,7 @@ import * as offers from "./offers";
 import * as places from "./places";
 
 export * from "./types";
-export { pickupOf } from "./places";
+export { pickupOf } from "./pickups";
 export { matchedShares } from "./reports";
 export { itemDue, shipmentAmounts, pendingAmount, split } from "./money";
 export type * from "./api";

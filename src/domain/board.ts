@@ -3,7 +3,9 @@ import type { BoardStatus, DomainApi, FeeTrip } from "./api";
 import { fail, type Handlers } from "./context";
 import { itemDue, pricesFor } from "./money";
 import { audience, noTakersAt } from "./offers";
-import { pickupSpot } from "./places";
+import { draftPlace, pickupOf } from "./pickups";
+import { townCentre } from "./places";
+import { feeChanged } from "./trackingMessage";
 import { destination, distance, project } from "./routing";
 import { isAmount, timeOf, validWeight } from "./rules";
 import type { AppState, Message, Parcel, Shop } from "./types";
@@ -15,11 +17,13 @@ export const pricing = {
 };
 const whole = (amount: number) => Math.max(100, Math.round(amount / 100) * 100);
 
-function quote(state: AppState, shop: Shop, trip: FeeTrip, now: Date) {
+function quote(state: AppState, shop: Shop, trip: FeeTrip | Parcel, now: Date) {
   const area = state.areas.find(a => a.id === trip.buyer.areaId);
   if (!area?.active || area.paused) return null;
   if (!validWeight(trip.weightGrams)) return null;
-  const start = pickupSpot(trip, shop).at;
+  const place = "shopId" in trip ? pickupOf(state, trip) : draftPlace(shop, trip.pickup);
+  if (!place) return null;
+  const start = place.at ?? townCentre(place.locality, state.areas);
   const km = start ? distance(project(start), project(destination(trip.buyer, area))) : null;
   const hour = timeOf(trip.pickupAt ? new Date(trip.pickupAt) : now);
   const kg = Math.max(0, (trip.weightGrams ?? 0) / 1000 - 2);
@@ -115,7 +119,5 @@ export const raiseFee: Handlers["raiseFee"] = (ctx, { parcelId, feeAgorot }) => 
   Object.assign(p, prices);
   p.boardSince = p.raisedAt = ctx.at;
   ctx.event(p, "edited");
-  if (ctx.state.messages.some(m => m.to.kind === "buyer" && m.parcelId === p.id && m.link === "/b/" + p.buyerToken)) {
-    ctx.notify(p, "buyer_confirm_request", "buyer");
-  }
+  feeChanged(ctx, p);
 };

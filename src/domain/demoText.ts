@@ -62,6 +62,12 @@ export const demoText = {
   cooker: { en: "Pressure cooker", ar: "طنجرة ضغط" },
   blanket: { en: "Winter blanket", ar: "بطانية شتوية" },
   scale: { en: "Kitchen scale", ar: "ميزان مطبخ" },
+  store: { en: "Store", ar: "المتجر" },
+  warehouse: { en: "Warehouse", ar: "المستودع" },
+  juiceShop: { en: "Ground floor, next to the juice shop", ar: "الطابق الأرضي، بجانب محل العصير" },
+  greenGate: { en: "Green gate behind the petrol station", ar: "البوابة الخضراء خلف محطة المحروقات" },
+  sideStairs: { en: "Second floor, side stairs", ar: "الطابق الثاني، الدرج الجانبي" },
+  blueDoor: { en: "Blue door across from the playground", ar: "الباب الأزرق مقابل الملعب" },
   balance: { en: "Balance to be paid at the office", ar: "الباقي في المكتب" },
   invoice: { en: "Check the invoice", ar: "مراجعة الفاتورة" },
   discount: { en: "Shop discount", ar: "خصم من المحل" },
@@ -77,7 +83,6 @@ export const demoText = {
   arrival: { en: "When will the order arrive?", ar: "متى يصل الطلب؟" },
   damage: { en: "The box is damaged", ar: "العلبة مكسورة" },
   // Earlier demos can still have these in saved records.
-  samar: { en: "Samar", ar: "سمر" },
   chargerAndCase: { en: "Charger and phone case", ar: "شاحن وغطاء جوال" },
 } satisfies Record<string, Text2>;
 

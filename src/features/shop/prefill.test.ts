@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { createSeedState, parcelsFor, type ParcelDefaults } from "@/domain";
+import { createSeedState, parcelsFor, type Customer, type ParcelDefaults } from "@/domain";
 import { fieldsFor, toDraft, type DraftFields } from "./draft";
-import { fillUsual } from "./prefill";
+import { customerFields, fillUsual } from "./prefill";
 
 const usual: ParcelDefaults = {
   size: "medium", vehicles: ["car", "van"], fragile: true, payment: "prepaid",
@@ -56,6 +56,39 @@ describe("a saved draft", () => {
   it("from before settings existed stays as it was", () => {
     const saved = typeAndLeave(opened(), { name: "Safa" });
     expect(fillUsual(saved, usual)).toBe(saved);
+  });
+});
+
+describe("a saved customer", () => {
+  const { areas } = state;
+  const safa: Customer = {
+    id: "c-1", shopId: "shop-shoes", parcelIds: [], createdAt: "", updatedAt: "", name: "Safa", phone: "0599000099",
+    areaId: "dura", locality: areas.find(area => area.id === "dura")!.localities[0], landmark: "Bakery",
+  };
+  const noPlace = { ...safa, areaId: undefined, locality: undefined, landmark: undefined };
+
+  it("starts a parcel with the usual choices and their own details", () => {
+    const { fields } = fillUsual(opened(), usual, undefined, customerFields(safa, areas, usual));
+    expect(fields).toMatchObject({
+      size: "medium", vehicles: "car,van", fragile: "yes", payment: "prepaid", customerId: "c-1", updateCustomer: "",
+      name: "Safa", phone: "0599000099", whatsapp: "", email: "",
+      areaId: "dura", locality: safa.locality!.en, landmark: "Bakery", mapPin: "",
+    });
+  });
+
+  it("without a town starts in the usual one, like anyone new", () => {
+    expect(customerFields(noPlace, areas, usual)).toMatchObject({ areaId: "hebron", locality: "Ein Sara", landmark: "" });
+    expect(customerFields(noPlace, areas, {})).toMatchObject({ areaId: "", locality: "" });
+  });
+
+  it("is never sent to the usual town because theirs is no longer served", () => {
+    const closed = areas.map(area => ({ ...area, active: area.id !== "dura" }));
+    expect(customerFields(safa, closed, usual)).toMatchObject({ name: "Safa", areaId: "", locality: "", landmark: "" });
+  });
+
+  it("does not replace a half-typed draft", () => {
+    const saved = typeAndLeave(fillUsual(opened(), usual), { landmark: "School" });
+    expect(fillUsual(saved, usual, undefined, customerFields(safa, areas, usual))).toBe(saved);
   });
 });
 

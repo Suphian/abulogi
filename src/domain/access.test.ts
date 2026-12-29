@@ -19,6 +19,7 @@ const applicant = s.users.at(-1)!.id;
 const noBank = s.shops.map(x => ({ ...x, payoutAccount: { bank: "", last4: "", updatedAt: "" } }));
 const mine = s.parcels.find(p => p.shopId === "shop-shoes" && p.status === "out_for_delivery")!;
 const foreign = s.parcels.find(p => p.shopId === "shop-phones" && p.status === "submitted" && !p.hold)!;
+const [saved, theirs] = [mine, foreign].map(p => s.customers!.find(c => c.parcelIds.includes(p.id))!);
 const buyer: Actor = { kind: "buyer", token: mine.buyerToken };
 const roleActors: Record<Role | "buyer" | "visitor", Actor> = {
   visitor: { kind: "visitor", phone: "0599000096" },
@@ -49,6 +50,10 @@ function examples(role: Role | "buyer" | "visitor") {
     createParcel: create, editParcel: { type: "editParcel", parcelId: submitted.id, draft },
     cancelParcel: { type: "cancelParcel", parcelId: submitted.id, reason: "Exchange" },
     requestReturn: { type: "requestReturn", parcelId, reason: "Wrong size" },
+    changePickup: { type: "changePickup", parcelId: submitted.id, pickup: { placeId: "shop-shoes" } },
+    savePickupPlace: { type: "savePickupPlace", place: { ...s.shops[0].pickupPlaces![0], landmark: "Side door" } },
+    setDefaultPickupPlace: { type: "setDefaultPickupPlace", placeId: "shop-shoes-warehouse" },
+    removePickupPlace: { type: "removePickupPlace", placeId: "shop-shoes-warehouse" },
     openIssue: { type: "openIssue", parcelId, kind: "claim", topic: "lost", note: "Missing" },
     changeWindow: { type: "changeWindow", parcelId, window },
     assignParcels: { type: "assignParcels", parcelIds: [confirmed.id], assignee: { kind: "driver", userId: driver } },
@@ -104,6 +109,8 @@ function examples(role: Role | "buyer" | "visitor") {
     saveSettings: { type: "saveSettings", settings: s.settings },
     optimizeRoute: { type: "optimizeRoute" },
     saveShopSettings: { type: "saveShopSettings", contactName: "Huda", phone: "0569000123", defaults: { size: "large" } },
+    saveCustomer: { type: "saveCustomer", customer: { id: saved.id, name: "Safa", phone: saved.phone } },
+    removeCustomer: { type: "removeCustomer", customerId: saved.id },
     buyerComplaint: { type: "buyerComplaint", note: "Late" }, buyerRating: { type: "buyerRating", stars: 4 },
     buyerSupport: { type: "buyerSupport", note: "Where is it?" },
     sendChat: { type: "sendChat", text: "Hello",
@@ -126,6 +133,10 @@ describe.each(Object.keys(roleActors) as (Role | "buyer" | "visitor")[])("%s gra
     const state = { ...s, parcels: s.parcels.map(p => p === mine && permissions[type].includes("driver") ? parcel : p),
       shops: type === "addPayoutAccount" ? noBank : s.shops,
       users: s.users.map(u => ({ ...u, online: u.id === driver, sessions: [{ id: "device", device: "Phone", lastSeenAt: base.now.toISOString() }] })) };
+    // A driver with no prior commitments can reach the warehouse before the deadline.
+    if (role === "driver" && (type === "acceptOffer" || type === "passOffer")) {
+      state.parcels = state.parcels.filter(p => !p.assignee);
+    }
     const actor = type === "inspectReturn" && role === "merchant" ? user("u-shop-phones") : a;
     const result = execute(freeze(state), actor, samples[type], base.env);
     if (allowed) {
@@ -190,13 +201,20 @@ it("scopes every merchant read and command, including mixed batches and sign-out
       expect(result.ok && others(result.value.shops)).toEqual(others(s.shops));
       continue;
     }
+    if (type === "savePickupPlace" || type === "setDefaultPickupPlace" || type === "removePickupPlace") {
+      const id = "shop-phones-warehouse";
+      const forged = { ...samples[type], placeId: id, place: { ...s.shops[1].pickupPlaces![1], id } };
+      expect(execute(s, a, forged, base.env)).toMatchObject({ ok: false, error: { code: "not_found" } });
+      continue;
+    }
     if (type === "createParcel") {
       const result = execute(s, a, { ...create, submitKey: foreign.submitKey,
         draft: { ...draft, invoiceNumber: foreign.invoiceNumber } }, base.env);
       expect(result.ok && result.value.parcels.at(-1)?.shopId).toBe(mine.shopId);
       continue;
     }
-    const cmd = { ...samples[type], parcelId: foreign.id, parcelIds: [mine.id, foreign.id], userId: "u-shop-phones" };
+    const cmd = { ...samples[type], parcelId: foreign.id, parcelIds: [mine.id, foreign.id], userId: "u-shop-phones",
+      customerId: theirs.id, customer: { ...samples.saveCustomer.customer, id: theirs.id } };
     expect(execute(s, a, cmd, base.env)).toMatchObject({ ok: false, error: { code: "not_found" } });
   }
 });

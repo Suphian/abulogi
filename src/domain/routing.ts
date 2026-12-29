@@ -45,7 +45,7 @@ export type Work = {
 
 export const byOrder = (a: Work, b: Work) => (a.parcel.stopOrder ?? Infinity) - (b.parcel.stopOrder ?? Infinity);
 
-export function routeTools() {
+export function routeTools(areas: readonly Area[] = []) {
   const times = new Map<string, number>();
   function instant(date: Day, time: string) {
     const key = date + time;
@@ -58,8 +58,8 @@ export function routeTools() {
       : { from: instant(w.day, w.from), to: instant(w.day, w.to) };
   }
   function workFor(p: Parcel, shop: Shop, area: Area): Work {
-    const spot = pickupSpot(p, shop);
-    const origin = spot.at ?? townPins[(p.pickup?.name ?? shop.address).en] ?? area.center;
+    const spot = pickupSpot(p, shop, areas);
+    const origin = spot.at ?? area.center;
     const back = p.status === "returning";
     return {
       parcel: p, spot, pickup: p.status === "submitted" || p.status === "confirmed" ? project(origin) : null,

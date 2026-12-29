@@ -2,10 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   createSeedState, execute, isEditable, parcelFor, parcelsFor, payoutLineFor, payoutsFor, type Actor, type Env, type Parcel,
 } from "@/domain";
+import { contactOf } from "@/domain/customers";
 import { previewOrders } from "@/domain/orders";
 import { orders } from "./bulk/parse";
 import { batch, headers } from "./bulk/strings";
-import { amountFor, fieldsFor, parseMapPin, toDraft, westernDigits } from "./draft";
+import { amountFor, buyerFields, fieldsFor, parseMapPin, toDraft, westernDigits } from "./draft";
 import { pickupQrPath } from "./pickupQr";
 import {
   bucket, filterHref, filters, parcelAmounts, payoutBreakdown, pendingAmount,
@@ -80,15 +81,15 @@ describe("form data", () => {
     expect(previewOrders(state, actor, [row.draft], env.now())).toEqual([{ code: "bad_amount", field: "feeAgorot" }]);
   });
 
-  it("preserves a saved pickup and exact instant when another field changes", () => {
-    const pickup = { id: "gate", name: { en: "Gate", ar: "البوابة" }, at: { lat: 31.55, lng: 35.1 } };
+  it("leaves the saved pickup untouched and preserves its exact time when another field changes", () => {
+    const pickup = { id: "gate", landmark: "", name: { en: "Gate", ar: "البوابة" }, at: { lat: 31.55, lng: 35.1 } };
     const pickupAt = "2026-12-26T19:15:37.500Z";
     const original = { ...submitted, pickup, pickupAt, weightGrams: 4000 };
     const fields = fieldsFor(original);
-    expect(fields).toMatchObject({ pickupAt: "2026-12-26T21:15", weightGrams: "4000" });
-    expect(toDraft({ ...fields, itemAgorot: "250" }, undefined, original)).toMatchObject({
-      pickup, pickupAt, itemAgorot: 25000, weightGrams: 4000,
-    });
+    expect(fields).toMatchObject({ pickup: "", pickupAt: "2026-12-26T21:15", weightGrams: "4000" });
+    const draft = toDraft({ ...fields, itemAgorot: "250" }, undefined, original);
+    expect(draft.pickup).toBeUndefined();
+    expect(draft).toMatchObject({ pickupAt, itemAgorot: 25000, weightGrams: 4000 });
     expect(toDraft({ ...fields, pickupAt: "2026-12-27T11:30", weightGrams: "٣٠٠٠" }, undefined, original))
       .toMatchObject({ pickupAt: "2026-12-27T09:30:00.000Z", weightGrams: 3000 });
   });
@@ -117,6 +118,26 @@ describe("form data", () => {
     expect(contact({ email: "a@example.test" })).toEqual(["", "", "a@example.test", undefined, undefined, "a@example.test"]);
     const other = "+972" + phone!.slice(1);
     expect(contact({ phone, whatsapp: other })).toEqual([other, "", "", other, undefined, undefined]);
+  });
+
+  it("fills in everything a saved customer has and clears what they lack", () => {
+    const area = state.areas.find(item => item.id === submitted.buyer.areaId);
+    const filled = { ...fieldsFor(submitted), ...buyerFields(contactOf(submitted.buyer)) };
+    expect(toDraft(filled, area).buyer).toEqual(submitted.buyer);
+    expect(buyerFields({ name: "Safa", email: "safa@example.test" })).toEqual({
+      name: "Safa", phone: "", whatsapp: "", email: "safa@example.test", areaId: "", locality: "", landmark: "", mapPin: "",
+    });
+  });
+
+  it("leaves the place blank when a saved customer's town is no longer served", () => {
+    const { buyer } = submitted;
+    const none = { areaId: "", locality: "", landmark: "", mapPin: "" };
+    expect(buyerFields(buyer, state.areas)).toEqual(buyerFields(buyer));
+    const closed = state.areas.map(area => ({ ...area, active: area.id !== buyer.areaId }));
+    expect(buyerFields(buyer, closed)).toEqual({ ...buyerFields(buyer), ...none });
+    const renamed = { ...buyer, locality: { en: "Old town", ar: "بلدة قديمة" } };
+    expect(buyerFields(renamed, state.areas)).toEqual({ ...buyerFields(buyer), ...none });
+    expect(buyerFields({ name: "Safa", landmark: "Bakery" }, state.areas).landmark).toBe("Bakery");
   });
 
   it("uses the selected payment method, including a switch back from prepaid", () => {

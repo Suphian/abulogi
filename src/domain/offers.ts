@@ -39,7 +39,7 @@ function rank(a: Candidate, b: Candidate) {
 }
 
 export function prepareMarket(state: AppState, now: Date) {
-  const { workFor } = routeTools();
+  const { workFor } = routeTools(state.areas);
   const areas = new Map(state.areas.map(a => [a.id, a]));
   const shops = new Map(state.shops.map(s => [s.id, s]));
   const waiting: Work[] = [];

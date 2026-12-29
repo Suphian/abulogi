@@ -6,6 +6,7 @@ import {
 } from "@/components";
 import { PackagePhoto, PackagePhotoTrack } from "@/components/PackagePhoto";
 import { updateText } from "@/components/ParcelTrack";
+import { placeLine, placeMap, placeText } from "@/components/PickupPlace";
 import { paymentWords } from "@/components/strings";
 import { driversFor, exceptionsFor, pickupOf, shopsFor, type LatLng, type Parcel } from "@/domain";
 import { contactText } from "@/domain/identity";
@@ -101,7 +102,7 @@ function Person({ label, name, place, contact = {}, map, href, onSelect }: {
 export function useParcelView(p: Parcel) {
   const { state, actor, now, allowed, t } = useDispatch();
   const form = useParcelAction();
-  const shop = pickupOf({ shops: shopsFor(state, actor) }, p);
+  const shop = shopsFor(state, actor).find(s => s.id === p.shopId);
   const drivers = driversFor(state, actor);
   const paused = !!state.areas.find(area => area.id === p.buyer.areaId)?.paused;
   const exceptions = exceptionsFor(state, actor, now).filter(item => item.parcel.id === p.id);
@@ -148,7 +149,8 @@ export function ParcelSections({ view, onDriver, buyerDetails, shopDetails, chil
   const place = [t(buyer.locality), say(buyer.landmark)].filter(Boolean).join(" · ");
   const origin = p.history.findLast(event => event.place &&
     (event.holder?.kind === "driver" || event.holder?.kind === "carrier"))?.place;
-  const route = p.holder.kind === "shop" && shop ? t(w.pickupIn, { place: t(shop.address) })
+  const stop = pickupOf(state, p);
+  const route = p.holder.kind === "shop" ? t(w.pickupAt, { place: placeLine(stop, t) })
     : origin ? t(w.from, { place: t(origin) }) : undefined;
   const key = driverKey(p.assignee);
   const driver = drivers.find(d => d.id === key);
@@ -180,7 +182,7 @@ export function ParcelSections({ view, onDriver, buyerDetails, shopDetails, chil
             place={buyerDetails ? undefined : place} map={{ pin: buyer.mapPin, place }} />
           {buyerDetails}
           <Person label={t(s.shop)} name={t(shop?.name ?? w.notSet)} href={shop && shopUrl(shop.id)}
-            contact={shop} place={shop && !shopDetails ? t(shop.address) : undefined} />
+            contact={shop} place={shopDetails ? undefined : placeText(stop, { t, say })} map={placeMap(stop, { t, say })} />
           {shopDetails}
         </Stack>
       </Section>

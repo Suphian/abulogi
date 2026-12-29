@@ -22,7 +22,7 @@ export function deliveryPlan(run: RunView) {
   const { timesFor } = routeTools();
   const work = new Map(stops.map(parcel => {
     const stop: Work = { parcel, end: project(points.get(parcel.id)!), pickup: null, scheduled: 0,
-      spot: { name: parcel.buyer.locality, at: null, key: parcel.id }, ...timesFor(parcel) };
+      spot: { id: parcel.id, name: parcel.buyer.locality, at: null, key: parcel.id }, ...timesFor(parcel) };
     return [parcel.id, stop];
   }));
   const now = run.estimateFrom ? Date.parse(run.estimateFrom.at) : 0;

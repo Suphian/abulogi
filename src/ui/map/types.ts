@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { VehicleShape } from "../types";
 import type { LatLng } from "./geometry";
 
@@ -59,4 +60,18 @@ export type LiveMapProps = {
   inset?: { top: number; bottom: number; start: number; end: number };
   words: { zoomIn: string; zoomOut: string; recenter: string; mapUnavailable: string };
   className?: string;
+};
+
+export type PinMapProps = {
+  lang: LiveMapProps["lang"];
+  label: string;
+  /** Pass a new object to take the map somewhere. Zoom 14 shows a town, 16 a few streets. */
+  view: { at: LatLng; zoom: number };
+  /** The person moved the map, so the pin now stands here. */
+  onMove(at: LatLng): void;
+  /** No map can be drawn. Offer another way to choose. */
+  onFail(): void;
+  /** A button over the map, such as "Use my location". It works without the map too. */
+  children?: ReactNode;
+  words: Pick<LiveMapProps["words"], "zoomIn" | "zoomOut" | "mapUnavailable">;
 };

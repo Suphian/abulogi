@@ -1,5 +1,6 @@
 import { itemDue, parseShekels, type Area, type LatLng, type Parcel, type ParcelDraft, type ParcelSize, type PaymentType } from "@/domain";
 import { importedPickup } from "@/domain/orders";
+import type { ContactDetails } from "@/domain/customers";
 import { contactFields } from "@/domain/phone";
 import { dayOf, timeOf } from "@/domain/rules";
 import { carryDraft, carryFields, type CarryFields } from "./carry/fields";
@@ -43,6 +44,8 @@ export function parseMapPin(input: string): LatLng | null {
 }
 
 export interface DraftFields extends CarryFields {
+  /** Empty for the usual pickup place. places/choice.ts reads the rest. */
+  pickup: string;
   name: string;
   phone: string;
   whatsapp: string;
@@ -51,8 +54,6 @@ export interface DraftFields extends CarryFields {
   locality: string;
   landmark: string;
   mapPin: string;
-  pickupName: string;
-  pickupPin: string;
   pickupAt: string;
   weightGrams: string;
   contents: string;
@@ -62,6 +63,25 @@ export interface DraftFields extends CarryFields {
   itemAgorot: string;
   feeAgorot: string;
   prepaidAgorot: string;
+  tracking: string;
+  /** IDs of the saved customer chosen for this parcel, and of the one to update with it. */
+  customerId: string;
+  updateCustomer: string;
+}
+
+/** The buyer's part of the form, from a parcel or a saved customer. What is missing is cleared,
+ * so nothing of the previous person stays behind. Pass the areas to leave out a town that is no longer
+ * served, because a list without it would show another town instead. */
+export function buyerFields(buyer?: ContactDetails, areas?: Area[]) {
+  const served = !areas || !buyer?.areaId || areas.some(area => area.active && area.id === buyer.areaId &&
+    area.localities.some(town => town.en === buyer.locality?.en));
+  const place = served ? buyer : undefined;
+  const pin = place?.mapPin;
+  return {
+    name: buyer?.name ?? "", ...contactFields(buyer ?? {}), email: buyer?.email ?? "",
+    areaId: place?.areaId ?? "", locality: place?.locality?.en ?? "", landmark: place?.landmark ?? "",
+    mapPin: pin ? `${pin.lat}, ${pin.lng}` : "",
+  };
 }
 
 function pickupTime(at?: string) {
@@ -71,15 +91,8 @@ function pickupTime(at?: string) {
 }
 
 export function fieldsFor(parcel?: Parcel): DraftFields {
-  const buyer = parcel?.buyer;
-  const pin = buyer?.mapPin;
-  const pickup = parcel?.pickup;
   return {
-    name: buyer?.name ?? "", ...contactFields(buyer ?? {}), email: buyer?.email ?? "", areaId: buyer?.areaId ?? "",
-    locality: buyer?.locality.en ?? "", landmark: buyer?.landmark ?? "",
-    mapPin: pin ? `${pin.lat}, ${pin.lng}` : "",
-    pickupName: pickup?.name.en ?? "",
-    pickupPin: pickup?.at ? [pickup.at.lat, pickup.at.lng].join(", ") : "",
+    pickup: "", ...buyerFields(parcel?.buyer), customerId: "", updateCustomer: "",
     pickupAt: pickupTime(parcel?.pickupAt), weightGrams: String(parcel?.weightGrams ?? ""),
     contents: parcel?.contents ?? "", size: parcel?.size ?? "small", invoiceNumber: parcel?.invoiceNumber ?? "",
     payment: parcel?.payment ?? "on_delivery",
@@ -87,6 +100,7 @@ export function fieldsFor(parcel?: Parcel): DraftFields {
     feeAgorot: parcel ? String(parcel.feeAgorot / 100) : "",
     prepaidAgorot: parcel?.prepaidAgorot === undefined ? "" : String(parcel.prepaidAgorot / 100),
     ...carryFields(parcel),
+    tracking: "yes",
   };
 }
 
@@ -98,16 +112,11 @@ export function toDraft(fields: DraftFields, area?: Area, original?: Parcel): Pa
   const { name, phone, whatsapp, email, areaId, landmark, contents, size, invoiceNumber, payment } = fields;
   const locality = area?.localities.find(item => item.en === fields.locality);
   const grams = westernDigits(fields.weightGrams.trim());
-  const place = fields.pickupName.trim();
-  const at = parseMapPin(fields.pickupPin);
-  const saved = original?.pickup;
-  const samePlace = saved && place === saved.name.en && at?.lat === saved.at?.lat && at?.lng === saved.at?.lng;
-  const pickup = samePlace ? saved : place ? { name: { en: place, ar: place }, at } : undefined;
   // Preserve the exact instant (including seconds) when editing another field.
   const pickupAt = fields.pickupAt === pickupTime(original?.pickupAt) ? original?.pickupAt
     : importedPickup(fields.pickupAt) ?? (fields.pickupAt ? "" : undefined);
   return {
-    pickup, pickupAt, weightGrams: !grams ? undefined : /^\d+$/.test(grams) ? Number(grams) : NaN,
+    pickupAt, weightGrams: !grams ? undefined : /^\d+$/.test(grams) ? Number(grams) : NaN,
     contents, size, invoiceNumber, payment, itemAgorot: amountFor(fields) ?? 0,
     feeAgorot: parseShekels(fields.feeAgorot) ?? 0,
     prepaidAgorot: payment === "prepaid" && fields.prepaidAgorot.trim()

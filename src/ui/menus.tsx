@@ -194,7 +194,7 @@ export function Menu({ label, labelledBy, items, trigger, disabled }: MenuProps)
           <button type="button" tabIndex={-1} key={item.key} data-danger={item.danger}
             role={item.checked == null ? "menuitem" : "menuitemcheckbox"} aria-checked={item.checked}
             onClick={() => { close(); item.onChoose(); }}>
-            {item.icon}{item.title}{item.checked && <Icon name="check" />}
+            {item.icon}<bdi>{item.title}</bdi>{item.note && <bdi>{item.note}</bdi>}{item.checked && <Icon name="check" />}
           </button>
         ))}
       </div>

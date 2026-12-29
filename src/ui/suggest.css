@@ -1,0 +1,23 @@
+.ui-suggest { position: relative; min-inline-size: 0; }
+.ui-suggest > [role="listbox"] {
+  position: absolute;
+  z-index: 3;
+  inset-block-start: calc(100% + 4px);
+  inset-inline: 0;
+  padding: 5px;
+  background: var(--color-raised);
+  border: var(--border-ui);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-overlay);
+}
+.ui-suggest [role="option"] {
+  display: grid;
+  align-content: center;
+  min-block-size: max(44px, var(--target-size));
+  padding: 5px 8px;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.ui-suggest [aria-selected="true"] { background: var(--color-selected); }
+.ui-suggest small { font-size: var(--text-small); color: var(--color-muted); }

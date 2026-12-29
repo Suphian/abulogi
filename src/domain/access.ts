@@ -18,6 +18,7 @@ export const permissions: Record<Command["type"], Grant[]> = {
   createParcel: shop, editParcel: shop, cancelParcel: shop, requestReturn: shop,
   openIssue: [...shop, ...dispatch],
   changeWindow: dispatch, assignParcels: dispatch,
+  changePickup: shop, savePickupPlace: shop, setDefaultPickupPlace: shop, removePickupPlace: shop,
   reorderStops: dispatch, applyPlan: dispatch, placeHold: dispatch, liftHold: dispatch, logContact: dispatch,
   scheduleRetry: dispatch, startReturn: dispatch, resolveIssue: dispatch,
   pauseArea: dispatch, resumeArea: dispatch, importCarrierReport: dispatch,
@@ -33,7 +34,8 @@ export const permissions: Record<Command["type"], Grant[]> = {
   changeRoles: admin, changePhone: admin, setVehicle: admin, suspendUser: admin, reactivateUser: admin,
   signOutDevice: accounts, signOutEverywhere: accounts, saveShop: admin,
   saveArea: admin, saveSettings: admin,
-  optimizeRoute: ["driver"], saveShopSettings: shop, buyerComplaint: ["buyer"], buyerSupport: ["buyer"], buyerRating: ["buyer"],
+  optimizeRoute: ["driver"], saveShopSettings: shop, saveCustomer: shop, removeCustomer: shop,
+  buyerComplaint: ["buyer"], buyerSupport: ["buyer"], buyerRating: ["buyer"],
   buyerConfirm: ["buyer"], buyerDirections: ["buyer"], buyerReschedule: ["buyer"], buyerRefuse: ["buyer"],
 };
 

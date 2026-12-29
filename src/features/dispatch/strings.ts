@@ -34,7 +34,7 @@ export const panelWords = {
   closeClaim: { en: "Resolve claim", ar: "معالجة المطالبة" },
   changeTime: { en: "Change delivery time", ar: "تغيير موعد التوصيل" },
   assign: { en: "Assign a driver", ar: "تعيين سائق" },
-  pickupIn: { en: "Pickup in {place}", ar: "الاستلام في {place}" },
+  pickupAt: { en: "Pickup at {place}", ar: "الاستلام من {place}" },
   from: { en: "From {place}", ar: "من {place}" },
   contact: { en: "Contact {name}", ar: "التواصل مع {name}" },
   payment: { en: "Payment", ar: "الدفع" },

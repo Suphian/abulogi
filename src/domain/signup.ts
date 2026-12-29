@@ -2,7 +2,8 @@ import { shopOf } from "./access";
 import { accountNumbers } from "./contact";
 import { fail, required, type Context, type Handlers } from "./context";
 import { emailFor } from "./identity";
-import { mobile, validPoint } from "./rules";
+import { firstPlace } from "./pickups";
+import { mobile } from "./rules";
 import type { Actor, Env, Id, Shop, User } from "./types";
 import { checkedVehicle } from "./vehicles";
 
@@ -39,12 +40,9 @@ export const signup = {
 
     if (account.kind === "merchant") {
       const shopName = required(account.shopName, "shopName");
-      const { address, at } = account.pickup;
       const shop: Shop = {
         id: ctx.env.newId(), name: { en: shopName, ar: shopName }, contactName: person, ...numbers,
-        address: { en: required(address.en, "pickup"), ar: required(address.ar, "pickup") },
-        ...(at && { at: validPoint(at) ? at : fail("missing_field", "pickup") }),
-        status: "active", payoutAccount: { bank: "", last4: "", updatedAt: "" },
+        ...firstPlace(ctx, account.pickup), status: "active", payoutAccount: { bank: "", last4: "", updatedAt: "" },
       };
       shops.push(shop);
       users.push({ ...user, roles: ["merchant"], status: "active", shopId: shop.id });

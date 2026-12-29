@@ -1,6 +1,7 @@
 import type { DayPlace } from "./api";
+import { pickupOf, placeTitle } from "./pickups";
 import { nextStep } from "./rules";
-import type { Area, LatLng, Parcel, Shop, TripDetails } from "./types";
+import type { Area, LatLng, Parcel, Shop, Text2 } from "./types";
 
 // Approximate town centres. The individual stops are fictional offsets from them.
 export const townPins: Record<string, LatLng> = {
@@ -17,19 +18,18 @@ export const townPins: Record<string, LatLng> = {
   "As-Samu": { lat: 31.397, lng: 35.066 },
 };
 
-export function pickupSpot(trip: TripDetails, shop: Shop) {
-  const place = trip.pickup ?? shop;
-  const name = { en: place.name.en, ar: place.name.ar };
-  const at = place.at ? { lat: place.at.lat, lng: place.at.lng } : null;
-  const key = trip.pickup ? JSON.stringify([shop.id, place.id, at, name]) : shop.id;
-  return { name, at, key };
+/** The middle of a town, for a place nobody has pinned. */
+export function townCentre(town: Text2 | undefined, areas: readonly Area[]): LatLng | undefined {
+  return town && (townPins[town.en] ?? areas.find(a => a.localities.some(l => l.en === town.en))?.center);
 }
 
-export function pickupOf(state: { shops: readonly Shop[] }, parcel: Parcel): Shop {
-  const shop = state.shops.find(s => s.id === parcel.shopId)!;
-  if (!parcel.pickup || !shop) return shop;
-  const { name, at } = pickupSpot(parcel, shop);
-  return { ...shop, name, address: name, at: at ?? undefined };
+export function pickupSpot(p: Parcel, shop: Shop, areas: readonly Area[]) {
+  const place = pickupOf({ shops: [shop] }, p);
+  const at = place.at ?? townCentre(place.locality, areas) ?? null;
+  // A saved place can move while a driver still has a booking at the old door.
+  const door = place.at ? [place.at.lat, place.at.lng] : [place.locality?.en, place.landmark];
+  const key = JSON.stringify([shop.id, place.id, ...door]);
+  return { name: placeTitle(shop, place), at, key, id: place.id };
 }
 
 export function middle(points: LatLng[]): LatLng | null {
@@ -50,7 +50,7 @@ function placeKind(p: Parcel): DayPlace["kind"] | null {
   }
 }
 
-/** Groups open parcels by where their next handoff happens: the shop or
+/** Groups open parcels by where their next handoff happens: the pickup place or
  * the buyer's town. A town sits on its centre, so a shared map never shows a
  * buyer's door. Pass parcels from a permission-checked read. Places the map
  * cannot locate are left out. */
@@ -58,21 +58,27 @@ export function placesFor(
   parcels: readonly Parcel[], shops: readonly Shop[], areas: readonly Area[],
 ): DayPlace[] {
   const places = new Map<string, DayPlace>();
+  const keys = new Set<string>();
   for (const p of parcels) {
     const kind = placeKind(p);
     if (!kind) continue;
-    const shop = kind === "shop" ? pickupOf({ shops }, p) : undefined;
+    const shop = kind === "shop" ? shops.find(s => s.id === p.shopId) : undefined;
+    const spot = shop && pickupSpot(p, shop, areas);
     const town = p.buyer.locality;
-    const key = kind === "shop" ? "shop:" + (shop && pickupSpot(p, shop).key) : "town:" + town.en;
-    const place = places.get(key);
+    if (kind === "shop" && !spot) continue;
+    const location = spot?.key ?? "town:" + town.en;
+    const place = places.get(location);
     if (place) {
       place.parcels.push(p);
       continue;
     }
-    const at = kind === "shop" ? shop?.at
-      : townPins[town.en] ?? areas.find(a => a.id === p.buyer.areaId)?.center;
-    const name = kind === "shop" ? shop?.name : town;
-    if (at && name) places.set(key, { key, kind, name, at, parcels: [p] });
+    const at = spot ? spot.at : townPins[town.en] ?? areas.find(a => a.id === p.buyer.areaId)?.center;
+    if (!at) continue;
+    // Keep coordinates and landmarks out of the dispatch URL.
+    const base = spot ? "shop:" + spot.id : location;
+    const key = keys.has(base) ? base + ":" + p.id : base;
+    keys.add(key);
+    places.set(location, { key, kind, name: spot?.name ?? town, at, parcels: [p] });
   }
   return [...places.values()];
 }

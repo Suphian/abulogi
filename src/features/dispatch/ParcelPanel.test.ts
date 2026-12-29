@@ -56,9 +56,10 @@ it("labels the full contacts and order, omits empty records and shows the active
   expect(visible).toContain("Needs actionQuestion fromKhutwa ShoesMessageWhen will the order arrive?Answer");
   expect(visible).not.toMatch(/Issues|Attempts|Calls|Proof of delivery|Receipts|Return fee/);
   expect(visible).toMatch(/BuyerJamalPhone.+Address.+Map.+Buyer’s replyNo reply yetBuyer pageOpenCopy linkPrivate link · No message sent/);
-  expect(visible).toMatch(/ShopKhutwa ShoesContact personSameerPhone.+AddressHebronMap/);
+  expect(visible).toMatch(/ShopKhutwa ShoesContact personSameerPhone.+Pickup locationStore · HebronLandmarkGround floor, next to the juice shopMap/);
   expect(html.match(/href="tel:/g)).toHaveLength(2);
-  expect(html.match(/google.com\/maps/g)).toHaveLength(2);
+  expect(html.match(/google.com\/maps\/search/g)).toHaveLength(2);
+  expect(html.match(/map_action=pano/g)).toHaveLength(1);
   expect(html.match(/aria-label="Contact /g)).toHaveLength(3);
   expect(page("ABU-1020", { buyerToken: "" })).not.toMatch(/href="\/b\/|Copy link|Buyer page/);
 });

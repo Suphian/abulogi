@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { button, chooseLanguage, createOrder, field, offlineTiles, start } from "./helpers";
 
 // Made-up numbers that no sample person has.
@@ -53,14 +53,29 @@ async function openRequest(page: Page) {
   await expect(page.getByRole("definition").filter({ hasText: /^Car$/ })).toBeVisible();
 }
 
+const pickupTown = (scope: Page | Locator) => scope.getByRole("combobox", { name: "Town or neighborhood" });
+const pickup = (page: Page) => button(page, /^Pick up from ./);
+
 test("a merchant signs up, sends a parcel and adds bank details later", async ({ page }) => {
+  await offlineTiles(page);
   await confirmPhone(page, "Merchant");
   await button(page, "Create account").click();
   await expect(field(page, "Shop name")).toBeFocused();
   await expect(page.getByText("This field is required.")).toBeVisible();
   await field(page, "Shop name").fill("Test Shop");
   await field(page, "Your name").fill("Test Merchant");
-  await page.getByRole("combobox", { name: "Pickup town" }).selectOption({ label: "Halhul" });
+  // A pin comes first. With one, there is nothing to type about the place.
+  const landmark = field(page, "Landmark"), pin = button(page, "Pin this location");
+  expect((await pin.boundingBox())!.y).toBeLessThan((await pickupTown(page).boundingBox())!.y);
+  await expect(landmark).toBeVisible();
+  await pin.click();
+  const map = page.getByRole("dialog", { name: "Pickup location" });
+  await field(map, "Or paste a map link").fill("31.5801, 35.1002");
+  await button(map, "Confirm location").click();
+  await expect(landmark).toHaveCount(0);
+  await button(page, "Create account").click();
+  await expect(pickupTown(page)).toBeFocused();
+  await pickupTown(page).selectOption({ label: "Halhul" });
   await button(page, "Create account").click();
   await expect(page).toHaveURL("/shop");
   await expect(page.getByRole("main")).toContainText("Test Shop");
@@ -71,7 +86,14 @@ test("a merchant signs up, sends a parcel and adds bank details later", async ({
   await page.goto("/sign-up");
   await expect(page).toHaveURL("/shop");
 
+  await page.goto("/shop/new");
+  await expect(pickup(page)).toHaveAccessibleName("Pick up from Store · Halhul");
   await createOrder(page);
+  await expect(pickup(page)).toHaveAccessibleName("Pick up from Store · Halhul");
+  // The only pickup location can be corrected, but not removed.
+  await page.goto("/shop/settings");
+  await button(page, "Options for Store").click();
+  await expect(page.getByRole("menuitem")).toHaveText(["Edit"]);
   await page.goto("/shop/payouts");
   await field(page, "Bank").fill("Test Bank");
   await field(page, "Last 4 digits").fill("1234");
@@ -128,7 +150,11 @@ test("an unknown email at sign-in belongs to the new account", async ({ page }) 
   await enterCode(page);
   await field(page, "Shop name").fill("Test Shop");
   await field(page, "Your name").fill("Test Merchant");
-  await page.getByRole("combobox", { name: "Pickup town" }).selectOption({ label: "Halhul" });
+  await pickupTown(page).selectOption({ label: "Halhul" });
+  // A town alone would not lead a driver to the door.
+  await button(page, "Create account").click();
+  await expect(field(page, "Landmark")).toBeFocused();
+  await field(page, "Landmark").fill("Next to the bakery");
   await button(page, "Create account").click();
   await expect(page).toHaveURL("/shop");
 

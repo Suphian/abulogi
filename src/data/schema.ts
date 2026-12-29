@@ -59,6 +59,7 @@ export function isAppState(value: unknown): value is AppState {
       text(area.name) && point(area.center) && Array.isArray(area.localities) && area.localities.every(text)
     ) &&
     rows(value.parcels) && value.parcels.every((parcel) =>
+      typeof parcel.trackingNumber === "string" && typeof parcel.buyerToken === "string" &&
       Number.isSafeInteger(parcel.serviceFeeBps) && Number.isSafeInteger(parcel.serviceFeeAgorot) &&
       (parcel.cancelledDrivers === undefined || (Array.isArray(parcel.cancelledDrivers) &&
         parcel.cancelledDrivers.every((id: unknown) => typeof id === "string"))) &&

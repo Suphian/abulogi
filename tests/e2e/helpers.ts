@@ -31,12 +31,16 @@ export async function offlineTiles(page: Page) {
   });
 }
 
+/** How every page writes a tracking number. */
+export const trackingNumber = /^\d{4} \d{4} \d{4}$/;
+
 export function button(scope: Page | Locator, name: string | RegExp) {
   return scope.getByRole("button", { name, exact: typeof name === "string" });
 }
 
 export function field(scope: Page | Locator, name: string) {
-  return scope.getByRole("textbox", { name, exact: true });
+  // A text field with suggestions is a combobox.
+  return scope.getByRole("textbox", { name, exact: true }).or(scope.getByRole("combobox", { name, exact: true }));
 }
 
 export async function chooseLanguage(page: Page, language: Language) {

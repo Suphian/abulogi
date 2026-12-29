@@ -33,7 +33,7 @@ export function fixture(seeded = false) {
   let state = createSeedState(env);
   if (!seeded) {
     state = { ...state, nextParcelNumber: 1, parcels: [], payouts: [], audit: [], issues: [],
-      messages: [], remittances: [], driverLocations: [], areas: state.areas.map(a => ({ ...a, paused: null })) };
+      messages: [], remittances: [], driverLocations: [], customers: [], areas: state.areas.map(a => ({ ...a, paused: null })) };
   }
   const actor = (who: string | Actor) => typeof who === "string" ? user(who) : who;
   function run(who: string | Actor, command: Command) {

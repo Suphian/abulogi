@@ -68,7 +68,8 @@ export function conversationsFor(state: AppState, actor: Actor | null, now?: Dat
         // Only dispatch with access to this specific parcel can open its private link.
         const link = parcel.buyerToken ? "/b/" + encodeURIComponent(parcel.buyerToken) : undefined;
         add("buyer-" + buyerKey(parcel.buyer), { kind: "buyer", name: parcel.buyer.name }, {
-          ...entry, message: { ...message, link },
+          ...entry, message: { ...message, link,
+            values: values.tracking ? { ...values, tracking: parcel.trackingNumber } : values },
         });
         break;
       }

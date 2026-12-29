@@ -1,5 +1,7 @@
 import { sayText } from "@/domain/demoText";
 import type { Lang, Message, MessageTemplate, Text2 } from "@/domain";
+import { showTrackingNumber } from "@/domain/trackingNumber";
+import { pageAddress } from "@/features/tracking/share";
 import {
   driverUpdateKind, failureOwner, failureReason, formatDay, formatMoney, formatTime,
   formatWindow, holdReason, role, translate, type Values,
@@ -77,6 +79,12 @@ const payout = (v: Raw, lang: Lang) => ({
   reference: v.reference ? translate(words.reference, lang, { reference: ltr(v.reference) }) : "",
 });
 
+// Ends the sentence. Staff who do not see the number get only the full stop, and a web address
+// gets none, because it could end up inside the link.
+const tracking = (v: Raw) => ({
+  tracking: v.tracking ? ": " + ltr(showTrackingNumber(v.tracking)) + (v.address ? " " + ltr(v.address) : ".") : ".",
+});
+
 export const templates: Record<MessageTemplate, Template> = {
   invite: message("invite", (v, lang) => ({
     roles: v.roles.split(", ").map(r => role[r as keyof typeof role][lang]).join(words.separator[lang]),
@@ -95,6 +103,8 @@ export const templates: Record<MessageTemplate, Template> = {
   }),
   buyer_confirm_request: buyer("buyer_confirm_request", delivery),
   support_reply_buyer: buyer("support_reply_buyer", () => ({})),
+  tracking_buyer: buyer("tracking_buyer", tracking),
+  fee_changed_buyer: buyer("fee_changed_buyer", (v, lang) => ({ ...tracking(v), amount: money(v.amount, lang) })),
   buyer_out_for_delivery: buyer("buyer_out_for_delivery", delivery),
   delay_dispatch: message("delay_dispatch", (v, lang) => ({
     reason: reasons[v.reason]?.[lang] ?? (v.reason ? sayText(v.reason, lang) : words.review[lang]),
@@ -122,13 +132,23 @@ export const templates: Record<MessageTemplate, Template> = {
   payout_overdue_finance: message("payout_overdue_finance", payout),
 };
 
-export function renderMessage(message: Pick<Message, "template" | "values">, lang: Lang) {
-  return templates[message.template](message.values, lang);
+/** Buyer alerts retain the text only. Staff conversations may also include a channel and link. */
+export type MessageBody = Pick<Message, "template" | "values" | "link"> & Partial<Pick<Message, "channel">>;
+
+/** What a recipient taps in a tracking message. Only an email can turn the number itself into a link. */
+export function trackingTap({ channel, values, link }: MessageBody) {
+  if (!values.tracking || !channel || !link) return null;
+  return channel === "email" ? showTrackingNumber(values.tracking) : pageAddress(link);
 }
 
-/** For one line in a list, where the help number at the end would only be cut off. */
-export function previewMessage(message: Pick<Message, "template" | "values">, lang: Lang) {
-  const text = renderMessage(message, lang), { support } = message.values;
+export function renderMessage(message: MessageBody, lang: Lang) {
+  const address = message.channel === "email" ? null : trackingTap(message);
+  return templates[message.template](address ? { ...message.values, address } : message.values, lang);
+}
+
+/** For one line in a list, where a link or the help number at the end would only be cut off. */
+export function previewMessage(message: MessageBody, lang: Lang) {
+  const text = templates[message.template](message.values, lang), { support } = message.values;
   const end = support ? help(support, lang) : "";
   return end && text.endsWith(end) ? text.slice(0, -end.length) : text;
 }

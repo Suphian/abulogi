@@ -53,11 +53,13 @@ Import from `@/ui`. The [exports](index.ts) and [prop types](types.ts) are the c
 
 `CommandMenu` is controlled. Supply `open`, `onClose`, `query`, `onQuery`, `label`, `placeholder`, `empty` and `groups` of `{ key, title, items }`. An item has `key`, `title`, `onChoose()` and optional `note`, `icon` and `find`. Put translated aliases in `find`. All query words must occur across the title, note and aliases. Arabic marks and common alef and ya variants are ignored. The screen owns the shortcut, permitted results and what happens on selection. In `onChoose`, close the menu or replace it with another view.
 
-`Menu` takes `label` or `labelledBy`, `trigger`, optional `disabled` and `items` of `{ key, title, icon?, checked?, danger?, onChoose }`. Pass the contents of the trigger, since the component supplies the button. Set `checked` to a boolean for a toggle. Omit it for ordinary actions.
+`Menu` takes `label` or `labelledBy`, `trigger`, optional `disabled` and `items` of `{ key, title, note?, icon?, checked?, danger?, onChoose }`. A `note` follows the title more quietly, such as a town after a name. Pass the contents of the trigger, since the component supplies the button. Set `checked` to a boolean for a toggle. Omit it for ordinary actions.
 
 ## Theme and map
 
 Set `data-theme` on the document element to `light` or `dark`. Remove it to follow the device. The map reads resolved colors from the same stylesheet and updates when the preference changes. Import `LiveMap` and its geometry helpers from `@/ui/map`, and `Icon` from `@/ui/icons`. The [map contract](map/types.ts) lists route geometry, marker labels, focus and control text. A point with `count` draws a counter for a place that holds things: `icon` for a pickup place, `kind: "area"` for a town drawn as a soft disc, `alert` and `open` for trouble and for nobody assigned, each with a mark or a dashed edge and never color alone. A changed counter plays one short ring, and none under reduced motion. A vehicle `tag` shows its name and how fresh its position is. Pass `steady` to keep the camera still while markers change, and `note` for a quiet line such as "positions are simulated". The credits stay visible on every map.
+
+`PinMap`, also from `@/ui/map`, lets a person choose one spot. The pin stays in the middle and the map moves under it, by thumb, mouse, tap or arrow keys. `onMove` reports only what the person did. Pass a new `view` object to take them somewhere, and buttons as `children`. `onFail` means there is no map, so offer another way.
 
 ## Forms and filters
 
@@ -66,6 +68,7 @@ Set `data-theme` on the document element to `light` or `dark`. Remove it to foll
 | `Field` | `label`, `hint?`, `error?`, `optional?` (translated text), one direct control as the child |
 | `TextInput`, `TextArea`, `PasswordInput`, `DayInput`, `TimeInput`, `MoneyInput`, `CodeInput` | Native props and change events. Read `event.currentTarget.value`. Money stays a string until the screen parses it. Code accepts six digits. |
 | `PhoneInput` | Native input props. A flag and code open a short list, and the number groups itself. Callers and forms get the plain number: `0599000001`, or `+972599000001` for another code. `codes` changes the list. `orEmail` also takes an email. |
+| `SuggestInput` | Native text input props, `suggestions: { key, title, note? }[]`, `onChoose(key)` and translated `listLabel`, `countText` and `chosenText` for a screen reader. Pass at most five suggestions for the current value, and `control={PhoneInput}` for a number. The arrow keys, Enter and Escape work, and Enter still submits when nothing is highlighted. |
 | `SearchInput`, `Checkbox` | Native input props and `label?`. Checkbox also accepts children and uses `checked`. |
 | `Select` | Native select props and `options: { value, label, disabled? }[]` |
 | `ChoiceLine` | `label`, `value` in words, native button props. One line that opens a dialog with several choices. |

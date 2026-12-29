@@ -1,7 +1,8 @@
 import { active, assigned, has, managesArea, managesRuns, seesDriver } from "./access";
 import type { DayBoard, DomainApi, PlanStop, RunPoint, RunView } from "./api";
 import { defaultOrigin, estimate, pickupKey, project, routeTools, type Work } from "./routing";
-import { pickupOf, townPins } from "./places";
+import { pickupOf } from "./pickups";
+import { pickupSpot, townPins } from "./places";
 import { forDriver, visible } from "./reads";
 import { areaLoad, dayOf, isOpen, lateSince, nextStep, windowEnd } from "./rules";
 import type { AppState, Day, Holder, Parcel, Shop } from "./types";
@@ -18,14 +19,13 @@ function courier(holder: Holder | undefined) {
   return holder?.kind === "driver" ? holder.userId : holder?.kind === "carrier" ? "carrier" : null;
 }
 
-function routeShop(s: AppState, p: Parcel): Shop {
-  const shop = pickupOf(s, p);
-  return { ...shop, payoutAccount: { bank: "", last4: "", updatedAt: "" } };
+function routeShop(shop: Shop): Shop {
+  return { ...shop, pickupPlaces: undefined, payoutAccount: { bank: "", last4: "", updatedAt: "" } };
 }
 
 type Visit = { parcel: Parcel; doneAt: string | null };
 
-function groupedPoint(key: string, place: Pick<Shop, "at" | "name">,
+function groupedPoint(key: string, place: Work["spot"],
                       visits: Visit[]): RunPoint {
   const doneAt = visits.every(v => v.doneAt) ? visits.map(v => v.doneAt!).sort().at(-1)! : null;
   return { key, kind: "shop", at: place.at ?? null, name: place.name, state: doneAt ? "done" : "next",
@@ -33,11 +33,11 @@ function groupedPoint(key: string, place: Pick<Shop, "at" | "name">,
 }
 
 function stopPoint(s: AppState, p: Parcel, kind: "delivery" | "return", doneAt: string | null): RunPoint {
-  const shop = routeShop(s, p);
+  const spot = pickupSpot(p, s.shops.find(x => x.id === p.shopId)!, s.areas);
   const area = s.areas.find(a => a.id === p.buyer.areaId);
   return { key: kind + "-" + p.id, kind, state: doneAt ? "done" : "next", doneAt,
-    at: kind === "return" ? shop.at ?? null : p.buyer.mapPin ?? townPins[p.buyer.locality.en] ?? area?.center ?? null,
-    name: kind === "return" ? shop.name : p.buyer.locality, window: p.window, parcelIds: [p.id] };
+    at: kind === "return" ? spot.at : p.buyer.mapPin ?? townPins[p.buyer.locality.en] ?? area?.center ?? null,
+    name: kind === "return" ? spot.name : p.buyer.locality, window: p.window, parcelIds: [p.id] };
 }
 
 export const runFor: DomainApi["runFor"] = (s, actor, driverId, day, now) => {
@@ -50,7 +50,7 @@ export const runFor: DomainApi["runFor"] = (s, actor, driverId, day, now) => {
 
   const id = driverId ?? "carrier";
   const live = day === dayOf(now);
-  const { workFor, instant } = routeTools();
+  const { workFor, instant } = routeTools(s.areas);
   const work: Work[] = [];
   const collected = new Map<string, Visit[]>();
   const shops = new Map(s.shops.map(shop => [shop.id, shop]));
@@ -123,16 +123,17 @@ export const runFor: DomainApi["runFor"] = (s, actor, driverId, day, now) => {
     const key = pickupKey(first);
     const visits = collected.get(key) ?? [];
     collected.delete(key);
-    const shop = routeShop(s, first.parcel);
+    const shop = routeShop(shops.get(first.parcel.shopId)!);
+    const place = pickupOf(s, first.parcel);
     const parcels = stop.parcelIds.map(id => byId.get(id)!.parcel);
-    pickups.push({ shop, parcels });
+    pickups.push({ shop, place, parcels });
     visits.push(...parcels.map(parcel => ({ parcel, doneAt: null })));
-    return groupedPoint("shop-" + first.parcel.id, shop, visits);
+    return groupedPoint("shop-" + first.parcel.id, first.spot, visits);
   });
   const points: RunPoint[] = [];
   for (const visits of collected.values()) {
     const first = visits[0].parcel;
-    points.push(groupedPoint("shop-" + first.id, routeShop(s, first), visits));
+    points.push(groupedPoint("shop-" + first.id, pickupSpot(first, shops.get(first.shopId)!, s.areas), visits));
   }
   points.push(...stops, ...upcoming);
   const next = points.find(point => !point.doneAt);

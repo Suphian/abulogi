@@ -8,6 +8,7 @@ import {
   type Actor, type Command, type Role,
 } from "./index";
 import { personFor } from "./identity";
+import { pickupOf, pickupPlacesFor } from "./pickups";
 import { hasPayoutAccount } from "./signup";
 import { vehicleKinds } from "./vehicles";
 
@@ -15,8 +16,9 @@ const phone = "0599000097";
 const visitor: Actor = { kind: "visitor", phone };
 const dura = { en: "Dura", ar: "دورا" };
 type SignUp = Extract<Command, { type: "signUp" }>;
+const store = { name: { en: "Store", ar: "المتجر" }, locality: dura, landmark: "", at: { lat: 31.5, lng: 35.02 } };
 const merchant: SignUp = { type: "signUp", name: "Huda", account: {
-  kind: "merchant", shopName: "Huda Books", pickup: { address: dura, at: { lat: 31.5, lng: 35.02 } } } };
+  kind: "merchant", shopName: "Huda Books", pickup: store } };
 const newDriver: SignUp = { type: "signUp", name: "Nabil", account: {
   kind: "driver", vehicle: "motorbike", areaIds: ["dura", "yatta"] } };
 const bank: Command = { type: "addPayoutAccount", bank: "Test Bank", last4: "4321" };
@@ -49,7 +51,7 @@ describe("a merchant who signs up", () => {
     const added = f.s.shops.filter(s => !before.shops.some(old => old.id === s.id));
     expect(added).toEqual([{
       id: person.shopId, name: { en: "Huda Books", ar: "Huda Books" }, contactName: "Huda", phone,
-      address: dura, at: { lat: 31.5, lng: 35.02 }, status: "active",
+      address: dura, at: { lat: 31.5, lng: 35.02 }, pickupPlaces: [{ ...store, id: expect.any(String) }], status: "active",
       payoutAccount: { bank: "", last4: "", updatedAt: "" },
     }]);
     expect(f.s.users.length).toBe(before.users.length + 1);
@@ -65,6 +67,15 @@ describe("a merchant who signs up", () => {
     f.blocked(id, { type: "assignParcels", parcelIds: [parcel.id], assignee: { kind: "driver", userId: driver } }, "not_allowed");
   });
 
+  it("has one saved pickup location, chosen for the first parcel, and cannot be left without it", () => {
+    const { f, id } = joined(merchant, true);
+    const [place, ...others] = pickupPlacesFor(f.s, user(id));
+    expect(others).toEqual([]);
+    f.run(id, create);
+    expect(pickupOf(f.s, parcelsFor(f.s, user(id))[0])).toEqual(place);
+    f.blocked(id, { type: "removePickupPlace", placeId: place.id }, "wrong_status");
+  });
+
   it("sees no other shop, person or money", () => {
     const { f, id, person } = joined(merchant, true);
     const me = user(id);
@@ -78,7 +89,7 @@ describe("a merchant who signs up", () => {
     f.blocked(id, { type: "approvePayout", payoutId: f.s.payouts[0].id }, "not_allowed");
   });
 
-  it("needs a shop name, a person and a pickup place", () => {
+  it("needs a shop name, a person and a pickup location a driver can find", () => {
     const f = fixture();
     const account = merchant.account as Extract<SignUp["account"], { kind: "merchant" }>;
     const tryWith = (change: Partial<typeof account>, field: string, name = "Huda") => {
@@ -87,8 +98,13 @@ describe("a merchant who signs up", () => {
     };
     tryWith({}, "name", "  ");
     tryWith({ shopName: " " }, "shopName");
-    tryWith({ pickup: { address: { en: "", ar: "" } } }, "pickup");
-    tryWith({ pickup: { address: dura, at: { lat: 131, lng: 35 } } }, "pickup");
+    tryWith({ pickup: { ...store, locality: undefined } }, "locality");
+    tryWith({ pickup: { ...store, at: { lat: 131, lng: 35 } } }, "at");
+    // A town alone is not enough. It takes a pin or a landmark.
+    tryWith({ pickup: { ...store, at: undefined } }, "landmark");
+    f.run(visitor, { ...merchant, account: { ...account, pickup: { ...store, at: undefined, landmark: " Next to the bakery " } } });
+    expect(f.s.shops.at(-1)).toMatchObject({ address: dura, pickupPlaces: [{ locality: dura, landmark: "Next to the bakery" }] });
+    expect(f.s.shops.at(-1)!.at).toBeUndefined();
   });
 });
 

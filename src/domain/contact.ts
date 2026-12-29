@@ -18,7 +18,7 @@ export function accountNumbers(phone: string, whatsapp?: string) {
 }
 
 /** Any one of the three is enough to reach a buyer. */
-export function buyerContact(buyer: Buyer) {
+export function buyerContact(buyer: Pick<Buyer, "phone" | "whatsapp" | "email">) {
   const { phone, whatsapp } = numbers(buyer.phone, buyer.whatsapp);
   const email = buyer.email?.trim() ? emailFor(buyer.email) ?? fail("bad_email", "email") : undefined;
   if (!phone && !whatsapp && !email) fail("bad_phone", "phone");

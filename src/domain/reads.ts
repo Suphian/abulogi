@@ -4,6 +4,7 @@ import { canReply } from "./buyer";
 import { balanceOf, driverPayFor, itemDue, payable, paymentSteps, sharesFor, shiftAmounts } from "./money";
 import { phoneMatches } from "./phone";
 import { dayOf, isOpen, lateSince, nextStep, normalized } from "./rules";
+import { trackingNumberFrom } from "./trackingNumber";
 import type { Actor, AppState, MoneyEntry, Parcel, User } from "./types";
 
 function driverEntry(e: MoneyEntry): MoneyEntry {
@@ -14,7 +15,7 @@ function driverEntry(e: MoneyEntry): MoneyEntry {
 export function forDriver(p: Parcel, driverId: string): Parcel {
   const needsBuyer = assigned(p, driverId) && ["confirmed", "picked_up", "out_for_delivery"].includes(p.status);
   const result: Parcel = {
-    ...p, buyerToken: "", submitKey: "", serviceFeeBps: 0, serviceFeeAgorot: 0, returnFeeAgorot: 0,
+    ...p, buyerToken: "", trackingNumber: "", submitKey: "", serviceFeeBps: 0, serviceFeeAgorot: 0, returnFeeAgorot: 0,
     feeAgorot: assigned(p, driverId) ? p.feeAgorot : 0,
     collectionBalanceAgorot: balanceOf(p).balanceAgorot,
     entries: p.entries.filter(e => e.kind === "payment" && e.by === driverId).map(driverEntry),
@@ -55,7 +56,7 @@ export function visible(p: Parcel, user: User): Parcel {
     delete p.prepaidAgorot;
   }
   if (has(user, "dispatcher") && inArea(user, p.buyer.areaId)) return { ...p };
-  if (has(user, "owner", "finance", "admin", "payout_approver")) return { ...p, buyerToken: "" };
+  if (has(user, "owner", "finance", "admin", "payout_approver")) return { ...p, buyerToken: "", trackingNumber: "" };
   if (has(user, "merchant") && user.shopId === p.shopId) {
     return { ...p, cancelledDrivers: undefined, buyerToken: "", hold: p.hold && withoutNote(p.hold),
       history: p.history.map(withoutNote), attempts: p.attempts.map(withoutNote),
@@ -77,7 +78,10 @@ export const parcelFor: DomainApi["parcelFor"] = (s, a, id) => {
 
 export const searchParcels: DomainApi["searchParcels"] = (s, a, query) => {
   const text = normalized(query);
-  return parcelsFor(s, a).filter(({ id, invoiceNumber, buyer }) =>
+  // The number a recipient reads out over the phone, matched in full.
+  const number = trackingNumberFrom(query);
+  const tracked = number && s.parcels.find(p => p.trackingNumber === number)?.id;
+  return parcelsFor(s, a).filter(({ id, invoiceNumber, buyer }) => id === tracked ||
     [id, invoiceNumber, buyer.name, buyer.email].some(value => value && normalized(value).includes(text)) ||
     phoneMatches(query, buyer.phone, buyer.whatsapp));
 };
@@ -107,7 +111,10 @@ export const trackFor: DomainApi["trackFor"] = (s, a, id) => {
   const p = visible(original, u);
   // A driver's view omits office receipts. Never infer a balance from incomplete collections.
   const collections = (parcel: Parcel) => parcel.entries.filter(e => e.kind === "payment").length;
-  return track(p, collections(p) === collections(original));
+  const events = track(p, collections(p) === collections(original));
+  // History keeps the shop's own town, which is all a buyer may know. Staff see where it was collected.
+  const place = p.pickup?.locality;
+  return place ? events.map(e => e.type === "picked_up" ? { ...e, place } : e) : events;
 };
 
 export function buyerView(s: AppState, token: string): BuyerView | null {
@@ -132,7 +139,7 @@ export function buyerView(s: AppState, token: string): BuyerView | null {
   const support = requests(feedback?.support);
   const alerts = s.messages.filter(m => m.to.kind === "buyer" && m.parcelId === p.id && m.link === "/b/" + token)
     .map(({ at, template, values }) => ({ at, template, values })).reverse();
-  return { stars: feedback?.stars, complaints, support, alerts, parcelId: p.id, shopName: shop.name, contents: p.contents, status: p.status,
+  return { stars: feedback?.stars, complaints, support, alerts, parcelId: p.id, trackingNumber: p.trackingNumber, shopName: shop.name, contents: p.contents, status: p.status,
     onHold: !!p.hold, window: p.window, itemAgorot: itemDue(p), feeAgorot: p.feeAgorot,
     amountDueAgorot: p.amountDueAgorot, payment: p.payment,
     landmark: p.buyer.landmark, locality: p.buyer.locality, reply: p.buyerReply,
@@ -190,7 +197,7 @@ export const shopsFor: DomainApi["shopsFor"] = (s, a) => {
   return s.shops.flatMap(shop => {
     if (shop.id === own?.id) return [shop];
     if (s.parcels.some(p => p.shopId === shop.id && seesParcel(s, u, p))) {
-      return [{ ...shop, payoutAccount: { bank: "", last4: "", updatedAt: "" } }];
+      return [{ ...shop, payoutAccount: { bank: "", last4: "", updatedAt: "" }, pickupPlaces: undefined }];
     }
     return [];
   });

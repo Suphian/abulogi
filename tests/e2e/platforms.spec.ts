@@ -48,7 +48,8 @@ test("find the COD order, and scan the merchant’s screen as the assigned drive
   await expect(stop.getByText(id, { exact: true })).toBeVisible();
   await expect(stop).toContainText("Sample Buyer");
   await expect(stop).toContainText("+970 56 900 0999");
-  await expect(stop).toContainText("Opposite the sample shop");
+  await expect(stop).toContainText("Ground floor, next to the juice shop");
+  await expect(stop).not.toContainText("Opposite the sample shop");
   await expect(stop).toContainText("₪200");
   await expect(button(stop, "Show QR code")).toHaveCount(0);
   await expect(waiting).toBeVisible();
@@ -63,6 +64,8 @@ test("find the COD order, and scan the merchant’s screen as the assigned drive
   await button(relay, "Close").click();
   await button(stop, "Start delivery").click();
   await expect(stop).toContainText("On the way");
+  await expect(stop).toContainText("Opposite the sample shop");
+  await expect(stop).not.toContainText("Ground floor, next to the juice shop");
   await expect(button(stop, "Show QR code")).toBeVisible();
 });
 

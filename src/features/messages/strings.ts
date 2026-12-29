@@ -151,6 +151,14 @@ export const copy: Record<MessageTemplate, Text2> = {
     en: "Support replied about {id}. Open your tracking page to read the reply.",
     ar: "ردّ فريق الدعم على طلبك بخصوص الطرد {id}. افتح صفحة التتبّع لقراءة الرد.",
   },
+  tracking_buyer: {
+    en: "Track your parcel from {shop}{tracking}",
+    ar: "تتبّع طردك من {shop}{tracking}",
+  },
+  fee_changed_buyer: {
+    en: "The delivery fee changed. You now pay {amount} at the door. Track your parcel from {shop}{tracking}",
+    ar: "تغيّرت أجرة التوصيل. المطلوب عند الاستلام الآن {amount}. تتبّع طردك من {shop}{tracking}",
+  },
   delivered_buyer: {
     en: "Your parcel {id} was delivered {when}.",
     ar: "تم تسليم طردك {id} بتاريخ {when}.",

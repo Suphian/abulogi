@@ -40,6 +40,7 @@
   .ui-customer summary:hover { background: var(--color-hover); }
 }
 .ui-customer details[open] > summary { background: var(--color-selected); }
+.ui-customer-open { padding: 12px var(--panel-padding); padding-inline-start: calc(var(--panel-padding) + 26px); }
 .ui-customer .ui-list { padding-inline-start: 26px; }
 .ui-customer .ui-list-row:last-child { border-block-end: none; }
 .ui-customer-person, .ui-customer-status { display: flex; align-items: center; gap: 8px; }
@@ -73,5 +74,9 @@
   .ui-customer-status { grid-row: 1; justify-self: end; color: var(--color-ink); }
   .ui-customer time { grid-row: 2; }
   .ui-customer-total { grid-row: 3; }
+  /* Nothing was sent to them yet, so their contact gets the whole row. */
+  .ui-customer summary:not(:has(time)) > .ui-customer-person { grid-column: 2 / 4; }
+  .ui-customer summary:not(:has(time)) > .ui-customer-total { display: none; }
+  .ui-customer-open { padding-inline-start: var(--panel-padding); }
   .ui-customer .ui-list { padding-inline-start: 0; }
 }

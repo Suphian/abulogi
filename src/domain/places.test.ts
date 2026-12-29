@@ -24,8 +24,8 @@ describe("places on the day map", () => {
   });
 
   it("follows the next handoff: shop, then the buyer's town", () => {
-    for (const p of board.confirmed) expect(keyOf(p)).toBe("shop:" + p.shopId);
-    for (const p of board.finding) expect(keyOf(p)).toBe("shop:" + p.shopId);
+    for (const p of board.confirmed) expect(keyOf(p)).toBe("shop:" + (p.pickup?.id ?? p.shopId));
+    for (const p of board.finding) expect(keyOf(p)).toBe("shop:" + (p.pickup?.id ?? p.shopId));
     for (const p of board.collected) expect(keyOf(p)).toBe("town:" + p.buyer.locality.en);
     for (const p of board.onTheWay.filter(p => nextStep(p) === "deliver")) {
       expect(keyOf(p)).toBe("town:" + p.buyer.locality.en);
@@ -36,7 +36,7 @@ describe("places on the day map", () => {
     const stopped = board.problems.filter(p => nextStep(p) === "decide");
     expect(stopped.length).toBeGreaterThan(0);
     for (const p of stopped) {
-      expect(keyOf(p)).toBe(p.holder.kind === "shop" ? "shop:" + p.shopId
+      expect(keyOf(p)).toBe(p.holder.kind === "shop" ? "shop:" + (p.pickup?.id ?? p.shopId)
         : "town:" + p.buyer.locality.en);
     }
   });
@@ -54,10 +54,28 @@ describe("places on the day map", () => {
     }
   });
 
+  it("places a pickup without a pin at its town centre", () => {
+    const locality = { en: "Taffuh", ar: "تفوح" };
+    const pickup = { id: "garage", name: locality, landmark: "By the gate", locality };
+    const p = { ...board.confirmed[0], pickup };
+    expect(placesFor([p], shops, areas)).toMatchObject([{ key: "shop:garage", at: townPins.Taffuh }]);
+  });
+
+  it("keeps the old door on the map when the same saved place moves", () => {
+    const [accepted] = board.confirmed;
+    const old = { id: "store", name: shops[0].name, landmark: "", at: areas[0].center };
+    const moved = { ...old, at: townPins.Taffuh };
+    const waiting = { ...accepted, id: "new", pickup: moved };
+    const stops = placesFor([{ ...accepted, pickup: old }, waiting, { ...waiting, id: "later" }], shops, areas);
+    expect(stops.map(p => p.at)).toEqual([old.at, moved.at]);
+    expect(stops[1].parcels.map(p => p.id)).toEqual(["new", "later"]);
+    expect(new Set(stops.map(p => p.key)).size).toBe(2);
+  });
+
   it("leaves out a place it cannot locate", () => {
     const [p] = board.confirmed;
-    const unmapped = shops.map(shop => ({ ...shop, at: undefined }));
-    expect(placesFor([p], unmapped, areas)).toEqual([]);
+    const pickup = { id: "unknown", name: { en: "Spot", ar: "موقع" }, landmark: "" };
+    expect(placesFor([{ ...p, pickup }], shops, areas)).toEqual([]);
     const lost = { ...board.onTheWay.find(p => nextStep(p) === "deliver")!,
       buyer: { name: "Test Buyer", phone: "0569000999", areaId: "nowhere", landmark: "", locality: { en: "Nowhere", ar: "لا مكان" } } };
     expect(placesFor([lost], shops, areas)).toEqual([]);

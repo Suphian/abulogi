@@ -20,6 +20,8 @@ import { Icon } from "@/ui/icons";
 import { FragileSwitch } from "./carry/FragileSwitch";
 import { VehicleLine } from "./carry/VehicleLine";
 import { fieldsFor } from "./draft";
+import { PickupPlaces } from "./places/PickupPlaces";
+import { placesWords } from "./places/strings";
 import { useShop } from "./shop";
 import { settings, words } from "./strings";
 
@@ -44,7 +46,8 @@ export function SettingsScreen() {
     {!saved ? <EmptyState title={t(errorText.not_allowed)} /> : (
       <Stack gap={8}>
         <SettingsForm saved={saved} />
-        {/* The list of pickup places goes here. It saves on its own, so keep it outside the form above. */}
+        {/* This list saves on its own, so it stays outside the form above. */}
+        <Group title={placesWords.title}><PickupPlaces /></Group>
         <Group title={settings.look}>
           <div>
             <Segments label={t(settings.look)} value={theme} onChange={setTheme}

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { brokenNumbers, buyerLink, offlineTiles, start, type Language, type Person } from "./helpers";
+import { brokenNumbers, buyerLink, offlineTiles, start, trackingNumber, type Language, type Person } from "./helpers";
 
 // Independent permission expectations. Each account represents one role.
 const shop = ["Sameer"];
@@ -62,6 +62,9 @@ const shared = [
 ];
 const signIn = { path: "/sign-in", en: "Sign in to AbuLogi", ar: "الدخول إلى أبو لوجي" };
 const signUp = { path: "/sign-up", en: "Create account", ar: "إنشاء حساب" };
+const track = { path: "/track", en: "Track a parcel", ar: "تتبّع طردًا" };
+/** The shop of the parcel behind buyerLink(). */
+const buyerPage = { en: "Wasla Phone Accessories", ar: "وصلة لإكسسوارات الجوال" };
 const denied = { en: "You don’t have access to this page", ar: "لا تملك صلاحية فتح هذه الصفحة" };
 const labelPath = "/shop/shipments/ABU-1031/label";
 
@@ -168,15 +171,15 @@ for (const lang of ["en", "ar"] as const) {
     test("public pages and the private buyer link without an account", async ({ page, context }) => {
       const errors = watchErrors(page);
       await start(page, undefined, lang);
-      for (const item of [signIn, signUp, ...shared]) await checkPage(page, lang, item.path, item[lang]);
+      for (const item of [signIn, signUp, track, ...shared]) await checkPage(page, lang, item.path, item[lang]);
       await checkPage(page, lang, "/", signIn[lang]);
       await expect(page).toHaveURL("/sign-in");
 
       const dispatchTab = await context.newPage();
       await start(dispatchTab, "Hala", lang);
       const path = await buyerLink(dispatchTab);
-      await checkPage(page, lang, path, lang === "en" ? "Power bank" : "بطارية متنقلة");
-      await expect(page.getByRole("main").getByText("ABU-1023", { exact: true }).filter({ visible: true })).toBeVisible();
+      await checkPage(page, lang, path, buyerPage[lang]);
+      await expect(page.getByText(trackingNumber)).toBeVisible();
       expect(errors).toEqual([]);
     });
 
@@ -199,7 +202,7 @@ for (const lang of ["en", "ar"] as const) {
         }
         const dispatchTab = await context.newPage();
         await start(dispatchTab, "Hala", lang);
-        await checkPage(page, lang, await buyerLink(dispatchTab), lang === "en" ? "Power bank" : "بطارية متنقلة");
+        await checkPage(page, lang, await buyerLink(dispatchTab), buyerPage[lang]);
         expect(errors).toEqual([]);
       });
 

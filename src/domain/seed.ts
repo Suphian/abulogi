@@ -1,5 +1,4 @@
 import { demoText as demo } from "./demoText";
-import { mobile } from "./phone";
 import { townPins } from "./places";
 import { shiftDay } from "./week";
 import { applyCommand } from "./execute";
@@ -7,35 +6,8 @@ import { shiftAmounts } from "./money";
 import { dayOf, timeOf, windowEnd } from "./rules";
 import {
   SCHEMA_VERSION, type AppState, type Area, type Command, type Env, type LatLng, type Parcel,
-  type Role, type Shop, type Text2, type User,
+  type ParcelDraft, type PickupPlace, type Role, type Shop, type Text2, type User,
 } from "./types";
-
-// Add missing demo contacts without replacing edits or reassigning a contact.
-export function updateDemoAccounts(state: AppState): AppState {
-  const defaults = state.users.some(user => !user.phone || !user.email) ? users(0) : [];
-  const accounts = defaults.length ? state.users.map(user => {
-    if (user.phone && user.email) return user;
-    const demo = defaults.find(d => d.id === user.id);
-    if (!demo) return user;
-    const phone = user.phone || (state.users.some(u => u.phone && mobile(u.phone) === demo.phone) ? undefined : demo.phone);
-    const email = user.email || (state.users.some(u => u.email?.toLowerCase() === demo.email) ? undefined : demo.email);
-    return phone === user.phone && email === user.email ? user : { ...user, phone, email };
-  }) : state.users;
-  if (accounts.some((user, i) => user !== state.users[i])) state = { ...state, users: accounts };
-  const merchant = state.users.find(user => user.id === "u-shop-shoes");
-  const shop = state.shops.find(shop => shop.id === "shop-shoes");
-  const rename = merchant && (
-    (merchant.name.en === demo.samar.en && merchant.name.ar === demo.samar.ar) ||
-    (merchant.name.en === "Samir" && merchant.name.ar === demo.sameer.ar)
-  );
-  const contact = shop?.contactName === demo.samar.ar;
-  if (!rename && !contact) return state;
-  return {
-    ...state,
-    users: rename ? state.users.map(u => u === merchant ? { ...u, name: demo.sameer } : u) : state.users,
-    shops: contact ? state.shops.map(s => s === shop ? { ...s, contactName: demo.sameer.ar } : s) : state.shops,
-  };
-}
 
 const { hebron, bethlehem, dura, halhul, yatta } = demo;
 
@@ -58,10 +30,18 @@ function shops(updatedAt: string): Shop[] {
     return { id, name, address, at, contactName, status: "active", phone: "059900" + suffix,
       payoutAccount: { bank: demo.bank.en, last4: suffix, updatedAt } };
   }
+  // A store and a warehouse in different towns. The third shop only has the address the office saved.
+  function places(shop: Shop, landmark: string, warehouse: Omit<PickupPlace, "id" | "name">): Shop {
+    const { id, address, at } = shop;
+    return { ...shop, pickupPlaces: [{ id, name: demo.store, locality: address, landmark, at },
+      { id: id + "-warehouse", name: demo.warehouse, ...warehouse }] };
+  }
   return [
-    shop("shop-shoes", demo.shoes, hebron, demo.sameer.ar, "0001", { lat: 31.536, lng: 35.098 }),
-    shop("shop-phones", demo.phones, bethlehem, demo.omar.ar, "0002",
+    places(shop("shop-shoes", demo.shoes, hebron, demo.sameer.ar, "0001", { lat: 31.536, lng: 35.098 }),
+      demo.juiceShop.ar, { locality: halhul, landmark: demo.greenGate.ar, at: { lat: 31.5763, lng: 35.1047 } }),
+    places(shop("shop-phones", demo.phones, bethlehem, demo.omar.ar, "0002",
       { lat: 31.704, lng: 35.205 }),
+      demo.sideStairs.ar, { locality: demo.beitJala, landmark: demo.blueDoor.ar, at: { lat: 31.7168, lng: 35.1852 } }),
     shop("shop-home", demo.home, dura, demo.lina.ar, "0003",
       { lat: 31.508, lng: 35.028 }),
   ];
@@ -91,11 +71,6 @@ function users(now: number): User[] {
     { ...user("suspended", demo.ali, "driver", 6), status: "suspended",
       vehicle: { kind: "motorbike", name: "Honda PCX", plate: "DEMO-03" } },
   ];
-}
-
-// Only this seeded order is offered by the public prototype shortcut.
-export function demoBuyerToken(state: AppState) {
-  return state.parcels.find(p => p.id === "ABU-1023" && p.submitKey === "order-22")?.buyerToken;
 }
 
 export function createSeedState(env: Env): AppState {
@@ -133,7 +108,8 @@ export function createSeedState(env: Env): AppState {
     [phones]: [[demo.charger.ar, 6500], [demo.headphones.ar, 13000], [demo.phoneCase.ar, 5500], [demo.powerBank.ar, 9500]],
     [home]: [[demo.cups.ar, 11000], [demo.cooker.ar, 19000], [demo.blanket.ar, 16500], [demo.scale.ar, 7000]],
   };
-  function order(shopId: string, areaId: string, price?: number, age = 1, extra?: Pick<Parcel, "vehicles" | "fragile" | "pickupAt">) {
+  function order(shopId: string, areaId: string, price?: number, age = 1,
+    extra?: Pick<ParcelDraft, "vehicles" | "fragile" | "pickupAt" | "pickup">) {
     const i = s.parcels.length;
     const [contents, usual] = goods[shopId][s.parcels.filter(p => p.shopId === shopId).length % goods[shopId].length];
     const amount = price ?? usual;
@@ -144,7 +120,7 @@ export function createSeedState(env: Env): AppState {
       lat: center.lat + (i % 9 - 4) * 0.0008, lng: center.lng + (i % 7 - 3) * 0.001,
     };
     run("u-" + shopId, { type: "createParcel", submitKey: "order-" + i, draft: {
-      contents, invoiceNumber: "INV-" + (i < 38 ? 201 + i : 101 + i), size: shopId === home ? "large" : "small",
+      contents, invoiceNumber: "INV-" + (i < 39 ? 201 + i : 101 + i), size: shopId === home ? "large" : "small",
       buyer: { name: names[i % names.length], locality, areaId, mapPin, phone: "0569000" + (101 + i),
         landmark: landmarks[i % landmarks.length] },
       payment: amount ? "on_delivery" : "prepaid", itemAgorot: amount, prepaidAgorot: amount ? undefined : usual,
@@ -263,7 +239,7 @@ export function createSeedState(env: Env): AppState {
   run(dispatch, { type: "pauseArea", areaId: "yatta", reason: demo.closure.ar }, 1);
   const cancelled = order(home, "dura", undefined, 3);
   run("u-shop-home", { type: "cancelParcel", parcelId: cancelled.id, reason: demo.duplicate.ar }, 2);
-  order(shoes, "hebron", undefined, 1 / 60);
+  order(shoes, "hebron", undefined, 1 / 60, { pickup: { placeId: "shop-shoes-warehouse" } });
   order(phones, "bethlehem", 7500);
   // One pickup at Wasla covers four orders including the earlier confirmation.
   for (const areaId of ["halhul", "hebron", "bethlehem"]) trip(order(phones, areaId), d2, "confirmed");
@@ -271,12 +247,13 @@ export function createSeedState(env: Env): AppState {
   const tomorrow = new Date(windowEnd({ day: shiftDay(today, 1), from: "10:00", to: "10:00" }));
   trip(order(shoes, "hebron", undefined, 0.5, { pickupAt: tomorrow.toISOString() }), d1, "confirmed");
   order(home, "halhul", undefined, 1, { vehicles: ["car", "van"] });
-  order(shoes, "dura", undefined, 0.25);
+  trip(order(phones, "bethlehem", undefined, 1, { pickup: { placeId: "shop-phones-warehouse" } }), d2, "confirmed");
   const returned = trip(order(shoes, "hebron", undefined, 8), d1, "picked_up");
   run(dispatch, { type: "startReturn", parcelId: returned.id, reason: demo.changeSize.ar }, 7);
   run(d1, { type: "handBackReturn", parcelId: returned.id, receivedBy: demo.sameer.ar }, 6);
   const duplicate = order(shoes, "hebron", undefined, 3);
   run("u-shop-shoes", { type: "cancelParcel", parcelId: duplicate.id, reason: demo.duplicate.ar }, 2);
+  order(shoes, "dura", undefined, 0.25);
   run("u-shop-shoes", { type: "openIssue", parcelId: first.id, kind: "help", topic: "where_is_it",
     note: demo.arrival.ar }, 0.1);
   run("u-shop-phones", { type: "openIssue", parcelId: back.id, kind: "claim", topic: "damaged",

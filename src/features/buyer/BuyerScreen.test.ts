@@ -2,6 +2,7 @@ import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, expect, it, vi } from "vitest";
 import { dispatch, draft, driver, finance, fixture, proof, receipt } from "@/domain/fixtures";
+import { showTrackingNumber } from "@/domain/trackingNumber";
 import { LanguageProvider } from "@/i18n";
 import { BuyerScreen } from "./BuyerScreen";
 
@@ -33,13 +34,20 @@ it("opens with parcel status and exposes tracking, notifications, reply and serv
   const visible = html.replace(/<[^>]*>/g, "");
   expect(visible).toContain("For help, call +970 59 900 0000.");
   expect(visible).not.toContain(f.s.settings.supportPhone);
-  expect(visible).toMatch(/On the way.*12:00–15:00.*Due on delivery.*₪150.*Shoes.*Khutwa Shoes.*ABU-1/);
+  const number = showTrackingNumber(f.parcel().trackingNumber);
+  expect(visible).toMatch(new RegExp(`On the way.*12:00–15:00.*Due on delivery.*₪150.*Khutwa Shoes${number}`));
   expect(visible).toMatch(/On the way.*Delivery notifications.*Confirm availability.*Reschedule delivery/);
   expect(visible).toMatch(/Tracking history.*Message support.*Submit a complaint.*Rate service/);
   f.run(buyer(), { type: "buyerReschedule", preferredDay: "2026-12-26" });
   expect(summary()).toMatch(/Original time.*12:00–15:00/);
   expect(page()).toContain("awaiting confirmation");
   expect(page()).toContain("Keep the original time");
+});
+
+it("never shows what is inside the package", () => {
+  f = fixture();
+  f.out({ ...draft, contents: "Blue vase" });
+  expect(page()).not.toContain("Blue vase");
 });
 
 it("shows only the number of stops ahead and removes it while a delivery is on hold", () => {

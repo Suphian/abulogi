@@ -6,11 +6,13 @@ import { buyer } from "./buyer";
 import { sendChat } from "./chat";
 import { carrier } from "./carrier";
 import { Context, fail, RuleError, type Handlers } from "./context";
+import { customers } from "./customers";
 import { dispatch } from "./dispatch";
 import { driver } from "./driver";
 import { finance } from "./finance";
 import { moneyStatus } from "./money";
 import { photos } from "./photos";
+import { pickups } from "./pickups";
 import { shop } from "./shop";
 import { importOrders } from "./orders";
 import { shopSettings } from "./shopSettings";
@@ -18,8 +20,8 @@ import { newcomer, signup } from "./signup";
 import type { Actor, AppState, Command, Env, Result } from "./types";
 
 const handlers: Handlers = {
-  ...shop, ...dispatch, ...driver, ...finance, ...carrier, ...admin, ...buyer, ...photos, ...shopSettings, ...signup,
-  sendChat, importOrders, acceptOffer, passOffer, raiseFee,
+  ...shop, ...dispatch, ...driver, ...finance, ...carrier, ...admin, ...buyer, ...photos, ...shopSettings, ...pickups,
+  ...signup, ...customers, sendChat, importOrders, acceptOffer, passOffer, raiseFee,
 };
 
 // Only execute's private copy and the fresh seed use this writer.

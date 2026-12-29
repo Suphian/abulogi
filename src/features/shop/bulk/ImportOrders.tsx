@@ -5,10 +5,12 @@ import { Money } from "@/components";
 import { useNow, useRun } from "@/data";
 import { parcelsFor, pricesFor, type Text2 } from "@/domain";
 import { importedPickup, maxOrders, previewOrders } from "@/domain/orders";
+import { pickupPlacesFor } from "@/domain/pickups";
 import { normalized } from "@/domain/rules";
 import { errorText, formatDay, formatTime, useLang } from "@/i18n";
 import { Button, DataTable, Field, Ltr, Notice, Row, Section, Stack, Text, TextInput, Workspace } from "@/ui";
 import { pickupQrPath } from "../pickupQr";
+import { PickupLine } from "../places/PickupMenu";
 import { useShop } from "../shop";
 import { words } from "../strings";
 import { orders } from "./parse";
@@ -29,13 +31,18 @@ export function ImportOrders() {
   const [error, setError] = useState<Text2>();
   const [saved, setSaved] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const [pickup, setPickup] = useState("");
+  const places = pickupPlacesFor(state, actor);
+  const place = places.find(item => item.id === pickup) ?? places[0];
   const revision = useRef(0);
   const input = useRef<HTMLInputElement>(null);
   const areas = state.areas.filter(a => a.active && !a.paused && a.localities.length);
   const columns = Object.values(headers).map(h => t(h));
   const review = useMemo(() => {
     if (!source.length) return [];
-    const parsed = orders(source, state.areas);
+    const parsed = orders(source, state.areas).map(row => ({
+      ...row, draft: { ...row.draft, pickup: { placeId: place.id } },
+    }));
     const checks = previewOrders(state, actor, parsed.map(r => r.draft), now);
     return parsed.map((row, i) => {
       const detail = checks[i];
@@ -45,7 +52,7 @@ export function ImportOrders() {
       const total = problem ? null : pricesFor(itemAgorot, feeAgorot, state.settings).amountDueAgorot;
       return { ...row, pickupAt: importedPickup(row.draft.pickupAt), missing, problem, item: prepaidAgorot ?? itemAgorot, total };
     });
-  }, [state, actor, now, source]);
+  }, [state, actor, now, source, place]);
   const ready = review.length > 0 && review.every(row => !row.problem);
 
   function replace(rows: SheetRow[]) {
@@ -121,6 +128,7 @@ export function ImportOrders() {
       </Field>
       {!!review.length && <Section title={t(w.preview) + " · " + review.length}>
         {!ready && <Notice tone="warn" title={t(w.check)} />}
+        <PickupLine place={place} onChange={setPickup} />
         <DataTable rows={review} rowKey={r => r.line} label={t(w.preview)} columns={[
           { key: "line", header: t(w.row), cell: r => r.line },
           { key: "invoice", header: t(headers.invoice), primary: true, cell: r => <Ltr>{r.draft.invoiceNumber}</Ltr> },

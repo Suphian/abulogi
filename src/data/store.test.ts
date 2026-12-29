@@ -4,7 +4,8 @@ import {
   type Actor, type AppState, type Env, type User,
 } from "@/domain";
 import { create, draft } from "@/domain/fixtures";
-import { nextInvoiceFor } from "@/domain/merchant";
+import { customersFor, nextInvoiceFor } from "@/domain/merchant";
+import { scopeState } from "@/domain/scope";
 import { codesKey, sessionKey, stateKey } from "./storage";
 import { photoStorage, storePhoto } from "./photoStorage";
 import { createStore } from "./store";
@@ -72,35 +73,6 @@ describe("the shared demo", () => {
     expect(second.read().parcels[0].assignee).toEqual({ kind: "driver", userId: a.userId });
   });
 
-  it("adds missing demo contact options without replacing a saved number", () => {
-    const { store, write, read } = browser();
-    const saved = demo(env);
-    const shop = saved.users.find(u => u.id === "u-shop-shoes")!;
-    delete shop.email;
-    shop.phone = "0599000096";
-    delete saved.users.find(u => u.id === "u-owner")!.phone;
-    write(saved);
-    store.refresh();
-    expect(read().users.find(u => u.id === shop.id)).toMatchObject({ phone: shop.phone, email: "shop-shoes@abulogi.example" });
-    expect(read().users.find(u => u.id === "u-owner")?.phone).toBe("0599000011");
-    expect(createSeedState).not.toHaveBeenCalled();
-  });
-
-  it.each([["Samar", "سمر"], ["Samir", "سمير"]])("updates %s without resetting saved data", (en, ar) => {
-    const { store, write, read } = browser();
-    const current = demo(env);
-    current.nextParcelNumber += 7;
-    const saved = structuredClone(current);
-    saved.users.find(u => u.id === "u-shop-shoes")!.name = { en, ar };
-    saved.shops.find(s => s.id === "shop-shoes")!.contactName = ar;
-    write(saved);
-    store.refresh();
-    expect(read()).toEqual(current);
-    expect(read().users.find(u => u.id === "u-shop-shoes")?.name).toEqual({ en: "Sameer", ar: "سمير" });
-    expect(read().shops.find(s => s.id === "shop-shoes")?.contactName).toBe("سمير");
-    expect(createSeedState).not.toHaveBeenCalled();
-  });
-
   it("replaces a version 2 demo and clears its signed-in tab once", () => {
     const { store, session, write, read } = browser();
     write(demo(env));
@@ -150,6 +122,7 @@ describe("the shared demo", () => {
     JSON.stringify({ ...seed(), users: [{ ...user, online: "false" }] }),
     JSON.stringify({ ...seed(), offerAnswers: [null] }),
     JSON.stringify({ ...seed(), parcels: [{ id: "broken" }] }),
+    JSON.stringify({ ...seed(), parcels: [{ ...demo(env).parcels[0], trackingNumber: undefined }] }),
     JSON.stringify({ ...seed(), schemaVersion: SCHEMA_VERSION - 1 }),
   ])("repairs corrupt or obsolete storage (case %#)", (raw) => {
     const { store, local, read } = browser();
@@ -221,6 +194,31 @@ describe("the shared demo", () => {
   });
 });
 
+describe("tracking numbers in saved data", () => {
+  it("keeps the wait after five wrong answers through a reload and into other tabs", () => {
+    const { store, local, read, write } = browser();
+    write(demo(env));
+    const p = read().parcels.find(p => p.id === "ABU-1020")!;
+    const right = p.buyer.phone!.slice(-4);
+    for (let i = 0; i < 4; i++) expect(store.confirmRecipient(p.trackingNumber, "0000")).toEqual({ status: "incorrect" });
+    expect(store.confirmRecipient(p.trackingNumber, "0000")).toMatchObject({ status: "locked" });
+    const reloaded = browser(local).store;
+    expect(reloaded.confirmRecipient(p.trackingNumber, right)).toMatchObject({ status: "locked" });
+    expect(store.confirmRecipient("4827 3915 0648", right)).toEqual({ status: "incorrect" });
+  });
+
+  it("opens the private page without signing anyone in or writing a thing", () => {
+    const { store, local, read, write } = browser();
+    write(demo(env));
+    const p = read().parcels.find(p => p.id === "ABU-1020")!;
+    local.setItem.mockClear();
+    expect(store.confirmRecipient(p.trackingNumber, p.buyer.phone!.slice(-4))).toEqual({ status: "valid", path: "/b/" + p.buyerToken });
+    expect(local.setItem).not.toHaveBeenCalled();
+    store.refresh();
+    expect(store.getSnapshot()?.user).toBeNull();
+  });
+});
+
 describe("package photos across tabs", () => {
   const actor = { kind: "user", userId: "u-driver-1" } as const;
   const command = { type: "addParcelPhoto", parcelId: "ABU-1020", photoId: "test-photo", stage: "delivery" } as const;
@@ -262,7 +260,7 @@ describe("package photos across tabs", () => {
     const before = read();
     local.setItem.mockImplementation(() => { throw new Error("quota"); });
     expect(store.run(actor, command)).toMatchObject({ ok: false, error: { field: "photoStorage" } });
-    expect(store.getSnapshot()!.state).toEqual(before);
+    expect(store.getSnapshot()!.state).toEqual(scopeState(before, actor));
     expect(read()).toEqual(before);
   });
 
@@ -282,6 +280,50 @@ describe("package photos across tabs", () => {
       assignee: { kind: "driver", userId: actor.userId } }).ok).toBe(true);
     store.refresh();
     expect(store.getSnapshot()!.pickupDrafts).toEqual([]);
+  });
+});
+
+describe("saved customers across tabs", () => {
+  const shoes: Actor = { kind: "user", userId: "u-shop-shoes" }, phones: Actor = { kind: "user", userId: "u-shop-phones" };
+  const shopsIn = (state: AppState) => [...new Set(state.customers!.map(c => c.shopId))];
+
+  it("shows each tab only its own shop's customers, and dispatch, drivers and visitors none", () => {
+    const first = browser();
+    first.write(demo(env));
+    const tabs = Object.fromEntries(["u-shop-shoes", "u-shop-phones", "u-dispatch", "u-driver-1", "u-owner"].map(id => {
+      const tab = browser(first.local).store;
+      tab.signIn(id);
+      return [id, tab];
+    }));
+    first.store.refresh();
+    expect(shopsIn(first.store.getSnapshot()!.state)).toEqual([]);
+    const customer = { name: "Safa", phone: "0599000099" };
+    const result = tabs["u-shop-shoes"].run(shoes, { type: "saveCustomer", customer });
+    expect(result.ok && shopsIn(result.value)).toEqual(["shop-shoes"]);
+    for (const [id, tab] of Object.entries(tabs)) {
+      tab.refresh();
+      expect(shopsIn(tab.getSnapshot()!.state), id)
+        .toEqual(id === "u-shop-shoes" ? ["shop-shoes"] : id === "u-shop-phones" ? ["shop-phones"] : []);
+    }
+    // The complete list stays in storage for the other shop's next command.
+    expect(shopsIn(first.read()).sort()).toEqual(["shop-home", "shop-phones", "shop-shoes"]);
+    expect(tabs["u-shop-phones"].run(phones, { type: "saveCustomer", customer }).ok).toBe(true);
+    expect(first.read().customers!.filter(c => c.phone === customer.phone).map(c => c.shopId)).toEqual(["shop-shoes", "shop-phones"]);
+  });
+
+  it("fills the list once from data saved before customers existed", () => {
+    const { store, read, write, local } = browser();
+    const { customers, ...old } = demo(env);
+    write(old);
+    store.signIn("u-shop-shoes");
+    const mine = customersFor(store.getSnapshot()!.state, shoes).all;
+    expect(mine.map(c => c.customer.phone).sort())
+      .toEqual(customers!.filter(c => c.shopId === "shop-shoes").map(c => c.phone).sort());
+    expect(read().parcels).toEqual(old.parcels);
+    expect(createSeedState).not.toHaveBeenCalled();
+    for (const { customer } of mine) store.run(shoes, { type: "removeCustomer", customerId: customer.id });
+    browser(local).store.refresh();
+    expect(read().customers!.some(c => c.shopId === "shop-shoes")).toBe(false);
   });
 });
 

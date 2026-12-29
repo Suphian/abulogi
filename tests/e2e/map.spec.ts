@@ -94,10 +94,15 @@ test("a driver, a town and a shop on the map open the same panels as the list", 
   if (wide(page)) await expect(button(map, /^Taffuh · 1 parcel/)).toHaveAttribute("aria-pressed", "true");
   await button(parcel, "Close").click();
 
-  await button(map, /^Khutwa Shoes/).click();
+  await button(map, /^Khutwa Shoes · \d+ parcels · Store/).click();
   await expect(page).toHaveURL(/place=shop/);
-  const shop = panel(page, "Khutwa Shoes");
-  await button(shop, /ABU-1031/).click();
+  const store = panel(page, "Khutwa Shoes · Store");
+  await expect(button(store, /ABU-1025/)).toBeVisible();
+  await expect(button(store, /ABU-1031/)).toHaveCount(0);
+  await button(store, "Close").click();
+
+  await button(map, /^Khutwa Shoes · 1 parcel · Warehouse/).click();
+  await expect(page).toHaveURL(/parcel=ABU-1031/);
   const pickup = panel(page, "ABU-1031");
   await expect(pickup.getByText("Finding a driver", { exact: true }).first()).toBeVisible();
   await expect(page).toHaveURL(/view=map/);
@@ -112,7 +117,9 @@ test("the Today filters decide what the map shows", async ({ page }) => {
   await expect(button(map, /^Taffuh/)).toBeVisible();
 
   await button(chips, /^Pickups \d+$/).click();
-  await expect(button(map, /^Wasla Phone Accessories/)).toBeVisible();
+  // Each pickup location of a shop is a marker of its own.
+  await expect(button(map, /^Wasla Phone Accessories · \d+ parcels · Store/)).toBeVisible();
+  await expect(button(map, /^Wasla Phone Accessories · 1 parcel · Warehouse/)).toBeVisible();
   await expect(button(map, /^Taffuh/)).toHaveCount(0);
   // Drivers stay, so the nearest one is easy to find.
   await expect(button(map, /^Dana · now$/)).toBeVisible();
@@ -129,7 +136,7 @@ test("the map and its place names read in Arabic", async ({ page }) => {
   const map = dayMap(page);
   await expect(map).toHaveAttribute("dir", "rtl");
   await expect(map.getByRole("status")).toHaveText("الخريطة غير متاحة");
-  await expect(button(map, /^أحذية خطوة · /)).toBeVisible();
+  await expect(button(map, /^أحذية خطوة · .*المستودع/)).toBeVisible();
   await expect(button(map, /^تفوح · طرد واحد · متأخر 1$/)).toBeVisible();
   await expect(button(map, /^كرم · /)).toBeVisible();
   await expect(map.getByText("مواقع السائقين تجريبية")).toBeVisible();

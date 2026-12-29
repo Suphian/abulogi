@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { buyerLink, chooseLanguage, field, offlineTiles, start, type Language } from "./helpers";
+import { buyerLink, chooseLanguage, field, offlineTiles, start, trackingNumber, type Language } from "./helpers";
 
 async function checkLanguage(page: Page, lang: Language) {
   await expect(page.locator("html")).toHaveAttribute("lang", lang);
@@ -66,7 +66,7 @@ for (const person of ["Hala", "Sameer", "Karam", "Nour"] as const) {
   });
 }
 
-test("sign-in and the private buyer page follow the toggle", async ({ page, context }) => {
+test("sign-in, tracking and the private buyer page follow the toggle", async ({ page, context }) => {
   const dispatch = await context.newPage();
   await start(dispatch, "Hala");
   const path = await buyerLink(dispatch);
@@ -75,6 +75,11 @@ test("sign-in and the private buyer page follow the toggle", async ({ page, cont
     await checkLanguage(page, lang);
     await page.goto(path);
     await checkLanguage(page, lang);
+    const number = await page.getByText(trackingNumber).textContent();
+    for (const track of ["/track", "/track/1", "/track/" + number]) {
+      await page.goto(track);
+      await checkLanguage(page, lang);
+    }
   }
 });
 

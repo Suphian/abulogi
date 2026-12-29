@@ -116,9 +116,8 @@ describe("buyer payments on the parcel timeline", () => {
     expect(trackFor(view, buyer, parcelId).some(e => e.type === "payment_due")).toBe(forecast);
   });
 
-  it("excludes a former driver, another shop and a buyer with a different link", () => {
+  it("excludes another driver, another shop and a buyer with a different link", () => {
     const f = fixture(true);
-    // Dana picked it up, Karam delivered it.
     const id = "ABU-1013";
     expect(trackFor(f.s, user(driver), id).at(-1)).toMatchObject({ type: "payment_due", amountAgorot: 5000 });
     expect(trackFor(f.s, user(other), id)).toEqual([]);

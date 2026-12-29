@@ -212,7 +212,7 @@ function leaveOut(routes: Map<Id, Route>, excluded: Set<Id>) {
 export const suggestPlan: DomainApi["suggestPlan"] = (state, actor, day, now, excludedDrivers = []) => {
   const viewer = active(state, actor);
   if (!viewer || !can(state, actor, "assignParcels") || !isDay(day)) return null;
-  const { instant, workFor } = routeTools();
+  const { instant, workFor } = routeTools(state.areas);
   const startAt = dayOf(now) === day ? +now : instant(day, "00:00");
   const excluded = new Set(excludedDrivers);
   const routes = new Map<Id, Route>();

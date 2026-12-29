@@ -26,7 +26,8 @@ function browser(local = storage(), session = storage()) {
 const phone = "0599000097";
 const dura = { en: "Dura", ar: "دورا" };
 type Details = { name: string; account: NewAccount };
-const merchant: Details = { name: "Huda", account: { kind: "merchant", shopName: "Huda Books", pickup: { address: dura } } };
+const merchant: Details = { name: "Huda", account: { kind: "merchant", shopName: "Huda Books",
+  pickup: { name: { en: "Store", ar: "المتجر" }, locality: dura, landmark: "Next to the bakery" } } };
 const driver: Details = { name: "Nabil", account: { kind: "driver", vehicle: "van", areaIds: ["dura"] } };
 
 /** The driver's own tab, and an admin in another tab of the same browser. */

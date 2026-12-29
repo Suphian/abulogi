@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Icon } from "../icons";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { IconButton } from "../button";
+import { Credits } from "./credits";
 import type { LatLng } from "./geometry";
 import { useVehicles } from "./motion";
 import { closestEdge, settle, tags } from "./placement";
@@ -214,11 +215,7 @@ function MapContents(props: LiveMapProps) {
           {note}
         </span>
       )}
-      <div className={css.credit} style={{ ...edges, insetBlockEnd: inset?.bottom ?? 0 }}>
-        <a href="https://openfreemap.org/" dir="ltr">{strings.tiles[lang]}</a>
-        <a href="https://openmaptiles.org/" dir="ltr">{strings.schema[lang]}</a>
-        <a href="https://www.openstreetmap.org/copyright">{strings.osm[lang]}</a>
-      </div>
+      <Credits lang={lang} style={{ ...edges, insetBlockEnd: inset?.bottom ?? 0 }} />
     </div>
   );
 }

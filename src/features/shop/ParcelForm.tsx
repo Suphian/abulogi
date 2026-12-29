@@ -4,23 +4,30 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ContactFields, Disclosure, PriceSummary } from "@/components";
 import { useNow, useRun } from "@/data";
-import { parcelsFor, suggestFee, type Parcel, type ParcelSize, type Text2 } from "@/domain";
+import { parcelsFor, suggestFee, type Customer, type Parcel, type ParcelSize, type Text2 } from "@/domain";
 import { storedText } from "@/domain/demoText";
 import { nextInvoiceFor } from "@/domain/merchant";
 import { lastDropOffFor } from "@/domain/merchantHistory";
+import { canChangePickup, pickupOf, pickupPlacesFor } from "@/domain/pickups";
 import { mobile } from "@/domain/rules";
 import { parcelDefaultsFor } from "@/domain/shopSettings";
+import { SendTracking } from "@/features/tracking/SendTracking";
 import { errorText, parcelSize, useLang } from "@/i18n";
 import {
-  Button, Divider, EmptyState, Field, Grid, Ltr, MoneyInput, Notice, PhoneInput,
+  Button, Divider, EmptyState, Field, Grid, Ltr, MoneyInput, Notice,
   RadioCards, Row, Select, Stack, Text, TextInput, useToast,
 } from "@/ui";
-import { Icon } from "@/ui/icons";
 import { address } from "./address/strings";
 import { FragileSwitch } from "./carry/FragileSwitch";
 import { VehicleLine } from "./carry/VehicleLine";
+import { CustomerInput } from "./customers/CustomerInput";
+import { CustomerUpdate } from "./customers/CustomerUpdate";
 import { fieldsFor, parseMapPin, toDraft, westernDigits, type DraftFields } from "./draft";
-import { fillUsual } from "./prefill";
+import { chosenPlace, mapStart, pickupChoice, pinText } from "./places/choice";
+import { PickupField } from "./places/PickupMenu";
+import { PinField } from "./places/PinPicker";
+import { placesWords } from "./places/strings";
+import { customerFields, fillUsual } from "./prefill";
 import { shipmentPath, useShop } from "./shop";
 import { words } from "./strings";
 
@@ -36,14 +43,18 @@ function loadDraft(key: string, parcel?: Parcel) {
     if (saved?.fields && typeof saved.fields === "object") {
       saved.fields.whatsapp ??= fields.whatsapp;
       saved.fields.email ??= fields.email;
-      saved.fields.pickupName ??= fields.pickupName;
-      saved.fields.pickupPin ??= fields.pickupPin;
       saved.fields.pickupAt ??= fields.pickupAt;
       saved.fields.weightGrams ??= fields.weightGrams;
       saved.fields.feeAgorot ??= fields.feeAgorot;
       saved.fields.prepaidAgorot ??= fields.prepaidAgorot;
       saved.fields.vehicles ??= fields.vehicles;
       saved.fields.fragile ??= fields.fragile;
+      saved.fields.tracking ??= fields.tracking;
+      saved.fields.customerId ??= fields.customerId;
+      saved.fields.updateCustomer ??= fields.updateCustomer;
+      saved.fields.pickup ??= fields.pickup;
+      // A half-typed map link has no field to finish it in any more.
+      if (!parseMapPin(String(saved.fields.mapPin))) saved.fields.mapPin = "";
     }
     if (saved && typeof saved.submitKey === "string" &&
       Object.keys(fields).every(field => typeof saved.fields?.[field] === "string") &&
@@ -57,19 +68,23 @@ function loadDraft(key: string, parcel?: Parcel) {
   return { fields, submitKey: crypto.getRandomValues(new Uint32Array(4)).join("-") };
 }
 
-export function ParcelForm({ parcel }: { parcel?: Parcel }) {
+export function ParcelForm({ parcel, customer }: { parcel?: Parcel; customer?: Customer }) {
   const { state, actor, allowed, user, shopId } = useShop();
   const { t, say } = useLang();
   const router = useRouter();
   const run = useRun();
-  const storageKey = `abulogi.draft.${shopId}.${user?.id}.${parcel?.id ?? "new"}`;
-  const [initial] = useState(() => fillUsual(loadDraft(storageKey, parcel), parcelDefaultsFor(state, actor), parcel));
+  // A parcel started from a customer has its own draft, so another half-typed one is left alone.
+  const draftId = parcel?.id ?? (customer ? `new.${customer.id}.${customer.updatedAt}` : "new");
+  const storageKey = `abulogi.draft.${shopId}.${user?.id}.${draftId}`;
+  const usual = parcelDefaultsFor(state, actor);
+  const [initial] = useState(() => fillUsual(loadDraft(storageKey, parcel), usual, parcel,
+    customer && customerFields(customer, state.areas, usual)));
   const [fields, setFields] = useState<WorkingFields>(initial.fields);
   const [customFee, setCustomFee] = useState(!!initial.fields.feeAgorot);
+  const [source, setSource] = useState<WorkingFields>(initial.fields);
   const [error, setError] = useState<Problem>();
   const toast = useToast();
   const warned = useRef(false);
-  const [locating, setLocating] = useState(false);
   const [destination, setDestination] = useState<string>();
   // AbuLogi numbers the parcel unless the shop types its own, now or in a restored draft.
   const [ownNumber, setOwnNumber] = useState(!parcel && !!initial.fields.invoiceNumber.trim());
@@ -77,7 +92,13 @@ export function ParcelForm({ parcel }: { parcel?: Parcel }) {
   const sent = useRef(false);
   const area = state.areas.find(item => item.id === fields.areaId);
   const now = useNow();
-  const details = toDraft(fields, area, parcel);
+  const places = pickupPlacesFor(state, actor);
+  // A driver who accepted agreed to the place, so it is only shown.
+  const open = !parcel || canChangePickup(parcel);
+  const chosen = open ? chosenPlace(fields.pickup, places) : undefined;
+  const pickup = chosen ?? (parcel ? pickupOf(state, parcel) : places[0]);
+  const town = area?.localities.find(item => item.en === fields.locality);
+  const details = { ...toDraft(fields, area, parcel), pickup: chosen && pickupChoice(fields.pickup) };
   const suggestion = customFee ? null : suggestFee(state, actor, details, now);
   const fee = suggestion ? String(suggestion.feeAgorot / 100) : fields.feeAgorot;
   const draft = suggestion ? { ...details, feeAgorot: suggestion.feeAgorot } : details;
@@ -85,6 +106,9 @@ export function ParcelForm({ parcel }: { parcel?: Parcel }) {
   const sizes: ParcelSize[] = ["small", "medium", "large"];
   const invoiceNumber = savedNumber ?? nextInvoiceFor(state, actor) ?? "";
   const last = !parcel && lastDropOffFor(state, actor, fields.phone);
+  const copied = last && fields.addressPhone === last.phone;
+  // A chosen customer usually brings this same address.
+  const known = last && last.areaId === fields.areaId && last.locality.en === fields.locality && last.landmark === fields.landmark;
 
   useEffect(() => {
     if (!destination) return;
@@ -112,17 +136,23 @@ export function ParcelForm({ parcel }: { parcel?: Parcel }) {
     setFields(previous => {
       // A copied destination belongs to one number, even after restoring a saved draft.
       if (previous.addressPhone && values.phone !== undefined && mobile(values.phone) !== previous.addressPhone) {
-        return { ...previous, ...values, addressPhone: undefined, areaId: "", locality: "", landmark: "", mapPin: "" };
+        return { ...previous, addressPhone: undefined, areaId: "", locality: "", landmark: "", mapPin: "", ...values };
       }
       return { ...previous, ...values };
     });
     setError(undefined);
   }
 
+  function choose(person: Customer) {
+    const theirs = customerFields(person, state.areas, usual);
+    setSource(previous => ({ ...previous, ...theirs }));
+    change({ ...theirs, addressPhone: undefined });
+  }
+
   function input(key: keyof DraftFields) {
     // Keep raw draft values in session storage, even across language switches.
-    const original = key === "landmark" && last && fields.addressPhone === last.phone ? last.landmark :
-      key === "contents" || key === "name" || key === "landmark" ? initial.fields[key] : undefined;
+    const original = key === "landmark" && copied ? last.landmark :
+      key === "contents" || key === "name" || key === "landmark" ? source[key] : undefined;
     const value = fields[key] === original ? say(original) : fields[key];
     return {
       name: key, value, required: !["mapPin", "whatsapp", "email"].includes(key),
@@ -139,22 +169,9 @@ export function ParcelForm({ parcel }: { parcel?: Parcel }) {
     return { label: t(words[key]), error: problem(key) };
   }
 
-  function locate() {
-    function failed() {
-      setLocating(false);
-      setError({ field: "mapPin", message: words.noLocation });
-    }
-    if (!navigator.geolocation) return failed();
-    setLocating(true);
-    navigator.geolocation.getCurrentPosition(({ coords }) => {
-      setLocating(false);
-      change({ mapPin: `${coords.latitude}, ${coords.longitude}` });
-    }, failed, { timeout: 12000, enableHighAccuracy: true });
-  }
-
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (sent.current || locating) return;
+    if (sent.current) return;
     const form = event.currentTarget;
     function show(problem: Problem) {
       const control = problem.field && form.elements.namedItem(problem.field);
@@ -173,14 +190,10 @@ export function ParcelForm({ parcel }: { parcel?: Parcel }) {
         return show({ field: control.name, message: words.required });
       }
     }
-    if (fields.mapPin.trim() && !parseMapPin(fields.mapPin)) {
-      return show({ field: "mapPin", message: words.badPin });
-    }
-    if (fields.pickupPin.trim() && !fields.pickupName.trim()) return show({ field: "pickupName", message: words.required });
-    if (fields.pickupPin.trim() && !parseMapPin(fields.pickupPin)) return show({ field: "pickupPin", message: words.badPin });
+    const choice = { customerId: fields.customerId, updateCustomer: fields.updateCustomer };
     const result = run(parcel
-      ? { type: "editParcel", parcelId: parcel.id, draft }
-      : { type: "createParcel", submitKey: initial.submitKey, draft },
+      ? { type: "editParcel", parcelId: parcel.id, draft, ...choice }
+      : { type: "createParcel", submitKey: initial.submitKey, draft, ...choice, sendTracking: fields.tracking === "yes" },
     { success: parcel && words.saved });
     if (!result.ok) {
       const { field, code } = result.error;
@@ -202,23 +215,30 @@ export function ParcelForm({ parcel }: { parcel?: Parcel }) {
     <form onSubmit={submit} noValidate autoComplete="off" inert={!!destination}>
       <Stack gap={4}>
         <Grid gap={3} className="items-start">
-          <Field {...label("name")}><TextInput {...input("name")} dir="auto" /></Field>
+          <PickupField place={pickup} error={problem("pickup")} onChange={open ? pickup => change({ pickup }) : undefined} />
+          <PinField name="mapPin" label={t(placesWords.to)} value={parseMapPin(fields.mapPin)} error={problem("mapPin")}
+            start={mapStart(state.areas, town ? { locality: town } : area ? { at: area.center } : pickup)}
+            onChange={at => change({ mapPin: at ? pinText(at) : "" })} />
+        </Grid>
+        <Divider />
+        <Grid gap={3} className="items-start">
+          <Field {...label("name")}><CustomerInput {...input("name")} by="name" dir="auto" onChoose={choose} /></Field>
           {/* Any one of the three is enough. */}
           <Stack gap={2}>
             <Field {...label("phone")}>
-              <PhoneInput {...input("phone")} required={!fields.whatsapp && !fields.email} autoComplete="off" />
+              <CustomerInput {...input("phone")} by="phone" required={!fields.whatsapp && !fields.email} onChoose={choose} />
             </Field>
             <ContactFields whatsapp={{ ...input("whatsapp"), error: problem("whatsapp") }}
               email={{ ...input("email"), error: problem("email") }} />
           </Stack>
         </Grid>
-        {last && <Row gap={2} className="justify-between" aria-live="polite">
-          {fields.addressPhone === last.phone ? <Text tone="muted">{t(address.applied)}</Text> : <>
+        {last && (copied || !known) && <Row gap={2} className="justify-between" aria-live="polite">
+          {copied ? <Text tone="muted">{t(address.applied)}</Text> : <>
             <Stack gap={1} className="min-w-0">
               <Text tone="muted">{t(address.last)}{t(address.separator)}<bdi>{say(last.name)}</bdi></Text>
               <Text>{t(last.locality)}{t(address.separator)}<bdi>{say(last.landmark)}</bdi></Text>
             </Stack>
-            <Button variant="secondary" disabled={locating} onClick={() => change({
+            <Button variant="secondary" onClick={() => change({
               addressPhone: last.phone, areaId: last.areaId, locality: last.locality.en,
               landmark: last.landmark, mapPin: last.mapPin ? [last.mapPin.lat, last.mapPin.lng].join(", ") : "",
             })}>{t(address.reuse)}</Button>
@@ -240,15 +260,8 @@ export function ParcelForm({ parcel }: { parcel?: Parcel }) {
           </Field>
         </Grid>
         <Field {...label("landmark")}><TextInput {...input("landmark")} dir="auto" /></Field>
-        <div className="flex flex-wrap items-end gap-x-2">
-          <Field {...label("mapPin")} optional={t(words.optional)} className="min-w-0 grow basis-56">
-            <TextInput {...input("mapPin")} dir={fields.mapPin ? "ltr" : undefined}
-              placeholder={t(words.paste)} readOnly={locating} />
-          </Field>
-          <Button variant="quiet" icon={<Icon name="locate" />} busy={locating} onClick={locate}>
-            {t(words.locate)}
-          </Button>
-        </div>
+        <CustomerUpdate buyer={draft.buyer} chosen={fields.customerId} parcel={parcel}
+          value={fields.updateCustomer} onChange={updateCustomer => change({ updateCustomer })} />
         <Divider />
         <Grid gap={3} min={190}>
           <Field {...label("contents")}><TextInput {...input("contents")} dir="auto" /></Field>
@@ -262,14 +275,6 @@ export function ParcelForm({ parcel }: { parcel?: Parcel }) {
           <FragileSwitch checked={!!draft.fragile} onChange={on => change({ fragile: on ? "yes" : "" })} />
         </Grid>
         <Disclosure title={t(words.pickupOptions)}>
-          <Grid gap={3}>
-            <Field {...label("pickupName")}>
-              <TextInput {...input("pickupName")} required={false} dir="auto" placeholder={t(words.fromShop)} />
-            </Field>
-            <Field {...label("pickupPin")} optional={t(words.optional)}>
-              <TextInput {...input("pickupPin")} required={false} dir="ltr" placeholder={t(words.paste)} />
-            </Field>
-          </Grid>
           <Grid gap={3}>
             <Field {...label("pickupAt")} hint={t(words.pickupNow)}>
               <TextInput {...input("pickupAt")} required={false} type="datetime-local" dir="ltr" />
@@ -298,6 +303,8 @@ export function ParcelForm({ parcel }: { parcel?: Parcel }) {
         <Field {...label("feeAgorot")}>
           <MoneyInput {...input("feeAgorot")} value={fee} required={customFee || !!suggestion} />
         </Field>
+        {!parcel && <SendTracking checked={fields.tracking === "yes"}
+          onChange={on => change({ tracking: on ? "yes" : "" })} />}
         <Divider />
         <Stack gap={ownNumber ? 4 : 2}>
           <Row gap={2} role="group" aria-label={t(words.invoiceNumber)} className={ownNumber ? "items-end" : undefined}>
@@ -322,7 +329,7 @@ export function ParcelForm({ parcel }: { parcel?: Parcel }) {
             settings={parcel ? { ...state.settings, serviceFeeBps: parcel.serviceFeeBps } : state.settings} />
         </Stack>
         {error && !error.field && <Notice title={t(error.message)} tone="bad" />}
-        <Button type="submit" busy={!!destination} disabled={locating} size="large" className="sm:self-end">
+        <Button type="submit" busy={!!destination} size="large" className="sm:self-end">
           {t(parcel ? words.save : words.create)}
         </Button>
       </Stack>
