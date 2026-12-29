@@ -1,7 +1,7 @@
 import type { PublicTracking } from "@/domain/publicTracking";
-import { holderText, useLang } from "@/i18n";
+import { useLang } from "@/i18n";
 import { Facts } from "@/ui";
-import { words } from "./strings";
+import { places, words } from "./strings";
 
 /**
  * WHERE THE PACKAGE IS on the public page. Put the shared place view inside this component.
@@ -13,6 +13,6 @@ export function PackagePlace({ where, town }: Pick<PublicTracking, "where" | "to
   const { t } = useLang();
   return (
     <Facts items={[{ key: "place", label: t(words.place),
-      value: where === "buyer" ? t(words.delivered, { place: t(town) }) : t(holderText[where]) }]} />
+      value: where === "buyer" ? t(words.delivered, { place: t(town) }) : t(places[where]) }]} />
   );
 }

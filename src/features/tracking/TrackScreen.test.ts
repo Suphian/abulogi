@@ -1,6 +1,6 @@
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { create, dispatch, draft, driver, fixture, proof, receipt, shop } from "@/domain/fixtures";
 import { showTrackingNumber } from "@/domain/trackingNumber";
 import { LanguageProvider } from "@/i18n";
@@ -13,6 +13,7 @@ vi.mock("@/data", () => ({
 }));
 
 beforeEach(() => { f = fixture(); });
+afterEach(() => { vi.unstubAllGlobals(); });
 
 function page(typed = f.parcel().trackingNumber) {
   const html = renderToStaticMarkup(h(LanguageProvider, null, h(TrackScreen, { typed })));
@@ -63,6 +64,16 @@ it("says plainly that a cancelled or returned parcel is not coming, and drops it
   expect(page().text).not.toContain("10:00–13:00");
   f.run(driver, { type: "handBackReturn", parcelId: "ABU-1", receivedBy: "Seller" });
   expect(page().text).toMatch(/Returned to shop This parcel won’t be delivered\..*Where it is At the shop/);
+});
+
+it.each(["en", "ar"])("never mentions a hub, whatever a sample parcel is doing, in %s", lang => {
+  vi.stubGlobal("document", { documentElement: { lang, dataset: {} } });
+  f = fixture(true);
+  for (const p of f.s.parcels) {
+    const { text } = page(p.trackingNumber);
+    expect(text, p.id).toContain(lang === "en" ? "Where it is" : "مكان الطرد");
+    expect(text, p.id).not.toMatch(/\bhub\b|sorting|الفرز/i);
+  }
 });
 
 it("opens an address typed with spaces or Arabic digits, and explains one it cannot find", () => {
