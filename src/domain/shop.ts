@@ -1,6 +1,6 @@
 import { inArea, shopOf } from "./access";
 import { checkWindow, fail, required, status, type Context, type Handlers } from "./context";
-import { feeFor, isAmount, mobile, normalized, validPoint } from "./rules";
+import { feeFor, isAmount, mobile, nextInvoiceNumber, normalized, validPoint } from "./rules";
 import type { Parcel, ParcelDraft } from "./types";
 
 // Quantity is available stock. An order reserves it once, before pickup.
@@ -28,8 +28,9 @@ export function restoreStock(ctx: Context, parcel: Parcel) {
 
 function order(ctx: Context, draft: ParcelDraft, shopId: string, editing?: Parcel) {
   const { state } = ctx;
-  const invoiceNumber = required(draft.invoiceNumber, "invoiceNumber");
-  if (state.parcels.some(p => p.shopId === shopId && p !== editing && p.status !== "cancelled" &&
+  // An edit keeps its number. A new parcel gets the next one, unless the shop typed its own.
+  const invoiceNumber = editing?.invoiceNumber ?? (draft.invoiceNumber.trim() || nextInvoiceNumber(state.parcels, shopId));
+  if (!editing && state.parcels.some(p => p.shopId === shopId && p.status !== "cancelled" &&
     normalized(p.invoiceNumber) === normalized(invoiceNumber))) fail("duplicate_invoice", "invoiceNumber");
 
   const { buyer, size, payment, amountDueAgorot } = draft;

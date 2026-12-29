@@ -338,7 +338,7 @@ export interface Parcel {
   /** Printed on the label and used everywhere, e.g. "ABU-1042". */
   id: Id;
   shopId: Id;
-  /** The shop's own invoice number. Unique within a shop, so it blocks double submits. */
+  /** Given by AbuLogi, or typed by a shop that uses its own numbers. Unique within a shop and never changed. */
   invoiceNumber: string;
   /** Set by the form, so a double tap on Submit creates one parcel. */
   submitKey: string;
@@ -537,6 +537,7 @@ export const SCHEMA_VERSION = 2;
 export interface ParcelDraft {
   prepaidAgorot?: Agorot;
   stock?: Parcel["stock"];
+  /** Only a number the shop typed. Empty means AbuLogi gives the next one. */
   invoiceNumber: string;
   contents: string;
   size: ParcelSize;

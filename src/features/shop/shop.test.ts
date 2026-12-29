@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  createSeedState, parcelFor, parcelsFor, payoutLineFor, payoutsFor, type Actor, type Parcel,
+  createSeedState, execute, parcelFor, parcelsFor, payoutLineFor, payoutsFor, type Actor, type Env, type Parcel,
 } from "@/domain";
 import { amountFor, fieldsFor, parseMapPin, toDraft, westernDigits } from "./draft";
 import {
@@ -10,7 +10,8 @@ import {
 import { shipmentPath } from "./shop";
 
 let next = 0;
-const state = createSeedState({ now: () => new Date("2026-12-25T08:00:00Z"), newId: () => String(++next) });
+const env: Env = { now: () => new Date("2026-12-25T08:00:00Z"), newId: () => String(++next) };
+const state = createSeedState(env);
 const actor: Actor = { kind: "user", userId: "u-shop-shoes" };
 const parcels = parcelsFor(state, actor);
 const submitted = parcels.find(p => p.status === "submitted")!;
@@ -69,6 +70,19 @@ describe("form data", () => {
     expect(toDraft(fields).stock).toEqual(stock);
     expect(toDraft({ ...fields, stockQuantity: "٣" }).stock?.quantity).toBe(3);
     expect(toDraft({ ...fields, stockSku: "" }).stock).toBeUndefined();
+  });
+
+  it("leaves the invoice number to AbuLogi until the merchant types one", () => {
+    function created(invoiceNumber: string) {
+      const area = state.areas.find(item => item.id === submitted.buyer.areaId);
+      const draft = toDraft({ ...fieldsFor(submitted), invoiceNumber }, area);
+      const result = execute(state, actor, { type: "createParcel", submitKey: "form", draft }, env);
+      return result.ok && result.value.parcels.at(-1)?.invoiceNumber;
+    }
+    expect(created(fieldsFor().invoiceNumber)).toBe("INV-238");
+    // A draft saved before AbuLogi numbered parcels.
+    expect(created("")).toBe("INV-238");
+    expect(created("SHOP-7")).toBe("SHOP-7");
   });
 
   it("encodes a reference as one path segment", () => {

@@ -24,6 +24,7 @@ test("reserve stock, find the COD order, and scan its printed label as the assig
   await page.getByRole("combobox", { name: /Inventory product/ }).selectOption("BLUE");
   await page.getByLabel("Units in parcel").fill("2");
   await expect(field(page, "What's inside")).toHaveValue("Blue shoes");
+  await button(page, "Change").click();
   await field(page, "Invoice number").fill("TEST-BLUE");
   await field(page, "Amount due").fill("180");
   await button(page, "Create parcel").click();

@@ -48,6 +48,15 @@ export function normalized(value: string) {
   return value.replace(/\s/g, "").toLowerCase();
 }
 
+/** INV-1, INV-2 and so on: one above the highest INV number the shop has used. */
+export function nextInvoiceNumber(parcels: Parcel[], shopId: string) {
+  const used = parcels.filter(p => p.shopId === shopId).map(p => normalized(p.invoiceNumber));
+  // Up to 15 digits stay exact. Step past any longer number that is already taken.
+  let next = 1 + Math.max(0, ...used.map(number => Number(/^inv-(\d{1,15})$/.exec(number)?.[1] ?? 0)));
+  while (used.includes("inv-" + next)) next++;
+  return "INV-" + next;
+}
+
 export function mobile(value: string) {
   const local = value.replace(/[٠-٩۰-۹]/g, digit => String(digit.charCodeAt(0) % 16))
     .replace(/[\s()-]/g, "").replace(/^(\+|00)97[02]0?/, "0");

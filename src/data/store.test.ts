@@ -3,6 +3,8 @@ import {
   createSeedState as demo, execute as executeCommand, SCHEMA_VERSION,
   type Actor, type AppState, type Env, type User,
 } from "@/domain";
+import { create, draft } from "@/domain/fixtures";
+import { nextInvoiceFor } from "@/domain/merchant";
 import { codesKey, sessionKey, stateKey } from "./storage";
 import { photoStorage, storePhoto } from "./photoStorage";
 import { createStore } from "./store";
@@ -134,6 +136,22 @@ describe("the shared demo", () => {
     expect(read()).toMatchObject({ nextParcelNumber: 43, settings });
     expect(notified).toHaveBeenLastCalledWith(read());
     expect(store.getSnapshot()?.state).toEqual(read());
+  });
+
+  it("gives two open tabs different invoice numbers, even before one hears about the other", () => {
+    const { store, write, read, local } = browser();
+    write(demo(env));
+    const other = browser(local).store;
+    const actor = { kind: "user", userId: "u-shop-shoes" } as const;
+    const submit = (submitKey: string) => ({ ...create, submitKey, draft: { ...draft, invoiceNumber: "" } });
+    const shown = () => [store, other].map(tab => nextInvoiceFor(tab.getSnapshot()!.state, actor));
+    store.signIn(actor.userId);
+    other.signIn(actor.userId);
+    expect(shown()).toEqual(["INV-238", "INV-238"]);
+    expect(store.run(actor, submit("one")).ok).toBe(true);
+    expect(shown()).toEqual(["INV-239", "INV-238"]);
+    expect(other.run(actor, submit("two")).ok).toBe(true);
+    expect(read().parcels.slice(-2).map(p => p.invoiceNumber)).toEqual(["INV-238", "INV-239"]);
   });
 
   it("does not write a failed command and passes a buyer token independently of the tab's user", () => {

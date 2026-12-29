@@ -201,7 +201,8 @@ test("a double tap on Create parcel creates just one shipment", async ({ page, h
   await start(page, "Sameer");
   const id = await createOrder(page, hasTouch ? "doubleTap" : "doubleClick");
   await page.goto("/shop/shipments");
-  await page.getByRole("searchbox", { name: "Search shipments" }).fill("TEST-SHOES-150");
+  // A second parcel would have its own invoice number, so look for the buyer.
+  await page.getByRole("searchbox", { name: "Search shipments" }).fill("Test Buyer");
   const orders = page.getByRole("region", { name: "Shipments" }).getByRole("listitem");
   await expect(orders).toHaveCount(1);
   await expect(orders.getByRole("checkbox", { name: "Select " + id })).toBeVisible();

@@ -17,7 +17,7 @@ test("Khutwa Shoes · ₪150 from order to payout", async ({ page }) => {
   await test.step("Hala confirms the amount and window and assigns Karam", async () => {
     await switchPerson(page, "Hala");
     await page.goto("/dispatch/parcels/" + id);
-    await expect(main.getByText("TEST-SHOES-150", { exact: true })).toBeVisible();
+    await expect(main.getByText("INV-238", { exact: true })).toBeVisible();
     await expect(main.getByText("₪150", { exact: true }).first()).toBeVisible();
     await button(page, "Confirm order").click();
     const dialog = page.getByRole("dialog", { name: "Confirm order" });

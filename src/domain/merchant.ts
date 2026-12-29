@@ -2,12 +2,18 @@ import { active, shopOf } from "./access";
 import { csv } from "./csv";
 import { balanceOf } from "./money";
 import { parcelFor, parcelsFor } from "./reads";
-import { dayOf, isEditable, isOpen } from "./rules";
+import { dayOf, isEditable, isOpen, nextInvoiceNumber } from "./rules";
 import type { Actor, AppState, Parcel } from "./types";
 
 function ownShop(state: AppState, actor: Actor) {
   const user = active(state, actor);
   return user && shopOf(state, user)?.id;
+}
+
+/** The invoice number AbuLogi gives the shop's next parcel. */
+export function nextInvoiceFor(state: AppState, actor: Actor) {
+  const shop = ownShop(state, actor);
+  return shop ? nextInvoiceNumber(state.parcels, shop) : null;
 }
 
 export function shipmentGroups(state: AppState, actor: Actor, by: "routes" | "customers") {

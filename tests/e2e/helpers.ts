@@ -87,7 +87,8 @@ export async function unfold(page: Page) {
   }
 }
 
-export async function createOrder(page: Page, submit: "click" | "doubleClick" | "doubleTap" = "click") {
+// Everything a merchant has to fill in. The invoice number is not part of it.
+export async function fillOrder(page: Page) {
   await page.goto("/shop/new");
   await field(page, "Buyer name").fill("Test Buyer");
   await field(page, "Buyer phone").fill("0569000999");
@@ -95,9 +96,13 @@ export async function createOrder(page: Page, submit: "click" | "doubleClick" | 
   await page.getByRole("combobox", { name: "Town or neighborhood" }).selectOption({ label: "Hebron" });
   await field(page, "Landmark").fill("Opposite the sample shop");
   await field(page, "What's inside").fill("Running shoes");
-  await field(page, "Invoice number").fill("TEST-SHOES-150");
   await expect(page.getByRole("radio", { name: "Payment on delivery" })).toBeChecked();
   await field(page, "Amount due").fill("150");
+}
+
+export async function createOrder(page: Page, submit: "click" | "doubleClick" | "doubleTap" = "click") {
+  await fillOrder(page);
+  const invoice = await page.getByText(/^INV-\d+$/).innerText();
   const create = button(page, "Create parcel");
   if (submit === "doubleTap") {
     // Tap the same spot twice, even if the first tap disables the button.
@@ -113,7 +118,7 @@ export async function createOrder(page: Page, submit: "click" | "doubleClick" | 
   const id = new URL(page.url()).pathname.split("/").pop()!;
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(id);
   await unfold(page);
-  await expect(page.getByText("TEST-SHOES-150", { exact: true })).toBeVisible();
+  await expect(page.getByText(invoice, { exact: true })).toBeVisible();
   return id;
 }
 

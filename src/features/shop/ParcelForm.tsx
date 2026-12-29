@@ -6,10 +6,10 @@ import { Money } from "@/components";
 import { useRun } from "@/data";
 import { feeFor, parcelsFor, type Parcel, type ParcelSize, type Text2 } from "@/domain";
 import { storedText } from "@/domain/demoText";
-import { inventoryFor } from "@/domain/merchant";
+import { inventoryFor, nextInvoiceFor } from "@/domain/merchant";
 import { errorText, parcelSize, useLang } from "@/i18n";
 import {
-  Button, Divider, EmptyState, Field, Grid, MoneyInput, Notice, PhoneInput,
+  Button, Divider, EmptyState, Field, Grid, Ltr, MoneyInput, Notice, PhoneInput,
   RadioCards, Row, Select, Stack, Text, TextInput, useToast,
 } from "@/ui";
 import { Icon } from "@/ui/icons";
@@ -55,12 +55,16 @@ export function ParcelForm({ parcel }: { parcel?: Parcel }) {
   const warned = useRef(false);
   const [locating, setLocating] = useState(false);
   const [saving, setSaving] = useState(false);
+  // AbuLogi numbers the parcel unless the shop types its own, now or in a restored draft.
+  const [ownNumber, setOwnNumber] = useState(!parcel && !!initial.fields.invoiceNumber.trim());
+  const [savedNumber, setSavedNumber] = useState(parcel?.invoiceNumber);
   const sent = useRef(false);
   const area = state.areas.find(item => item.id === fields.areaId);
   const areas = state.areas.filter(item => item.active);
   const sizes: ParcelSize[] = ["small", "medium", "large"];
   const stock = inventoryFor(state, actor, parcel?.id);
   const selectedProduct = stock.find(i => i.sku === fields.stockSku);
+  const invoiceNumber = savedNumber ?? nextInvoiceFor(state, actor) ?? "";
 
   useEffect(() => {
     if (sent.current || fields === initial.fields) return;
@@ -134,7 +138,7 @@ export function ParcelForm({ parcel }: { parcel?: Parcel }) {
     const result = run(parcel
       ? { type: "editParcel", parcelId: parcel.id, draft }
       : { type: "createParcel", submitKey: initial.submitKey, draft },
-    { success: parcel ? words.saved : words.created });
+    { success: parcel && words.saved });
     if (!result.ok) return show({ field: result.error.field, message: errorText[result.error.code] });
     const saved = parcel ?? parcelsFor(result.value, actor).find(
       item => item.shopId === shopId && item.submitKey === initial.submitKey,
@@ -142,6 +146,9 @@ export function ParcelForm({ parcel }: { parcel?: Parcel }) {
     if (!saved) return show({ message: words.missing });
     sent.current = true;
     setSaving(true);
+    // Another tab may have taken the number on screen, so confirm the one that was used.
+    setSavedNumber(saved.invoiceNumber);
+    if (!parcel) toast(t(words.created, { number: `\u2066${saved.invoiceNumber}\u2069` }), "good");
     try { sessionStorage.removeItem(storageKey); } catch { /* Nothing was stored. */ }
     router.replace(shipmentPath(saved.id));
   }
@@ -205,7 +212,6 @@ export function ParcelForm({ parcel }: { parcel?: Parcel }) {
           <Field {...label("size")}>
             <Select {...input("size")} options={sizes.map(value => ({ value, label: t(parcelSize[value]) }))} />
           </Field>
-          <Field {...label("invoiceNumber")}><TextInput {...input("invoiceNumber")} dir="ltr" /></Field>
         </Grid>
         <Grid gap={3} className="items-start">
           <Field {...label("payment")}>
@@ -224,7 +230,26 @@ export function ParcelForm({ parcel }: { parcel?: Parcel }) {
           )}
         </Grid>
         <Divider />
-        <Summary due={amountFor(fields)} fee={area && feeFor(area, fields.size, state.settings)} />
+        <Stack gap={ownNumber ? 4 : 2}>
+          <Row gap={2} role="group" aria-label={t(words.invoiceNumber)} className={ownNumber ? "items-end" : undefined}>
+            {ownNumber ? (
+              <Field {...label("invoiceNumber")} className="grow basis-56">
+                <TextInput {...input("invoiceNumber")} dir="ltr" required={false} placeholder={invoiceNumber}
+                  autoFocus={!fields.invoiceNumber} />
+              </Field>
+            ) : <>
+              <Text tone="muted" className="grow">{t(words.invoiceNumber)}</Text>
+              <Ltr>{invoiceNumber}</Ltr>
+            </>}
+            {!parcel && (
+              <Button variant="quiet" className="-me-2" onClick={() => {
+                if (ownNumber) change({ invoiceNumber: "" });
+                setOwnNumber(!ownNumber);
+              }}>{t(ownNumber ? words.keepNumber : words.changeNumber)}</Button>
+            )}
+          </Row>
+          <Summary due={amountFor(fields)} fee={area && feeFor(area, fields.size, state.settings)} />
+        </Stack>
         {error && !error.field && <Notice title={t(error.message)} tone="bad" />}
         <Button type="submit" busy={saving} disabled={locating} size="large" className="sm:self-end">
           {t(parcel ? words.save : words.create)}
