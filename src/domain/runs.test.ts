@@ -47,7 +47,7 @@ function checkPoints(r: RunView) {
 
 it("groups shops once, keeps missing pins, then visits the hub and interleaves returns in stop order", () => {
   const f = fixture();
-  delete f.s.shops[0].at;
+  delete f.s.shops[0].pickupPlaces![0].at;
   const one = confirm(f, shop, "hebron", true);
   const two = confirm(f, "u-shop-phones");
   const three = confirm(f), four = confirm(f);
@@ -80,8 +80,9 @@ it("validates shop coordinates before putting them on a route", () => {
   const f = fixture();
   f.blocked(admin, { type: "saveShop", shop: { ...f.s.shops[0], at: { lat: 91, lng: 35 } } }, "missing_field");
   const at = { lat: 31.537, lng: 35.1 };
-  f.run(admin, { type: "saveShop", shop: { ...f.s.shops[0], at } });
-  assign(f, [confirm(f)]);
+  // This shop has no list of its own, so the office's pin is where drivers go.
+  f.run(admin, { type: "saveShop", shop: { ...f.s.shops[2], at } });
+  assign(f, [confirm(f, "u-shop-home")]);
   expect(run(f).points[0].at).toEqual(at);
 });
 

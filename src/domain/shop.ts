@@ -3,6 +3,7 @@ import { buyerContact } from "./contact";
 import { checkWindow, fail, required, status, type Context, type Handlers } from "./context";
 import { fileParcel } from "./customers";
 import { buyerKeys } from "./identity";
+import { choosePlace } from "./pickups";
 import { feeFor, isAmount, nextInvoiceNumber, normalized, validPoint } from "./rules";
 import { sendTracking } from "./trackingMessage";
 import { newTrackingNumber } from "./trackingNumber";
@@ -46,6 +47,7 @@ function order(ctx: Context, draft: ParcelDraft, shopId: string, editing?: Parce
   return { shopId, invoiceNumber, contents: required(draft.contents, "contents"), size,
     vehicles: allowedVehicles(draft.vehicles, size, false), fragile: draft.fragile || undefined,
     prepaidAgorot: draft.prepaidAgorot,
+    pickup: choosePlace(ctx, shopId, draft.pickup, editing),
     buyer: { ...buyer, ...contact, name, landmark }, payment, amountDueAgorot,
     feeAgorot: feeFor(area, size, state.settings) };
 }

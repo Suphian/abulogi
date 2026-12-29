@@ -4,7 +4,7 @@ import { signUpKey } from "@/data/storage";
 const phone = "0599000097", email = "huda@example.test";
 const hour = 60 * 60_000;
 const now = Date.parse("2026-12-28T09:00:00Z");
-const dura = { address: { en: "Dura", ar: "دورا" } };
+const dura = { locality: { en: "Dura", ar: "دورا" } };
 let values: Map<string, string>;
 
 function fresh() {
@@ -38,7 +38,7 @@ describe("which step opens", () => {
     expect(opens({ kind: "merchant", phone }, true)).toBe("code");
     const confirmed = confirm({ phone }, phone, now);
     expect(opens(confirmed)).toBe("who");
-    expect(opens({ ...confirmed, kind: "merchant", shopName: "Huda Books", name: "Huda", pickup: dura })).toBe("shop");
+    expect(opens({ ...confirmed, kind: "merchant", shopName: "Huda Books", name: "Huda", place: dura })).toBe("shop");
     expect(opens({ ...confirmed, kind: "driver", name: " " })).toBe("vehicle");
     expect(opens({ ...confirmed, kind: "driver", name: "Nabil" })).toBe("vehicle");
     expect(opens({ ...confirmed, kind: "driver", name: "Nabil", vehicle: "car" })).toBe("areas");
@@ -91,7 +91,8 @@ it("moves forward and back past what is already answered", async () => {
 describe("what was typed", () => {
   it("is still there after the page was closed", async () => {
     const { writeDraft } = await fresh();
-    const typed = { kind: "merchant", phone: "0599 000", shopName: "Huda B", pickup: dura } as const;
+    const typed = { kind: "merchant", phone: "0599 000", shopName: "Huda B",
+      place: { ...dura, landmark: "Next to", at: { lat: 31.5, lng: 35.02 } } } as const;
     writeDraft(typed);
     const reopened = await fresh();
     expect(reopened.readDraft()).toEqual(typed);
@@ -102,10 +103,19 @@ describe("what was typed", () => {
 
   it.each([
     "not JSON", "null", "[]", '"text"', '{"kind":"owner"}', '{"kind":"customer"}', '{"phone":5}', '{"areaIds":"dura"}',
-    '{"areaIds":[1]}', '{"confirmed":{"0599000097":"yes"}}', '{"confirmed":[]}', '{"pickup":{}}', '{"pickup":{"address":"Dura"}}',
+    '{"areaIds":[1]}', '{"confirmed":{"0599000097":"yes"}}', '{"confirmed":[]}', '{"place":[]}', '{"place":{"locality":"Dura"}}',
+    '{"place":{"locality":{"en":"Dura"}}}', '{"place":{"landmark":5}}', '{"place":{"at":{"lat":"31.5","lng":35}}}',
   ])("starts clean from damaged storage: %s", async raw => {
     values.set(signUpKey, raw);
     expect((await fresh()).readDraft()).toEqual({});
+  });
+
+  it("survives from before pickup locations could be pinned, without the middle of the town as a pin", async () => {
+    const typed = { kind: "merchant", phone, shopName: "Huda Books" };
+    values.set(signUpKey, JSON.stringify({ ...typed, pickup: { address: dura.locality, at: { lat: 31.507, lng: 35.024 } } }));
+    const { pickupFor, readDraft } = await fresh();
+    expect(readDraft()).toMatchObject(typed);
+    expect(pickupFor(readDraft()).at).toBeUndefined();
   });
 
   it("stays in memory when storage is blocked", async () => {
@@ -114,6 +124,14 @@ describe("what was typed", () => {
     writeDraft({ kind: "driver" });
     expect(readDraft()).toEqual({ kind: "driver" });
   });
+});
+
+it("saves the first pickup location as the step shows it", async () => {
+  const { pickupFor } = await fresh();
+  const at = { lat: 31.5, lng: 35.02 }, landmark = "Next to the bakery";
+  expect(pickupFor({ place: { ...dura, landmark } })).toMatchObject({ name: { en: "Store" }, ...dura, landmark });
+  expect(pickupFor({ place: { ...dura, landmark, at } })).toMatchObject({ ...dura, landmark: "", at });
+  expect(pickupFor({})).toMatchObject({ landmark: "" });
 });
 
 describe("a contact confirmed at sign-in", () => {

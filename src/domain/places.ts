@@ -1,6 +1,7 @@
 import type { DayPlace } from "./api";
+import { pickupOf, placeTitle } from "./pickups";
 import { nextStep } from "./rules";
-import type { Area, LatLng, Parcel, Settings, Shop } from "./types";
+import type { Area, LatLng, Parcel, Settings, Shop, Text2 } from "./types";
 
 // Approximate town centres. The individual stops are fictional offsets from them.
 export const townPins: Record<string, LatLng> = {
@@ -17,6 +18,11 @@ export const townPins: Record<string, LatLng> = {
   "As-Samu": { lat: 31.397, lng: 35.066 },
 };
 
+/** The middle of a town, for a place nobody has pinned. */
+export function townCentre(town: Text2 | undefined, areas: readonly Area[]): LatLng | undefined {
+  return town && (townPins[town.en] ?? areas.find(a => a.localities.some(l => l.en === town.en))?.center);
+}
+
 function placeKind(p: Parcel): DayPlace["kind"] | null {
   const held = p.holder.kind;
   switch (nextStep(p)) {
@@ -29,7 +35,7 @@ function placeKind(p: Parcel): DayPlace["kind"] | null {
   }
 }
 
-/** Groups open parcels by where their next handoff happens: the shop, the hub or
+/** Groups open parcels by where their next handoff happens: the shop's pickup place, the hub or
  * the buyer's town. A town sits on its centre, so a shared map never shows a
  * buyer's door. Pass parcels from a permission-checked read. Places the map
  * cannot locate are left out. */
@@ -41,16 +47,17 @@ export function placesFor(
     const kind = placeKind(p);
     if (!kind) continue;
     const shop = kind === "shop" ? shops.find(s => s.id === p.shopId) : undefined;
+    const stop = shop && pickupOf({ shops }, p);
     const town = p.buyer.locality;
-    const key = kind === "hub" ? "hub" : kind === "shop" ? "shop:" + p.shopId : "town:" + town.en;
+    const key = kind === "hub" ? "hub" : kind === "shop" ? "shop:" + (stop?.id ?? p.shopId) : "town:" + town.en;
     const place = places.get(key);
     if (place) {
       place.parcels.push(p);
       continue;
     }
-    const at = kind === "hub" ? hub.at : kind === "shop" ? shop?.at
+    const at = kind === "hub" ? hub.at : kind === "shop" ? stop?.at
       : townPins[town.en] ?? areas.find(a => a.id === p.buyer.areaId)?.center;
-    const name = kind === "hub" ? hub.name : kind === "shop" ? shop?.name : town;
+    const name = kind === "hub" ? hub.name : kind === "shop" ? shop && stop && placeTitle(shop, stop) : town;
     if (at && name) places.set(key, { key, kind, name, at, parcels: [p] });
   }
   return [...places.values()];

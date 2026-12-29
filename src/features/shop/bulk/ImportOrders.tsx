@@ -5,10 +5,13 @@ import { Money } from "@/components";
 import { useNow, useRun } from "@/data";
 import { parcelsFor, type Text2 } from "@/domain";
 import { maxOrders, previewOrders } from "@/domain/orders";
+import { pickupPlacesFor } from "@/domain/pickups";
 import { normalized } from "@/domain/rules";
 import { errorText, useLang } from "@/i18n";
 import { Button, DataTable, Field, Ltr, Notice, Row, Section, Stack, Text, TextInput, Workspace } from "@/ui";
 import { pickupQrPath } from "../pickupQr";
+import { chosenPlace, pickupChoice } from "../places/choice";
+import { PickupLine } from "../places/PickupMenu";
 import { pickupAvailable } from "../presentation";
 import { useShop } from "../shop";
 import { words } from "../strings";
@@ -25,6 +28,8 @@ export function ImportOrders() {
   const [error, setError] = useState<Text2>();
   const [saved, setSaved] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const [pickup, setPickup] = useState("");
+  const places = pickupPlacesFor(state, actor);
   const revision = useRef(0);
   const input = useRef<HTMLInputElement>(null);
   const areas = state.areas.filter(a => a.active && !a.paused && a.localities.length);
@@ -89,7 +94,7 @@ export function ImportOrders() {
 
   function submit() {
     if (!ready || saved.length) return;
-    const result = run({ type: "importOrders", rows: review.map(row => row.draft) });
+    const result = run({ type: "importOrders", rows: review.map(row => ({ ...row.draft, pickup: pickupChoice(pickup) })) });
     if (!result.ok) return setError(errorText[result.error.code]);
     const index = new Map(parcelsFor(result.value, actor).filter(p => p.shopId === shopId && p.status !== "cancelled")
       .map(p => [normalized(p.invoiceNumber), p.id]));
@@ -121,6 +126,7 @@ export function ImportOrders() {
       </Field>
       {!!review.length && <Section title={t(w.preview) + " · " + review.length}>
         {!ready && <Notice tone="warn" title={t(w.check)} />}
+        <PickupLine place={chosenPlace(pickup, places) ?? places[0]} onChange={setPickup} />
         <DataTable rows={review} rowKey={r => r.line} label={t(w.preview)} columns={[
           { key: "line", header: t(w.row), cell: r => r.line },
           { key: "invoice", header: t(headers.invoice), primary: true, cell: r => <Ltr>{r.draft.invoiceNumber}</Ltr> },

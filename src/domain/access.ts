@@ -17,6 +17,7 @@ export const permissions: Record<Command["type"], Grant[]> = {
   addParcelPhoto: [...transport, "admin", "merchant"],
   createParcel: shop, editParcel: shop, cancelParcel: shop, requestReturn: shop,
   requestPickup: shop, openIssue: [...shop, ...dispatch],
+  changePickup: shop, savePickupPlace: shop, setDefaultPickupPlace: shop, removePickupPlace: shop,
   confirmParcel: dispatch, changeWindow: dispatch, assignParcels: dispatch,
   reorderStops: dispatch, applyPlan: dispatch, placeHold: dispatch, liftHold: dispatch, logContact: dispatch,
   scheduleRetry: dispatch, startReturn: dispatch, resolveIssue: dispatch,

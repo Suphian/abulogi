@@ -113,7 +113,9 @@ test("the Today filters decide what the map shows", async ({ page }) => {
   await expect(button(map, /^Taffuh/)).toBeVisible();
 
   await button(chips, /^Pickups \d+$/).click();
-  await expect(button(map, /^Wasla Phone Accessories/)).toBeVisible();
+  // Each pickup location of a shop is a marker of its own.
+  await expect(button(map, /^Wasla Phone Accessories · \d+ parcels · Store/)).toBeVisible();
+  await expect(button(map, /^Wasla Phone Accessories · 1 parcel · Warehouse/)).toBeVisible();
   await expect(button(map, /^Taffuh/)).toHaveCount(0);
   await expect(button(map, /^Hebron sorting hub/)).toHaveCount(0);
   // Drivers stay, so the nearest one is easy to find.

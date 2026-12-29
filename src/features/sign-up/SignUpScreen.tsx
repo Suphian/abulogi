@@ -13,7 +13,7 @@ import { errorText, useLang } from "@/i18n";
 import { Button, Card, Notice, PageHeader, Stack, useToast } from "@/ui";
 import { EntryLayout } from "@/ui/identity";
 import {
-  clearDraft, confirm, isConfirmed, openStep, readDraft, stepAfter, stepBefore, writeDraft, type Draft, type Step,
+  clearDraft, confirm, isConfirmed, openStep, pickupFor, readDraft, stepAfter, stepBefore, writeDraft, type Draft, type Step,
 } from "./draft";
 import { AreasStep, PhoneStep, problemFor, ShopStep, VehicleStep, WhoStep } from "./steps";
 import { words } from "./strings";
@@ -130,7 +130,7 @@ export function SignUpScreen() {
           )}
           {step === "shop" && (
             <ShopStep {...form} onDone={() => finish({ kind: "merchant", shopName: draft.shopName ?? "",
-              pickup: draft.pickup ?? { address: { en: "", ar: "" } } })} />
+              pickup: pickupFor(draft) })} />
           )}
           {step === "vehicle" && (
             <VehicleStep {...form} onDone={() => { router.push(address("areas")); return undefined; }} />

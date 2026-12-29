@@ -9,7 +9,7 @@ import { ChoiceList } from "@/ui/choice-list";
 import { Icon } from "@/ui/icons";
 import { words as signInWords } from "@/features/sign-in/strings";
 import type { Draft } from "./draft";
-import { PickupTown } from "./PickupTown";
+import { FirstPickup } from "./FirstPickup";
 import { words } from "./strings";
 
 export type Problem = { field?: string; message: Text2 };
@@ -100,7 +100,7 @@ export function ShopStep({ draft, ...step }: StepProps) {
             onChange={event => change({ shopName: event.currentTarget.value })} />
         </Field>
         <NameField value={draft.name} error={error("name")} onChange={name => change({ name })} />
-        <PickupTown value={draft.pickup} error={error("pickup")} onChange={pickup => change({ pickup })} />
+        <FirstPickup value={draft.place} error={error} onChange={place => change({ place })} />
         <Button type="submit" full>{t(words.title)}</Button>
       </Stack>
     </form>

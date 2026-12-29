@@ -49,6 +49,10 @@ function examples(role: Role | "buyer" | "visitor") {
     cancelParcel: { type: "cancelParcel", parcelId: submitted.id, reason: "Exchange" },
     requestReturn: { type: "requestReturn", parcelId, reason: "Wrong size" },
     requestPickup: { type: "requestPickup", parcelIds: [submitted.id] },
+    changePickup: { type: "changePickup", parcelId: submitted.id, pickup: { placeId: "shop-shoes" } },
+    savePickupPlace: { type: "savePickupPlace", place: { ...s.shops[0].pickupPlaces![0], landmark: "Side door" } },
+    setDefaultPickupPlace: { type: "setDefaultPickupPlace", placeId: "shop-shoes-warehouse" },
+    removePickupPlace: { type: "removePickupPlace", placeId: "shop-shoes-warehouse" },
     openIssue: { type: "openIssue", parcelId, kind: "claim", topic: "lost", note: "Missing" },
     confirmParcel: { type: "confirmParcel", parcelId: submitted.id, window },
     changeWindow: { type: "changeWindow", parcelId, window },
@@ -189,6 +193,12 @@ it("scopes every merchant read and command, including mixed batches and sign-out
       const result = execute(s, a, forged, base.env);
       const others = (shops: typeof s.shops) => shops.filter(x => x.id !== mine.shopId);
       expect(result.ok && others(result.value.shops)).toEqual(others(s.shops));
+      continue;
+    }
+    if (type === "savePickupPlace" || type === "setDefaultPickupPlace" || type === "removePickupPlace") {
+      const id = "shop-phones-warehouse";
+      const forged = { ...samples[type], placeId: id, place: { ...s.shops[1].pickupPlaces![1], id } };
+      expect(execute(s, a, forged, base.env)).toMatchObject({ ok: false, error: { code: "not_found" } });
       continue;
     }
     if (type === "createParcel") {

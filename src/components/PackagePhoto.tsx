@@ -14,8 +14,8 @@ import { words } from "./strings";
 
 type Picture = { id: string; photo?: ParcelPhoto & { name?: Text2 }; blob?: Blob; sample?: boolean };
 
-function PictureView({ picture, onOpen, count, contents }: {
-  picture: Picture; onOpen?: () => void; count?: number; contents: string;
+export function PictureView({ picture, onOpen, count, contents, enlarge = w.open }: {
+  picture: Picture; onOpen?: () => void; count?: number; contents: string; enlarge?: Text2;
 }) {
   const { t } = useLang();
   const { sample, id, blob } = picture;
@@ -42,7 +42,7 @@ function PictureView({ picture, onOpen, count, contents }: {
   }, [id, blob, sample]);
 
   return <Photo src={url} fallback={t(failed ? w.readError : w.otherDevice)}
-    label={onOpen ? t(w.open, { contents }) : contents} onOpen={onOpen} count={count} />;
+    label={onOpen ? t(enlarge, { contents }) : contents} onOpen={onOpen} count={count} />;
 }
 
 export function PackagePhoto({ parcel, driver = false, stage, children }: {

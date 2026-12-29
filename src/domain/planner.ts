@@ -1,8 +1,9 @@
 import { active, assigned, can, canAssignDriver, dispatchScope, inArea, seesDriver } from "./access";
 import type { DayPlan, DomainApi, PlanReason, PlanRun, PlanStop } from "./api";
-import { townPins } from "./places";
+import { pickupOf, placeTitle } from "./pickups";
+import { townCentre, townPins } from "./places";
 import { assignmentAllowed, dayOf, isDay, isOpen, isTime, nextStep, windowEnd } from "./rules";
-import type { Actor, AppState, Area, Command, Day, Id, LatLng, Parcel, Settings, Shop, User } from "./types";
+import type { Actor, AppState, Area, Command, Day, Id, LatLng, Parcel, Settings, Text2, User } from "./types";
 import { fits } from "./vehicles";
 
 // Local estimates, not live road routing. Project lat/lng once around the hub.
@@ -16,7 +17,8 @@ const travel = (km: number) => km * 60 * MINUTE / SPEED_KMH;
 type Point = { x: number; y: number };
 type Work = {
   parcel: Parcel;
-  shop: Shop;
+  /** The shop's end of the trip: where it is collected, or where a return goes. */
+  place: { id: Id; name: Text2 };
   pickup: Point | null;
   hub: boolean;
   end: Point;
@@ -40,7 +42,7 @@ const hub = { x: 0, y: 0 };
 const byOrder = (a: Work, b: Work) => (a.parcel.stopOrder ?? Infinity) - (b.parcel.stopOrder ?? Infinity);
 const sameOrder = (a: Id[], b: Id[]) => a.length === b.length && a.every((id, i) => id === b[i]);
 
-// The same stopOrder drives both the first appearance of each shop and the
+// The same stopOrder drives both the first appearance of each pickup place and the
 // delivery list in runFor. Simulate both legs, including deliveries after pickup.
 function estimate(work: Work[], start: Point, time: number, depot: Settings["hub"], stops?: PlanStop[]) {
   let position = start, distanceKm = 0, late = 0;
@@ -53,14 +55,14 @@ function estimate(work: Work[], start: Point, time: number, depot: Settings["hub
     return arrival;
   }
   const visited = new Map<Id, Id[]>();
-  for (const { pickup, shop, parcel } of work) {
+  for (const { pickup, place, parcel } of work) {
     if (!pickup) continue;
-    let ids = visited.get(shop.id);
+    let ids = visited.get(place.id);
     if (!ids) {
       ids = [];
-      visited.set(shop.id, ids);
+      visited.set(place.id, ids);
       const at = arrive(pickup);
-      stops?.push({ kind: "shop", name: shop.name, parcelIds: ids, at: new Date(at).toISOString(), late: false });
+      stops?.push({ kind: "shop", name: place.name, parcelIds: ids, at: new Date(at).toISOString(), late: false });
     }
     ids.push(parcel.id);
   }
@@ -73,7 +75,7 @@ function estimate(work: Work[], start: Point, time: number, depot: Settings["hub
     const at = arrive(w.end, w.from);
     const back = w.parcel.status === "returning";
     if (at > w.to) late++;
-    stops?.push({ kind: back ? "return" : "delivery", name: back ? w.shop.name : w.parcel.buyer.locality,
+    stops?.push({ kind: back ? "return" : "delivery", name: back ? w.place.name : w.parcel.buyer.locality,
       parcelIds: [w.parcel.id], at: new Date(at).toISOString(), late: at > w.to });
   }
   return { distanceKm, finish: time, late };
@@ -320,10 +322,13 @@ export const suggestPlan: DomainApi["suggestPlan"] = (state, actor, day, now, ex
     }
     const local = townPins[p.buyer.locality.en] ?? area.center;
     const back = p.status === "returning";
+    const place = pickupOf(state, p);
+    const door = place.at ?? townCentre(place.locality, state.areas) ?? local;
     const stop: Work = {
-      parcel: p, shop, pickup: p.status === "confirmed" ? project(shop.at ?? local) : null,
+      parcel: p, place: { id: place.id, name: placeTitle(shop, place) },
+      pickup: p.status === "confirmed" ? project(door) : null,
       hub: p.status === "confirmed" || p.holder.kind === "hub" || nextStep(p) === "to_hub",
-      end: project(back ? shop.at ?? local : p.buyer.mapPin ?? local),
+      end: project(back ? door : p.buyer.mapPin ?? local),
       from: back ? 0 : instant(p.window.day, p.window.from),
       to: back ? Infinity : instant(p.window.day, p.window.to),
     };

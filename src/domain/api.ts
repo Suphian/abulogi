@@ -1,6 +1,6 @@
 import type {
   Actor, Agorot, AppState, Area, CarrierRow, Command, Day, DriverLocation, DriverUpdate, Env, ErrorCode, Id,
-  IsoTime, Issue, LatLng, MoneyEntry, Parcel, ParcelEventType, ParcelSize, Payout, Remittance, Result, Role, Settings, Shop, Text2, User,
+  IsoTime, Issue, LatLng, MoneyEntry, Parcel, ParcelEventType, ParcelSize, Payout, PickupPlace, Remittance, Result, Role, Settings, Shop, Text2, User,
 } from "./types";
 
 /** What a shop reads on its parcel, e.g. "Delivered · payout pending". */
@@ -166,7 +166,8 @@ export interface RunPoint {
 export interface RunView {
   who: { kind: "driver"; user: User } | { kind: "carrier" };
   day: Day;
-  pickups: { shop: Shop; parcels: Parcel[] }[];
+  /** One stop per place, so a shop with a store and a warehouse can be two. */
+  pickups: { shop: Shop; place: PickupPlace; parcels: Parcel[] }[];
   deliveries: Parcel[];
   returns: Parcel[];
   doneToday: Parcel[];
@@ -208,7 +209,7 @@ export interface DayBoard {
 
 /** One spot on the day map. A town is its centre, never a buyer's address. */
 export interface DayPlace {
-  /** "hub", "shop:<id>" or "town:<English name>". */
+  /** "hub", "shop:<pickup place id>" or "town:<English name>". */
   key: string;
   kind: "hub" | "shop" | "town";
   name: Text2;

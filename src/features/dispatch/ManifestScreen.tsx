@@ -2,9 +2,12 @@
 
 import { Suspense } from "react";
 import { Money } from "@/components";
-import { manifestCsv, type Parcel } from "@/domain";
+import { placeLabel, placeText } from "@/components/PickupPlace";
+import { placeWords } from "@/components/PickupPlace/strings";
+import { manifestCsv, shopsFor, type Parcel } from "@/domain";
 import { windowText } from "@/domain/context";
 import { contactText } from "@/domain/identity";
+import { pickupOf, placeTitle } from "@/domain/pickups";
 import { csv } from "@/i18n/csv";
 import { formatDay, parcelStatus, shopLabelText } from "@/i18n";
 import { Button, DataTable, EmptyState, Ltr, PhoneNumber, Row, Skeleton, Text, Workspace, type Column } from "@/ui";
@@ -28,17 +31,28 @@ function Manifest({ driverId }: { driverId: string }) {
     </Workspace>
   );
   const stops = manifestStops(boardParcels(board), driverId, day);
+  /** Where the driver collects this parcel, or takes it back. Other stops do not need it. */
+  function shopEnd(p: Parcel) {
+    const shop = shopsFor(state, actor).find(shop => shop.id === p.shopId), place = pickupOf(state, p);
+    if (!shop || !["confirmed", "returning"].includes(p.status)) return "";
+    return placeText({ ...place, name: placeTitle(shop, place) }, { t, say });
+  }
   // The export lists the original amount due. Only active deliveries and pickups need collection.
   const download = csv([
-    [s.stop, s.parcel, s.window, s.buyer, s.phone, s.town, s.landmark, fileWords.due].map(text => t(text)),
+    [s.stop, s.parcel, s.window, s.buyer, s.phone, s.town, s.landmark, fileWords.due, placeWords.place].map(text => t(text)),
     ...stops.map(p => [p.stopOrder ?? "", p.id, windowText(p.window), say(p.buyer.name), contactText(p.buyer),
-      t(p.buyer.locality), say(p.buyer.landmark), (p.amountDueAgorot / 100).toFixed(2)]),
+      t(p.buyer.locality), say(p.buyer.landmark), (p.amountDueAgorot / 100).toFixed(2), shopEnd(p)]),
   ]);
   const active = new Set([...run.pickups.flatMap(group => group.parcels), ...run.deliveries].map(p => p.id));
   const total = stops.reduce((sum, p) => sum + (active.has(p.id) ? p.amountDueAgorot : 0), 0);
   const columns: Column<Parcel>[] = [
     { key: "stop", header: t(s.stop), cell: p => p.stopOrder },
-    { key: "parcel", header: t(s.parcel), primary: true, cell: p => <Ltr>{p.id}</Ltr> },
+    { key: "parcel", header: t(s.parcel), primary: true, cell: p => {
+      const place = shopEnd(p);
+      return <><Ltr>{p.id}</Ltr>{place && <Text as="div" size="small" tone="muted" className="lg:max-w-36 xl:max-w-52 print:max-w-52">
+        {t(placeLabel(p))} <bdi>{place}</bdi>
+      </Text>}</>;
+    } },
     { key: "buyer", header: t(s.buyer), cell: p => <bdi>{say(p.buyer.name)}</bdi> },
     { key: "phone", header: t(s.phone), cell: p => <PhoneNumber value={contactText(p.buyer)} /> },
     { key: "town", header: t(s.town), cell: p => t(p.buyer.locality) },
@@ -63,7 +77,7 @@ function Manifest({ driverId }: { driverId: string }) {
         <DataTable label={t(s.manifest)} rows={stops} rowKey={p => p.id} empty={<EmptyState title={t(s.noStops)} />} columns={columns} />
       </div>
       {/* A4 is narrower than the tablet breakpoint. Keep the columns and repeat headings on paper. */}
-      <table className="hidden w-full print:table">
+      <table className="hidden w-full wrap-normal print:table">
         <thead><tr>{columns.map(c => <th scope="col" className="px-1 py-3 text-start" key={c.key}>{c.header}</th>)}</tr></thead>
         <tbody>{stops.map(p => <tr key={p.id} className="break-inside-avoid">
           {columns.map(c => <td key={c.key} className="px-1 py-3">{c.cell(p)}</td>)}

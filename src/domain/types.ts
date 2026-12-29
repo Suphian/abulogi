@@ -77,7 +77,7 @@ export type Actor = { kind: "user"; userId: Id } | { kind: "buyer"; token: strin
 
 /** What a person gives to open their own account. Staff are invited instead. */
 export type NewAccount =
-  | { kind: "merchant"; shopName: string; pickup: { address: Text2; at?: LatLng } }
+  | { kind: "merchant"; shopName: string; pickup: Omit<PickupPlace, "id"> }
   | { kind: "driver"; vehicle: VehicleKind; areaIds: Id[] };
 
 // ---------- Company setup ----------
@@ -92,6 +92,8 @@ export interface Shop {
   address: Text2;
   /** Where drivers pick up. Missing means dispatch only has the address. */
   at?: LatLng;
+  /** Saved by the shop itself, the default first. Missing means the address above is its only pickup place. */
+  pickupPlaces?: PickupPlace[];
   status: "active" | "suspended";
   /** Empty until a shop that signed up itself adds it. No payout is sent before that. */
   payoutAccount: { bank: string; last4: string; updatedAt: IsoTime };
@@ -109,6 +111,23 @@ export interface ParcelDefaults {
   /** One choice on screen. A town brings its area along, the same pair a buyer's address holds. */
   town?: Pick<Buyer, "areaId" | "locality">;
 }
+
+/** Where a driver collects parcels: a store, a warehouse, a home. Buyers never see it. */
+export interface PickupPlace {
+  id: Id;
+  name: Text2;
+  /** One town or neighborhood. A spot pinned for one parcel may have none. */
+  locality?: Text2;
+  /** May be empty when there is a pin. */
+  landmark: string;
+  /** Missing means the driver only has the words. */
+  at?: LatLng;
+  /** The picture itself stays in the browser that took it. */
+  photoId?: Id;
+}
+
+/** One of the shop's saved places, or a spot for this parcel only. */
+export type PickupChoice = { placeId: Id } | { once: Omit<PickupPlace, "id"> };
 
 export interface Area {
   id: Id;
@@ -330,6 +349,7 @@ export type ParcelEventType =
   | "edited"
   | "cancelled"
   | "pickup_requested"
+  | "pickup_changed"
   | "confirmed"
   | "window_changed"
   | "assigned"
@@ -413,6 +433,8 @@ export interface Parcel {
   hold: { reason: HoldReason; note?: string; at: IsoTime; by: string } | null;
   window: DeliveryWindow | null;
   pickupRequested: boolean;
+  /** A copy, so removing the place later changes nothing here. Missing means the shop's address. */
+  pickup?: PickupPlace;
   /** Who moves it next: the pickup driver, then maybe another driver from the hub. */
   assignee: Assignee | null;
   holder: Holder;
@@ -612,6 +634,8 @@ export interface ParcelDraft {
   buyer: Buyer;
   payment: PaymentType;
   amountDueAgorot: Agorot;
+  /** Missing means the shop's default, or no change when editing. */
+  pickup?: PickupChoice;
 }
 
 export interface CarrierRow {
@@ -647,6 +671,10 @@ export type Command =
   | { type: "cancelParcel"; parcelId: Id; reason: string } // before pickup only
   | { type: "requestReturn"; parcelId: Id; reason: string } // after pickup
   | { type: "requestPickup"; parcelIds: Id[] }
+  | { type: "changePickup"; parcelId: Id; pickup: PickupChoice } // until a driver accepts
+  | { type: "savePickupPlace"; place: Omit<PickupPlace, "id"> & { id?: Id } }
+  | { type: "setDefaultPickupPlace"; placeId: Id }
+  | { type: "removePickupPlace"; placeId: Id }
   | { type: "openIssue"; parcelId: Id; kind: Issue["kind"]; topic: Issue["topic"]; note: string }
   | { type: "addPayoutAccount"; bank: string; last4: string } // once, when there is none
   // Dispatch
@@ -721,7 +749,7 @@ export type Command =
   | { type: "reactivateUser"; userId: Id }
   | { type: "signOutDevice"; userId: Id; sessionId: Id }
   | { type: "signOutEverywhere"; userId: Id }
-  | { type: "saveShop"; shop: Omit<Shop, "id" | "payoutAccount"> & { id?: Id; payoutAccount: { bank: string; last4: string } } }
+  | { type: "saveShop"; shop: Omit<Shop, "id" | "payoutAccount" | "pickupPlaces"> & { id?: Id; payoutAccount: { bank: string; last4: string } } }
   | { type: "saveArea"; area: Omit<Area, "id" | "paused"> & { id?: Id } }
   | { type: "saveSettings"; settings: Settings }
   // Buyer, from the private link

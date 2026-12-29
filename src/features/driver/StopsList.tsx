@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { FragileNote, parcelLine, useParcelOptions } from "@/components";
 import type { Parcel } from "@/domain";
+import { placeTitle } from "@/domain/pickups";
 import { useLang } from "@/i18n";
 import { Button, EmptyState, GroupedList, IconButton, Ltr, Row, StateIcon, type LineGroup, type StateShape } from "@/ui";
 import { Icon } from "@/ui/icons";
@@ -84,7 +85,9 @@ export function StopsList({ day, selected, parcelsView, map, open }: Props) {
     });
   }
 
-  for (const { shop, parcels } of sections.pickups) group("shop-" + shop.id, t(shop.name), "empty", parcels);
+  for (const { shop, place, parcels } of sections.pickups) {
+    group("shop-" + place.id, t(placeTitle(shop, place)), "empty", parcels);
+  }
   group("hub", t(words.toHub), "third", sections.toHub);
   group("deliveries", t(words.deliveries), sections.deliveries.some(p => p.status === "out_for_delivery")
     ? "moving" : "third", sections.deliveries);

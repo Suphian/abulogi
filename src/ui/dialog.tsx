@@ -33,7 +33,12 @@ export function Dialog({ open, onClose, title, closeLabel, children, footer, ill
       className={illustration ? "ui-dialog ui-illustrated-dialog" : "ui-dialog"}
       ref={dialog}
       aria-labelledby={heading}
-      onCancel={(event) => { event.preventDefault(); onClose(); }}
+      onCancel={(event) => {
+        // Dismissing a file chooser inside the dialog also bubbles up as "cancel".
+        if (event.target !== event.currentTarget) return;
+        event.preventDefault();
+        onClose();
+      }}
       onClose={(event) => {
         // A form with method="dialog" can close the element independently.
         if (open && !event.currentTarget.open) onClose();

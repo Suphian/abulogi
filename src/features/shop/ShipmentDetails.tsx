@@ -6,10 +6,12 @@ import {
 } from "@/components";
 import { PackagePhoto, PackagePhotoTrack } from "@/components/PackagePhoto";
 import { updateText } from "@/components/ParcelTrack";
+import { placeLabel, placeLine } from "@/components/PickupPlace";
 import { paymentWords, words as common } from "@/components/strings";
-import { useNow } from "@/data";
+import { useNow, useRun } from "@/data";
 import { balanceOf, dayOf, issuesFor, nextStep, type Parcel } from "@/domain";
 import { buyerPayment } from "@/domain/money";
+import { canChangePickup, pickupOf } from "@/domain/pickups";
 import { lateSince } from "@/domain/rules";
 import { TrackingNumber } from "@/features/tracking/TrackingNumber";
 import {
@@ -17,6 +19,9 @@ import {
 } from "@/i18n";
 import { Divider, Facts, Ltr, Pill, Row, Section, SignatureView, Stack, Text } from "@/ui";
 import { ParcelActions } from "./ParcelActions";
+import { pickupChoice } from "./places/choice";
+import { PickupMenu } from "./places/PickupMenu";
+import { placesWords } from "./places/strings";
 import { parcelAmounts } from "./presentation";
 import { ShipmentMap } from "./ShipmentMap";
 import { useShop } from "./shop";
@@ -149,7 +154,10 @@ const paymentLabels = { ...paymentWords, nothing_due: words.nothingDue, waived: 
 
 function ProgressFacts({ parcel }: Props) {
   const { t, lang, say } = useLang();
+  const { state, allowed } = useShop();
+  const run = useRun();
   const now = useNow();
+  const place = pickupOf(state, parcel);
   const { hold, buyerReply, returnedTo, returnRequest } = parcel;
   const attempt = parcel.status === "attempt_failed" && parcel.attempts.at(-1);
   const active = nextStep(parcel) !== "none";
@@ -164,6 +172,10 @@ function ProgressFacts({ parcel }: Props) {
   return (
     <Facts items={[
       { key: "holder", label: t(words.holder), value: <HolderText parcel={parcel} shop /> },
+      { key: "place", label: t(placeLabel(parcel)), value: canChangePickup(parcel) && allowed("changePickup")
+        ? <div className="-my-2.5 -ms-2"><PickupMenu place={place} onChange={value => {
+          run({ type: "changePickup", parcelId: parcel.id, pickup: pickupChoice(value)! }, { success: placesWords.changed });
+        }} /></div> : <bdi>{placeLine(place, t)}</bdi> },
       ...(active ? [{ key: "next", label: t(words.next), value: <NextStepText parcel={parcel} /> }] : []),
       ...(parcel.deliveredAt ? [
         { key: "delivered", label: t(words.delivered), value: <When at={parcel.deliveredAt} /> },

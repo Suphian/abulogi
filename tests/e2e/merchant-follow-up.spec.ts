@@ -7,6 +7,7 @@ test("the merchant chooses whether to reuse the last drop-off for a matching pho
   const phone = field(page, "Buyer phone");
   const landmark = field(page, "Landmark");
   const reuse = button(page, "Use this address");
+  const to = page.getByRole("group", { name: "Deliver to" });
   await phone.fill("0569000102"); // Another shop delivered this parcel.
   await expect(reuse).toHaveCount(0);
   await phone.fill("+970 569 000 101");
@@ -15,13 +16,13 @@ test("the merchant chooses whether to reuse the last drop-off for a matching pho
   await reuse.click();
   await expect(landmark).toHaveValue("Across from the bakery");
   await expect(page.getByRole("combobox", { name: "Area" })).toHaveValue("hebron");
-  await expect(page.locator('input[name="mapPin"]')).toHaveValue(/31\./);
+  await expect(to.getByText("Pinned", { exact: true })).toBeVisible();
   await expect(field(page, "Buyer name")).toHaveValue("");
   await page.reload();
   await expect(landmark).toHaveValue("Across from the bakery");
   await phone.fill("0569000102");
   await expect(landmark).toHaveValue("");
-  await expect(page.locator('input[name="mapPin"]')).toHaveValue("");
+  await expect(button(to, "Pin this location")).toBeVisible();
 });
 
 test("an existing damage claim prevents a second claim after inspection", async ({ page }) => {

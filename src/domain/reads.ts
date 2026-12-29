@@ -108,7 +108,10 @@ export const trackFor: DomainApi["trackFor"] = (s, a, id) => {
   const p = visible(original, u);
   // A driver's view omits office receipts. Never infer a balance from incomplete collections.
   const collections = (parcel: Parcel) => parcel.entries.filter(e => e.kind === "payment").length;
-  return track(p, collections(p) === collections(original));
+  const events = track(p, collections(p) === collections(original));
+  // History keeps the shop's own town, which is all a buyer may know. Staff see where it was collected.
+  const place = p.pickup?.locality;
+  return place ? events.map(e => e.type === "picked_up" ? { ...e, place } : e) : events;
 };
 
 export function buyerView(s: AppState, token: string): BuyerView | null {
@@ -190,7 +193,7 @@ export const shopsFor: DomainApi["shopsFor"] = (s, a) => {
   return s.shops.flatMap(shop => {
     if (shop.id === own?.id) return [shop];
     if (s.parcels.some(p => p.shopId === shop.id && seesParcel(s, u, p))) {
-      return [{ ...shop, payoutAccount: { bank: "", last4: "", updatedAt: "" } }];
+      return [{ ...shop, payoutAccount: { bank: "", last4: "", updatedAt: "" }, pickupPlaces: undefined }];
     }
     return [];
   });

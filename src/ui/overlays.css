@@ -116,6 +116,7 @@ html:has(dialog[open]) { overflow: hidden; }
 }
 .ui-menu button { inline-size: 100%; }
 .ui-menu button[data-danger="true"] { color: var(--color-bad); }
+.ui-menu bdi + bdi { color: var(--color-muted); }
 .ui-menu button[aria-checked] > .ui-icon:last-child { margin-inline-start: auto; }
 .ui-menu button:focus-visible, .ui-menu-trigger[aria-expanded="true"], .ui-options [aria-selected="true"] {
   background: var(--color-selected);

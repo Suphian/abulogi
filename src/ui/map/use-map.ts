@@ -6,12 +6,15 @@ import { baseStyle } from "./style";
 import type { LiveMapProps } from "./types";
 import { diagram, frameFor, margin, type Extent } from "./view";
 
-function useBasemap(lang: LiveMapProps["lang"], label: string, initial: LatLng) {
+/** picking: one finger moves the map, and a lost tile does not take away a map someone is using. */
+export function useBasemap(lang: LiveMapProps["lang"], label: string, center: LatLng,
+  { zoom = 13, picking = false } = {}) {
   const container = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState<MapLibreMap | "failed" | null>(null);
   const failed = status === "failed";
   const map = status === "failed" ? null : status;
-  const initialCenter = useEffectEvent(() => initial);
+  const initial = useEffectEvent(() => ({ center, zoom, cooperativeGestures: !picking }));
+  const matters = useEffectEvent((event: object) => !picking || !("tile" in event));
 
   useEffect(() => {
     const element = container.current;
@@ -38,8 +41,7 @@ function useBasemap(lang: LiveMapProps["lang"], label: string, initial: LatLng) 
       gl.setWorkerUrl(new URL("../../../node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs", import.meta.url).href);
       instance = new gl.Map({
         container, style: baseStyle(lang, getComputedStyle(container)),
-        center: initialCenter(), zoom: 13,
-        cooperativeGestures: true, dragRotate: false, touchPitch: false, maxPitch: 0,
+        ...initial(), dragRotate: false, touchPitch: false, maxPitch: 0,
         attributionControl: false, renderWorldCopies: false, trackResize: false,
         locale: {
           "CooperativeGesturesHandler.WindowsHelpText": strings.scroll[lang],
@@ -47,7 +49,7 @@ function useBasemap(lang: LiveMapProps["lang"], label: string, initial: LatLng) 
           "CooperativeGesturesHandler.MobileHelpText": strings.touch[lang],
         },
       });
-      instance.on("error", fail);
+      instance.on("error", event => { if (matters(event)) fail(); });
       observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
       scheme.addEventListener("change", repaint);
       instance.on("webglcontextlost", fail);

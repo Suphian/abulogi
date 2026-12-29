@@ -41,7 +41,12 @@ describe("today's route", () => {
     expect(next!.parcels.map(destination)).toEqual(["shop", "shop", "shop", "shop"]);
     for (const parcelId of ids.slice(0, 3)) move({ type: "markPickedUp", parcelId });
     expect(read().sections.pickups[0]).toMatchObject({ total: 4, collected: 3 });
-    const picked = move({ type: "markPickedUp", parcelId: ids[3] });
+    // The shop's warehouse is a stop of its own before the hub.
+    const store = move({ type: "markPickedUp", parcelId: ids[3] });
+    expect(store.sections.pickups.map(p => p.place.name.en)).toEqual(["Warehouse"]);
+    expect(store.next).toMatchObject({ kind: "shop", parcels: [{}] });
+    ids.push(store.next!.parcels[0].id);
+    const picked = move({ type: "markPickedUp", parcelId: ids[4] });
     expect(picked.next?.kind).toBe("hub");
     expect(picked.next!.parcels.every(p => destination(p) === "hub")).toBe(true);
     expect(picked.next?.parcels.map(p => p.id)).toEqual(ids);

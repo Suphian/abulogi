@@ -42,6 +42,8 @@ export function parseMapPin(input: string): LatLng | null {
 }
 
 export interface DraftFields extends CarryFields {
+  /** Empty for the usual pickup place. places/choice.ts reads the rest. */
+  pickup: string;
   name: string;
   phone: string;
   whatsapp: string;
@@ -79,7 +81,7 @@ export function buyerFields(buyer?: ContactDetails, areas?: Area[]) {
 
 export function fieldsFor(parcel?: Parcel): DraftFields {
   return {
-    ...buyerFields(parcel?.buyer), customerId: "", updateCustomer: "",
+    pickup: "", ...buyerFields(parcel?.buyer), customerId: "", updateCustomer: "",
     contents: parcel?.contents ?? "", size: parcel?.size ?? "small", invoiceNumber: parcel?.invoiceNumber ?? "",
     payment: parcel?.payment ?? "on_delivery",
     amountDueAgorot: parcel?.amountDueAgorot ? String(parcel.amountDueAgorot / 100) : "",

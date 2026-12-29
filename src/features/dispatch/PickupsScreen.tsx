@@ -2,7 +2,9 @@
 
 import { Suspense } from "react";
 import { useParcelOptions } from "@/components";
+import { placeLine } from "@/components/PickupPlace";
 import { parcelsFor, shopsFor } from "@/domain";
+import { pickupOf, placeTitle } from "@/domain/pickups";
 import { Button, Chips, EmptyState, GroupedList, Skeleton, Workspace } from "@/ui";
 import { useDesktop } from "@/ui/frame";
 import { actions, useParcelAction, visibleActions } from "./ParcelActions";
@@ -29,8 +31,14 @@ function Queue() {
     { value: "requested", title: s.requested, parcels: queue.filter(p => p.pickupRequested) },
   ];
   const parcels = filters.find(f => f.value === chip)?.parcels ?? queue;
-  const groups = shops.flatMap(shop => {
-    const lines = parcels.filter(p => p.shopId === shop.id).map(p => {
+  const stops = shops.flatMap(shop => {
+    const own = parcels.filter(p => p.shopId === shop.id);
+    const places = new Map(own.map(p => [pickupOf(state, p).id, pickupOf(state, p)]));
+    return [...places.values()].map(place => ({ ...place, name: placeTitle(shop, place),
+      parcels: own.filter(p => pickupOf(state, p).id === place.id) }));
+  });
+  const groups = stops.map(stop => {
+    const lines = stop.parcels.map(p => {
       const action = p.status === "submitted" ? "confirmParcel" : "assignParcels";
       const line = dispatchLine(p, {
         ...options, ...interaction(p.id),
@@ -43,7 +51,7 @@ function Queue() {
         endNote: !desktop && line.action ? undefined : line.endNote,
       };
     });
-    return lines.length ? [{ key: shop.id, title: t(shop.name), count: lines.length, lines }] : [];
+    return { key: stop.id, title: placeLine(stop, t), count: lines.length, lines };
   });
   return (
     <Workspace title={t(s.pickups)} side={side} bar={

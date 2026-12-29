@@ -45,10 +45,10 @@ export function destination(parcel: Parcel) {
 }
 
 export function runSections(run: RunView, assigned: Parcel[]) {
-  const pickups = run.pickups.map(({ shop, parcels }) => {
+  const pickups = run.pickups.map(({ shop, place, parcels }) => {
     const point = run.points.find(p => p.kind === "shop" && p.parcelIds.includes(parcels[0].id));
     const total = point?.parcelIds.length ?? parcels.length;
-    return { shop, parcels, total, collected: total - parcels.length };
+    return { shop, place, parcels, total, collected: total - parcels.length };
   });
   const toHub = [...run.deliveries.filter(atHubNext), ...assigned.filter(p =>
     p.status === "attempt_failed" && atHubNext(p))];

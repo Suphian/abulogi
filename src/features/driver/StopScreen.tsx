@@ -5,8 +5,10 @@ import {
   FragileMark, HolderText, MapLink, Money, ParcelStateIcon, PhoneLink, WindowText,
 } from "@/components";
 import { PackagePhoto } from "@/components/PackagePhoto";
+import { placeFacts, placeLabel, PlaceLook, placeMap } from "@/components/PickupPlace";
 import { useActor, useAppState, useCurrentUser } from "@/data";
 import { shopsFor, type Parcel } from "@/domain";
+import { pickupOf } from "@/domain/pickups";
 import { failureOwner, failureReason, holdReason, parcelSize, parcelStatus, useLang } from "@/i18n";
 import { Button, Dialog, Facts, Ltr, Notice, QrCode, Row, Stack, Text, Workspace } from "@/ui";
 import { Icon } from "@/ui/icons";
@@ -49,14 +51,18 @@ export function StopDetail({ parcel }: { parcel: Parcel }) {
   const assigned = ownParcel(parcel, driverId);
   const inHand = parcel.holder.kind === "driver" && parcel.holder.userId === driverId;
   const state = useAppState();
-  const shop = shopsFor(state, useActor()).find(s => s.id === parcel.shopId);
+  const actor = useActor();
+  const shop = shopsFor(state, actor).find(s => s.id === parcel.shopId);
   const target = assigned && destination(parcel);
+  const place = target === "shop" ? pickupOf(state, parcel) : null;
   const hub = state.settings.hub;
   const amount = outstanding(parcel);
   const pickup = assigned && status === "confirmed";
   const failed = status === "attempt_failed" && parcel.attempts.at(-1);
+  const from = shop ? [{ key: "shop", label: t(words.shop), value: t(shop.name) }] : [];
   const facts = [
     { key: "parcel", label: t(words.parcel), value: <bdi>{say(parcel.contents)}</bdi> },
+    ...(place ? [...from, ...placeFacts(place, { t, say }, placeLabel(parcel))] : []),
     ...(pickup ? [
       { key: "size", label: t(words.parcelSize), value: t(parcelSize[parcel.size]) },
       { key: "buyer", label: t(words.buyer), value: <Row gap={1}>
@@ -68,12 +74,12 @@ export function StopDetail({ parcel }: { parcel: Parcel }) {
       key: "collect", label: t(pickup ? words.dueAtDelivery : status === "delivered" ? words.still : words.collect),
       value: amount ? <Text strong><Money agorot={amount} /></Text> : t(words.paid),
     }] : []),
-    ...(buyer.landmark ? [{ key: "landmark", label: t(words.landmark), value: <bdi>{say(buyer.landmark)}</bdi> }] : []),
+    // On the way to the shop, the buyer's door would only mislead.
+    ...(buyer.landmark && !place ? [{ key: "landmark", label: t(words.landmark), value: <bdi>{say(buyer.landmark)}</bdi> }] : []),
     ...(parcel.window && !returnedTo ? [{
       key: "window", label: t(words.window), value: <WindowText window={parcel.window} />,
     }] : []),
-    ...(shop ? [{ key: "shop", label: t(words.shop), value: t(shop.name) }] : []),
-    ...(shop && target === "shop" ? [{ key: "address", label: t(words.address), value: t(shop.address) }] : []),
+    ...(place ? [] : from),
     { key: "holder", label: t(words.holder), value: <HolderText parcel={parcel} /> },
     ...(returnedTo ? [{ key: "received", label: t(words.receivedBy), value: <bdi>{say(returnedTo.name)}</bdi> }] : []),
     ...(failed ? [
@@ -96,10 +102,10 @@ export function StopDetail({ parcel }: { parcel: Parcel }) {
           <Text strong>{t(hub.name)}</Text>
           <MapLink directions pin={hub.at} place={t(hub.name)}>{t(words.navigate)}</MapLink>
         </Row>
-      ) : target === "shop" && shop ? (
+      ) : place && shop ? (
         <Row>
           <PhoneLink phone={shop.phone}>{t(words.call)}</PhoneLink>
-          <MapLink directions pin={shop.at} place={t(shop.address)}>{t(words.navigate)}</MapLink>
+          <MapLink directions {...placeMap(place, { t, say })}>{t(words.navigate)}</MapLink>
         </Row>
       ) : buyer.name && (
         <Stack gap={2}>
@@ -116,6 +122,7 @@ export function StopDetail({ parcel }: { parcel: Parcel }) {
         </Stack>
       )}
       <Facts items={facts} />
+      {place && <PlaceLook place={place} />}
       {assigned && (
         <>
           <PackagePhoto parcel={parcel} driver stage={status === "picked_up" && !parcel.retryUsed ? "pickup" : undefined} />

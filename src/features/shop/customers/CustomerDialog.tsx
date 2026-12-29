@@ -7,9 +7,12 @@ import type { AppState, Customer, Text2 } from "@/domain";
 import type { ContactDetails } from "@/domain/customers";
 import { storedText } from "@/domain/demoText";
 import { customersFor } from "@/domain/merchant";
+import { pickupPlacesFor } from "@/domain/pickups";
 import { errorText, useLang } from "@/i18n";
 import { Button, Dialog, Field, PhoneInput, Select, Stack, TextInput } from "@/ui";
 import { buyerFields, parseMapPin, westernDigits } from "../draft";
+import { mapStart, pinText } from "../places/choice";
+import { PinField } from "../places/PinPicker";
 import { useShop } from "../shop";
 import { words } from "../strings";
 import { customers } from "./strings";
@@ -36,7 +39,9 @@ export function CustomerDialog({ customer, onClose, onSaved }: {
   const [fields, setFields] = useState(initial);
   const [error, setError] = useState<{ field: string; message: Text2 }>();
 
-  function input(key: "name" | "phone" | "whatsapp" | "email" | "town" | "landmark" | "mapPin") {
+  const town = towns.find(town => townKey(town) === fields.town);
+
+  function input(key: "name" | "phone" | "whatsapp" | "email" | "town" | "landmark") {
     // A sample name or place follows the language until someone changes it.
     const original = key === "name" || key === "landmark" ? initial[key] : undefined;
     return {
@@ -65,11 +70,8 @@ export function CustomerDialog({ customer, onClose, onSaved }: {
     }
     if (!name.trim()) return show("name", words.required);
     if (!phone.trim() && !whatsapp.trim() && !email.trim()) return show("phone", words.required);
-    const pin = parseMapPin(mapPin) ?? undefined;
-    if (mapPin.trim() && !pin) return show("mapPin", words.badPin);
     const result = run({ type: "saveCustomer", customer: {
-      id: customer?.id, name, phone, whatsapp, email, landmark, mapPin: pin,
-      ...towns.find(town => townKey(town) === fields.town),
+      id: customer?.id, name, phone, whatsapp, email, landmark, mapPin: parseMapPin(mapPin) ?? undefined, ...town,
     } }, { success: customers.saved });
     if (!result.ok) {
       // Without a field, the toast already says what went wrong.
@@ -100,9 +102,9 @@ export function CustomerDialog({ customer, onClose, onSaved }: {
                 ...towns.map(town => ({ value: townKey(town), label: t(town.locality) }))]} />
             </Field>
             <Field label={t(words.landmark)}><TextInput {...input("landmark")} dir="auto" /></Field>
-            <Field label={t(words.mapPin)} error={problem("mapPin")}>
-              <TextInput {...input("mapPin")} dir={fields.mapPin ? "ltr" : undefined} placeholder={t(words.paste)} />
-            </Field>
+            <PinField name="mapPin" label={t(words.mapPin)} value={parseMapPin(fields.mapPin)} error={problem("mapPin")}
+              start={mapStart(state.areas, town ?? pickupPlacesFor(state, actor)[0])}
+              onChange={at => setFields(previous => ({ ...previous, mapPin: at ? pinText(at) : "" }))} />
           </Disclosure>
         </Stack>
       </form>

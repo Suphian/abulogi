@@ -97,7 +97,7 @@ Suphian looked at the first full version and found too many side features, which
 ## Create an account (Dec 28, 2026)
 
 - **Merchants and drivers** can create their own account from Sign in: who they are, a phone and a pretend code, then a few details. An unknown phone or email at sign-in leads to the same steps. People receiving a parcel need no account.
-- **A merchant** gives the shop name, their name and a pickup town, and can create a parcel right away. The shop adds its bank details on Payouts. A payout cannot be marked as sent before that.
+- **A merchant** gives the shop name, their name and a first pickup location: a pin and its town, or the town and a landmark. They can create a parcel right away. The shop adds its bank details on Payouts. A payout cannot be marked as sent before that.
 - **A driver** gives their name, vehicle and areas, then sees one waiting screen until an admin or owner approves the request in People. A declined driver can still be approved.
 - **Staff accounts stay by invitation.** An invited phone opens its invitation. A phone that already has an account goes to Sign in. One phone has one account.
 - **Nothing typed gets lost.** Unfinished details stay in this browser until the account exists. The steps never ask for a password.
@@ -119,3 +119,13 @@ Suphian looked at the first full version and found too many side features, which
 - **Sending a parcel or importing orders saves someone new** and fills in what was missing. A detail that is different stays with that parcel, unless the shop ticks “Update … in Customers”.
 - **The same phone is the same person.** With different phones, a shared WhatsApp or email only counts when the name matches too.
 - **Removing a customer** changes no parcel. Adding the person again brings their past parcels back.
+
+## Pickup locations (Dec 29, 2026)
+
+- **New parcel starts with “Pin this location”** at both ends: where to pick up and where to deliver. The map moves under the pin, so the merchant can be at home or in a taxi. “Use my location” is a button on the map, never the starting point. Pasting a link still works, even without a map.
+- **Saved locations** come second, with the default already chosen, so nothing has to be typed. A spot pinned for one parcel stays off the list unless the shop saves it. Imported orders use one saved location for the whole file.
+- **Each one is set up once** in Shop settings: a name, one town or neighborhood, a landmark, a map pin and a photo. A store, a warehouse and a home are the same kind of thing. A landmark is needed only without a pin. Data saved before this starts with the shop’s address as its only location.
+- **A shop always has one.** The first is part of creating an account, and the last one cannot be removed.
+- **A parcel keeps a copy** of its pickup location. The shop can change it until a driver accepts. A correction to a saved location reaches only the parcels still waiting for a driver, and removing one changes no parcel. A return goes back to where the parcel was collected.
+- **Drivers** get one stop for each location, with its name, landmark, photo, directions and a Street View link. Google may have no pictures there.
+- **Buyers** never see a pickup location. Its photo stays in the browser that took it.

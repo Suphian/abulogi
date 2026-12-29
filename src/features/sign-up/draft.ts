@@ -1,11 +1,13 @@
 import { signUpKey, storedItem } from "@/data/storage";
-import type { LatLng, NewAccount, Text2, VehicleKind } from "@/domain";
+import type { NewAccount, PickupPlace, VehicleKind } from "@/domain";
 import { identityFor } from "@/domain/identity";
 import { mobile } from "@/domain/phone";
+import { validPoint } from "@/domain/rules";
 import { vehicleKinds } from "@/domain/vehicles";
+import { placesWords } from "@/features/shop/places/strings";
 
 export type Step = "who" | "phone" | "code" | "shop" | "vehicle" | "areas";
-export type Pickup = { address: Text2; at?: LatLng };
+export type FirstPlace = Partial<Pick<PickupPlace, "locality" | "landmark" | "at">>;
 
 /** Everything typed so far. It stays in this browser until the account exists. */
 export interface Draft {
@@ -17,7 +19,8 @@ export interface Draft {
   confirmed?: Record<string, number>;
   name?: string;
   shopName?: string;
-  pickup?: Pickup;
+  /** Drafts from before pins have a `pickup` instead. Its point was only the middle of a town. */
+  place?: FirstPlace;
   vehicle?: VehicleKind;
   areaIds?: string[];
   /** This phone has an account already. The sign-in page fills it in. */
@@ -30,18 +33,31 @@ function record(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function validPlace(value: unknown): value is FirstPlace {
+  if (!record(value)) return false;
+  const { locality, landmark, at } = value;
+  return (locality === undefined || (record(locality) && typeof locality.en === "string" && typeof locality.ar === "string")) &&
+    (landmark === undefined || typeof landmark === "string") &&
+    (at === undefined || (record(at) && validPoint(at as { lat: number; lng: number })));
+}
+
 function valid(value: unknown): value is Draft {
   if (!record(value)) return false;
-  const { kind, areaIds, confirmed, pickup } = value;
+  const { kind, areaIds, confirmed, place } = value;
   return (kind === undefined || kind === "merchant" || kind === "driver") &&
     ["phone", "email", "name", "shopName", "vehicle", "known"].every(key => ["undefined", "string"].includes(typeof value[key])) &&
     (areaIds === undefined || (Array.isArray(areaIds) && areaIds.every(id => typeof id === "string"))) &&
     (confirmed === undefined || (record(confirmed) && Object.values(confirmed).every(Number.isFinite))) &&
-    (pickup === undefined || (record(pickup) && record(pickup.address) &&
-      typeof pickup.address.en === "string" && typeof pickup.address.ar === "string"));
+    (place === undefined || validPlace(place));
 }
 
 const drafts = storedItem(() => window.localStorage, signUpKey, valid);
+
+/** The shop's first pickup location, called Store until they rename it in Shop settings.
+ * The step hides the landmark once there is a pin, so it isn't saved then either. */
+export function pickupFor({ place: { locality, landmark = "", at } = {} }: Draft): Omit<PickupPlace, "id"> {
+  return { name: placesWords.store, locality, landmark: at ? "" : landmark, at };
+}
 
 export const readDraft = (): Draft => drafts.read() ?? {};
 export const writeDraft = (draft: Draft) => drafts.write(draft);

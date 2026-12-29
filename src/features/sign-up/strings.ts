@@ -14,7 +14,6 @@ export const words = {
   yourShop: { en: "Your shop", ar: "متجرك" },
   shopName: { en: "Shop name", ar: "اسم المتجر" },
   yourName: { en: "Your name", ar: "اسمك" },
-  pickup: { en: "Pickup town", ar: "بلدة الاستلام" },
   choose: { en: "Choose", ar: "اختر" },
   created: { en: "Account created", ar: "أُنشئ حسابك" },
   aboutYou: { en: "About you", ar: "عنك" },

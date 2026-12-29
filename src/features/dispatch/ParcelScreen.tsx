@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { ContactLinks, MapLink, When } from "@/components";
+import { placeFacts, placeLabel, PlaceLook, placeMap } from "@/components/PickupPlace";
 import { parcelFor, type Parcel, type Shop } from "@/domain";
+import { pickupOf } from "@/domain/pickups";
 import { words as driverWords } from "@/features/driver/strings";
 import { failureReason, formatDay, useLang } from "@/i18n";
 import { Button, EmptyState, Facts, Ltr, Row, Stack, Text, TextInput, Workspace, useToast } from "@/ui";
@@ -26,7 +28,7 @@ export function ParcelDetails({ parcel }: { parcel: Parcel }) {
   return (
     <Stack gap={3}>
       <ParcelSections view={view} buyerDetails={<BuyerDetails parcel={parcel} />}
-        shopDetails={view.shop && <ShopDetails shop={view.shop} />}>
+        shopDetails={view.shop && <ShopDetails shop={view.shop} parcel={parcel} />}>
         {view.other.length > 0 && <Row gap={1}>
           {view.other.map(({ key, title, onChoose }) => (
             <Button key={key} variant="quiet" onClick={onChoose}>{title}</Button>
@@ -60,14 +62,18 @@ function BuyerDetails({ parcel }: { parcel: Parcel }) {
   ]} />;
 }
 
-function ShopDetails({ shop }: { shop: Shop }) {
-  const { t, say } = useLang();
-  return <Facts items={[
-    { key: "contact", label: t(s.contactPerson), value: <bdi>{say(shop.contactName)}</bdi> },
-    { key: "phone", label: t(s.phone), value: <Row gap={2}><ContactLinks contact={shop} /></Row> },
-    { key: "address", label: t(driverWords.address), value: t(shop.address) },
-    { key: "map", label: t(s.map), value: <MapLink pin={shop.at} place={t(shop.address)} /> },
-  ]} />;
+function ShopDetails({ shop, parcel }: { shop: Shop; parcel: Parcel }) {
+  const { state, t, say } = useDispatch();
+  const place = pickupOf(state, parcel);
+  return <Stack gap={2}>
+    <Facts items={[
+      { key: "contact", label: t(s.contactPerson), value: <bdi>{say(shop.contactName)}</bdi> },
+      { key: "phone", label: t(s.phone), value: <Row gap={2}><ContactLinks contact={shop} /></Row> },
+      ...placeFacts(place, { t, say }, placeLabel(parcel)),
+      { key: "map", label: t(s.map), value: <MapLink {...placeMap(place, { t, say })} /> },
+    ]} />
+    <PlaceLook place={place} />
+  </Stack>;
 }
 
 function BuyerLink({ token }: { token: string }) {

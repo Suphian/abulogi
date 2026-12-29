@@ -14,7 +14,7 @@ describe("the next invoice number", () => {
   it("continues each shop's own numbers in the sample data", () => {
     const f = fixture(true);
     expect([shop, phones, "u-shop-home"].map(id => nextInvoiceFor(f.s, user(id))))
-      .toEqual(["INV-238", "INV-236", "INV-239"]);
+      .toEqual(["INV-238", "INV-240", "INV-239"]);
   });
 
   it("starts at 1 and gives two parcels in a row different numbers", () => {

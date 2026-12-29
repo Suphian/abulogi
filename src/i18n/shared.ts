@@ -178,6 +178,7 @@ export const parcelEventType: Record<ParcelEventType, Text2> = {
   edited: { en: "Order edited", ar: "تم تعديل الطلب" },
   cancelled: { en: "Order cancelled", ar: "تم إلغاء الطلب" },
   pickup_requested: { en: "Pickup requested", ar: "طلب المتجر استلام الطرد" },
+  pickup_changed: { en: "Pickup location changed", ar: "غيّر المتجر موقع الاستلام" },
   confirmed: parcelStatus.confirmed,
   window_changed: { en: "Delivery window changed", ar: "تغيّر موعد التوصيل" },
   assigned: { en: "Assigned for delivery", ar: "تم تحديد من سيوصّل الطرد" },

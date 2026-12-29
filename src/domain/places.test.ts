@@ -25,8 +25,8 @@ describe("places on the day map", () => {
   });
 
   it("follows the next handoff: shop, hub, then the buyer's town", () => {
-    for (const p of board.toPickUp) expect(keyOf(p)).toBe("shop:" + p.shopId);
-    for (const p of board.toCheck) expect(keyOf(p)).toBe("shop:" + p.shopId);
+    for (const p of board.toPickUp) expect(keyOf(p)).toBe("shop:" + (p.pickup?.id ?? p.shopId));
+    for (const p of board.toCheck) expect(keyOf(p)).toBe("shop:" + (p.pickup?.id ?? p.shopId));
     for (const { parcel } of board.atHub) expect(keyOf(parcel)).toBe("hub");
     for (const p of board.collected.filter(p => nextStep(p) === "to_hub")) expect(keyOf(p)).toBe("hub");
     for (const p of board.onTheWay.filter(p => nextStep(p) === "deliver")) {
@@ -58,9 +58,9 @@ describe("places on the day map", () => {
   });
 
   it("leaves out a place it cannot locate", () => {
-    const [p] = board.toPickUp;
     const unmapped = shops.map(shop => ({ ...shop, at: undefined }));
-    expect(placesFor([p], unmapped, areas, hub)).toEqual([]);
+    const unpinned = board.toPickUp.map(p => ({ ...p, pickup: p.pickup && { ...p.pickup, at: undefined } }));
+    expect(placesFor(unpinned, unmapped, areas, hub)).toEqual([]);
     const lost = { ...board.onTheWay.find(p => nextStep(p) === "deliver")!,
       buyer: { name: "Test Buyer", phone: "0569000999", areaId: "nowhere", landmark: "", locality: { en: "Nowhere", ar: "لا مكان" } } };
     expect(placesFor([lost], shops, areas, hub)).toEqual([]);

@@ -5,6 +5,7 @@ import { runGeometry } from "@/components/runGeometry";
 import { words } from "@/components/strings";
 import { useRouteTicker } from "@/data/ticker";
 import { placesFor, shopsFor, type DayBoard, type DayPlace, type Parcel, type RunView } from "@/domain";
+import { pickupOf } from "@/domain/pickups";
 import { formatRelative, plural } from "@/i18n";
 import { LiveMap, type MapPoint } from "@/ui/map";
 import { driverKey } from "./model";
@@ -39,7 +40,7 @@ export function DayMap({ board, places, runs, chosen, steady, onDriver, onPlace 
   onDriver(key: string): void;
   onPlace(place: DayPlace): void;
 }) {
-  const { t, lang, now } = useDispatch();
+  const { state, actor, t, lang, now } = useDispatch();
   const seconds = useRouteTicker(runs.some(run => run.position?.source === "pretend" && run.left > 0));
   const driver = chosen.driver && chosen.driver !== "all" ? chosen.driver : null;
   const lines = useMemo(() => runGeometry(runs, lang, seconds, driver), [runs, lang, seconds, driver]);
@@ -54,9 +55,15 @@ export function DayMap({ board, places, runs, chosen, steady, onDriver, onPlace 
       tag: formatRelative(age?.minutes && run?.position ? run.position.at : now, now, lang, "short"),
     };
   });
+  const shops = shopsFor(state, actor);
   const points: MapPoint[] = places.map(place => {
     const { stopped, late, free } = placeMarks(place, board);
-    const marks = [
+    const shop = place.kind === "shop" ? shops.find(shop => shop.id === place.parcels[0].shopId) : undefined;
+    const title = t(shop?.name ?? place.name);
+    const spot = shop && t(pickupOf(state, place.parcels[0]).name);
+    const detail = [
+      // A label is short, so two places of one shop take a second line to tell apart.
+      spot !== title && spot,
       stopped && t(s.problemCount, { count: stopped }),
       late && t(words.lateCount, { count: late }),
       free && t(words.noDriverCount, { count: free }),
@@ -64,7 +71,7 @@ export function DayMap({ board, places, runs, chosen, steady, onDriver, onPlace 
     return {
       key: place.key, at: place.at, state: "next", kind: place.kind === "town" ? "area" : "place",
       icon: place.kind === "town" ? undefined : place.kind,
-      title: t(place.name), tag: plural(place.parcels.length, parcelCount, lang), detail: marks || undefined,
+      title, tag: plural(place.parcels.length, parcelCount, lang), detail: detail || undefined,
       count: place.parcels.length, alert: stopped ? "bad" : late ? "warn" : undefined, open: free > 0,
       selected: place.key === chosen.place || place.parcels.some(p => p.id === chosen.parcel),
       quiet: !!driver && !place.parcels.some(p => driverKey(p.assignee) === driver),
