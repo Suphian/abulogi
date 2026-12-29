@@ -55,6 +55,44 @@ export const destinations: Destination[] = [
   { href: "/shop/payouts", label: "payouts", icon: "wallet", access: shop },
 ];
 
+// Pages without a menu entry, and entries whose name does not fit in "Back to".
+const others: Record<string, Page> = {
+  "/shop/new/*": "importOrders",
+  "/shop/shipments/*": "shipment",
+  "/shop/shipments/*/edit": "editParcel",
+  "/shop/shipments/*/label": "label",
+  "/dispatch?view=week": "week",
+  "/dispatch/parcels/*": "parcel",
+  "/dispatch/manifest/*": "manifest",
+  "/dispatch/buyers/*": "buyerProfile",
+  "/driver/stops/*": "stop",
+  "/driver/stops/*/complete": "complete",
+  "/office/money": "money",
+  "/office/shops/*": "shopProfile",
+  "/messages": "messages",
+  "/features": "featureMap",
+};
+
+const read = (address: string) => new URL(address, "https://abulogi.example");
+
+/** What to call the page at an address, for a link that leads back to it. */
+export function pageAt(address: string): Page | undefined {
+  const { pathname, searchParams } = read(address);
+  const path = pathname.replace(/^(\/\w+\/\w+)\/[^/]+/, "$1/*");
+  const view = path + "?view=" + searchParams.get("view");
+  // The menu calls this page Today. On another day that would be wrong.
+  if (path === "/dispatch" && searchParams.has("day")) return;
+  return others[view] ?? others[path] ?? destinations.findLast(({ href }) => href === path || href === view)?.label;
+}
+
+// Filters, searches and open panels stay on one page. The office keeps a few pages under one path.
+function page(address: string) {
+  const { pathname, searchParams } = read(address);
+  return [pathname, ...["view", "place", "new"].filter(key => searchParams.has(key))].join();
+}
+
+export const samePage = (a: string, b: string) => page(a) === page(b);
+
 export function landingPath(roles: Role[]) {
   const home = homePathFor(roles);
   if (home === "/") return "/features";

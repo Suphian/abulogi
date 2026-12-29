@@ -24,6 +24,11 @@ export function PhoneSearch() {
     icon={<Icon name="search" size={21} />} onClick={search.onOpen} />;
 }
 
+const Back = createContext<AppFrameProps["back"]>(undefined);
+export function useBack(above?: string) {
+  return useContext(Back)?.(above);
+}
+
 function NavLink({ href, label, active, icon, count }: NavItem) {
   return (
     <Link href={href} className="ui-nav-link" aria-current={active ? "page" : undefined}>
@@ -53,7 +58,7 @@ export function AppFrame(props: AppFrameProps | PreviousFrame) {
   const contentId = useId();
   const desktop = useDesktop();
   const { children, banner, brand, skipLabel } = props;
-  const { sections, tabs, footer, search, moreLabel, closeLabel, fullWidthBrand }: AppFrameProps = "nav" in props ? {
+  const { sections, tabs, footer, search, back, moreLabel, closeLabel, fullWidthBrand }: AppFrameProps = "nav" in props ? {
     ...props, sections: [{ key: "main", items: props.nav }], tabs: props.nav,
     footer: props.topActions, moreLabel: props.moreLabel ?? props.skipLabel,
     closeLabel: props.moreLabel ?? props.skipLabel,
@@ -76,7 +81,11 @@ export function AppFrame(props: AppFrameProps | PreviousFrame) {
 
   return (
     <div className="ui-frame" data-wide-brand={fullWidthBrand || undefined}>
-      <a href={`#${contentId}`} className="ui-skip">{skipLabel}</a>
+      <a href={`#${contentId}`} className="ui-skip" onClick={event => {
+        // Following the link would add a step to the tab's history, between this page and the one before.
+        event.preventDefault();
+        document.getElementById(contentId)?.focus();
+      }}>{skipLabel}</a>
       {fullWidthBrand && <header className="ui-brand-header">{brandBar}</header>}
       <aside className="ui-sidebar">
         {!fullWidthBrand && brandBar}
@@ -88,7 +97,7 @@ export function AppFrame(props: AppFrameProps | PreviousFrame) {
         <Search.Provider value={search}>
           <main className="ui-main" id={contentId} tabIndex={-1}>
             {search && <div className="ui-fallback-search"><PhoneSearch /></div>}
-            {children}
+            <Back.Provider value={back}>{children}</Back.Provider>
           </main>
         </Search.Provider>
       </div>

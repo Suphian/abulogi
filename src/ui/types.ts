@@ -1,3 +1,4 @@
+import type { LinkProps } from "next/link";
 import type {
   ComponentPropsWithRef, ComponentPropsWithoutRef, Key, MouseEventHandler,
   ReactElement, ReactNode,
@@ -23,7 +24,7 @@ type ButtonStyle = {
   icon?: ReactNode;
 };
 type ButtonControl = ComponentPropsWithRef<"button"> & { href?: undefined };
-type LinkControl = ComponentPropsWithRef<"a"> & { href: string; disabled?: boolean };
+type LinkControl = ComponentPropsWithRef<"a"> & Pick<LinkProps, "replace" | "onNavigate"> & { href: string; disabled?: boolean };
 export type ButtonProps = ButtonStyle & (ButtonControl | LinkControl);
 export type IconButtonProps = ButtonProps & { label: string; icon: ReactNode };
 
@@ -239,9 +240,12 @@ export type LineGroup = {
 /** Sticky headers that fold. Up, Down, Home, End and Enter move through the lines. */
 export type GroupedListProps = { label: string; groups: readonly LineGroup[]; empty?: ReactNode };
 
+/** Where a back arrow leads. `go` returns to it in the tab's history. Without `go`, it opens in place of this page. */
+export type BackLink = { href: string; label: string; go?: () => void };
 /** The whole panel: title bar, filter bar, content, and an optional panel beside it. */
 export type WorkspaceProps = {
   title: ReactNode;
+  /** The page above. The arrow leads here when the frame does not know where the person came from. */
   back?: { href: string; label: string };
   actions?: ReactNode;
   /** Filter chips and display options. */
@@ -295,6 +299,8 @@ export type AppFrameProps = {
   tabs: readonly NavItem[];
   /** Beside the name in the sidebar, and at the top of a phone. */
   search?: { label: string; onOpen: () => void };
+  /** Where the person came from, or else the page above. Panels on phones ask without a page above. */
+  back?: (above?: string) => BackLink | undefined;
   /** At the foot of the sidebar, and inside "more" on phones: person, language, look, prototype tools. */
   footer: ReactNode;
   banner?: ReactNode;

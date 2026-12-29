@@ -37,7 +37,7 @@ export function WeekScreen() {
   const courier = selected ? params.get("courier") : null;
   const range = [week.start, week.days[6].day].map(date => formatDay(date, lang)).join(" – ");
   const title = selected ? formatDay(selected.day, lang) : range;
-  const changeWeek = (week: string | null) => navigate({ week, day: null, courier: null, parcel: null });
+  const changeWeek = (week: string | null, replace = false) => navigate({ week, day: null, courier: null, parcel: null }, replace);
   const openDay = (day: string, courier: string | null = null) => navigate({ week: null, day, courier, parcel: null });
 
   function name(row: WeekDriver) {
@@ -56,7 +56,7 @@ export function WeekScreen() {
     view: value === "map" ? "map" : null, week: null, day: day || params.get("week"),
     courier: courier === "none" ? null : courier, chip: courier === "none" ? "free" : null,
   })} />;
-  const back = () => changeWeek(week.days.some(d => d.day === today) ? null : week.start);
+  const back = () => changeWeek(week.days.some(d => d.day === today) ? null : week.start, true);
 
   return (
     <Workspace title={<span ref={heading} tabIndex={-1} aria-live="polite">{title}</span>} side={side} actions={desktop && switcher}

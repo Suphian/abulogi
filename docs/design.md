@@ -53,6 +53,7 @@ One 16px circle that fills as the parcel moves, so progress reads without words.
 - **Laptop:** quiet sidebar (228px) on the background, then one panel with a thin line and a 10px corner. The panel holds a 45px title bar, a 45px filter bar and the list. The side panel is 372px.
 - **Phone:** title, filter chips, the list with two lines per row, and up to five tabs at the bottom.
 - With a mouse, rows are 42px and sidebar links 30px. With a finger, every target is at least 44px.
+- **The arrow beside a title** goes back to the page the person came from, the same as the browser's Back, and its label names that page. If the page was opened directly, the arrow opens the page above it.
 
 ## The side panel
 

@@ -20,6 +20,7 @@ import { MoneyTimeline, ParcelRow } from "./parcels";
 import { ParcelTrack } from "./ParcelTrack";
 import { PersonSwitcher } from "./PersonSwitcher";
 import { screens, words } from "./strings";
+import { useTrail } from "./trail";
 import { workspaceLabel } from "./WorkspaceTitle";
 
 const MenuContext = createContext<WorkspaceMenu | null>(null);
@@ -129,6 +130,7 @@ function SignedIn({ user, path, children }: { user: User; path: string; children
   const showTools = merchant && menu.permitted;
   const profile = workspaceLabel(path, user)?.[lang];
   const shared = path === "/messages" || path === "/features";
+  const back = useTrail(user.id);
   const [overlay, setOverlay] = useState<Overlay>(null);
   const close = () => setOverlay(null);
   const switchPerson = () => setOverlay("people");
@@ -163,6 +165,7 @@ function SignedIn({ user, path, children }: { user: User; path: string; children
         closeLabel={t(words.close)}
         skipLabel={t(words.skip)}
         search={tools ? undefined : { label: t(words.search), onOpen: () => setOverlay("search") }}
+        back={back}
         footer={tools ? (<>
           <div className="ui-route-divider" aria-hidden="true" />
           <button type="button" className="ui-support-card" aria-haspopup="dialog" onClick={() => setOverlay("support")}>

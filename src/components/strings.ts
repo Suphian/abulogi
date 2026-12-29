@@ -7,6 +7,7 @@ export const screens = {
   shopInventory: { en: "Inventory", ar: "المخزون" },
   shopReports: { en: "Sales reports", ar: "تقارير المبيعات" },
   newParcel: { en: "New parcel", ar: "طرد جديد" },
+  importOrders: { en: "Import orders", ar: "استيراد طلبات" },
   shipments: { en: "Shipments", ar: "الشحنات" },
   shipment: { en: "Shipment details", ar: "تفاصيل الشحنة" },
   editParcel: { en: "Edit parcel", ar: "تعديل الطرد" },
@@ -43,6 +44,9 @@ export const screens = {
   buyer: { en: "Your delivery", ar: "توصيل طلبك" },
   messages: { en: "Messages", ar: "الرسائل" },
   featureMap: { en: "Feature map", ar: "خريطة المزايا" },
+  week: { en: "Week", ar: "الأسبوع" },
+  buyerProfile: { en: "Buyer", ar: "المستلم" },
+  shopProfile: { en: "Shop", ar: "المتجر" },
 } satisfies Record<string, Text2>;
 
 // Keep the old page names searchable without adding duplicate results.
@@ -140,6 +144,8 @@ export const words = {
   unknown: { en: "—", ar: "—" },
   planned: { en: "Planned screen", ar: "شاشة قيد الإعداد" },
   prototype: { en: "Prototype", ar: "نسخة تجريبية" },
+  back: { en: "Back", ar: "رجوع" },
+  backTo: { en: "Back to {page}", ar: "العودة إلى «{page}»" },
   skip: { en: "Skip to content", ar: "انتقل إلى المحتوى" },
   switch: { en: "Switch person", ar: "تبديل المستخدم" },
   demo: { en: "Explore the prototype", ar: "جرّب التطبيق" },

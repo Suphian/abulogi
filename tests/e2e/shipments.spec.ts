@@ -24,7 +24,7 @@ test("a shipment opens on its own page and returns to the filtered results", asy
   await expect(main.getByText("INV-220", { exact: true })).toBeVisible();
   expect(await main.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
 
-  await main.getByRole("link", { name: "Shipments", exact: true }).click();
+  await main.getByRole("link", { name: "Back to Shipments" }).click();
   await expect(page).toHaveURL(results);
   await expect(page.getByRole("searchbox", { name: "Search shipments" })).toHaveValue("ABU-1020");
   await expect(button(page, "On the way")).toHaveAttribute("aria-pressed", "true");
