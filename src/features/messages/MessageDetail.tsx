@@ -1,18 +1,18 @@
-import { Fragment, useState } from "react";
+import { useState } from "react";
 import { When } from "@/components";
 import { parcelHref } from "@/components/navigation";
 import { useWorkspaceMenu } from "@/components/Shell";
 import { useActor, useAppState, useCurrentUser, useRun } from "@/data";
-import { parcelFor, type Lang, type Message, type Text2 } from "@/domain";
+import { parcelFor, type Text2 } from "@/domain";
 import { answerId, type Conversation, type ConversationEntry } from "@/domain/conversations";
-import { showTrackingNumber } from "@/domain/trackingNumber";
 import { parcelLink } from "@/features/people/links";
+import { RaiseFee } from "@/features/shop/PickupStatus";
 import { errorText, useLang } from "@/i18n";
-import { Button, Field, Ltr, PhoneNumber, Row, Stack, Tag, Text, TextArea } from "@/ui";
+import { Button, Field, Ltr, Row, Stack, Tag, Text, TextArea } from "@/ui";
 import { ProfileLink } from "@/ui/profile";
 import { Thread } from "@/ui/thread";
 import { channels, recipients, words } from "./strings";
-import { previewMessage, renderMessage, trackingTap } from "./templates";
+import { MessageText } from "./MessageText";
 
 export function useParticipant() {
   const { t, say } = useLang();
@@ -20,30 +20,6 @@ export function useParticipant() {
     const label = t(recipients[kind]);
     return name ? [typeof name === "string" ? say(name) : t(name), label].join(" · ") : label;
   };
-}
-
-type ParcelLinks = Map<string, string>;
-
-export function MessageText({ message, language, links, preview }: {
-  message: Message; language: Lang; links?: ParcelLinks; preview?: boolean;
-}) {
-  const tap = trackingTap(message);
-  const number = showTrackingNumber(message.values.tracking ?? "");
-  return (preview ? previewMessage : renderMessage)(message, language).split(/\u2066(.*?)\u2069/g)
-    .map((part, i) => {
-      if (i % 2 === 0) return part;
-      const ids = part.split(", ");
-      if (!links || !ids.some(id => links.has(id) || id === tap)) {
-        return part === number ? <Ltr key={i} className="whitespace-nowrap">{part}</Ltr>
-          : <PhoneNumber key={i} value={part} />;
-      }
-      return <Ltr key={i}>{ids.map((id, index) => {
-        const href = id === tap ? message.link : links.get(id);
-        return <Fragment key={id}>{index > 0 && words.separator[language]}
-          {href ? <ProfileLink href={href}>{id}</ProfileLink> : id}
-        </Fragment>;
-      })}</Ltr>;
-    });
 }
 
 function Answer({ entry, onSelect }: {
@@ -76,8 +52,8 @@ function Answer({ entry, onSelect }: {
   </form>;
 }
 
-export function MessageDetail({ thread, current, onSelect }: {
-  thread: Conversation; current: string; onSelect: (id: string) => void;
+export function MessageDetail({ thread, current, onSelect, onClose }: {
+  thread: Conversation; current: string; onSelect: (id: string) => void; onClose: () => void;
 }) {
   const { t, lang, say } = useLang();
   const state = useAppState();
@@ -85,7 +61,7 @@ export function MessageDetail({ thread, current, onSelect }: {
   const user = useCurrentUser()!;
   const menu = useWorkspaceMenu();
   const name = useParticipant()(thread);
-  const links: ParcelLinks = new Map();
+  const links = new Map<string, string>();
   for (const id of new Set(thread.entries.flatMap(entry => entry.parcelIds))) {
     const parcel = parcelFor(state, actor, id);
     if (!parcel) continue;
@@ -97,8 +73,13 @@ export function MessageDetail({ thread, current, onSelect }: {
   function content(entry: ConversationEntry) {
     if (entry.type === "message") {
       const message = entry.message;
+      const waiting = message.template === "raise_fee_shop" && message.parcelId
+        ? parcelFor(state, actor, message.parcelId) : null;
       return <Stack gap={2}>
         <Text as="p"><MessageText message={message} language={lang} links={links} /></Text>
+        {waiting && waiting.shopId === user.shopId &&
+          <RaiseFee parcel={waiting} suggestion={Number(message.values.amount)}
+            onRaised={entry.id === current ? onClose : undefined} />}
         {message.link && message.to.kind === "buyer" &&
           <Button href={message.link} variant="quiet">{t(words.open)}</Button>}
       </Stack>;

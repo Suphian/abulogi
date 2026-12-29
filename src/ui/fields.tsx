@@ -6,7 +6,7 @@ import { FileUp, Search } from "lucide-react";
 import type {
   CheckboxProps, CodeInputProps, DayInputProps, FieldProps, FileDropProps,
   MoneyInputProps, PasswordInputProps, RadioCardsProps,
-  SearchInputProps, SelectProps, TextAreaProps, TextInputProps, TimeInputProps,
+  SearchInputProps, SelectOption, SelectProps, TextAreaProps, TextInputProps, TimeInputProps,
 } from "./types";
 
 export function Field({ label, optional, hint, error, children, className }: FieldProps) {
@@ -51,12 +51,25 @@ export function TextArea({ className, ...props }: TextAreaProps) {
   return <textarea rows={3} {...props} className={clsx("ui-control", className)} />;
 }
 
+function grouped(options: SelectProps["options"]) {
+  const groups: { group?: string; items: SelectOption[] }[] = [];
+  for (const option of options) {
+    const last = groups.at(-1);
+    if (last && last.group === option.group) last.items.push(option);
+    else groups.push({ group: option.group, items: [option] });
+  }
+  return groups;
+}
+
 export function Select({ options, className, ...props }: SelectProps) {
   return (
     <select {...props} className={clsx("ui-control", className)}>
-      {options.map(({ value, label, disabled }) => (
-        <option key={value} value={value} disabled={disabled}>{label}</option>
-      ))}
+      {grouped(options).map(({ group, items }, index) => {
+        const rows = items.map(({ value, label, disabled }) => (
+          <option key={value} value={value} disabled={disabled}>{label}</option>
+        ));
+        return group ? <optgroup key={index} label={group}>{rows}</optgroup> : rows;
+      })}
     </select>
   );
 }

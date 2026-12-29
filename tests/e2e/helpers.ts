@@ -125,7 +125,7 @@ export async function fillOrder(page: Page) {
   await field(page, "Landmark").fill("Opposite the sample shop");
   await field(page, "What's inside").fill("Running shoes");
   await expect(page.getByRole("radio", { name: "Payment on delivery" })).toBeChecked();
-  await field(page, "Amount due").fill("150");
+  await field(page, "Item price").fill("150");
 }
 
 export async function createOrder(page: Page, submit: "click" | "doubleClick" | "doubleTap" = "click") {
@@ -151,12 +151,14 @@ export async function createOrder(page: Page, submit: "click" | "doubleClick" | 
 }
 
 export async function assign(page: Page, driver: "Karam" | "Dana") {
+  await expect(page.getByRole("main")).toContainText("Finding a driver");
   await button(page, "Assign a driver").click();
   const dialog = page.getByRole("dialog", { name: "Assign" });
-  await dialog.getByRole("combobox", { name: "Driver or carrier" }).selectOption({ label: driver });
+  await dialog.getByRole("combobox", { name: "Driver or carrier" }).selectOption(driver === "Karam" ? "u-driver-1" : "u-driver-2");
   await button(dialog, "Save assignment").click();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole("link", { name: new RegExp("^Driver " + driver) })).toBeVisible();
+  await expect(page.getByRole("main")).toContainText("Pickup confirmed");
 }
 
 export async function stop(page: Page, id: string) {
@@ -182,6 +184,7 @@ async function sign(page: Page) {
 
 export async function deliver(page: Page, due: number, receipt: string, paid = due, method: "Cash" | "Electronic" = "Cash") {
   await page.getByRole("link", { name: "Complete delivery" }).click();
+  await page.waitForURL(/\/complete$/);
   await expect(page.getByRole("main").getByText("₪" + due, { exact: true })).toBeVisible();
   await expect(page.getByRole("radio", { name: "Cash" })).toBeChecked();
   if (method === "Electronic") await page.getByRole("radio", { name: /^Electronic/ }).check();

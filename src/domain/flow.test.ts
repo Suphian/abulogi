@@ -11,7 +11,6 @@ const fail = { type: "reportFailure", parcelId, reason: "no_money", owner: "disp
 const retry = { type: "scheduleRetry", parcelId, buyerAgreed: true, window: { ...window, to: "14:00" } } as const;
 const back = { type: "startReturn", parcelId, reason: "Exchange" } as const;
 const hand = { type: "handBackReturn", parcelId, receivedBy: "Samar" } as const;
-const confirm = { type: "confirmParcel", parcelId, window } as const;
 const request = { type: "requestReturn", parcelId, reason: "Exchange" } as const;
 const hold = { type: "placeHold", parcelId, reason: "other", note: "internal" } as const;
 const lift = { type: "liftHold", parcelId } as const;
@@ -21,14 +20,12 @@ const before: ParcelStatus[] = ["submitted", "confirmed"];
 const moving: ParcelStatus[] = ["picked_up", "out_for_delivery", "attempt_failed"];
 const cases: [string, Command, ParcelStatus[], ParcelStatus?][] = [
   [shop, { type: "editParcel", parcelId, draft }, before],
-  [shop, { type: "requestPickup", parcelIds }, before],
   [shop, { type: "cancelParcel", parcelId, reason: "New size" }, before, "cancelled"],
   [shop, request, moving],
-  [dispatch, confirm, ["submitted"], "confirmed"],
-  [dispatch, assign, ["confirmed"]],
+  [dispatch, assign, before, "confirmed"],
+  [dispatch, { type: "cancelPickup", parcelIds }, ["confirmed"], "submitted"],
   [dispatch, { type: "changeWindow", parcelId, window }, ["confirmed", "picked_up", "out_for_delivery"]],
   [driver, pickup, ["confirmed"], "picked_up"],
-  [driver, { type: "arriveAtHub", parcelIds }, ["picked_up"]],
   [driver, send, ["picked_up"], "out_for_delivery"],
   [driver, complete, ["out_for_delivery"], "delivered"],
   [driver, fail, ["out_for_delivery"], "attempt_failed"],
@@ -49,13 +46,12 @@ describe.each(cases)("%s %o", (who, command, allowed, next) => {
   });
 });
 
-it("requires a window and assignment and checks each stop before committing a batch", () => {
+it("requires an assignment and checks each stop before committing a batch", () => {
   const f = fixture();
   f.run(shop, create);
-  f.blocked(dispatch, { ...confirm, window: { ...window, to: "" } }, "missing_field");
-  f.run(dispatch, confirm);
   f.blocked(driver, pickup, "not_found");
   f.run(dispatch, assign);
+  f.blocked(dispatch, { type: "changeWindow", parcelId, window: { ...window, to: "" } }, "missing_field");
   f.run(driver, pickup);
   f.blocked(driver, { ...send, parcelIds: [parcelId, "unknown"] }, "not_found");
   expect(f.parcel().status).toBe("picked_up");
@@ -64,7 +60,6 @@ it("requires a window and assignment and checks each stop before committing a ba
 it("blocks each movement while held, then allows one agreed retry with a different window", () => {
   const f = fixture();
   f.run(shop, create);
-  f.run(dispatch, confirm);
   f.run(dispatch, assign);
   for (const cmd of [pickup, send, complete]) {
     f.run(dispatch, hold);
@@ -79,7 +74,7 @@ it("blocks each movement while held, then allows one agreed retry with a differe
   f.blocked(dispatch, retry, "on_hold");
   f.run(dispatch, lift);
   f.blocked(dispatch, { ...retry, buyerAgreed: false }, "buyer_not_agreed");
-  f.blocked(dispatch, { ...retry, window }, "missing_field");
+  f.blocked(dispatch, { ...retry, window: f.parcel().window! }, "missing_field");
   f.run(dispatch, retry);
   expect(f.parcel().retryUsed).toBe(true);
   f.run(driver, send);
@@ -98,7 +93,7 @@ it("blocks each movement while held, then allows one agreed retry with a differe
   expect(JSON.stringify(buyers)).not.toMatch(/no_money|private|internal/);
   expect(buyers.find(m => m.template === "buyer_confirm_request")).toMatchObject({
     link: "/b/" + f.parcel().buyerToken, values: { amount: "15000", support: f.s.settings.supportPhone,
-      window: "2026-12-25 10:00-13:00" },
+      window: "2026-12-25 12:00-15:00" },
   });
 });
 
@@ -130,15 +125,11 @@ it("keeps unrelated holds on resume and blocks new orders while paused or inacti
   f.blocked(shop, third, "area_unavailable");
 });
 
-it("counts windows on the same day and open assignments, and sends one assignment message", () => {
+it("counts open assignments, and sends one assignment message", () => {
   const f = fixture();
-  f.s.areas[0].dailyCapacity = 1;
   f.s.users.find(u => u.id === driver)!.maxStops = 1;
   f.run(shop, create);
   f.run(shop, { ...create, submitKey: "two", draft: { ...draft, invoiceNumber: "two" } });
-  f.run(dispatch, confirm);
-  f.blocked(dispatch, { ...confirm, parcelId: "ABU-2" }, "area_full");
-  f.run(dispatch, { ...confirm, parcelId: "ABU-2", window: { ...window, day: "2026-12-26" } });
   const both = [parcelId, "ABU-2"];
   f.blocked(dispatch, { ...assign, parcelIds: both }, "driver_full");
   f.run(dispatch, { ...assign, parcelIds: both, assignee: { kind: "driver", userId: other } });
@@ -151,13 +142,11 @@ it("counts windows on the same day and open assignments, and sends one assignmen
   expect(buyerView(f.s, f.parcel().buyerToken)?.stopsAhead).toBe(0);
 });
 
-it.each([true, false])("records safe tracking places with hub=%s", hub => {
+it("records safe tracking places from shop to buyer", () => {
   const f = fixture();
   f.run(shop, { ...create, draft: { ...draft, buyer: { ...draft.buyer, areaId: "dura", locality: f.s.areas[2].name } } });
-  f.run(dispatch, confirm);
   f.run(dispatch, assign);
   f.run(driver, pickup);
-  if (hub) f.run(driver, { type: "arriveAtHub", parcelIds });
   expect(f.parcel().status).toBe("picked_up");
   f.run(driver, send);
   f.run(driver, complete);
@@ -165,8 +154,7 @@ it.each([true, false])("records safe tracking places with hub=%s", hub => {
   expect(buyerView(f.s, f.parcel().buyerToken)?.track).toEqual(track);
   const places = Object.fromEntries(track.map(e => [e.type, e.place?.en]));
   expect(places).toMatchObject({ submitted: "Hebron", picked_up: "Hebron", delivered: "Dura",
-    out_for_delivery: hub ? f.s.settings.hub.name.en : "Hebron" });
-  if (hub) expect(places.arrived_hub).toEqual(f.s.settings.hub.name.en);
+    out_for_delivery: "Hebron" });
   expect(track.every(e => !("by" in e) && !("note" in e))).toBe(true);
 });
 

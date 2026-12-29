@@ -24,21 +24,14 @@ export function canUpdate(parcel: Parcel) {
   return nextStep(parcel) !== "decide" && (parcel.status === "picked_up" || parcel.status === "out_for_delivery");
 }
 
-export function atHubNext(parcel: Parcel) {
-  return nextStep(parcel) === "to_hub" ||
-    (parcel.status === "attempt_failed" && parcel.holder.kind === "driver");
-}
-
 export function startable(parcel: Parcel) {
-  const step = nextStep(parcel);
-  return step === "start_delivery" || step === "to_hub";
+  return nextStep(parcel) === "start_delivery";
 }
 
 // Direct a scan to the next handoff, even when the buyer's address is
 // already visible during pickup. Closed and paused jobs have no route.
 export function destination(parcel: Parcel) {
   const step = nextStep(parcel);
-  if (atHubNext(parcel) || (step === "start_delivery" && parcel.holder.kind === "hub")) return "hub";
   if (step === "pick_up" || step === "hand_back") return "shop";
   if (step === "deliver" || step === "start_delivery") return "buyer";
   return null;
@@ -47,35 +40,33 @@ export function destination(parcel: Parcel) {
 export function runSections(run: RunView, assigned: Parcel[]) {
   const pickups = run.pickups.map(({ shop, place, parcels }) => {
     const point = run.points.find(p => p.kind === "shop" && p.parcelIds.includes(parcels[0].id));
-    const total = point?.parcelIds.length ?? parcels.length;
-    return { shop, place, parcels, total, collected: total - parcels.length };
+    // Only count packages still on this pickup, excluding earlier deliveries at the same shop.
+    const collected = run.deliveries.filter(p => p.status === "picked_up" && !p.retryUsed &&
+      point?.parcelIds.includes(p.id)).length;
+    const total = parcels.length + collected;
+    return { shop, place, parcels, total, collected };
   });
-  const toHub = [...run.deliveries.filter(atHubNext), ...assigned.filter(p =>
-    p.status === "attempt_failed" && atHubNext(p))];
-  const deliveries = run.deliveries.filter(p => !atHubNext(p));
-  const returns = run.returns;
-  const fromHub = [...deliveries, ...returns].filter(p => p.holder.kind === "hub" && startable(p));
-  const done = run.doneToday.filter(p => !toHub.some(item => item.id === p.id));
+  const { deliveries, returns, doneToday: done } = run;
+  const dropoffs = new Map([...deliveries, ...returns].map(p => [p.id, p]));
+  const stops = run.points.flatMap(point => {
+    if (point.kind === "shop" || point.doneAt) return [];
+    const parcel = dropoffs.get(point.parcelIds[0]);
+    return parcel ? [parcel] : [];
+  });
   const grouped = new Set([
-    ...pickups.flatMap(group => group.parcels), ...toHub, ...deliveries, ...returns, ...done,
+    ...pickups.flatMap(group => group.parcels), ...stops, ...done,
   ].map(p => p.id));
   const holds = assigned.filter(p => !grouped.has(p.id) && (p.hold || nextStep(p) === "decide"));
   const other = assigned.filter(p => !grouped.has(p.id) && !holds.includes(p));
-  return { pickups, toHub, deliveries, fromHub, returns, done, holds, other };
+  const current = run.points.find(p => p.state === "current");
+  return { pickups, deliveries, returns, stops, done, holds, other, current };
 }
 
 export type Sections = ReturnType<typeof runSections>;
 
-// Keep hub arrivals and departures distinct. A parcel left at the hub may
-// subsequently be assigned to a different driver.
-export function nextVisit(run: RunView, sections: Sections) {
-  const { pickups, toHub, fromHub, deliveries, returns } = sections;
-  if (pickups.length) return { kind: "shop", parcels: pickups[0].parcels } as const;
-  if (toHub.length) return { kind: "hub", parcels: toHub } as const;
-  const parcel = deliveries[0] ?? returns[0];
-  if (fromHub.length && (parcel?.holder.kind === "hub" ||
-    run.points.some(p => p.state === "current" && p.kind === "hub"))) {
-    return { kind: "depart", parcels: fromHub } as const;
-  }
+export function nextVisit(sections: Sections) {
+  const { pickups, stops } = sections;
+  if (sections.current?.kind === "shop" && pickups.length) return { kind: "shop", parcels: pickups[0].parcels } as const;
+  const parcel = stops[0];
   return parcel ? { kind: "stop", parcels: [parcel] } as const : null;
 }

@@ -1,9 +1,25 @@
 "use client";
 
-import { isEditable } from "@/domain";
-import { useLang } from "@/i18n";
-import { EmptyState, Workspace } from "@/ui";
+import { useRouter } from "next/navigation";
+import { useState, type ChangeEvent, type FormEvent } from "react";
+import { ContactFields } from "@/components";
+import { useRun } from "@/data";
+import { isEditable, itemDue, type Parcel, type Text2 } from "@/domain";
+import { storedText } from "@/domain/demoText";
+import { contactFields } from "@/domain/phone";
+import { pickupOf } from "@/domain/pickups";
+import { chosenVehicles } from "@/domain/vehicles";
+import { errorText, useLang } from "@/i18n";
+import { Button, EmptyState, Field, Grid, Notice, PhoneInput, Stack, TextInput, Workspace } from "@/ui";
+import { FragileSwitch } from "./carry/FragileSwitch";
+import { VehicleLine } from "./carry/VehicleLine";
+import { CustomerUpdate } from "./customers/CustomerUpdate";
+import { westernDigits } from "./draft";
 import { ParcelForm } from "./ParcelForm";
+import { mapStart } from "./places/choice";
+import { PickupField } from "./places/PickupMenu";
+import { PinField } from "./places/PinPicker";
+import { placesWords } from "./places/strings";
 import { shipmentPath, useShop } from "./shop";
 import { words } from "./strings";
 
@@ -14,7 +30,80 @@ export function EditParcelScreen({ id }: { id: string }) {
     <Workspace title={t(words.editParcel)} width="reading"
       back={{ label: t(words.back), href: parcel ? shipmentPath(id) : "/shop/shipments" }}>
       {!parcel ? <EmptyState title={t(words.missing)} /> :
-        isEditable(parcel) ? <ParcelForm key={id} parcel={parcel} /> : <EmptyState title={t(words.locked)} />}
+        !isEditable(parcel) ? <EmptyState title={t(words.locked)} /> :
+          parcel.status === "confirmed" ? <ContactForm key={id} parcel={parcel} /> : <ParcelForm key={id} parcel={parcel} />}
     </Workspace>
+  );
+}
+
+function ContactForm({ parcel }: { parcel: Parcel }) {
+  const { t, say } = useLang();
+  const router = useRouter();
+  const run = useRun();
+  const [error, setError] = useState<{ field?: string; message: Text2 }>();
+  const [vehicles, setVehicles] = useState(() => chosenVehicles(parcel, false));
+  const [fragile, setFragile] = useState(!!parcel.fragile);
+  const { state } = useShop();
+  const [buyer, setBuyer] = useState(() => ({ ...parcel.buyer, ...contactFields(parcel.buyer) }));
+  const [updateCustomer, setUpdateCustomer] = useState("");
+
+  function input(key: "name" | "phone" | "whatsapp" | "email" | "landmark") {
+    const original = key === "name" || key === "landmark" ? parcel.buyer[key] : undefined;
+    const value = buyer[key] ?? "";
+    return {
+      name: key, value: value === original ? say(value) : value,
+      onChange: (event: ChangeEvent<HTMLInputElement>) => {
+        const text = storedText(westernDigits(event.currentTarget.value), original);
+        setBuyer(previous => ({ ...previous, [key]: text }));
+        setError(undefined);
+      },
+    };
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    function show(message: Text2, field?: string) {
+      const control = field && form.elements.namedItem(field);
+      if (control instanceof HTMLElement) control.focus();
+      setError({ field: control ? field : undefined, message });
+    }
+    const { invoiceNumber, contents, size, payment, prepaidAgorot, feeAgorot, pickupAt, weightGrams } = parcel;
+    const result = run({ type: "editParcel", parcelId: parcel.id, updateCustomer, draft: {
+      invoiceNumber, contents, size, payment, prepaidAgorot, feeAgorot, pickupAt, weightGrams,
+      itemAgorot: itemDue(parcel), buyer, vehicles, fragile,
+    } }, { success: words.saved });
+    if (!result.ok) return show(errorText[result.error.code], result.error.field);
+    router.replace(shipmentPath(parcel.id));
+  }
+  function problem(key: string) {
+    return error?.field === key && t(error.message);
+  }
+  function label(key: "name" | "phone" | "landmark") {
+    return { label: t(words[key]), error: problem(key) };
+  }
+  return (
+    <form onSubmit={submit} noValidate autoComplete="off">
+      <Stack gap={4}>
+        <Grid gap={3} className="items-start">
+          <PickupField place={pickupOf(state, parcel)} />
+          <PinField name="mapPin" label={t(placesWords.to)} value={buyer.mapPin} error={problem("mapPin")}
+            start={mapStart(state.areas, buyer)}
+            onChange={at => setBuyer(previous => ({ ...previous, mapPin: at ?? undefined }))} />
+        </Grid>
+        <Field {...label("name")}><TextInput {...input("name")} required dir="auto" /></Field>
+        <Stack gap={2}>
+          <Field {...label("phone")}><PhoneInput {...input("phone")} autoComplete="off" /></Field>
+          <ContactFields whatsapp={{ ...input("whatsapp"), error: problem("whatsapp") }}
+            email={{ ...input("email"), error: problem("email") }} />
+        </Stack>
+        <Field {...label("landmark")}><TextInput {...input("landmark")} required dir="auto" /></Field>
+        <CustomerUpdate buyer={buyer} chosen="" parcel={parcel} value={updateCustomer} onChange={setUpdateCustomer} />
+        <VehicleLine value={vehicles} size={parcel.size} heavy={false} onChange={setVehicles} />
+        <FragileSwitch checked={fragile} onChange={setFragile} />
+        {error && !error.field && <Notice title={t(error.message)} tone="bad" />}
+        <Button type="submit" size="large" className="sm:self-end">{t(words.save)}</Button>
+      </Stack>
+    </form>
   );
 }

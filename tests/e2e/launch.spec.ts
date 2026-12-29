@@ -1,42 +1,35 @@
 import { expect, test } from "@playwright/test";
 import { assign, button, createOrder, deliver, endShift, field, start, stop, switchPerson, unfold } from "./helpers";
 
-test("Khutwa Shoes · ₪150 from order to payout", async ({ page }) => {
+test("Khutwa Shoes · ₪150 item plus ₪20 delivery", async ({ page }) => {
   test.setTimeout(120_000);
   const receipt = "SHOES-CASH-150";
   const reference = "TEST-TRANSFER-150";
   const main = page.getByRole("main");
 
   const id = await test.step("Sameer creates a cash-on-delivery order", async () => {
-    // Start before the same-day cutoff in Hebron, regardless of CI time.
     await page.clock.setFixedTime(new Date("2026-12-27T08:00:00Z"));
     await start(page, "Sameer");
     return createOrder(page);
   });
 
-  await test.step("Hala confirms the amount and window and assigns Karam", async () => {
+  await test.step("Hala assigns Karam directly from the board", async () => {
     await switchPerson(page, "Hala");
     await page.goto("/dispatch/parcels/" + id);
     await expect(main.getByText("INV-238", { exact: true })).toBeVisible();
-    await expect(main.getByText("₪150", { exact: true }).first()).toBeVisible();
-    await button(page, "Confirm order").click();
-    const dialog = page.getByRole("dialog", { name: "Confirm order" });
-    await dialog.getByLabel("Day", { exact: true }).fill("2026-12-27");
-    await dialog.getByLabel("From", { exact: true }).fill("10:00");
-    await dialog.getByLabel("To", { exact: true }).fill("13:00");
-    await button(dialog, "Save window").click();
+    await expect(main.getByText("₪170", { exact: true }).first()).toBeVisible();
     await expect(main.getByRole("definition").filter({ hasText: "10:00–13:00" })).toBeVisible();
     await assign(page, "Karam");
   });
 
-  await test.step("Karam picks up, leaves and collects exactly ₪150 with signed proof", async () => {
+  await test.step("Karam picks up, leaves and collects exactly ₪170 with signed proof", async () => {
     await switchPerson(page, "Karam");
     await stop(page, id);
     await button(page, "Picked up").click();
     await expect(main.getByText("With Karam", { exact: true })).toBeVisible();
     await button(page, "Start delivery").click();
-    await expect(main.getByRole("img", { name: "Out for delivery" })).toBeVisible();
-    await deliver(page, 150, receipt);
+    await expect(main.getByRole("img", { name: "On the way" })).toBeVisible();
+    await deliver(page, 170, receipt);
   });
 
   const shipment = "/shop/shipments/" + id;
@@ -48,16 +41,16 @@ test("Khutwa Shoes · ₪150 from order to payout", async ({ page }) => {
     await expect(main.getByRole("img", { name: "Signature" })).toBeVisible();
     await expect(main.getByRole("definition").filter({ hasText: "Test Buyer" })).toBeVisible();
     await expect(main.getByText(receipt, { exact: true })).toBeVisible();
-    await expect(main.getByText("₪130", { exact: true })).toBeVisible();
+    await expect(main.getByText("₪145.75", { exact: true })).toBeVisible();
   });
 
-  await test.step("Karam hands over this receipt and the ₪100 already on hand", async () => {
+  await test.step("Karam keeps both fees and hands over the remaining cash", async () => {
     await switchPerson(page, "Karam");
     await page.goto("/driver/shift");
     await expect(main.getByText(receipt, { exact: true })).toBeVisible();
     await expect(main.getByText("R-ABU-1013", { exact: true })).toBeVisible();
-    await expect(main.getByText("₪250", { exact: true })).toBeVisible();
-    await field(page, "Cash counted").fill("250");
+    await expect(main).toContainText(/Collected\s*₪290\s*You keep\s*₪40\s*Hand over\s*₪250/);
+    await field(page, "Cash handed over").fill("250");
     await expect(main.getByRole("status")).toContainText("₪0");
     await endShift(page);
   });
@@ -66,12 +59,12 @@ test("Khutwa Shoes · ₪150 from order to payout", async ({ page }) => {
     await switchPerson(page, "Yazan");
     await page.goto("/office/close");
     await button(page, /^Karam .*₪250$/).click();
-    await expect(button(page, new RegExp(id + ".*" + receipt + ".*₪150"))).toBeVisible();
+    await expect(button(page, new RegExp(id + ".*" + receipt + ".*₪170"))).toBeVisible();
     await button(page, "Match").click();
     await expect(button(page, "Match")).toBeHidden();
     await page.goto("/office/settlements");
     await button(page, /^Khutwa Shoes .*parcels/).click();
-    await expect(button(page, new RegExp(id + ".*₪130"))).toBeVisible();
+    await expect(button(page, new RegExp(id + ".*₪145.75"))).toBeVisible();
     await button(page, "Prepare payout").click();
     await expect(page.getByText("You prepared this payout. Ask another approver to review it.")).toBeVisible();
     await expect(button(page, "Approve payout")).toHaveCount(0);
@@ -83,7 +76,7 @@ test("Khutwa Shoes · ₪150 from order to payout", async ({ page }) => {
   await test.step("Maha approves that batch and Yazan confirms the transfer reference", async () => {
     await switchPerson(page, "Maha");
     await page.goto(payout);
-    await expect(button(page, new RegExp(id + ".*₪130"))).toBeVisible();
+    await expect(button(page, new RegExp(id + ".*₪145.75"))).toBeVisible();
     await button(page, "Approve payout").click();
     await expect(page.getByRole("definition").filter({ hasText: "Maha" })).toBeVisible();
     await switchPerson(page, "Yazan");
@@ -101,9 +94,11 @@ test("Khutwa Shoes · ₪150 from order to payout", async ({ page }) => {
     await page.goto(shipment);
     await unfold(page);
     await expect(main.getByText("Paid", { exact: true }).first()).toBeVisible();
-    await expect(main.getByRole("listitem").filter({ hasText: "Shop paid" })).toContainText("₪130");
+    await expect(main.getByRole("listitem").filter({ hasText: "Shop paid" })).toContainText("₪145.75");
     await page.goto("/shop/payouts");
     await button(page, /^Paid to you/).click();
-    await expect(button(page, new RegExp(reference))).toBeVisible();
+    await button(page, new RegExp(reference)).click();
+    await expect(page.getByText("Customer paid", { exact: true })).toBeVisible();
+    await expect(page.getByText("You get", { exact: true })).toBeVisible();
   });
 });

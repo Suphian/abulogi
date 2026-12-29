@@ -8,6 +8,7 @@ import { searchLocalizedParcels, useLang } from "@/i18n";
 import { CommandMenu, type CommandItem } from "@/ui";
 import { Icon, type IconName } from "@/ui/icons";
 import { parcelHref, type WorkspaceMenu } from "./navigation";
+import { onlineWord } from "./online";
 import { driverAvatar, ParcelStateIcon } from "./parcelLine";
 import { previousNames, screens, words } from "./strings";
 
@@ -47,7 +48,7 @@ export function Commands({ menu, user, onClose, onSwitch, onParcel }: Props) {
     .map(item => page(item.href, item.label, item.icon, item.parent));
   for (const { user, href } of menu.drivers) {
     const name = t(user.name);
-    pages.push({ key: href, title: name, find: [user.name.en, user.name.ar].join(" "),
+    pages.push({ key: href, title: name, note: t(onlineWord(user)), find: [user.name.en, user.name.ar].join(" "),
       icon: driverAvatar(user, lang), onChoose: jump(href) });
     pages.push({ ...page("/dispatch/manifest/" + encodeURIComponent(user.id), "manifest", "document"), note: name });
   }

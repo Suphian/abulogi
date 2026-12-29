@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  createSeedState as demo, execute as executeCommand, SCHEMA_VERSION,
+  createSeedState as demo, execute as executeCommand, offersFor, SCHEMA_VERSION,
   type Actor, type AppState, type Env, type User,
 } from "@/domain";
 import { create, draft } from "@/domain/fixtures";
 import { customersFor, nextInvoiceFor } from "@/domain/merchant";
+import { offerTaken } from "@/domain/online";
 import { scopeState } from "@/domain/scope";
 import { codesKey, recipientCodeKey, sessionKey, stateKey } from "./storage";
 import { photoStorage, storePhoto } from "./photoStorage";
@@ -33,7 +34,7 @@ function seed(): AppState {
       companyName: name, supportPhone: "0599000000", openFrom: "08:00", openTo: "17:00",
       workDays: [0], carrierName: name, sizeSurchargeAgorot: { small: 0, medium: 0, large: 0 },
       returnFeeAgorot: 0, maxAmountDueAgorot: 15000, payoutDueDays: 7, allowPartPayment: false,
-      hub: { name, at: { lat: 31.53, lng: 35.1 } },
+      serviceFeeBps: 250,
     },
   };
 }
@@ -53,46 +54,38 @@ function browser(local = storage(), session = storage()) {
 beforeEach(() => { vi.clearAllMocks(); });
 
 describe("the shared demo", () => {
-  it("adds missing demo contact options without replacing a saved number", () => {
-    const { store, write, read } = browser();
+  it("rechecks a driver's offer against the other tab's acceptance before the storage event", () => {
+    const first = browser();
+    const second = browser(first.local);
     const saved = demo(env);
-    const shop = saved.users.find(u => u.id === "u-shop-shoes")!;
-    delete shop.email;
-    shop.phone = "0599000096";
-    delete saved.users.find(u => u.id === "u-owner")!.phone;
-    write(saved);
-    store.refresh();
-    expect(read().users.find(u => u.id === shop.id)).toMatchObject({ phone: shop.phone, email: "shop-shoes@abulogi.example" });
-    expect(read().users.find(u => u.id === "u-owner")?.phone).toBe("0599000011");
-    expect(createSeedState).not.toHaveBeenCalled();
+    const p = saved.parcels.find(row => row.status === "submitted" && !row.assignee && !row.hold)!;
+    saved.parcels = [p];
+    const a = { kind: "user", userId: "u-driver-1" } as const;
+    const b = { kind: "user", userId: "u-driver-2" } as const;
+    for (const driver of saved.users.filter(u => u.roles.includes("driver"))) driver.online = true;
+    first.write(saved);
+    first.store.signIn(a.userId);
+    second.store.signIn(b.userId);
+    const command = { type: "acceptOffer" as const, parcelIds: [p.id] };
+    expect(offersFor(first.store.getSnapshot()!.state, a, env.now())).toHaveLength(1);
+    expect(first.store.run(a, command).ok).toBe(true);
+    expect(offersFor(second.store.getSnapshot()!.state, b, env.now())).toHaveLength(1);
+    expect(second.store.run(b, command)).toMatchObject({ ok: false, error: { field: "offer_unavailable" } });
+    expect(second.read().parcels[0].assignee).toEqual({ kind: "driver", userId: a.userId });
   });
 
-  it.each([["Samar", "سمر"], ["Samir", "سمير"]])("updates %s without resetting saved data", (en, ar) => {
-    const { store, write, read } = browser();
-    const current = demo(env);
-    current.nextParcelNumber += 7;
-    const saved = structuredClone(current);
-    saved.users.find(u => u.id === "u-shop-shoes")!.name = { en, ar };
-    saved.shops.find(s => s.id === "shop-shoes")!.contactName = ar;
-    write(saved);
+  it("replaces a version 2 demo and clears its signed-in tab once", () => {
+    const { store, session, write, read } = browser();
+    write(demo(env));
+    expect(store.signIn("u-shop-shoes").ok).toBe(true);
+    write({ ...read(), schemaVersion: 2 });
     store.refresh();
-    expect(read()).toEqual(current);
-    expect(read().users.find(u => u.id === "u-shop-shoes")?.name).toEqual({ en: "Sameer", ar: "سمير" });
-    expect(read().shops.find(s => s.id === "shop-shoes")?.contactName).toBe("سمير");
-    expect(createSeedState).not.toHaveBeenCalled();
-  });
-
-  it.each([true, false])("keeps older shipments with retired fields (inventory saved: %s)", withInventory => {
-    const { store, write, read } = browser();
-    const saved = demo(env);
-    const first = saved.parcels[0];
-    const item = { sku: "BLUE", quantity: 2 };
-    const legacy = { ...saved, inventory: withInventory ? [item] : undefined, parcels: [{ ...first, stock: item }] };
-    write(legacy);
+    expect(read()).toEqual(seed());
+    expect(read().schemaVersion).toBe(3);
+    expect(store.getSnapshot()?.user).toBeNull();
+    expect(session.getItem(sessionKey)).toBeNull();
     store.refresh();
-    expect(store.getSnapshot()?.state.parcels).toEqual([first]);
-    expect(read()).toEqual({ ...saved, parcels: [first] });
-    expect(createSeedState).not.toHaveBeenCalled();
+    expect(createSeedState).toHaveBeenCalledOnce();
   });
 
   it("restores the full demo with its latest session instead of reseeding", () => {
@@ -127,7 +120,10 @@ describe("the shared demo", () => {
     "not JSON", "null", "[]", "{}",
     JSON.stringify({ ...seed(), users: [null] }),
     JSON.stringify({ ...seed(), users: [{ ...user, roles: ["unknown"] }] }),
+    JSON.stringify({ ...seed(), users: [{ ...user, online: "false" }] }),
+    JSON.stringify({ ...seed(), offerAnswers: [null] }),
     JSON.stringify({ ...seed(), parcels: [{ id: "broken" }] }),
+    JSON.stringify({ ...seed(), parcels: [{ ...demo(env).parcels[0], trackingNumber: undefined }] }),
     JSON.stringify({ ...seed(), schemaVersion: SCHEMA_VERSION - 1 }),
   ])("repairs corrupt or obsolete storage (case %#)", (raw) => {
     const { store, local, read } = browser();
@@ -196,24 +192,6 @@ describe("the shared demo", () => {
     expect(store.getSnapshot()).toMatchObject({ user: { id: "owner" }, memoryOnly: true });
     store.signOut();
     expect(store.getSnapshot()?.user).toBeNull();
-  });
-});
-
-describe("tracking numbers in saved data", () => {
-  it("numbers parcels saved before this once, in any tab, and never changes them", () => {
-    const { store, local, read, write } = browser();
-    const current = demo(env);
-    const saved = structuredClone(current);
-    for (const p of saved.parcels) delete (p as Partial<typeof p>).trackingNumber;
-    write(saved);
-    store.refresh();
-    expect(read()).toEqual(current);
-    expect(createSeedState).not.toHaveBeenCalled();
-    local.setItem.mockClear();
-    store.refresh();
-    browser(local).store.refresh();
-    expect(local.setItem).not.toHaveBeenCalled();
-    expect(read()).toEqual(current);
   });
 });
 
@@ -472,5 +450,48 @@ describe("the current tab", () => {
     expect(local.getItem(codesKey)).toBeNull();
     expect(session.getItem(sessionKey)).toBeNull();
     expect(store.getSnapshot()?.user).toBeNull();
+  });
+});
+
+describe("a driver's switch across tabs", () => {
+  const karam = { kind: "user", userId: "u-driver-1" } as const;
+  const dana = { kind: "user", userId: "u-driver-2" } as const;
+  const online = (store: ReturnType<typeof createStore>) =>
+    store.getSnapshot()!.state.users.filter(u => u.online).map(u => u.id);
+
+  it("opens data saved before the switch, keeps it on after a reload and tells the other tab", () => {
+    const { store, local, session, write } = browser();
+    const saved = demo(env);
+    for (const u of saved.users) delete u.online;
+    write(saved);
+    const dispatch = browser(local).store;
+    dispatch.signIn("u-dispatch");
+    store.signIn(karam.userId);
+    expect(createSeedState).not.toHaveBeenCalled();
+    expect(online(store)).toEqual([]);
+    expect(store.run(karam, { type: "setOnline", online: true }).ok).toBe(true);
+    dispatch.refresh();
+    expect(online(dispatch)).toEqual([karam.userId]);
+    const reloaded = browser(local, session).store;
+    reloaded.refresh();
+    expect(online(reloaded)).toEqual([karam.userId]);
+    // Someone else takes over the driver's tab.
+    reloaded.signIn("u-shop-shoes");
+    dispatch.refresh();
+    expect(online(dispatch)).toEqual([]);
+  });
+
+  it("gives work to the first driver to accept, before the other tab hears about it", () => {
+    const { store, local, write } = browser();
+    write(demo(env));
+    const other = browser(local).store;
+    store.signIn(karam.userId);
+    other.signIn(dana.userId);
+    store.run(karam, { type: "setOnline", online: true });
+    const [{ parcelIds }] = offersFor(store.getSnapshot()!.state, karam, env.now());
+    expect(store.run(karam, { type: "acceptOffer", parcelIds }).ok).toBe(true);
+    expect(offerTaken(other.getSnapshot()!.state, dana, parcelIds)).toBe(false);
+    expect(other.run(dana, { type: "acceptOffer", parcelIds }).ok).toBe(false);
+    expect(offerTaken(other.getSnapshot()!.state, dana, parcelIds)).toBe(true);
   });
 });

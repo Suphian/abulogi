@@ -33,7 +33,9 @@ for (const lang of ["en", "ar"] as const) {
     await main.getByRole("button", { name: ar ? /^الكل/ : /^All/ }).click();
     await search.fill("INV-220");
     await row.press("Enter");
-    await main.getByRole("link", { name: "ABU-1020" }).click();
+    const shipment = main.getByRole("link", { name: "ABU-1020" });
+    await expect(shipment).toHaveAccessibleDescription(/₪230/);
+    await shipment.click();
     await expect(page).toHaveURL("/shop/shipments/ABU-1020");
   });
 }
@@ -65,7 +67,7 @@ test("someone new is saved, reused, updated and removed", async ({ page }) => {
   await expect(update).not.toBeChecked();
   await update.check();
   await field(page, "What's inside").fill("Sandals");
-  await field(page, "Amount due").fill("90");
+  await field(page, "Item price").fill("90");
   await button(page, "Create parcel").click();
   await expect(page).toHaveURL(/\/shop\/shipments\/ABU-\d+$/);
   const second = new URL(page.url()).pathname.split("/").pop()!;
@@ -173,6 +175,26 @@ test("suggestions work with a keyboard, by touch, in Arabic and with Arabic digi
   await expect(aya).toHaveCount(0);
   await expect(name).toHaveValue("آية");
   await expect(phone).toHaveValue("56 900 0122");
+});
+
+test("after acceptance the shop can correct the customer while the agreed warehouse and price stay fixed", async ({ page }) => {
+  await start(page, "Omar");
+  const path = "/shop/shipments/ABU-1039";
+  await page.goto(path + "/edit");
+  const pickup = page.getByRole("group", { name: "Pick up from" });
+  await expect(pickup).toHaveText("Warehouse · Beit Jala");
+  await expect(pickup.getByRole("button")).toHaveCount(0);
+  await expect(field(page, "Delivery fee")).toHaveCount(0);
+  await field(page, "Landmark").fill("Opposite the library");
+  const update = page.getByRole("checkbox", { name: /^Update .* in Customers$/ });
+  await expect(update).not.toBeChecked();
+  await update.check();
+  await button(page, "Save changes").click();
+  await expect(page).toHaveURL(path);
+  await expect(page.getByRole("definition").filter({ hasText: "Warehouse · Beit Jala" })).toBeVisible();
+  await find(page, "ABU-1039");
+  await rows(page).click();
+  await expect(page.getByText("Opposite the library", { exact: true })).toBeVisible();
 });
 
 test("a draft from before customers were saved still opens", async ({ page }) => {

@@ -18,7 +18,6 @@ export const photoWords = {
 
 export const stageNames = {
   pickup: { en: "Pickup", ar: "الاستلام من المتجر" },
-  hub: { en: "Sorting hub", ar: "مركز الفرز" },
   delivery: { en: "Delivery", ar: "التسليم" },
   problem: { en: "Failed stop", ar: "تعذّر التسليم" },
   other: { en: "Other", ar: "أخرى" },

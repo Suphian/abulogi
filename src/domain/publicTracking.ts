@@ -36,12 +36,16 @@ const starts: Record<ParcelStatus, ParcelEventType> = {
 const trip: ParcelStatus[] = ["submitted", "confirmed", "picked_up", "out_for_delivery", "delivered"];
 
 function stepsOf({ history, status: current }: Parcel): PublicTracking["steps"] {
+  // A cancelled pickup must stay undone even if the shop then cancels the parcel.
+  const reset = history.findLastIndex(event => event.type === "pickup_cancelled" || event.type === "unassigned");
   const started = (Object.keys(starts) as ParcelStatus[]).flatMap(status => {
-    const at = history.findLast(event => event.type === starts[status])?.at;
-    return at ? [{ status, at }] : [];
-  }).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+    const index = history.findLastIndex(event => event.type === starts[status]);
+    if (index < 0 || (status === "confirmed" && index < reset)) return [];
+    return [{ status, index }];
+  }).sort((a, b) => a.index - b.index);
   // Anything later was undone, such as by a driver who cancelled, so it is still to come.
-  const done = started.slice(0, started.findIndex(step => step.status === current) + 1);
+  const done = started.slice(0, started.findIndex(step => step.status === current) + 1)
+    .map(({ status, index }) => ({ status, at: history[index].at }));
   const ahead: ParcelStatus[] = current === "returning" ? ["returned"]
     : trip.includes(current) ? trip.slice(trip.indexOf(current) + 1) : [];
   return [...done, ...ahead.map(status => ({ status, at: null }))];

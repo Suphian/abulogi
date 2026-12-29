@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { button, start } from "./helpers";
 
 test("Week opens a driver's day by delivery time and returns to the seven days", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-27T08:00:00Z"));
   await start(page, "Hala");
   await button(page, "Week").click();
   await expect(page).toHaveURL(/view=week/);
@@ -12,12 +13,12 @@ test("Week opens a driver's day by delivery time and returns to the seven days",
   await button(page, "This week").click();
   await week.locator('li:has([aria-current="date"])').getByRole("button", { name: /Driver Karam/ }).click();
   await expect(page).toHaveURL(/courier=u-driver-1/);
-  await expect(page.getByRole("heading", { name: /10:00–14:00/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /09:00–12:00/ })).toBeVisible();
   await expect(button(page, /ABU-1020/)).toBeVisible();
   await expect(button(page, /ABU-1021/)).toHaveCount(0);
   await button(page, "Back to week").click();
   await expect(week).toBeVisible();
-  await expect(page.getByRole("heading", { name: /No time set/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /No time set/ })).toHaveCount(0);
 });
 
 test("a shared Parcels link restores search, view, sorting, filters and the selected parcel", async ({ page }) => {

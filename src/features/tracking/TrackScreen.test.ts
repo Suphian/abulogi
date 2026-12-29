@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { create, dispatch, draft, driver, fixture, proof, receipt, shop } from "@/domain/fixtures";
 import { showTrackingNumber } from "@/domain/trackingNumber";
-import { LanguageProvider } from "@/i18n";
+import { holderText, LanguageProvider } from "@/i18n";
 import { TrackScreen } from "./TrackScreen";
 
 let f: ReturnType<typeof fixture>;
@@ -17,7 +17,7 @@ afterEach(() => { vi.unstubAllGlobals(); });
 
 function page(typed = f.parcel().trackingNumber) {
   const html = renderToStaticMarkup(h(LanguageProvider, null, h(TrackScreen, { typed })));
-  return { html, text: html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ") };
+  return { html, text: html.replace(/<[^>]*>/g, " ").replace(/&#x27;/g, "'").replace(/\s+/g, " ") };
 }
 
 it("shows progress and one button, with nothing private anywhere in the page", () => {
@@ -25,8 +25,8 @@ it("shows progress and one button, with nothing private anywhere in the page", (
   const { html, text } = page();
   const p = f.parcel();
   expect(text).toContain(`Khutwa Shoes ${showTrackingNumber(p.trackingNumber)}`);
-  expect(text).toMatch(/On the way Where it is With the driver Delivery Fri 25 Dec, 10:00–13:00 Destination Hebron Contact driver/);
-  expect(text).toContain("Today Waiting for a driver 12:00 Driver confirmed 12:00 Picked up 12:00 On the way 12:00 Next Delivered Track");
+  expect(text).toMatch(/On the way Where it is With the driver Delivery Fri 25 Dec, 12:00–15:00 Destination Hebron Contact driver/);
+  expect(text).toContain("Today Finding a driver 12:00 Pickup confirmed 12:00 Picked up 12:00 On the way 12:00 Next Delivered Track");
   for (const secret of [p.id, p.buyerToken, "/b/", p.buyer.name, p.buyer.phone!, p.buyer.phone!.slice(-4), p.buyer.landmark,
     p.contents, p.invoiceNumber, "₪", "Karam", f.s.users.find(u => u.id === driver)!.phone!, driver]) {
     expect(html, secret).not.toContain(secret);
@@ -37,11 +37,11 @@ it("shows progress and one button, with nothing private anywhere in the page", (
   expect(text).not.toMatch(/Confirm availability|Reschedule|Refuse/);
 });
 
-it("starts by waiting for a driver, with nobody to contact yet", () => {
+it("starts with nobody to contact while finding a driver", () => {
   f.run(shop, create);
   const { text } = page();
-  expect(text).toContain("Waiting for a driver Where it is At the shop");
-  expect(text).toContain("Today Waiting for a driver 12:00 Next Driver confirmed Picked up On the way Delivered Track");
+  expect(text).toContain("Finding a driver Where it is At the shop");
+  expect(text).toContain("Today Finding a driver 12:00 Next Pickup confirmed Picked up On the way Delivered Track");
   expect(text).not.toContain("Contact driver");
 });
 
@@ -62,16 +62,16 @@ it("says plainly that a cancelled or returned parcel is not coming, and drops it
   expect(page().text).toMatch(/On the way 12:00 Delivery failed 12:00 Track/);
   f.run(dispatch, { type: "startReturn", parcelId: "ABU-1", reason: "Refused" });
   expect(page().text).toMatch(/Returning to shop This parcel won’t be delivered\./);
-  expect(page().text).not.toContain("10:00–13:00");
+  expect(page().text).not.toContain("12:00–15:00");
   f.run(driver, { type: "handBackReturn", parcelId: "ABU-1", receivedBy: "Seller" });
   expect(page().text).toMatch(/Returned to shop This parcel won’t be delivered\..*Where it is At the shop/);
 });
 
 it("does not promise the old delivery time once the delivery failed or is on hold", () => {
   const says = (heading: string) => expect(page().text)
-    .toMatch(new RegExp(heading + " Where it is .* Original time Fri 25 Dec, 10:00–13:00"));
+    .toMatch(new RegExp(heading + " Where it is .* Original time Fri 25 Dec, 12:00–15:00"));
   f.out();
-  expect(page().text).toContain("Delivery Fri 25 Dec, 10:00–13:00");
+  expect(page().text).toContain("Delivery Fri 25 Dec, 12:00–15:00");
   f.run({ kind: "buyer", token: f.parcel().buyerToken }, { type: "buyerRefuse", reason: "Wrong order" });
   says("Delivery on hold");
   f = fixture();
@@ -80,13 +80,14 @@ it("does not promise the old delivery time once the delivery failed or is on hol
   says("Delivery failed");
 });
 
-it.each(["en", "ar"])("never mentions a hub, whatever a sample parcel is doing, in %s", lang => {
+it.each(["en", "ar"] as const)("says who holds each sample parcel in %s", lang => {
   vi.stubGlobal("document", { documentElement: { lang, dataset: {} } });
   f = fixture(true);
   for (const p of f.s.parcels) {
     const { text } = page(p.trackingNumber);
     expect(text, p.id).toContain(lang === "en" ? "Where it is" : "مكان الطرد");
-    expect(text, p.id).not.toMatch(/\bhub\b|sorting|الفرز/i);
+    const where = p.holder.kind === "buyer" ? p.buyer.locality : holderText[p.holder.kind];
+    expect(text, p.id).toContain(where[lang]);
   }
 });
 

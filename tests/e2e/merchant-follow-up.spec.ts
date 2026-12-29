@@ -63,6 +63,7 @@ test("finance assigns the outstanding amount, sees the reminder and clears it wi
   const queue = page.getByRole("link", { name: "Payment follow-ups" });
   await queue.click();
   const parcel = button(page, /ABU-1013/);
+  await expect(parcel).toHaveAccessibleName(/₪50/);
   await parcel.click();
   await button(page, "Assign follow-up").click();
   await page.getByRole("combobox", { name: "Assigned to" }).selectOption({ label: "Nour" });

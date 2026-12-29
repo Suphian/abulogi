@@ -3,7 +3,7 @@ import {
   assign, button, buyerLink, createOrder, deliver, field, start, stop, switchPerson, trackingNumber, type Person,
 } from "./helpers";
 
-// Before the same-day cutoff in Hebron, whatever the time is where this runs.
+// 10:00 in Hebron, so an immediate pickup has a 10:00–13:00 window.
 const morning = new Date("2026-12-27T08:00:00Z");
 const note = "Prototype: a parcel opens only in the browser that created it.";
 
@@ -76,26 +76,20 @@ test("a shop sends tracking, and the recipient follows the parcel and reaches th
     await field(recipient, "Tracking number").fill(` ${arabic.slice(0, 3)} - ${arabic.slice(3)} `);
     await button(recipient, "Track").click();
     await expect(recipient).toHaveURL("/track/" + number);
-    await expect(status(recipient, "Waiting for a driver")).toBeVisible();
+    await expect(status(recipient, "Finding a driver")).toBeVisible();
     const main = recipient.getByRole("main");
     await expect(main).toContainText("Khutwa Shoes");
     await expect(main).toContainText("DestinationHebron");
     await expect(button(recipient, "Contact driver")).toHaveCount(0);
-    for (const secret of [id, "Test Buyer", "0569000999", "Opposite", "Running shoes", "150", "/b/"]) {
+    for (const secret of [id, "Test Buyer", "0569000999", "Opposite", "Running shoes", "₪", "/b/"]) {
       expect(await main.innerHTML(), secret).not.toContain(secret);
     }
   });
 
   await test.step("the page follows dispatch and the driver without a reload", async () => {
     await staff.goto("/dispatch/parcels/" + id);
-    await button(staff, "Confirm order").click();
-    const dialog = staff.getByRole("dialog", { name: "Confirm order" });
-    await dialog.getByLabel("Day", { exact: true }).fill("2026-12-27");
-    await dialog.getByLabel("From", { exact: true }).fill("10:00");
-    await dialog.getByLabel("To", { exact: true }).fill("13:00");
-    await button(dialog, "Save window").click();
     await assign(staff, "Karam");
-    await expect(status(recipient, "Driver confirmed")).toBeVisible();
+    await expect(status(recipient, "Pickup confirmed")).toBeVisible();
     await expect(recipient.getByRole("main")).toContainText("10:00–13:00");
     await switchPerson(staff, "Karam");
     await stop(staff, id);
@@ -118,12 +112,12 @@ test("a shop sends tracking, and the recipient follows the parcel and reaches th
     await expect(contact(recipient)).toContainText("That code didn’t match. Try again.");
     await enterCode(recipient, code.replace(/\d/g, digit => "٠١٢٣٤٥٦٧٨٩"[Number(digit)]));
     await expect(recipient).toHaveURL(/\/b\/\w+$/);
-    await expect(recipient.getByText(shown, { exact: true })).toBeVisible();
+    await expect(recipient.getByRole("main").getByText(shown, { exact: true }).filter({ visible: true })).toBeVisible();
     await expect(recipient.getByRole("main")).not.toContainText("Running shoes");
   });
 
   await test.step("the shop's own number link shows the delivery", async () => {
-    await deliver(staff, 150, "TRACK-150");
+    await deliver(staff, 170, "TRACK-170");
     await numberOn(page).click();
     await expect(page).toHaveURL("/track/" + number);
     await expect(status(page, "Delivered")).toBeVisible();
@@ -186,7 +180,7 @@ test("a wrong number, a cancelled parcel and a returned one each get a plain ans
   await field(guest, "Tracking number").fill(number);
   await expect(guest.getByText("We can’t find this number")).toHaveCount(0);
   await button(guest, "Track").click();
-  await expect(status(guest, "Waiting for a driver")).toBeVisible();
+  await expect(status(guest, "Finding a driver")).toBeVisible();
 
   await page.goto("/shop/shipments/" + id);
   await button(page, "Cancel parcel").click();

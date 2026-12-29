@@ -45,7 +45,7 @@ function delay(v: Raw, lang: Lang, audience: "buyer" | "shop") {
     return { reason: (audience === "buyer" ? words.refusal : words.refused)[lang], next: words.stopped[lang] };
   }
   // Avoid disclosing payment problems or internal review flags.
-  const safe = ["no_money", "check_order"].includes(v.reason) ? words.review
+  const safe = v.reason === "no_money" ? words.review
     : v.reason === "area_paused" ? words.paused
     : audience === "buyer" && ["no_answer", "buyer_not_home"].includes(v.reason) ? words.noAnswer
     : reasons[v.reason];
@@ -70,7 +70,7 @@ function buyer(key: MessageTemplate, values: (v: Raw, lang: Lang) => Values): Te
 
 const delivery = (v: Raw, lang: Lang) => ({
   window: windowText(v.window, lang),
-  payment: v.amount === "0" ? words.prepaid[lang] : translate(words.due, lang, { amount: money(v.amount, lang) }),
+  payment: translate(words.due, lang, { amount: money(v.amount, lang) }),
 });
 const payment = (v: Raw, lang: Lang) => ({ amount: money(v.amount, lang), balance: money(v.balance, lang) });
 const refund = (v: Raw, lang: Lang) => ({ amount: money(v.amount, lang), number: ltr(v.number) });
@@ -90,7 +90,13 @@ export const templates: Record<MessageTemplate, Template> = {
     roles: v.roles.split(", ").map(r => role[r as keyof typeof role][lang]).join(words.separator[lang]),
     expiry: time(v.expiresAt, v.expiresAt, lang),
   })),
-  pickup_accepted: message("pickup_accepted", (v, lang) => ({ window: windowText(v.window, lang) })),
+  raise_fee_shop: message("raise_fee_shop", (v, lang) => ({ amount: money(v.amount, lang) })),
+  pickup_accepted: message("pickup_accepted", (v, lang) => ({
+    pickup: v.pickupAt ? translate(words.pickupAt, lang, { time: time(v.pickupAt, v.pickupAt, lang) }) + " " : "",
+    window: windowText(v.window, lang),
+  })),
+  pickup_cancelled_shop: message("pickup_cancelled_shop"),
+  pickup_cancelled_driver: message("pickup_cancelled_driver"),
   driver_assigned: message("driver_assigned", (v, lang) => {
     const windows = v.windows.split(", ");
     return {
@@ -129,19 +135,22 @@ export const templates: Record<MessageTemplate, Template> = {
   payout_overdue_finance: message("payout_overdue_finance", payout),
 };
 
+/** Buyer alerts retain the text only. Staff conversations may also include a channel and link. */
+export type MessageBody = Pick<Message, "template" | "values" | "link"> & Partial<Pick<Message, "channel">>;
+
 /** What a recipient taps in a tracking message. Only an email can turn the number itself into a link. */
-export function trackingTap({ channel, values, link }: Message) {
-  if (!values.tracking || !link) return null;
+export function trackingTap({ channel, values, link }: MessageBody) {
+  if (!values.tracking || !channel || !link) return null;
   return channel === "email" ? showTrackingNumber(values.tracking) : pageAddress(link);
 }
 
-export function renderMessage(message: Message, lang: Lang) {
+export function renderMessage(message: MessageBody, lang: Lang) {
   const address = message.channel === "email" ? null : trackingTap(message);
   return templates[message.template](address ? { ...message.values, address } : message.values, lang);
 }
 
 /** For one line in a list, where a link or the help number at the end would only be cut off. */
-export function previewMessage(message: Message, lang: Lang) {
+export function previewMessage(message: MessageBody, lang: Lang) {
   const text = templates[message.template](message.values, lang), { support } = message.values;
   const end = support ? help(support, lang) : "";
   return end && text.endsWith(end) ? text.slice(0, -end.length) : text;

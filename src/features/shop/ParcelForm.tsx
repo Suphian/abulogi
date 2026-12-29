@@ -2,9 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ContactFields, Money } from "@/components";
-import { useRun } from "@/data";
-import { feeFor, parcelsFor, type Customer, type Parcel, type ParcelSize, type Text2 } from "@/domain";
+import { ContactFields, Disclosure, PriceSummary } from "@/components";
+import { useNow, useRun } from "@/data";
+import { parcelsFor, suggestFee, type Customer, type Parcel, type ParcelSize, type Text2 } from "@/domain";
 import { storedText } from "@/domain/demoText";
 import { nextInvoiceFor } from "@/domain/merchant";
 import { lastDropOffFor } from "@/domain/merchantHistory";
@@ -18,12 +18,11 @@ import {
   RadioCards, Row, Select, Stack, Text, TextInput, useToast,
 } from "@/ui";
 import { address } from "./address/strings";
-import { carryDraft } from "./carry/fields";
 import { FragileSwitch } from "./carry/FragileSwitch";
 import { VehicleLine } from "./carry/VehicleLine";
 import { CustomerInput } from "./customers/CustomerInput";
 import { CustomerUpdate } from "./customers/CustomerUpdate";
-import { amountFor, fieldsFor, parseMapPin, toDraft, westernDigits, type DraftFields } from "./draft";
+import { fieldsFor, parseMapPin, toDraft, westernDigits, type DraftFields } from "./draft";
 import { chosenPlace, mapStart, pickupChoice, pinText } from "./places/choice";
 import { PickupField } from "./places/PickupMenu";
 import { PinField } from "./places/PinPicker";
@@ -44,6 +43,9 @@ function loadDraft(key: string, parcel?: Parcel) {
     if (saved?.fields && typeof saved.fields === "object") {
       saved.fields.whatsapp ??= fields.whatsapp;
       saved.fields.email ??= fields.email;
+      saved.fields.pickupAt ??= fields.pickupAt;
+      saved.fields.weightGrams ??= fields.weightGrams;
+      saved.fields.feeAgorot ??= fields.feeAgorot;
       saved.fields.prepaidAgorot ??= fields.prepaidAgorot;
       saved.fields.vehicles ??= fields.vehicles;
       saved.fields.fragile ??= fields.fragile;
@@ -78,6 +80,7 @@ export function ParcelForm({ parcel, customer }: { parcel?: Parcel; customer?: C
   const [initial] = useState(() => fillUsual(loadDraft(storageKey, parcel), usual, parcel,
     customer && customerFields(customer, state.areas, usual)));
   const [fields, setFields] = useState<WorkingFields>(initial.fields);
+  const [customFee, setCustomFee] = useState(!!initial.fields.feeAgorot);
   const [source, setSource] = useState<WorkingFields>(initial.fields);
   const [error, setError] = useState<Problem>();
   const toast = useToast();
@@ -88,6 +91,17 @@ export function ParcelForm({ parcel, customer }: { parcel?: Parcel; customer?: C
   const [savedNumber, setSavedNumber] = useState(parcel?.invoiceNumber);
   const sent = useRef(false);
   const area = state.areas.find(item => item.id === fields.areaId);
+  const now = useNow();
+  const places = pickupPlacesFor(state, actor);
+  // A driver who accepted agreed to the place, so it is only shown.
+  const open = !parcel || canChangePickup(parcel);
+  const chosen = open ? chosenPlace(fields.pickup, places) : undefined;
+  const pickup = chosen ?? (parcel ? pickupOf(state, parcel) : places[0]);
+  const town = area?.localities.find(item => item.en === fields.locality);
+  const details = { ...toDraft(fields, area, parcel), pickup: chosen && pickupChoice(fields.pickup) };
+  const suggestion = customFee ? null : suggestFee(state, actor, details, now);
+  const fee = suggestion ? String(suggestion.feeAgorot / 100) : fields.feeAgorot;
+  const draft = suggestion ? { ...details, feeAgorot: suggestion.feeAgorot } : details;
   const areas = state.areas.filter(item => item.active);
   const sizes: ParcelSize[] = ["small", "medium", "large"];
   const invoiceNumber = savedNumber ?? nextInvoiceFor(state, actor) ?? "";
@@ -97,12 +111,6 @@ export function ParcelForm({ parcel, customer }: { parcel?: Parcel; customer?: C
   const known = last && last.areaId === fields.areaId && last.locality.en === fields.locality && last.landmark === fields.landmark;
   const pinned = ownPin(fields, copied ? last
     : state.customers?.find(item => item.id === fields.customerId) ?? parcel?.buyer);
-  const places = pickupPlacesFor(state, actor);
-  // A driver who accepted agreed to the place, so it is only shown.
-  const open = !parcel || canChangePickup(parcel);
-  const chosen = open ? chosenPlace(fields.pickup, places) : undefined;
-  const pickup = chosen ?? (parcel ? pickupOf(state, parcel) : places[0]);
-  const town = area?.localities.find(item => item.en === fields.locality);
 
   useEffect(() => {
     if (!destination) return;
@@ -111,7 +119,6 @@ export function ParcelForm({ parcel, customer }: { parcel?: Parcel; customer?: C
     const timer = window.setTimeout(() => router.replace(destination), 320);
     return () => window.clearTimeout(timer);
   }, [destination, router]);
-  const carry = carryDraft(fields);
 
   useEffect(() => {
     if (sent.current || fields === initial.fields) return;
@@ -127,6 +134,7 @@ export function ParcelForm({ parcel, customer }: { parcel?: Parcel; customer?: C
   if (!areas.some(item => !item.paused && item.localities.length)) return <EmptyState title={t(words.noAreas)} />;
 
   function change(values: Partial<WorkingFields>) {
+    if (values.feeAgorot !== undefined) setCustomFee(true);
     setFields(previous => {
       // A copied destination belongs to one number, even after restoring a saved draft.
       if (previous.addressPhone && values.phone !== undefined && mobile(values.phone) !== previous.addressPhone) {
@@ -170,6 +178,8 @@ export function ParcelForm({ parcel, customer }: { parcel?: Parcel; customer?: C
     function show(problem: Problem) {
       const control = problem.field && form.elements.namedItem(problem.field);
       if (control instanceof HTMLElement) {
+        const section = control.closest("details");
+        if (section) section.open = true;
         control.focus();
         control.scrollIntoView({ block: "center" });
       }
@@ -182,13 +192,15 @@ export function ParcelForm({ parcel, customer }: { parcel?: Parcel; customer?: C
         return show({ field: control.name, message: words.required });
       }
     }
-    const draft = { ...toDraft(fields, area), pickup: chosen && pickupChoice(fields.pickup) };
     const choice = { customerId: fields.customerId, updateCustomer: fields.updateCustomer };
     const result = run(parcel
       ? { type: "editParcel", parcelId: parcel.id, draft, ...choice }
       : { type: "createParcel", submitKey: initial.submitKey, draft, ...choice, sendTracking: fields.tracking === "yes" },
     { success: parcel && words.saved });
-    if (!result.ok) return show({ field: result.error.field, message: errorText[result.error.code] });
+    if (!result.ok) {
+      const { field, code } = result.error;
+      return show({ field, message: field === "weightGrams" ? words.badWeight : errorText[code] });
+    }
     const saved = parcel ?? parcelsFor(result.value, actor).find(
       item => item.shopId === shopId && item.submitKey === initial.submitKey,
     );
@@ -250,7 +262,7 @@ export function ParcelForm({ parcel, customer }: { parcel?: Parcel; customer?: C
           </Field>
         </Grid>
         <Field {...label("landmark")}><TextInput {...input("landmark")} dir="auto" /></Field>
-        <CustomerUpdate buyer={toDraft(fields, area).buyer} chosen={fields.customerId} parcel={parcel}
+        <CustomerUpdate buyer={draft.buyer} chosen={fields.customerId} parcel={parcel}
           value={fields.updateCustomer} onChange={updateCustomer => change({ updateCustomer })} />
         <Divider />
         <Grid gap={3} min={190}>
@@ -260,10 +272,20 @@ export function ParcelForm({ parcel, customer }: { parcel?: Parcel; customer?: C
           </Field>
         </Grid>
         <Grid gap={3}>
-          <VehicleLine value={carry.vehicles} size={fields.size} heavy={false}
+          <VehicleLine value={draft.vehicles ?? []} size={fields.size} heavy={false}
             onChange={kinds => change({ vehicles: kinds.join(",") })} />
-          <FragileSwitch checked={carry.fragile} onChange={on => change({ fragile: on ? "yes" : "" })} />
+          <FragileSwitch checked={!!draft.fragile} onChange={on => change({ fragile: on ? "yes" : "" })} />
         </Grid>
+        <Disclosure title={t(words.pickupOptions)}>
+          <Grid gap={3}>
+            <Field {...label("pickupAt")} hint={t(words.pickupNow)}>
+              <TextInput {...input("pickupAt")} required={false} type="datetime-local" dir="ltr" />
+            </Field>
+            <Field {...label("weightGrams")} optional={t(words.optional)}>
+              <TextInput {...input("weightGrams")} required={false} inputMode="numeric" dir="ltr" />
+            </Field>
+          </Grid>
+        </Disclosure>
         <Grid gap={3} className="items-start">
           <Field {...label("payment")}>
             <RadioCards name="payment" value={fields.payment} onChange={payment => change({ payment })}
@@ -273,13 +295,16 @@ export function ParcelForm({ parcel, customer }: { parcel?: Parcel; customer?: C
               ]} />
           </Field>
           {fields.payment === "on_delivery" ? (
-            <Field {...label("amountDueAgorot")}><MoneyInput {...input("amountDueAgorot")} /></Field>
+            <Field {...label("itemAgorot")}><MoneyInput {...input("itemAgorot")} /></Field>
           ) : (
             <Field {...label("prepaidAgorot")} optional={t(words.optional)} hint={t(words.prepaidHint)}>
               <MoneyInput {...input("prepaidAgorot")} required={false} />
             </Field>
           )}
         </Grid>
+        <Field {...label("feeAgorot")}>
+          <MoneyInput {...input("feeAgorot")} value={fee} required={customFee || !!suggestion} />
+        </Field>
         {!parcel && <SendTracking checked={fields.tracking === "yes"}
           onChange={on => change({ tracking: on ? "yes" : "" })} />}
         <Divider />
@@ -301,7 +326,9 @@ export function ParcelForm({ parcel, customer }: { parcel?: Parcel; customer?: C
               }}>{t(ownNumber ? words.keepNumber : words.changeNumber)}</Button>
             )}
           </Row>
-          <Summary due={amountFor(fields)} fee={area && feeFor(area, fields.size, state.settings)} />
+          <PriceSummary itemAgorot={draft.itemAgorot} feeAgorot={draft.feeAgorot}
+            prepaid={fields.payment === "prepaid"}
+            settings={parcel ? { ...state.settings, serviceFeeBps: parcel.serviceFeeBps } : state.settings} />
         </Stack>
         {error && !error.field && <Notice title={t(error.message)} tone="bad" />}
         <Button type="submit" busy={!!destination} size="large" className="sm:self-end">
@@ -309,26 +336,5 @@ export function ParcelForm({ parcel, customer }: { parcel?: Parcel; customer?: C
         </Button>
       </Stack>
     </form>
-  );
-}
-
-function Summary({ due, fee }: { due: number | null; fee?: number }) {
-  const { t } = useLang();
-  const net = due != null && fee != null ? due - fee : null;
-  return (
-    <Stack gap={2} aria-live="polite">
-      <Row className="justify-between">
-        <Text tone="muted">{t(words.door)}</Text>
-        {due != null ? <Money agorot={due} /> : t(words.unknown)}
-      </Row>
-      <Row className="justify-between">
-        <Text tone="muted">{t(words.deduction)}</Text>
-        {fee != null ? <Money agorot={fee} /> : t(words.unknown)}
-      </Row>
-      <Row className="justify-between">
-        <Text strong>{t(net != null && net < 0 ? words.netDeduction : words.receive)}</Text>
-        {net != null ? <Text strong><Money agorot={Math.abs(net)} /></Text> : t(words.unknown)}
-      </Row>
-    </Stack>
   );
 }

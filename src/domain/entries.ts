@@ -1,5 +1,5 @@
 import { fail, required, type Context } from "./context";
-import { balanceOf } from "./money";
+import { balanceOf, type shiftAmounts } from "./money";
 import { dayOf, isAmount, normalized } from "./rules";
 import type { AppState, Assignee, MoneyEntry, Parcel, ReceiptInput } from "./types";
 
@@ -49,7 +49,8 @@ export function collect(ctx: Context, p: Parcel, receipt: ReceiptInput, later: b
 }
 
 export function handOver(ctx: Context, source: Assignee, parcels: Parcel[], receivedAgorot: number,
-                         note?: string, reference?: string, method?: MoneyEntry["method"]) {
+                         note?: string, reference?: string, method?: MoneyEntry["method"],
+                         shift?: ReturnType<typeof shiftAmounts>) {
   if (!isAmount(receivedAgorot)) fail("bad_amount", "receivedAgorot");
   const id = ctx.env.newId();
   const parcelIds: string[] = [], entryIds: string[] = [];
@@ -70,7 +71,12 @@ export function handOver(ctx: Context, source: Assignee, parcels: Parcel[], rece
       ctx.money(p, "handed_over", e.amountAgorot);
     }
   }
-  if (!entryIds.length) {
+  const keptAgorot = shift?.keepAgorot ?? 0;
+  if (shift && method === "cash") expectedAgorot = shift.handOverAgorot;
+  if (!entryIds.length && shift?.driverFees.length) {
+    // No driver receipts this shift, only returns or later payments taken at the office.
+    parcelIds.push(...shift.driverFees.map(f => f.parcelId));
+  } else if (!entryIds.length) {
     if (source.kind !== "driver" || receivedAgorot !== 0) fail("nothing_to_hand_over");
     ctx.audit("user", source.userId);
     return;
@@ -79,6 +85,7 @@ export function handOver(ctx: Context, source: Assignee, parcels: Parcel[], rece
     note = required(note, "note");
   }
   ctx.state.remittances.push({ id, source, parcelIds, entryIds, expectedAgorot, receivedAgorot,
-    status: "submitted", createdAt: ctx.at, day: dayOf(new Date(ctx.at)), createdBy: ctx.by, note, reference, method });
+    ...(shift && { keptAgorot, driverFees: shift.driverFees, driverOwedAgorot: shift.driverOwedAgorot }),
+    status: entryIds.length || receivedAgorot ? "submitted" : "matched", createdAt: ctx.at, day: dayOf(new Date(ctx.at)), createdBy: ctx.by, note, reference, method });
   ctx.audit("remittance", id);
 }

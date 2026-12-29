@@ -1,11 +1,9 @@
 import type { Actor, AppState, Command, DomainApi, Env, Result, User } from "@/domain";
 import type { CodeView } from "@/domain/challenge";
 import { withCustomers } from "@/domain/customers";
-import { updateDemoAccounts } from "@/domain/seed";
 import { photosFor } from "@/domain/photos";
 import { askForCode, checkCode, codeView } from "@/domain/recipientCode";
 import { scopeState } from "@/domain/scope";
-import { withTrackingNumbers } from "@/domain/trackingNumber";
 import { photoStorage } from "./photoStorage";
 import { isAppState, isSentCode, isTabSession, type TabSession } from "./schema";
 import { codesKey, recipientCodeKey, sessionKey, signUpKey, stateKey, storedItem, type StorageSource } from "./storage";
@@ -47,20 +45,6 @@ type StoreOptions = Pick<DomainApi, "createSeedState" | "execute"> & {
   env: Env;
 };
 
-// Older saves can include merchant-only data that no longer belongs on parcel reads.
-function withoutInventory(state: AppState): AppState {
-  if (!("inventory" in state) && !state.parcels.some(parcel => "stock" in parcel)) return state;
-  const next = { ...state };
-  if ("inventory" in next) delete next.inventory;
-  next.parcels = state.parcels.map(parcel => {
-    if (!("stock" in parcel)) return parcel;
-    const copy = { ...parcel };
-    delete copy.stock;
-    return copy;
-  });
-  return next;
-}
-
 export function createStore({ local, session, env, createSeedState, execute }: StoreOptions) {
   const app = storedItem(local, stateKey, isAppState);
   const tab = storedItem(session, sessionKey, isTabSession);
@@ -74,7 +58,7 @@ export function createStore({ local, session, env, createSeedState, execute }: S
   function latest() {
     const state = app.read();
     if (state) {
-      const updated = withCustomers(withTrackingNumbers(updateDemoAccounts(withoutInventory(state))));
+      const updated = withCustomers(state);
       if (updated !== state) app.write(updated);
       return updated;
     }

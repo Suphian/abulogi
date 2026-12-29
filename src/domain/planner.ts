@@ -1,85 +1,20 @@
 import { active, assigned, can, canAssignDriver, dispatchScope, inArea, seesDriver } from "./access";
 import type { DayPlan, DomainApi, PlanReason, PlanRun, PlanStop } from "./api";
-import { pickupOf, placeTitle } from "./pickups";
-import { townCentre, townPins } from "./places";
-import { assignmentAllowed, dayOf, isDay, isOpen, isTime, nextStep, windowEnd } from "./rules";
-import type { Actor, AppState, Area, Command, Day, Id, LatLng, Parcel, Settings, Text2, User } from "./types";
+import { blocked, byOrder, distance, estimate, insertions, MINUTE, routeTools, startPoint, type Point, type Work } from "./routing";
+import { assignmentAllowed, dayOf, isDay, isOpen } from "./rules";
+import type { Actor, AppState, Command, Id, Parcel, User } from "./types";
 import { fits } from "./vehicles";
 
-// Local estimates, not live road routing. Project lat/lng once around the hub.
-const ROAD_FACTOR = 1.35;
-const SPEED_KMH = 30;
-const MINUTES_PER_STOP = 5;
-const MINUTE = 60_000;
-const KM_PER_DEGREE = 111.195;
-const travel = (km: number) => km * 60 * MINUTE / SPEED_KMH;
-
-type Point = { x: number; y: number };
-type Work = {
-  parcel: Parcel;
-  /** The shop's end of the trip: where it is collected, or where a return goes. */
-  place: { id: Id; name: Text2 };
-  pickup: Point | null;
-  hub: boolean;
-  end: Point;
-  from: number;
-  to: number;
-};
 type Route = {
   driver: User;
   start: Point;
+  startAt: number;
   original: Work[];
   work: Work[];
   load: number;
 };
 
-function distance(a: Point, b: Point) {
-  const x = a.x - b.x, y = a.y - b.y;
-  return Math.sqrt(x * x + y * y) * ROAD_FACTOR;
-}
-
-const hub = { x: 0, y: 0 };
-const byOrder = (a: Work, b: Work) => (a.parcel.stopOrder ?? Infinity) - (b.parcel.stopOrder ?? Infinity);
 const sameOrder = (a: Id[], b: Id[]) => a.length === b.length && a.every((id, i) => id === b[i]);
-
-// The same stopOrder drives both the first appearance of each pickup place and the
-// delivery list in runFor. Simulate both legs, including deliveries after pickup.
-function estimate(work: Work[], start: Point, time: number, depot: Settings["hub"], stops?: PlanStop[]) {
-  let position = start, distanceKm = 0, late = 0;
-  function arrive(at: Point, from = 0) {
-    const km = distance(position, at);
-    distanceKm += km;
-    position = at;
-    const arrival = Math.max(time + travel(km), from);
-    time = arrival + MINUTES_PER_STOP * MINUTE;
-    return arrival;
-  }
-  const visited = new Map<Id, Id[]>();
-  for (const { pickup, place, parcel } of work) {
-    if (!pickup) continue;
-    let ids = visited.get(place.id);
-    if (!ids) {
-      ids = [];
-      visited.set(place.id, ids);
-      const at = arrive(pickup);
-      stops?.push({ kind: "shop", name: place.name, parcelIds: ids, at: new Date(at).toISOString(), late: false });
-    }
-    ids.push(parcel.id);
-  }
-  if (work.some(w => w.hub)) {
-    const at = arrive(hub);
-    stops?.push({ kind: "hub", name: depot.name, at: new Date(at).toISOString(), late: false,
-      parcelIds: work.filter(w => w.hub).map(w => w.parcel.id) });
-  }
-  for (const w of work) {
-    const at = arrive(w.end, w.from);
-    const back = w.parcel.status === "returning";
-    if (at > w.to) late++;
-    stops?.push({ kind: back ? "return" : "delivery", name: back ? w.place.name : w.parcel.buyer.locality,
-      parcelIds: [w.parcel.id], at: new Date(at).toISOString(), late: at > w.to });
-  }
-  return { distanceKm, finish: time, late };
-}
 
 // Prefer meeting windows. Don't disturb an equally good existing order.
 type Score = ReturnType<typeof estimate>;
@@ -89,10 +24,10 @@ function better(a: Score, b: Score) {
   return a.finish + MINUTE < b.finish;
 }
 
-function shortest(route: Route, startAt: number, depot: Settings["hub"]) {
+function shortest(route: Route, startAt: number) {
   const remaining = route.work.slice();
   const nearest: Work[] = [];
-  let point = remaining.some(w => w.hub) ? hub : route.start;
+  let point = route.start;
   while (remaining.length) {
     let next = 0;
     for (let i = 1; i < remaining.length; i++) {
@@ -102,14 +37,21 @@ function shortest(route: Route, startAt: number, depot: Settings["hub"]) {
     nearest.push(stop);
     point = stop.end;
   }
-  const score = (order: Work[]) => estimate(order, route.start, startAt, depot);
+  const score = (order: Work[]) => estimate(order, route.start, startAt);
   const order = route.work.slice();
   let best = score(order);
+  const promised = score(route.original);
+  const accepted = new Set(route.original.map(w => w.parcel.id));
+  // A new stop may already have made the initial order late. Keep improving
+  // that order without sacrificing any other on-time commitment.
+  const improves = (value: Score) => better(value, best) &&
+    !value.lateIds.some(id => accepted.has(id) && !promised.lateIds.includes(id) && !best.lateIds.includes(id)) &&
+    !value.missedPickups.some(id => accepted.has(id) && !promised.missedPickups.includes(id) && !best.missedPickups.includes(id));
   // A deadline-first alternative avoids waiting on a nearby afternoon stop
   // while a morning stop further away is still reachable.
   for (const candidate of [nearest, nearest.slice().sort((a, b) => a.to - b.to)]) {
     const value = score(candidate);
-    if (better(value, best)) {
+    if (improves(value)) {
       best = value;
       order.splice(0, order.length, ...candidate);
     }
@@ -124,7 +66,7 @@ function shortest(route: Route, startAt: number, depot: Settings["hub"]) {
       for (let j = i + 1; j < order.length && j <= i + reach; j++) {
         [order[i], order[j]] = [order[j], order[i]];
         const value = score(order);
-        if (better(value, best)) {
+        if (improves(value)) {
           improved = true;
           best = value;
         } else {
@@ -136,40 +78,34 @@ function shortest(route: Route, startAt: number, depot: Settings["hub"]) {
   return order;
 }
 
-function blocked(p: Parcel, area?: Area): PlanReason | null {
-  if (!area?.active || area.paused) return "area_unavailable";
-  if (p.hold) {
-    if (p.hold.reason === "area_paused") return "area_unavailable";
-    return p.hold.reason === "other" ? "on_hold" : p.hold.reason;
-  }
-  if (p.status === "submitted") return "unconfirmed";
-  if (p.status === "attempt_failed") return "attempt_failed";
-  if (p.buyerReply.state === "reschedule_requested" && p.status !== "returning") return "reschedule_requested";
-  if (p.buyerReply.state === "refused" && p.status !== "returning") return "buyer_refused";
-  if (nextStep(p) === "decide") return "return_requested";
-  if (p.holder.kind === "driver") {
-    if (!assigned(p, p.holder.userId) || !["picked_up", "out_for_delivery", "returning"].includes(p.status)) {
-      return "needs_review";
-    }
-  } else if (!assignmentAllowed(p)) return "needs_review";
-  const w = p.window;
-  if (!w || !isDay(w.day) || !isTime(w.from) || !isTime(w.to) || w.from >= w.to) return "missing_window";
-  return null;
-}
-
 const spare = (r: Route) => r.load < (r.driver.maxStops ?? Infinity);
 
 // The area and the vehicle both count. What a driver already holds stays with them.
-const covers = ({ driver }: Route, p: Parcel) => inArea(driver, p.buyer.areaId) &&
-  (fits(driver, p) || (p.holder.kind === "driver" && p.holder.userId === driver.id));
+const available = ({ driver }: Route, p: Parcel) => inArea(driver, p.buyer.areaId) &&
+  (assigned(p, driver.id) || !p.cancelledDrivers?.includes(driver.id));
+
+const covers = (r: Route, p: Parcel) => available(r, p) &&
+  (fits(r.driver, p) || (p.holder.kind === "driver" && p.holder.userId === r.driver.id));
 
 const uncovered = (routes: Route[], p: Parcel): PlanReason =>
-  routes.some(r => inArea(r.driver, p.buyer.areaId)) ? "no_vehicle" : "no_driver";
+  routes.some(r => available(r, p)) ? "no_vehicle" : "no_driver";
+
+// Do not add a pickup that would break a booking, even with room in the vehicle.
+function slotFor(r: Route, stop: Work) {
+  if (stop.scheduled <= r.startAt && !r.work.some(w => w.pickup && w.scheduled > r.startAt)) return r.work.length;
+  return insertions(r.work, [stop], r.start, r.startAt).next().value?.index ?? -1;
+}
+
+function add(r: Route, w: Work) {
+  const slot = slotFor(r, w);
+  r.work.splice(slot < 0 ? r.work.length : slot, 0, w);
+  r.load++;
+}
 
 function nearestDriver(routes: Route[], stop: Work) {
   let best: Route | undefined, km = Infinity;
   for (const r of routes) {
-    if (!spare(r) || (best && r.load > best.load)) continue;
+    if (!spare(r) || (best && r.load > best.load) || slotFor(r, stop) < 0) continue;
     const d = distance(r.work.at(-1)?.end ?? r.start, stop.end);
     if (!best || r.load < best.load || d < km) {
       best = r;
@@ -182,8 +118,7 @@ function nearestDriver(routes: Route[], stop: Work) {
 function transfer(w: Work, from: Route, to: Route) {
   from.work.splice(from.work.indexOf(w), 1);
   from.load--;
-  to.work.push(w);
-  to.load++;
+  add(to, w);
 }
 
 // If everyone covering a town is full, try to free a slot by moving a
@@ -193,7 +128,7 @@ function findSpace(routes: Route[], candidates: Route[], stop: Work, seen = new 
   if (direct) return direct;
   if (!routes.some(spare)) return;
   for (const from of candidates) {
-    if (seen.has(from) || from.load !== from.driver.maxStops) continue;
+    if (seen.has(from) || from.load !== from.driver.maxStops || slotFor(from, stop) < 0) continue;
     seen.add(from);
     for (const w of from.work) {
       if (!assignmentAllowed(w.parcel)) continue;
@@ -236,8 +171,7 @@ function repairCoverage(routes: Route[]) {
       from.work.splice(from.work.indexOf(w), 1);
       from.load--;
       const to = findSpace(routes, routes.filter(r => covers(r, w.parcel)), w) ?? from;
-      to.work.push(w);
-      to.load++;
+      add(to, w);
     }
   }
 }
@@ -278,29 +212,17 @@ function leaveOut(routes: Map<Id, Route>, excluded: Set<Id>) {
 export const suggestPlan: DomainApi["suggestPlan"] = (state, actor, day, now, excludedDrivers = []) => {
   const viewer = active(state, actor);
   if (!viewer || !can(state, actor, "assignParcels") || !isDay(day)) return null;
-  const { hub: depot, openFrom } = state.settings;
-  const scale = KM_PER_DEGREE * Math.cos(depot.at.lat * Math.PI / 180);
-  const project = (point: LatLng): Point => ({
-    x: (point.lng - depot.at.lng) * scale, y: (point.lat - depot.at.lat) * KM_PER_DEGREE,
-  });
-  const times = new Map<string, number>();
-  function instant(date: Day, time: string) {
-    const key = date + time;
-    if (!times.has(key)) times.set(key, windowEnd({ day: date, from: time, to: time }));
-    return times.get(key)!;
-  }
-  const startAt = Math.max(instant(day, openFrom), dayOf(now) === day ? now.getTime() : 0);
+  const { instant, workFor } = routeTools(state.areas);
+  const startAt = dayOf(now) === day ? +now : instant(day, "00:00");
   const excluded = new Set(excludedDrivers);
   const routes = new Map<Id, Route>();
   for (const driver of state.users) {
     if (!canAssignDriver(viewer, driver)) continue;
-    const location = state.driverLocations.find(l => l.userId === driver.id && dayOf(new Date(l.at)) === day);
-    const start = location && seesDriver(state, viewer, driver.id) ? project(location) : hub;
-    routes.set(driver.id, { driver, start, original: [], work: [], load: 0 });
+    const start = startPoint(state, driver, new Date(startAt), seesDriver(state, viewer, driver.id));
+    routes.set(driver.id, { driver, start, startAt, original: [], work: [], load: 0 });
   }
   const all = [...routes.values()];
   const areas = new Map(state.areas.map(a => [a.id, a]));
-  const shops = new Map(state.shops.map(s => [s.id, s]));
   const pending: { stop: Work; drivers: Route[] }[] = [];
   const unassigned: DayPlan["unassigned"] = [];
   const versions = [];
@@ -311,7 +233,7 @@ export const suggestPlan: DomainApi["suggestPlan"] = (state, actor, day, now, ex
     if (current) current.load++;
     if (!dispatchScope(viewer, p.buyer.areaId) || (p.window?.day ?? dayOf(new Date(p.createdAt))) > day) continue;
     const area = areas.get(p.buyer.areaId);
-    const shop = shops.get(p.shopId);
+    const shop = state.shops.find(s => s.id === p.shopId);
     const reason = blocked(p, area);
     // Commands append an event even when the parcel's status and order stay
     // the same. Keep only dispatch-visible identifiers and scheduling fields.
@@ -320,19 +242,8 @@ export const suggestPlan: DomainApi["suggestPlan"] = (state, actor, day, now, ex
       unassigned.push({ parcelId: p.id, reason: reason ?? "needs_review" });
       continue;
     }
-    const local = townPins[p.buyer.locality.en] ?? area.center;
-    const back = p.status === "returning";
-    const place = pickupOf(state, p);
-    const door = place.at ?? townCentre(place.locality, state.areas) ?? local;
-    const stop: Work = {
-      parcel: p, place: { id: place.id, name: placeTitle(shop, place) },
-      pickup: p.status === "confirmed" ? project(door) : null,
-      hub: p.status === "confirmed" || p.holder.kind === "hub" || nextStep(p) === "to_hub",
-      end: project(back ? door : p.buyer.mapPin ?? local),
-      from: back ? 0 : instant(p.window.day, p.window.from),
-      to: back ? Infinity : instant(p.window.day, p.window.to),
-    };
-    if (current && (inArea(current.driver, area.id) || assignmentAllowed(p))) {
+    const stop = workFor(p, shop, area);
+    if (current && (covers(current, p) || assignmentAllowed(p))) {
       current.original.push(stop);
     } else if (p.holder.kind === "driver") {
       unassigned.push({ parcelId: p.id, reason: "no_driver" });
@@ -346,12 +257,16 @@ export const suggestPlan: DomainApi["suggestPlan"] = (state, actor, day, now, ex
   // Reserve scarce coverage first. Tie-break by deadline, then input order.
   pending.sort((a, b) => a.drivers.length - b.drivers.length || a.stop.to - b.stop.to);
   for (const { stop, drivers } of pending) {
-    const to = findSpace(all, drivers, stop);
+    const candidates = drivers.filter(r => slotFor(r, stop) >= 0);
+    if (drivers.length && !candidates.length) {
+      unassigned.push({ parcelId: stop.parcel.id, reason: "needs_review" });
+      continue;
+    }
+    const to = findSpace(all, candidates, stop);
     if (!to) {
       unassigned.push({ parcelId: stop.parcel.id, reason: drivers.length ? "driver_full" : uncovered(all, stop.parcel) });
     } else {
-      to.work.push(stop);
-      to.load++;
+      add(to, stop);
     }
   }
   balance(all);
@@ -372,15 +287,14 @@ export const suggestPlan: DomainApi["suggestPlan"] = (state, actor, day, now, ex
         reason: others.some(other => covers(other, w.parcel)) ? "driver_full" : uncovered(others, w.parcel) });
     }
     if (!r.original.length && !r.work.length) continue;
-    const retained = new Set(r.work);
-    r.work = [...r.original.filter(w => retained.has(w)), ...r.work.filter(w => !assigned(w.parcel, driverId))];
-    const order = excluded.has(driverId) ? r.original : shortest(r, startAt, depot);
+
+    const order = excluded.has(driverId) ? r.original : shortest(r, startAt);
     newlyAssigned += order.filter(w => !w.parcel.assignee).length;
     const parcelIds = order.map(w => w.parcel.id);
     const newParcelIds = order.filter(w => !assigned(w.parcel, driverId)).map(w => w.parcel.id);
     const stops: PlanStop[] = [];
     function metrics(items: Work[], itinerary?: PlanStop[]) {
-      const { distanceKm, finish, late } = estimate(items, r.start, startAt, depot, itinerary);
+      const { distanceKm, finish, late } = estimate(items, r.start, startAt, itinerary);
       return { distanceKm, finishAt: new Date(finish).toISOString(), late };
     }
     const before = metrics(r.original), after = metrics(order, stops);

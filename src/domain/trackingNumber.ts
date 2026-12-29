@@ -1,4 +1,4 @@
-import type { AppState, Parcel } from "./types";
+import type { Parcel } from "./types";
 
 /** cyrb53: 53 well-mixed bits from any text. */
 export function digest(text: string) {
@@ -25,16 +25,6 @@ export function newTrackingNumber(token: string, parcels: readonly Parcel[]) {
     const number = String(1e11 + digest(attempt ? `${token}#${attempt}` : token) % 9e11);
     if (!parcels.some(p => p.trackingNumber === number)) return number;
   }
-}
-
-/** Parcels saved before this get their number the first time the browser opens them. */
-export function withTrackingNumbers(state: AppState): AppState {
-  if (state.parcels.every(p => p.trackingNumber)) return state;
-  const parcels = [...state.parcels];
-  parcels.forEach((p, i) => {
-    if (!p.trackingNumber) parcels[i] = { ...p, trackingNumber: newTrackingNumber(p.buyerToken, parcels) };
-  });
-  return { ...state, parcels };
 }
 
 export function onlyDigits(input: string) {

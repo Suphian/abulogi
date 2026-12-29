@@ -1,8 +1,8 @@
 import { active, shopOf } from "./access";
-import { csv } from "./csv";
+import { csv, shekels } from "./csv";
 import { plain } from "./customers";
 import { sayText } from "./demoText";
-import { balanceOf } from "./money";
+import { balanceOf, itemDue, sharesFor } from "./money";
 import { phoneMatches } from "./phone";
 import { parcelsFor } from "./reads";
 import { dayOf, isOpen, nextInvoiceNumber } from "./rules";
@@ -51,7 +51,7 @@ export function customersFor(state: AppState, actor: Actor, query = "") {
 export function codFor(state: AppState, actor: Actor) {
   const shop = ownShop(state, actor);
   const open = parcelsFor(state, actor).flatMap(p => {
-    if (!shop || p.shopId !== shop || p.payment !== "on_delivery") return [];
+    if (!shop || p.shopId !== shop) return [];
     const { balanceAgorot } = balanceOf(p);
     if (!balanceAgorot) return [];
     const paused = p.returnRequest || p.hold || p.status === "attempt_failed" ||
@@ -72,6 +72,7 @@ export function salesFor(state: AppState, actor: Actor, since: string, until?: s
   const days = new Map<string, number>();
   const orders = [];
   let prepaid = 0, paid = 0, refunds = 0, balance = 0, waived = 0;
+  let driverFees = 0, serviceFees = 0, net = 0;
   let recorded = 0, prepaidTotal = 0, missingValues = 0;
   for (const p of parcelsFor(state, actor)) {
     if (!shop || p.shopId !== shop || p.status !== "delivered" || !p.deliveredAt) continue;
@@ -79,11 +80,15 @@ export function salesFor(state: AppState, actor: Actor, since: string, until?: s
     if (day < since || (until && day > until)) continue;
     days.set(day, (days.get(day) ?? 0) + 1);
     const b = balanceOf(p);
-    const invoiceAgorot = p.payment === "prepaid" ? p.prepaidAgorot : p.amountDueAgorot;
-    orders.push({ id: p.id, invoice: p.invoiceNumber, day, payment: p.payment, invoiceAgorot, ...b });
+    const invoiceAgorot = p.payment === "prepaid" ? p.prepaidAgorot : itemDue(p);
+    const shares = sharesFor(p);
+    driverFees += shares.feeAgorot;
+    serviceFees += shares.serviceFeeAgorot;
+    net += shares.netAgorot;
+    orders.push({ id: p.id, invoice: p.invoiceNumber, day, payment: p.payment, invoiceAgorot, ...b, ...shares });
     if (invoiceAgorot === undefined) missingValues++;
     else recorded += invoiceAgorot;
-    if (p.payment === "prepaid") { prepaid++; prepaidTotal += p.prepaidAgorot ?? 0; continue; }
+    if (p.payment === "prepaid") { prepaid++; prepaidTotal += p.prepaidAgorot ?? 0; }
     paid += b.paidAgorot;
     refunds += b.refundedAgorot;
     balance += b.balanceAgorot;
@@ -91,15 +96,17 @@ export function salesFor(state: AppState, actor: Actor, since: string, until?: s
   }
   orders.sort((a, b) => b.day.localeCompare(a.day));
   return { count: orders.length, prepaid, paid, refunds, balance, waived, orders,
-    recorded, prepaidTotal, missingValues,
+    recorded, prepaidTotal, missingValues, driverFees, serviceFees, net,
     days: [...days].sort(([a], [b]) => b.localeCompare(a)) };
 }
 
 export function salesCsv(report: ReturnType<typeof salesFor>) {
   return csv([["Delivery date", "Parcel", "Invoice", "Payment",
-    "Collected ILS", "Refund ILS", "Waived ILS", "Balance ILS", "Net COD ILS", "Invoice value ILS"],
+    "Collected ILS", "Refund ILS", "Waived ILS", "Balance ILS", "Net COD ILS", "Invoice value ILS",
+    "Driver ILS", "AbuLogi ILS", "Shop ILS"],
     ...report.orders.map(o => [o.day, o.id, o.invoice, o.payment,
       ...[o.paidAgorot, o.refundedAgorot, o.waivedAgorot, o.balanceAgorot, o.paidAgorot - o.refundedAgorot]
-        .map(amount => o.payment === "prepaid" ? undefined : (amount / 100).toFixed(2)),
-      o.invoiceAgorot === undefined ? undefined : (o.invoiceAgorot / 100).toFixed(2)])]);
+        .map(shekels),
+      o.invoiceAgorot === undefined ? undefined : shekels(o.invoiceAgorot),
+      ...[o.feeAgorot, o.serviceFeeAgorot, o.netAgorot].map(shekels)])]);
 }

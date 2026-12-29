@@ -1,6 +1,7 @@
 import type { Message, MessageTemplate, Text2 } from "@/domain";
 
 export const words = {
+  pickupAt: { en: "Pickup at {time}.", ar: "موعد الاستلام {time}." },
   chats: { en: "Chats", ar: "المحادثات" },
   updates: { en: "Delivery updates", ar: "تحديثات التوصيل" },
   supportChat: { en: "Customer support", ar: "خدمة العملاء" },
@@ -40,7 +41,7 @@ export const words = {
   open: { en: "Open buyer page", ar: "فتح صفحة المستلم" },
   close: { en: "Close conversation", ar: "إغلاق المحادثة" },
   empty: { en: "No messages yet", ar: "لا رسائل بعد" },
-  emptyHint: { en: "Confirm an order to see its messages here.", ar: "أكّد طلبًا لتظهر رسائله هنا." },
+  emptyHint: { en: "Messages will appear here.", ar: "ستظهر الرسائل هنا." },
   reset: { en: "Show all messages", ar: "عرض كل الرسائل" },
   missing: { en: "Message unavailable", ar: "الرسالة غير متاحة" },
   support: { en: "For help, call {support}.", ar: "للمساعدة اتصل على {support}." },
@@ -54,9 +55,8 @@ export const words = {
   stopped: { en: "Delivery is on hold.", ar: "التوصيل معلّق الآن." },
   noAnswer: { en: "We couldn’t reach you", ar: "لم نتمكن من التواصل معك" },
   paused: { en: "Deliveries in the area are paused", ar: "التوصيل متوقف مؤقتًا في المنطقة" },
-  prepaid: { en: "Already paid. Nothing to pay at the door.", ar: "طلبك مدفوع مسبقًا ولا يلزمك دفع أي مبلغ عند الاستلام." },
   due: { en: "Please pay {amount} at the door.", ar: "المطلوب عند الاستلام {amount}." },
-  shopAction: { en: "Please check the order.", ar: "يرجى مراجعة الطلب." },
+  shopAction: { en: "Please contact dispatch.", ar: "يرجى التواصل مع منسّق التوصيل." },
   buyerAction: { en: "Please contact us.", ar: "يرجى التواصل معنا." },
   wait: { en: "We’ll confirm a new time.", ar: "سنتواصل لتأكيد الموعد الجديد." },
   reference: { en: "Transfer {reference}.", ar: "رقم الحوالة {reference}." },
@@ -84,17 +84,29 @@ export const copy: Record<MessageTemplate, Text2> = {
     en: "You’re invited to AbuLogi ({roles}). Please sign in before {expiry} to accept.",
     ar: "ندعوك للانضمام إلى أبو لوجي ({roles}). سجّل الدخول قبل {expiry} لقبول الدعوة.",
   },
+  raise_fee_shop: {
+    en: "No driver has accepted {id} yet. Try raising the delivery fee to {amount}.",
+    ar: "لم يقبل أي سائق توصيل الطرد {id} بعد. جرّب رفع أجرة التوصيل إلى {amount}.",
+  },
   pickup_accepted: {
-    en: "Pickup accepted for {id}. Delivery is set for {window}. Show the driver the pickup QR code in My shipments.",
-    ar: "وافقنا على استلام الطرد {id}. موعد التوصيل {window}. اعرض رمز الاستلام للسائق من شحناتي.",
+    en: "Pickup confirmed for {id}. {pickup}Delivery {window}. Show the driver the pickup QR code.",
+    ar: "تم تأكيد استلام الطرد {id}. {pickup}موعد التوصيل {window}. اعرض رمز الاستلام للسائق.",
+  },
+  pickup_cancelled_shop: {
+    en: "Pickup cancelled for {id}. We’re looking for another driver.",
+    ar: "أُلغي استلام الطرد {id}. نبحث عن سائق آخر.",
+  },
+  pickup_cancelled_driver: {
+    en: "Pickup cancelled for {id}.",
+    ar: "أُلغي استلام الطرد {id}.",
   },
   driver_assigned: {
     en: "New stops ({count}) · {stops}.",
     ar: "محطات جديدة ({count}) · {stops}.",
   },
   buyer_confirm_request: {
-    en: "Hello! Please confirm delivery of {id} from {shop} for {window}. {payment} No extra delivery charge.",
-    ar: "أهلًا! أكّد موعد استلام طلبك {id} من {shop} يوم {window}. {payment} لا توجد أجرة توصيل إضافية.",
+    en: "Hello! Please confirm delivery of {id} from {shop} for {window}. {payment}",
+    ar: "أهلًا! أكّد موعد استلام طلبك {id} من {shop} يوم {window}. {payment}",
   },
   buyer_out_for_delivery: {
     en: "Your order {id} from {shop} is on the way. Expect it {window}. {payment}",

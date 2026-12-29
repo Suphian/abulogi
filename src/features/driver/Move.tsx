@@ -6,10 +6,10 @@ import { nextStep, type Parcel } from "@/domain";
 import { errorText, useLang } from "@/i18n";
 import { Button, Field, Notice, Stack, TextInput, useToast } from "@/ui";
 import { usePermission } from "./driver";
-import { atHubNext, outstanding, startable, stopPath } from "./route";
+import { outstanding, startable, stopPath } from "./route";
 import { words } from "./strings";
 
-type MoveType = "markPickedUp" | "arriveAtHub" | "startDelivery";
+type MoveType = "markPickedUp" | "startDelivery";
 
 export function Move({ action, parcels, secondary, onDone, compact }: {
   action: MoveType; parcels: Parcel[]; secondary?: boolean; onDone?: () => void; compact?: boolean;
@@ -30,13 +30,13 @@ export function Move({ action, parcels, secondary, onDone, compact }: {
       toast(t(words.pickup), "good");
     } else {
       const result = run({ type: action, parcelIds: parcels.map(p => p.id) },
-        { success: action === "arriveAtHub" ? words.hubDone : words.started });
+        { success: words.started });
       if (!result.ok) return;
     }
     onDone?.();
   }
 
-  const label = action === "markPickedUp" ? words.pickup : action === "arriveAtHub" ? words.hub : words.start;
+  const label = action === "markPickedUp" ? words.pickup : words.start;
   return (
     <Button variant={secondary ? "secondary" : "primary"} full={!compact} size={compact ? "normal" : "large"} onClick={move}>
       {t(label)}
@@ -90,15 +90,7 @@ export function StopAction({ parcel, secondary }: { parcel: Parcel; secondary?: 
     return <HandBack parcel={parcel} secondary={secondary} />;
   }
   if (step === "pick_up") return <Move action="markPickedUp" parcels={[parcel]} secondary={secondary} />;
-  if (atHubNext(parcel) || startable(parcel)) {
-    return (
-      <>
-        {atHubNext(parcel) && <Move action="arriveAtHub" parcels={[parcel]} secondary={secondary} />}
-        {startable(parcel) && <Move action="startDelivery" parcels={[parcel]}
-          secondary={secondary || atHubNext(parcel)} />}
-      </>
-    );
-  }
+  if (startable(parcel)) return <Move action="startDelivery" parcels={[parcel]} secondary={secondary} />;
   if (step === "decide" && !parcel.hold) {
     const message = parcel.returnRequest ? words.returnRequested
       : parcel.buyerReply.state === "reschedule_requested" ? words.rescheduleRequested : words.waiting;

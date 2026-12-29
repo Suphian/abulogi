@@ -56,9 +56,9 @@ it("shows only the driver's own handover totals and the latest matching status",
   const f = fixture();
   const parcelId = f.out();
   f.run(driver, { type: "completeDelivery", parcelId, ...proof, receipt });
-  f.run(driver, { type: "endShift", countedAgorot: 14900, note: "Short" });
+  f.run(driver, { type: "endShift", countedAgorot: 12900, note: "Short" });
   const rows = (id: string) => driverHandovers(f.s, user(id), dayOf(f.now));
-  expect(rows(driver)).toMatchObject([{ expectedAgorot: 15000, receivedAgorot: 14900, status: "submitted" }]);
+  expect(rows(driver)).toMatchObject([{ expectedAgorot: 13000, receivedAgorot: 12900, status: "submitted" }]);
   const remittanceId = rows(driver)[0].id;
   f.run(finance, { type: "matchRemittance", remittanceId });
   expect(rows(driver)[0].status).toBe("short");
@@ -68,13 +68,13 @@ it("shows only the driver's own handover totals and the latest matching status",
   for (const id of [other, dispatch, shop]) expect(rows(id)).toEqual([]);
 });
 
-it("keeps prepaid sales in the merchant's report and off the driver's collection list", () => {
+it("keeps prepaid sales in the merchant's report and collects delivery only", () => {
   const f = fixture();
-  const parcelId = f.out({ ...draft, payment: "prepaid", amountDueAgorot: 0, prepaidAgorot: 24999 });
+  const parcelId = f.out({ ...draft, payment: "prepaid", itemAgorot: 0, prepaidAgorot: 24999 });
   expect(parcelFor(f.s, user(driver), parcelId)?.prepaidAgorot).toBeUndefined();
-  expect(buyerView(f.s, f.parcel().buyerToken)?.amountDueAgorot).toBe(0);
-  f.run(driver, { type: "completeDelivery", parcelId, ...proof });
-  expect(salesFor(f.s, user(shop), "")).toMatchObject({ recorded: 24999, prepaidTotal: 24999, paid: 0, missingValues: 0 });
+  expect(buyerView(f.s, f.parcel().buyerToken)?.amountDueAgorot).toBe(2000);
+  f.run(driver, { type: "completeDelivery", parcelId, ...proof, receipt: { ...receipt, amountAgorot: 2000 } });
+  expect(salesFor(f.s, user(shop), "")).toMatchObject({ recorded: 24999, prepaidTotal: 24999, paid: 2000, missingValues: 0 });
 });
 
 it("ties alerts, complaints and ratings to the private link and routes the complaint to dispatch", () => {
@@ -111,12 +111,13 @@ it("counts delivered COD and sends a completion alert without the signature", ()
 
 it("shortens a driver's own route and rejects an outdated preview", () => {
   const f = fixture();
-  const hub = f.s.settings.hub.at;
+  const origin = f.s.areas[0].center;
+  f.run(driver, { type: "shareLocation", at: origin, source: "pretend" });
   for (const offset of [0.08, 0.01, 0.04]) {
-    f.out({ ...draft, invoiceNumber: String(offset), buyer: { ...draft.buyer, mapPin: { ...hub, lat: hub.lat + offset } } });
+    f.out({ ...draft, invoiceNumber: String(offset), buyer: { ...draft.buyer, mapPin: { ...origin, lat: origin.lat + offset } } });
   }
   const route = () => runFor(f.s, user(driver), driver, dayOf(f.now), f.now)!;
-  const plan = deliveryPlan(route(), hub)!;
+  const plan = deliveryPlan(route())!;
   expect(plan.after).toBeLessThan(plan.before);
   f.blocked(driver, { type: "optimizeRoute", expected: ["foreign"] }, "wrong_status");
   const expected = plan.order.map(p => p.id);

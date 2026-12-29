@@ -22,7 +22,7 @@ export type MapPoint = {
   /** How many things wait here. Draws a counter in place of the route dot,
    * and plays one short pulse when the counter or its marks change. */
   count?: number;
-  icon?: "hub" | "shop" | "user";
+  icon?: "shop" | "user";
   /** Trouble gets a mark and a word in detail, not only a color. */
   alert?: "warn" | "bad";
   /** Something here has nobody assigned: a dashed edge. */

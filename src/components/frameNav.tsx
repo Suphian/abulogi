@@ -2,6 +2,7 @@ import type { Lang } from "@/domain";
 import type { NavItem, NavSection } from "@/ui";
 import { Icon } from "@/ui/icons";
 import type { WorkspaceMenu } from "./navigation";
+import { onlineWord } from "./online";
 import { driverAvatar } from "./parcelLine";
 import { screens, words } from "./strings";
 
@@ -37,6 +38,7 @@ export function frameNav(menu: WorkspaceMenu, lang: Lang) {
     key: "drivers", title: words.drivers[lang],
     items: menu.drivers.map(({ user, href }) => ({
       href, label: user.name[lang], active: driver?.user.id === user.id, icon: driverAvatar(user, lang),
+      count: onlineWord(user)[lang],
     })),
   });
   section("office", ["reports", "money", "settings"]);

@@ -1,5 +1,5 @@
 import type { NextStep, ShopLabel } from "./api";
-import type { Area, Day, DeliveryWindow, LatLng, Parcel, ParcelSize, Role, Settings } from "./types";
+import type { Day, DeliveryWindow, LatLng, Parcel, Role } from "./types";
 
 const clock = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Asia/Hebron", hourCycle: "h23", year: "numeric", month: "2-digit",
@@ -73,29 +73,27 @@ export function isOpen(p: Parcel) {
   return !["delivered", "returned", "cancelled"].includes(p.status);
 }
 
-// Only the shop and hub can hand a parcel to another driver.
+// The courier cannot change once the parcel leaves the shop.
 export function assignmentAllowed(p: Parcel) {
-  return (p.holder.kind === "shop" && p.status === "confirmed") ||
-    (p.holder.kind === "hub" && ["picked_up", "attempt_failed", "returning"].includes(p.status));
+  return p.holder.kind === "shop" && isEditable(p);
 }
 
 export function nextStep(p: Parcel): NextStep {
   if (!isOpen(p)) return "none";
   if (p.hold || p.status === "attempt_failed" ||
     (p.status !== "returning" && (p.returnRequest || p.buyerReply.state === "reschedule_requested"))) return "decide";
-  if (p.status === "submitted") return "confirm";
-  if (p.status === "confirmed") return p.assignee ? "pick_up" : "assign_pickup";
+  if (p.status === "submitted") return "assign_pickup";
+  if (p.status === "confirmed") return "pick_up";
   if (p.status === "out_for_delivery") return "deliver";
-  if (p.holder.kind === "hub") return p.assignee ? "start_delivery" : "assign_delivery";
   if (p.status === "returning") return "hand_back";
-  return p.retryUsed ? "start_delivery" : "to_hub";
+  return "start_delivery";
 }
 
 // The timeline retains every report. Only the current leg can still be blocked.
 export function activeDriverUpdate(p: Parcel) {
   if (!isOpen(p)) return;
   const latest = p.history.findLast(e => e.update || e.type === "hold_lifted" ||
-    e.type === "window_changed" || e.type === "retry_scheduled" || e.type === "arrived_hub" ||
+    e.type === "window_changed" || e.type === "retry_scheduled" ||
     e.type === "attempt_failed" || e.type === "return_started");
   if (latest?.update && p.assignee?.kind === "driver" && latest.by === p.assignee.userId) return latest;
 }
@@ -114,7 +112,7 @@ export function lateSince(p: Parcel, now: Date) {
   return incident;
 }
 
-// A non-cancelled booking occupies capacity even after the driver finishes it.
+// Include completed bookings in the day's total.
 export function areaLoad(parcels: Parcel[], areaId: string, from: Day, to = from) {
   return parcels.filter(p => p.buyer.areaId === areaId && p.status !== "cancelled" &&
     p.window && p.window.day >= from && p.window.day <= to).length;
@@ -124,8 +122,8 @@ export function isEditable(p: Parcel) {
   return p.status === "submitted" || p.status === "confirmed";
 }
 
-export function feeFor(area: Area, size: ParcelSize, settings: Settings) {
-  return area.feeAgorot + settings.sizeSurchargeAgorot[size];
+export function validWeight(grams?: number) {
+  return grams === undefined || (Number.isSafeInteger(grams) && grams > 0);
 }
 
 export function isAmount(value: number) {

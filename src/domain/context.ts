@@ -1,5 +1,5 @@
 import { dispatchScope, mayActOn } from "./access";
-import { areaLoad, dayOf, isDay, isTime, timeOf, windowEnd } from "./rules";
+import { dayOf, isDay, isTime, timeOf, windowEnd } from "./rules";
 import type {
   AppState, AuditEntry, Command, DeliveryWindow, DomainError, Env, ErrorCode, Message,
   Parcel, ParcelEvent, ParcelEventType, ParcelStatus, User,
@@ -34,17 +34,12 @@ export function uniqueIds(ids: string[]) {
   return ids;
 }
 
-export function checkWindow(ctx: Context, p: Parcel, w: DeliveryWindow, areaId = p.buyer.areaId) {
+export function checkWindow(ctx: Context, p: Parcel, w: DeliveryWindow) {
   const { state } = ctx;
   if (!w || !isDay(w.day) || !isTime(w.from) || !isTime(w.to) || w.from >= w.to) fail("missing_field", "window");
   if (windowEnd(w) < Date.parse(ctx.at)) fail("wrong_status", "window");
-  const area = state.areas.find(a => a.id === areaId);
+  const area = state.areas.find(a => a.id === p.buyer.areaId);
   if (!area?.active || area.paused) fail("area_unavailable", "areaId");
-  const created = new Date(p.createdAt);
-  const day = dayOf(created);
-  if (w.day < day || (w.day === day && timeOf(created) > area.cutoff)) fail("wrong_status", "window");
-  const booked = areaLoad(state.parcels.filter(other => other !== p), areaId, w.day);
-  if (booked >= area.dailyCapacity) fail("area_full", "window");
 }
 
 export function windowText(w: DeliveryWindow | null) {
@@ -80,6 +75,8 @@ export class Context {
   }
 
   writeAudit(action = this.action, subject = this.subject) {
+    if (action === "passOffer") return;
+    if (action === "acceptOffer") action = "assignParcels";
     if (!subject) throw new Error("Missing audit subject for " + action);
     this.state.audit.push({ id: this.env.newId(), at: this.at, by: this.by, action,
       subject, before: this.before, after: this.after });
@@ -130,6 +127,26 @@ export class Context {
       window: windowText(p.window), amount: String(p.amountDueAgorot),
       support: this.state.settings.supportPhone, ...values },
     { parcelId: p.id, ...(kind === "buyer" && { link: "/b/" + p.buyerToken }) });
+  }
+
+  returnToBoard(p: Parcel, event: "pickup_cancelled" | "unassigned", note?: string) {
+    status(p, "confirmed");
+    if (p.assignee?.kind === "driver" && p.assignee.userId !== this.by) this.notifyCancellation(p);
+    p.assignee = null;
+    p.stopOrder = null;
+    p.status = "submitted";
+    p.boardSince = this.at;
+    delete p.raisedAt;
+    this.event(p, event, { note });
+    this.notify(p, "pickup_cancelled_shop", "shop");
+  }
+
+  notifyCancellation(p: Parcel) {
+    const a = p.assignee;
+    if (a?.kind !== "driver") return;
+    const driver = this.state.users.find(u => u.id === a.userId)!;
+    this.send("pickup_cancelled_driver", { kind: "driver", name: driver.name.en, address: driver.phone ?? driver.id },
+      { parcelId: p.id, shop: this.state.shops.find(s => s.id === p.shopId)!.name.en }, { parcelId: p.id });
   }
 
   delay(p: Parcel, reason: string, next: string) {

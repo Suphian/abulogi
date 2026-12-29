@@ -53,10 +53,10 @@ describe("Office views", () => {
     expect(original.refunds).toBe(0);
     expect(original.collected).toBe(line.collectedAgorot);
     const refund = parcel.entries.find(e => e.kind === "refund")!;
-    const later = lineAmounts(parcel, { ...line, feeAgorot: 0, entryIds: [refund.id], netAgorot: -refund.amountAgorot });
+    const later = lineAmounts(parcel, { ...line, feeAgorot: 0, serviceFeeAgorot: 0, entryIds: [refund.id], netAgorot: -refund.amountAgorot });
     expect(totals([original, later])).toEqual({
       collected: line.collectedAgorot, refunds: refund.amountAgorot,
-      fee: line.feeAgorot, net: line.netAgorot - refund.amountAgorot,
+      fee: line.feeAgorot, serviceCharge: line.serviceFeeAgorot, net: line.netAgorot - refund.amountAgorot,
     });
     expect(totals([]).net).toBe(0);
   });

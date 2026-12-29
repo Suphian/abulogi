@@ -71,7 +71,6 @@ function Collection({ draftKey, parcel, due, rest, onSaved }: {
   const [draft, setDraft] = useState(() => storage.read() ?? emptyDraft);
   const [attempted, setAttempted] = useState(false);
   const [error, setError] = useState<DomainError>();
-  const prepaid = parcel.payment === "prepaid";
   const hint = paymentHint(draft.amount, due, rest || settings.allowPartPayment);
   const messages = {
     empty: words.nothing, zero: words.nothing, invalid: errorText.bad_amount,
@@ -91,7 +90,7 @@ function Collection({ draftKey, parcel, due, rest, onSaved }: {
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setAttempted(true);
-    if (!prepaid && (hint.error || !draft.number.trim() || (!rest && partial && !draft.partReason.trim()))) return;
+    if (hint.error || !draft.number.trim() || (!rest && partial && !draft.partReason.trim())) return;
     if (!rest && (!draft.signedBy.trim() || !draft.signaturePath)) return;
     const receipt = hint.amount !== undefined ? {
       method: draft.method, number: draft.number, amountAgorot: hint.amount, paper: draft.paper,
@@ -99,7 +98,7 @@ function Collection({ draftKey, parcel, due, rest, onSaved }: {
     const parcelId = parcel.id;
     const result = run(rest && receipt ? { type: "recordPayment", parcelId, receipt } : {
       type: "completeDelivery", parcelId, signedBy: draft.signedBy, signaturePath: draft.signaturePath,
-      receipt: prepaid ? undefined : receipt, partReason: partial ? draft.partReason.trim() : undefined,
+      receipt, partReason: partial ? draft.partReason.trim() : undefined,
     }, { success: rest ? words.paymentSaved : words.delivered });
     if (!result.ok) return setError(result.error);
     storage.write(null);
@@ -114,46 +113,42 @@ function Collection({ draftKey, parcel, due, rest, onSaved }: {
           <Text tone="muted"><bdi>{say(parcel.buyer.name || parcel.contents)}</bdi></Text>
         </Row>
         {storage.memoryOnly && <Notice tone="warn" title={t(words.draftWarning)} />}
-        {prepaid ? <Notice tone="good" title={t(words.prepaid)} /> : (
+        <Row className="justify-between">
+          <Text tone="muted">{t(rest ? words.still : words.collect)}</Text>
+          <Text size="display" strong><Money agorot={due} /></Text>
+        </Row>
+        <Field label={t(words.paidBy)}>
+          <RadioCards<PaymentMethod> name="method" value={draft.method} onChange={method => change({ method })}
+            className="grid-cols-2" options={[
+              { value: "cash", title: t(words.cash) },
+              { value: "electronic", title: t(words.electronic) },
+            ]} />
+        </Field>
+        <Field label={t(words.amount)} error={amountError}>
+          <MoneyInput required value={draft.amount}
+            onChange={e => change({ amount: e.currentTarget.value })} />
+        </Field>
+        {partial && (
           <>
-            <Row className="justify-between">
-              <Text tone="muted">{t(rest ? words.still : words.collect)}</Text>
-              <Text size="display" strong><Money agorot={due} /></Text>
+            <Row aria-live="polite" className="justify-between">
+              <Text tone="warn">{t(words.still)}</Text>
+              <Money agorot={hint.remaining!} />
             </Row>
-            <Field label={t(words.paidBy)}>
-              <RadioCards<PaymentMethod> name="method" value={draft.method} onChange={method => change({ method })}
-                className="grid-cols-2" options={[
-                  { value: "cash", title: t(words.cash) },
-                  { value: "electronic", title: t(words.electronic) },
-                ]} />
-            </Field>
-            <Field label={t(words.amount)} error={amountError}>
-              <MoneyInput required value={draft.amount}
-                onChange={e => change({ amount: e.currentTarget.value })} />
-            </Field>
-            {partial && (
-              <>
-                <Row aria-live="polite" className="justify-between">
-                  <Text tone="warn">{t(words.still)}</Text>
-                  <Money agorot={hint.remaining!} />
-                </Row>
-                {!rest && (
-                  <Field label={t(words.part)} error={attempted && !draft.partReason.trim() && t(errorText.part_reason_required)}>
-                    <TextInput required dir="auto" value={draft.partReason}
-                      onChange={e => change({ partReason: e.currentTarget.value })} />
-                  </Field>
-                )}
-              </>
+            {!rest && (
+              <Field label={t(words.part)} error={attempted && !draft.partReason.trim() && t(errorText.part_reason_required)}>
+                <TextInput required dir="auto" value={draft.partReason}
+                  onChange={e => change({ partReason: e.currentTarget.value })} />
+              </Field>
             )}
-            <Field label={t(words.receipt)} error={error?.field === "number" ? t(errorText[error.code])
-              : attempted && !draft.number.trim() && t(errorText.receipt_required)}>
-              <TextInput required dir="ltr" value={draft.number}
-                onChange={e => change({ number: e.currentTarget.value })} />
-            </Field>
-            <Checkbox label={t(words.paper)} checked={draft.paper}
-              onChange={e => change({ paper: e.currentTarget.checked })} />
           </>
         )}
+        <Field label={t(words.receipt)} error={error?.field === "number" ? t(errorText[error.code])
+          : attempted && !draft.number.trim() && t(errorText.receipt_required)}>
+          <TextInput required dir="ltr" value={draft.number}
+            onChange={e => change({ number: e.currentTarget.value })} />
+        </Field>
+        <Checkbox label={t(words.paper)} checked={draft.paper}
+          onChange={e => change({ paper: e.currentTarget.checked })} />
         {!rest && (
           <>
             <PackagePhoto parcel={parcel} driver stage="delivery" />
@@ -169,7 +164,7 @@ function Collection({ draftKey, parcel, due, rest, onSaved }: {
           </>
         )}
         {error && error.field !== "number" && <Notice tone="bad" title={t(errorText[error.code])} />}
-        <Button type="submit" disabled={!prepaid && blocked} full size="large">
+        <Button type="submit" disabled={blocked} full size="large">
           {t(rest ? words.rest : words.finish)}
         </Button>
         {!rest && <Failure parcel={parcel} onSaved={() => {

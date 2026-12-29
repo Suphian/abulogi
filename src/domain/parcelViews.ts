@@ -46,7 +46,7 @@ export function parcelViews(state: AppState, actor: Actor | null, now: Date,
     const matches = {
       open, late: !!lateSince(parcel, now),
       // Submitted parcels still need checking before a driver can take them.
-      free: open && !parcel.assignee && parcel.status !== "submitted",
+      free: open && !parcel.assignee,
       collect: amount > 0,
       delivered: parcel.status === "delivered" && !!delivered && delivered >= start && delivered < end,
     };

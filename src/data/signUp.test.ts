@@ -141,7 +141,7 @@ describe("data already saved in a browser", () => {
     local.setItem(stateKey, JSON.stringify(saved));
     store.refresh();
     expect(saved.schemaVersion).toBe(SCHEMA_VERSION);
-    expect(SCHEMA_VERSION).toBe(2);
+    expect(SCHEMA_VERSION).toBe(3);
     expect(read()).toEqual(JSON.parse(JSON.stringify(saved)));
     expect(store.signUp({ phone }, driver).ok).toBe(true);
     expect(read().nextParcelNumber).toBe(1099);

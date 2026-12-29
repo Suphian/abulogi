@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Context } from "./context";
 import { admin, create, dispatch, draft, driver, finance, fixture, owner, shop, user } from "./fixtures";
 import { buyerView, type Buyer } from "./index";
-import { feeChanged, sendTracking, trackingContact, trackingFor } from "./trackingMessage";
+import { sendTracking, trackingContact, trackingFor } from "./trackingMessage";
 
 const sending = { ...create, sendTracking: true };
 const whatsapp = "0569000120", phone = "0599000099", email = "safa@example.test";
@@ -78,14 +78,10 @@ describe("sending when the parcel is created", () => {
 });
 
 describe("telling the recipient about a new total", () => {
-  /** What `raiseFee` does: set the new price, then say so. Returns only the messages this adds. */
-  function raise(f: ReturnType<typeof fixture>, amountDueAgorot = 22500, buyer: Partial<Buyer> = {}) {
-    const state = structuredClone(f.s);
-    const [p] = state.parcels;
-    Object.assign(p, { amountDueAgorot });
-    Object.assign(p.buyer, buyer);
-    feeChanged(new Context(state, state.users.find(u => u.id === shop)!, "editParcel", f.env), p);
-    return state.messages.slice(f.s.messages.length);
+  function raise(f: ReturnType<typeof fixture>) {
+    const before = f.s.messages.length;
+    f.run(shop, { type: "raiseFee", parcelId: f.parcel().id, feeAgorot: 2500 });
+    return f.s.messages.slice(before);
   }
 
   it("sends one update with the total, the same way as the tracking", () => {
@@ -94,9 +90,13 @@ describe("telling the recipient about a new total", () => {
     const { id, link, at, template, values, ...same } = f.s.messages[0];
     expect(template).toBe("tracking_buyer");
     expect(raise(f)).toEqual([{ ...same, id: expect.not.stringMatching(id), at, link, template: "fee_changed_buyer",
-      values: { ...values, amount: "22500" } }]);
-    // For an item that is already paid, only the delivery fee is due.
-    expect(raise(f, 2500)).toMatchObject([{ values: { amount: "2500" } }]);
+      values: { ...values, amount: "15500" } }]);
+  });
+
+  it("sends only the new delivery fee when the item is prepaid", () => {
+    const f = fixture();
+    f.run(shop, { ...sending, draft: { ...draft, payment: "prepaid", itemAgorot: 0, prepaidAgorot: 13000 } });
+    expect(raise(f)).toMatchObject([{ values: { amount: "2500" } }]);
   });
 
   it("stays quiet when no tracking was sent", () => {
@@ -115,8 +115,9 @@ describe("telling the recipient about a new total", () => {
   it("goes to the contact on the parcel now", () => {
     const f = fixture();
     f.run(shop, sending);
-    const buyer = { name: "Safa Omar", whatsapp } as Partial<Buyer>;
-    expect(raise(f, 22500, buyer)).toMatchObject([{ channel: "whatsapp", to: { kind: "buyer", name: "Safa Omar", address: whatsapp } }]);
+    const buyer = { ...draft.buyer, name: "Safa Omar", whatsapp };
+    f.run(shop, { type: "editParcel", parcelId: f.parcel().id, draft: { ...draft, buyer } });
+    expect(raise(f)).toMatchObject([{ channel: "whatsapp", to: { kind: "buyer", name: "Safa Omar", address: "+970569000120" } }]);
   });
 });
 

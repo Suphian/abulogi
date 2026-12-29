@@ -5,7 +5,7 @@ import { dayOf, type Message } from "@/domain";
 import { conversationsFor, type ConversationEntry } from "@/domain/conversations";
 import { create, dispatch, fixture, owner, shop, user } from "@/domain/fixtures";
 import { conversationDays } from "./days";
-import { MessageText } from "./MessageDetail";
+import { MessageText } from "./MessageText";
 
 it("shows each conversation once on its latest day and keeps open questions in the pending view", () => {
   const threads = conversationsFor(fixture(true).s, user(dispatch));

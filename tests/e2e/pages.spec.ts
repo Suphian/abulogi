@@ -27,10 +27,8 @@ const routes: Route[] = [
   { path: "/shop/payouts", en: "Payouts", ar: "مستحقاتي", allow: shop },
 
   { path: "/dispatch", en: "Today", ar: "اليوم", allow: dispatch },
-  { path: "/dispatch?view=hub", en: "Today", ar: "اليوم", allow: dispatch },
   { path: "/dispatch?view=map", en: "Today", ar: "اليوم", allow: dispatch },
   { path: "/dispatch?driver=u-driver-1", en: "Today", ar: "اليوم", allow: dispatch },
-  { path: "/dispatch/pickups", en: "Pickups", ar: "الاستلام", allow: dispatch },
   { path: "/dispatch/parcels", en: "Parcels", ar: "الطرود", allow: dispatch },
   { path: "/dispatch/parcels/ABU-1020", en: "Parcel ABU-1020", ar: "الطرد ABU-1020", allow: dispatch },
   { path: "/dispatch/exceptions", en: "Problems", ar: "المشاكل", allow: dispatch },
@@ -79,7 +77,7 @@ async function waitForMap(page: Page) {
   if (driverMap || dayMap || shipmentMap) {
     // Navigating away mid-import cancels the MapLibre worker in WebKit.
     const name = shipmentMap ? /^(Shipment map|خريطة الشحنة)$/ :
-      dayMap ? /^(Day map|خريطة اليوم)$/ : /^(Driver routes|مسارات السائقين)$/;
+      dayMap ? /^(Day map|خريطة اليوم)$/ : /^(Driver trips|رحلات السائقين)$/;
     const map = page.getByRole("group", { name });
     await expect(map.getByText(/^(Map unavailable|الخريطة غير متاحة)$/)).toBeVisible({ timeout: 20_000 });
   }

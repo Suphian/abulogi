@@ -1,6 +1,6 @@
 import { active, shopOf } from "./access";
 import { fail, required, type Context, type Handlers } from "./context";
-import { isEditable, validPoint } from "./rules";
+import { validPoint } from "./rules";
 import type { Actor, AppState, Id, Parcel, PickupChoice, PickupPlace, Shop, Text2 } from "./types";
 
 type Details = Omit<PickupPlace, "id">;
@@ -14,6 +14,16 @@ function savedPlaces(shop: Shop) {
   return shop.pickupPlaces ?? [ownPlace(shop)];
 }
 
+function savedPlace(shop: Shop, placeId: Id) {
+  return savedPlaces(shop).find(p => p.id === placeId);
+}
+
+/** The quote uses the same shop and default as creation, without saving a one-time pin. */
+export function draftPlace(shop: Shop, choice?: PickupChoice): Details | undefined {
+  if (!choice) return savedPlaces(shop)[0];
+  return "once" in choice ? choice.once : savedPlace(shop, choice.placeId);
+}
+
 /** Where a parcel is collected, and where a return goes back to: its own place, or the shop's address.
  * Everyone reads it here. A buyer's view has no parcel to ask about. */
 export function pickupOf({ shops }: { shops: readonly Shop[] }, p: Parcel): PickupPlace {
@@ -22,7 +32,7 @@ export function pickupOf({ shops }: { shops: readonly Shop[] }, p: Parcel): Pick
 
 /** A driver who accepts agrees to the place, so it stays as it is from then on. */
 export function canChangePickup(p: Parcel) {
-  return isEditable(p) && !p.assignee;
+  return p.status === "submitted";
 }
 
 /** "Khutwa Shoes · Warehouse", or just the shop when that is all the place is called. */
@@ -69,7 +79,7 @@ export function choosePlace(ctx: Context, shopId: Id, choice?: PickupChoice, edi
     if (!choice.once.at) fail("missing_field", "pickup");
     return { ...details(choice.once), id: ctx.env.newId() };
   }
-  const place = savedPlaces(shop).find(p => p.id === choice.placeId) ?? fail("not_found", "pickup");
+  const place = savedPlace(shop, choice.placeId) ?? fail("not_found", "pickup");
   return shop.pickupPlaces && place;
 }
 

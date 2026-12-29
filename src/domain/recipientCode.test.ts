@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { timing } from "./challenge";
-import { create, dispatch, draft, driver, fixture, freeze, proof, receipt, shop, window } from "./fixtures";
+import { create, dispatch, draft, driver, fixture, freeze, proof, receipt, shop } from "./fixtures";
 import type { AppState, Buyer } from "./index";
 import { askForCode, checkCode, codeView, type SentCode } from "./recipientCode";
 import { showTrackingNumber } from "./trackingNumber";
@@ -104,7 +104,6 @@ describe("a code for the recipient", () => {
   it("dies when the contact it went to is corrected", () => {
     const f = fixture();
     f.run(shop, create);
-    f.run(dispatch, { type: "confirmParcel", parcelId: "ABU-1", window });
     f.run(dispatch, { type: "assignParcels", parcelIds: ["ABU-1"], assignee: { kind: "driver", userId: driver } });
     const number = f.parcel().trackingNumber;
     const { state, sent } = askForCode(f.s, number, f.env);

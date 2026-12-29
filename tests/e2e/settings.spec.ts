@@ -125,9 +125,9 @@ test("a saved draft and an existing parcel never take the usual choices", async 
   // An earlier version kept a half-typed parcel in this shape.
   await page.evaluate(() => sessionStorage.setItem("abulogi.draft.shop-shoes.u-shop-shoes.new", JSON.stringify({
     fields: {
-      name: "Test Buyer", phone: "", areaId: "", locality: "", landmark: "", mapPin: "", stockSku: "",
-      stockQuantity: "1", contents: "", size: "small", invoiceNumber: "", payment: "on_delivery",
-      amountDueAgorot: "", prepaidAgorot: "",
+      name: "Test Buyer", phone: "", areaId: "", locality: "", landmark: "", mapPin: "",
+      contents: "", size: "small", invoiceNumber: "", payment: "on_delivery",
+      itemAgorot: "", feeAgorot: "", prepaidAgorot: "",
     },
     submitKey: "1-2-3-4",
   })));

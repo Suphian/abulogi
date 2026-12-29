@@ -15,14 +15,11 @@ function driverId(run: RunView) {
   return run.who.kind === "driver" ? run.who.user.id : "carrier";
 }
 
-/** Until the dispatch feature replaces its placeholder, make the shell's hub,
- * map and driver links usable with the shared list and run components. */
 export function DayPreview() {
   const { t } = useLang();
   const router = useRouter();
   const params = useSearchParams();
   const view = params.get("view");
-  const hub = view === "hub";
   const map = view === "map";
   const [filter, setFilter] = useState<"all" | "late" | "unassigned">("all");
   const now = useNow();
@@ -36,9 +33,8 @@ export function DayPreview() {
     router.push("/dispatch?driver=" + encodeURIComponent(id));
   }
   const groups = parcelGroups(board).flatMap(group => {
-    if (hub && group.key !== "atHub") return [];
     const lines = group.parcels
-      .filter(p => hub || filter === "all" || (filter === "late" ? late : unassigned).has(p.id))
+      .filter(p => filter === "all" || (filter === "late" ? late : unassigned).has(p.id))
       .map(p => ({
         key: p.id, ...parcelLine(p, { ...options, late: late.has(p.id), href: "/dispatch/parcels/" + encodeURIComponent(p.id) }),
       }));
@@ -47,11 +43,11 @@ export function DayPreview() {
       count: lines.length, lines, startsClosed: group.key === "delivered",
     }] : [];
   });
-  const title = t(hub ? screens.hub : map ? screens.map : screens.route);
+  const title = t(map ? screens.map : screens.route);
   return (
     <Workspace title={title}
       actions={!map && <Button className="hidden lg:inline-flex" variant="quiet" href="/dispatch?view=map">{t(screens.map)}</Button>}
-      bar={!map && !hub && <Chips label={t(screens.parcels)} value={filter} onChange={setFilter}
+      bar={!map && <Chips label={t(screens.parcels)} value={filter} onChange={setFilter}
         options={[
           { value: "all", label: t(words.all) },
           { value: "late", label: t(words.lateCount, { count: late.size }) },

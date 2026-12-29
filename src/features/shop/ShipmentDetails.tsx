@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  ContactLinks, Disclosure, FragileMark, HolderText, MapLink, Money, MoneyTimeline, NextStepText,
+  ContactLinks, Disclosure, FragileMark, HolderText, MapLink, Money, MoneyTimeline, NextStepText, PriceSummary,
   ShopStatusPill, When, WindowText,
 } from "@/components";
 import { PackagePhoto, PackagePhotoTrack } from "@/components/PackagePhoto";
@@ -9,7 +9,7 @@ import { updateText } from "@/components/ParcelTrack";
 import { placeLabel, placeLine } from "@/components/PickupPlace";
 import { paymentWords, words as common } from "@/components/strings";
 import { useNow, useRun } from "@/data";
-import { balanceOf, dayOf, issuesFor, nextStep, type Parcel } from "@/domain";
+import { balanceOf, boardStatusFor, dayOf, isEditable, itemDue, issuesFor, nextStep, type BoardStatus, type Parcel } from "@/domain";
 import { buyerPayment } from "@/domain/money";
 import { canChangePickup, pickupOf } from "@/domain/pickups";
 import { lateSince } from "@/domain/rules";
@@ -19,6 +19,7 @@ import {
 } from "@/i18n";
 import { Divider, Facts, Ltr, Pill, Row, Section, SignatureView, Stack, Text } from "@/ui";
 import { ParcelActions } from "./ParcelActions";
+import { BoardInfo, PickupStatus } from "./PickupStatus";
 import { pickupChoice } from "./places/choice";
 import { PickupMenu } from "./places/PickupMenu";
 import { placesWords } from "./places/strings";
@@ -32,6 +33,9 @@ type Props = { parcel: Parcel; panel?: boolean };
 export function ShipmentDetails({ parcel, panel }: Props) {
   const { t, say } = useLang();
   const now = useNow();
+  const { state, actor } = useShop();
+  const board = boardStatusFor(state, actor, parcel.id, now);
+  const pickup = isEditable(parcel) && !parcel.hold ? board : null;
   const { buyer } = parcel;
   const address = [t(buyer.locality), say(buyer.landmark)].filter(Boolean);
 
@@ -39,16 +43,15 @@ export function ShipmentDetails({ parcel, panel }: Props) {
     <div className={panel ? "grid grid-cols-1 gap-4 p-4 pb-8" : "grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-x-9"}>
       <Stack gap={3}>
         {panel && <Text as="h2" strong className="hidden lg:block lg:ps-9"><Ltr>{parcel.id}</Ltr></Text>}
-        <Row gap={2} className="justify-between">
-          <Text as="h2" strong size={panel ? "lead" : "title"}><bdi>{say(parcel.contents)}</bdi></Text>
-          <Row gap={1}>
-            <ShopStatusPill parcel={parcel} />
-            {lateSince(parcel, now) && <Pill tone="warn">{t(runTiming.late)}</Pill>}
-            {parcel.fragile && <FragileMark />}
-          </Row>
+        <Row gap={1}>
+          <ShopStatusPill parcel={parcel} board={pickup} />
+          {lateSince(parcel, now) && <Pill tone="warn">{t(runTiming.late)}</Pill>}
+          {parcel.fragile && <FragileMark />}
         </Row>
+        {pickup && <PickupStatus board={pickup} parcel={parcel} />}
+        <Text as="h2" strong size={panel ? "lead" : "title"}><bdi>{say(parcel.contents)}</bdi></Text>
         <Section compact>
-          <ProgressFacts parcel={parcel} />
+          <ProgressFacts parcel={parcel} onBoard={!!pickup} board={board} />
         </Section>
       </Stack>
       {!panel && <ShipmentMap parcel={parcel} />}
@@ -83,7 +86,8 @@ function ShipmentRecords({ parcel, panel }: Props) {
   const { buyer, proof, id } = parcel;
   const area = state.areas.find(item => item.id === buyer.areaId);
   const issues = issuesFor(state, actor).filter(issue => issue.parcelId === id);
-  const { fee, net, back } = parcelAmounts(parcel);
+  const balance = balanceOf(parcel);
+  const { fee, service, net, back } = parcelAmounts(parcel);
 
   return (
     <div className="min-w-0">
@@ -115,15 +119,21 @@ function ShipmentRecords({ parcel, panel }: Props) {
           {!panel && <PackagePhoto parcel={parcel} />}
         </Disclosure>
         <Disclosure title={t(words.payments)}>
-          <Facts items={[
-            { key: "amount", label: t(words.amountDueAgorot), value: parcel.payment === "prepaid"
-              ? t(words.prepaid) : <Money agorot={parcel.amountDueAgorot} /> },
-            ...(parcel.prepaidAgorot !== undefined ? [{ key: "prepaid", label: t(words.prepaidAgorot),
-              value: <Money agorot={parcel.prepaidAgorot} /> }] : []),
-            { key: "fee", label: t(back ? words.returnFee : words.fee), value: <Money agorot={fee} /> },
-            { key: "net", label: t(net < 0 ? words.netDeduction : words.receive),
-              value: <Text strong><Money agorot={Math.abs(net)} /></Text> },
-          ]} />
+          {parcel.prepaidAgorot !== undefined && <Facts items={[
+            { key: "prepaid", label: t(words.prepaidAgorot), value: <Money agorot={parcel.prepaidAgorot} /> },
+          ]} />}
+          {parcel.status !== "delivered" && balance.balanceAgorot > 0 ? (
+            <PriceSummary itemAgorot={itemDue(parcel)} feeAgorot={parcel.feeAgorot} prepaid={parcel.payment === "prepaid"}
+              settings={{ ...state.settings, serviceFeeBps: parcel.serviceFeeBps }} />
+          ) : <Facts items={[
+            { key: "amount", label: t(parcel.status === "delivered" ? words.collected : words.door),
+              value: <Money agorot={parcel.status === "delivered" ? balance.paidAgorot : balance.balanceAgorot} /> },
+            ...(balance.refundedAgorot ? [{ key: "refund", label: t(words.refund),
+              value: <Money agorot={-balance.refundedAgorot} /> }] : []),
+            { key: "fee", label: t(back ? words.returnFee : words.driverShare), value: <Money agorot={fee} /> },
+            { key: "service", label: t(words.service), value: <Money agorot={service} /> },
+            { key: "net", label: t(words.receive), value: <Text strong><Money agorot={net} /></Text> },
+          ]} />}
           <MoneyTimeline parcel={parcel} showTitle={false} />
           {parcel.entries.length > 0 && <Facts items={parcel.entries.map(entry => ({
             key: entry.id, label: t(entry.kind === "refund" ? words.refund : paymentMethod[entry.method]),
@@ -152,7 +162,7 @@ function ShipmentRecords({ parcel, panel }: Props) {
 
 const paymentLabels = { ...paymentWords, nothing_due: words.nothingDue, waived: common.waived };
 
-function ProgressFacts({ parcel }: Props) {
+function ProgressFacts({ parcel, onBoard, board }: Props & { onBoard: boolean; board: BoardStatus | null }) {
   const { t, lang, say } = useLang();
   const { state, allowed } = useShop();
   const run = useRun();
@@ -165,7 +175,7 @@ function ProgressFacts({ parcel }: Props) {
   const latest = active && parcel.history.findLast(event => event.update && dayOf(new Date(event.at)) === today);
   const payment = buyerPayment(parcel);
   const paymentRow = payment.status === "unpaid" || payment.status === "part_paid"
-    ? { label: t(payment.status === "unpaid" ? words.amountDueAgorot : common.balance),
+    ? { label: t(payment.status === "unpaid" ? words.door : common.balance),
         value: <Money agorot={balanceOf(parcel).balanceAgorot} /> }
     : { label: t(words.buyerPayment), value: <>{t(paymentLabels[payment.status])}
         {payment.amount != null && <> <Money agorot={payment.amount} /></>}</> };
@@ -176,17 +186,20 @@ function ProgressFacts({ parcel }: Props) {
         ? <div className="-my-2.5 -ms-2"><PickupMenu place={place} onChange={value => {
           run({ type: "changePickup", parcelId: parcel.id, pickup: pickupChoice(value)! }, { success: placesWords.changed });
         }} /></div> : <bdi>{placeLine(place, t)}</bdi> },
-      ...(active ? [{ key: "next", label: t(words.next), value: <NextStepText parcel={parcel} /> }] : []),
+      ...(!onBoard && board?.driver ? [
+        { key: "driver", label: t(common.driver), value: <BoardInfo board={board} /> },
+      ] : []),
+      ...(active && !onBoard ? [{ key: "next", label: t(words.next), value: <NextStepText parcel={parcel} /> }] : []),
       ...(parcel.deliveredAt ? [
         { key: "delivered", label: t(words.delivered), value: <When at={parcel.deliveredAt} /> },
-      ] : active && parcel.status !== "returning" ? [
+      ] : active && parcel.status !== "returning" && (!onBoard || parcel.window) ? [
         { key: "window", label: t(words.window), value: <WindowText window={parcel.window} /> },
       ] : []),
       ...(latest && latest.update ? [
         { key: "update", label: t(words.driverUpdate), value: <>{updateText(latest.update, lang)}
           <Text tone="muted" className="block sm:inline-block sm:ms-2"><When at={latest.at} relative /></Text></> },
       ] : []),
-      { key: "payment", ...paymentRow },
+      ...(!onBoard || payment.status !== "unpaid" ? [{ key: "payment", ...paymentRow }] : []),
       ...(hold && hold.reason !== "buyer_refused" ? [
         { key: "hold", label: t(words.reason), value: t(holdReason[hold.reason]) },
       ] : []),

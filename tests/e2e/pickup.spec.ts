@@ -52,7 +52,6 @@ async function choose(page: Page, place: string, action: string) {
 test("a location added inside the form reaches dispatch and the driver, never the buyer", async ({ page }) => {
   test.slow();
   await offlineTiles(page);
-  // Before the same-day cutoff in Hebron, whatever the time is here.
   await page.clock.setFixedTime(new Date("2026-12-27T08:00:00Z"));
   await start(page, "Sameer");
   await fillOrder(page);
@@ -73,18 +72,17 @@ test("a location added inside the form reaches dispatch and the driver, never th
   // It is chosen at once, and nothing typed before is lost.
   await expect(chosen(page)).toHaveAccessibleName("Pick up from Home · Taffuh");
   await expect(field(page, "Buyer name")).toHaveValue("Test Buyer");
-  await expect(field(page, "Amount due")).toHaveValue("150");
+  await expect(field(page, "Item price")).toHaveValue("150");
   const id = await create(page);
+  const number = await page.getByRole("link", { name: trackingNumber }).innerText();
   await expect(chosen(page)).toHaveAccessibleName("Pick up from Home · Taffuh");
 
   await switchPerson(page, "Hala");
-  await page.goto("/dispatch/pickups");
-  await expect(page.getByRole("main").getByText("Khutwa Shoes · Home · Taffuh", { exact: true })).toBeVisible();
+  await page.goto("/dispatch?view=map");
+  await expect(button(page.getByRole("group", { name: "Day map" }), /^Khutwa Shoes · 1 parcel · Home/)).toBeVisible();
   await page.goto("/dispatch/parcels/" + id);
   await expect(facts(page).filter({ hasText: /^Home · Taffuh$/ })).toBeVisible();
   const buyerPage = await page.getByRole("link", { name: "Open buyer page" }).getAttribute("href");
-  await button(page, "Confirm order").click();
-  await button(dialog(page, "Confirm order"), "Save window").click();
   await assign(page, "Karam");
 
   await switchPerson(page, "Karam");
@@ -103,11 +101,12 @@ test("a location added inside the form reaches dispatch and the driver, never th
   await expect(chosen(page)).toHaveCount(0);
 
   await page.goto(buyerPage!);
-  const digits = (await page.getByText(trackingNumber).innerText()).replace(/\D/g, "");
+  const digits = number.replace(/\D/g, "");
   // Neither the buyer's private page nor the public one gives the location away.
   for (const path of [buyerPage!, "/track/" + digits]) {
     await page.goto(path);
     await expect(page.getByText(trackingNumber)).toBeVisible();
+    if (path === buyerPage) await expect(page.getByText("Opposite the sample shop", { exact: false })).toBeVisible();
     const seen = await page.content();
     for (const secret of ["Opposite the park", "Home · Taffuh", "31.5297", "35.0533"]) expect(seen).not.toContain(secret);
   }
@@ -289,9 +288,9 @@ test("Shop settings keeps the locations, and parcels already created keep theirs
 test("one shop's two locations are two stops, for dispatch and for the driver", async ({ page }) => {
   await offlineTiles(page);
   await start(page, "Hala");
-  await page.goto("/dispatch/pickups");
+  await page.goto("/dispatch?view=map");
   const main = page.getByRole("main");
-  await expect(main.getByText(/^Khutwa Shoes · Warehouse · Halhul$/)).toBeVisible();
+  await expect(button(main.getByRole("group", { name: "Day map" }), /^Khutwa Shoes · 1 parcel · Warehouse/)).toBeVisible();
   await switchPerson(page, "Dana");
   for (const name of ["Store", "Warehouse"]) {
     await expect(main.getByText("Wasla Phone Accessories · " + name, { exact: true })).toBeVisible();
@@ -314,8 +313,8 @@ test("parcels and a draft saved before pickup locations still open", async ({ pa
     localStorage.setItem("abulogi.state", JSON.stringify(state));
     sessionStorage.setItem(key, JSON.stringify({ submitKey: "old-draft", fields: {
       name: "Test Buyer", phone: "0569000999", areaId: "hebron", locality: "Hebron", landmark: "Sample shop",
-      mapPin: "https://maps.app.goo", stockSku: "", stockQuantity: "1", contents: "Running shoes", size: "small",
-      invoiceNumber: "", payment: "on_delivery", amountDueAgorot: "150", prepaidAgorot: "",
+      mapPin: "https://maps.app.goo", contents: "Running shoes", size: "small",
+      invoiceNumber: "", payment: "on_delivery", itemAgorot: "150", feeAgorot: "20", prepaidAgorot: "",
     } }));
   }, draftKey);
   await page.reload();

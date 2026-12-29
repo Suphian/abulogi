@@ -3,7 +3,18 @@ import { admin, approver, conserved, dispatch, draft, driver, finance, fixture, 
   receipt, shop, user } from "./fixtures";
 import { balanceOf, cashInHand, driverLocationsFor, moneyLedger, overview, payableParcels, payoutLineFor,
   shopLabel, shopTotals, type Command } from "./index";
-import { moneyStatus } from "./money";
+import { moneyStatus, pricesFor, sharesFor } from "./money";
+import { driverEarnings } from "./reads";
+
+it.each([
+  [20000, 22000, 550, 19450],
+  [0, 2000, 50, -50],
+  [20, 2020, 51, -31],
+])("prices an item with %i agorot outstanding, rounding half an agora up", (item, total, service, shopNet) => {
+  const prices = pricesFor(item, 2000, fixture().s.settings);
+  expect(prices).toEqual({ amountDueAgorot: total, feeAgorot: 2000, serviceFeeAgorot: service });
+  expect(prices.amountDueAgorot - prices.feeAgorot - prices.serviceFeeAgorot).toBe(shopNet);
+});
 
 const parcelId = "ABU-1", shopId = "shop-shoes", parcelIds = [parcelId];
 const full = { type: "completeDelivery", parcelId, ...proof, receipt } as const;
@@ -13,9 +24,9 @@ const waive = { type: "waiveBalance", parcelId, reason: "Discount" } as const;
 const refund = { type: "issueRefund", parcelId, number: "REF-1", amountAgorot: 3000, reason: "Exchange",
   method: "cash" } as const;
 const prepare = { type: "preparePayout", shopId, parcelIds } as const;
-const close = { type: "endShift", countedAgorot: 15000 } as const;
+const close = { type: "endShift", countedAgorot: 13000 } as const;
 type Fixture = ReturnType<typeof fixture>;
-function match(f: Fixture, countedAgorot = 15000, note?: string) {
+function match(f: Fixture, countedAgorot = 13000, note?: string) {
   f.run(driver, { ...close, countedAgorot, note });
   const remittanceId = f.s.remittances.at(-1)!.id;
   f.run(finance, { type: "matchRemittance", remittanceId });
@@ -64,7 +75,7 @@ it.each([driver, finance])("tracks a balance collected by %s, preserving the lea
   expect(f.parcel().entries.at(-1)?.stage).toBe(who === driver ? "held" : "reconciled");
   expect(cashInHand(f.s, driver).totalAgorot).toBe(who === driver ? 15000 : 9000);
   conserved(f.s, f.now);
-  match(f, who === driver ? 15000 : 9000);
+  match(f, who === driver ? 13000 : 7000);
   f.blocked(driver, close, "nothing_to_hand_over");
   expect(f.s.remittances[0].entryIds.length).toBe(who === driver ? 2 : 1);
   expect(f.parcel().money).toBe("reconciled");
@@ -76,13 +87,13 @@ it("waives only the open part and never treats it as a receipt", () => {
   const f = fixture();
   f.out();
   f.run(driver, partial);
-  match(f, 9000);
+  match(f, 7000);
   f.blocked(finance, { ...waive, reason: "" }, "missing_field");
   expect(f.parcel().money).toBe("part_paid");
   f.run(finance, waive);
   expect(f.parcel().money).toBe("reconciled");
   expect(balanceOf(f.parcel())).toMatchObject({ waivedAgorot: 6000, balanceAgorot: 0 });
-  expect(payoutLineFor(f.parcel()).netAgorot).toBe(7000);
+  expect(payoutLineFor(f.parcel()).netAgorot).toBe(6775);
   expect(moneyLedger(f.s, user(finance)).find(r => r.kind === "waived")?.movesCash).toBe(false);
   f.blocked(finance, later, "nothing_owed");
   conserved(f.s, f.now);
@@ -93,8 +104,8 @@ it("matches a shortage only after a documented resolution and clears location at
   f.out();
   f.run(driver, full);
   f.run(driver, { type: "shareLocation", source: "phone", at: { lat: 31.1, lng: 35.1 } });
-  f.blocked(driver, { ...close, countedAgorot: 14000, note: " " }, "missing_field");
-  const remittanceId = match(f, 14000, "Cash short at close");
+  f.blocked(driver, { ...close, countedAgorot: 12000, note: " " }, "missing_field");
+  const remittanceId = match(f, 12000, "Cash short at close");
   expect(driverLocationsFor(f.s, user(dispatch))).toEqual([]);
   expect(f.parcel().money).toBe("short");
   expect(overview(f.s, user(finance), f.now)?.shortAgorot).toBe(1000);
@@ -117,7 +128,7 @@ it("reserves payments and refunds together, releases both on rejection and block
   f.blocked(finance, { ...refund, number: "re f-1" }, "duplicate_receipt");
   f.blocked(finance, { ...refund, amountAgorot: 12001 }, "refund_too_large");
   expect(balanceOf(f.parcel()).balanceAgorot).toBe(0);
-  expect(payoutLineFor(f.parcel()).netAgorot).toBe(10000);
+  expect(payoutLineFor(f.parcel()).netAgorot).toBe(9625);
   f.run(owner, prepare);
   const payoutId = f.s.payouts[0].id;
   f.blocked(owner, { type: "approvePayout", payoutId }, "own_payout");
@@ -143,12 +154,13 @@ it("carries a post-payout refund into a mixed batch with prepaid delivery and a 
   expect(f.s.payouts[0]).toEqual(paid);
   expect(payoutLineFor(f.parcel())).toMatchObject({ feeAgorot: 0, netAgorot: -3000 });
   f.blocked(finance, prepare, "payout_not_positive");
-  const prepaid = f.out({ ...draft, invoiceNumber: "PP", amountDueAgorot: 0, payment: "prepaid" });
-  expect(f.parcel(prepaid).money).toBe("nothing_to_collect");
+  const prepaid = f.out({ ...draft, invoiceNumber: "PP", itemAgorot: 0, payment: "prepaid" });
+  expect(f.parcel(prepaid).money).toBe("to_collect");
   f.blocked(driver, { ...full, parcelId: prepaid }, "amount_mismatch");
   f.blocked(driver, { ...full, parcelId: prepaid, signaturePath: "", receipt: undefined }, "signature_required");
-  f.run(driver, { ...full, parcelId: prepaid, receipt: undefined });
-  expect(f.parcel(prepaid).money).toBe("reconciled");
+  f.blocked(driver, { ...full, parcelId: prepaid, receipt: undefined }, "receipt_required");
+  f.run(driver, { ...full, parcelId: prepaid, receipt: { ...receipt, number: "PP", amountAgorot: draft.feeAgorot } });
+  expect(f.parcel(prepaid).money).toBe("collected");
   f.run(admin, { type: "saveSettings", settings: { ...f.s.settings, returnFeeAgorot: 500 } });
   const returned = f.out({ ...draft, invoiceNumber: "RET" });
   f.run(dispatch, { type: "startReturn", parcelId: returned, reason: "Exchange" });
@@ -157,10 +169,10 @@ it("carries a post-payout refund into a mixed batch with prepaid delivery and a 
   const second = f.out({ ...draft, invoiceNumber: "S2" });
   f.blocked(driver, { ...full, parcelId: second, receipt: { ...receipt, number: "ref -1" } }, "duplicate_receipt");
   f.run(driver, { ...full, parcelId: second, receipt: { ...receipt, number: "C-02" } });
-  match(f);
+  match(f, 12500);
   f.run(finance, { ...prepare, parcelIds: [parcelId, prepaid, returned, second] });
   const batch = f.s.payouts.at(-1)!;
-  expect(batch.netAgorot).toBe(7500);
+  expect(batch.netAgorot).toBe(9075);
   expect(f.parcel(prepaid).money).toBe("in_payout");
   conserved(f.s, f.now);
   f.run(approver, { type: "approvePayout", payoutId: batch.id });
@@ -179,15 +191,15 @@ it("charges the fee once when the later balance is in a different payout", () =>
   const f = fixture();
   f.out();
   f.run(driver, partial);
-  match(f, 9000);
+  match(f, 7000);
   f.run(finance, prepare);
   send(f);
   expect(f.parcel().money).toBe("part_paid");
   f.run(finance, later);
-  expect(payoutLineFor(f.parcel()).netAgorot).toBe(6000);
+  expect(payoutLineFor(f.parcel()).netAgorot).toBe(5850);
   f.run(finance, prepare);
   send(f, "TX2");
-  expect(f.s.payouts.map(p => p.feesAgorot)).toEqual([2000, 0]);
+  expect(f.s.payouts.map(p => p.feesAgorot)).toEqual([2225, 150]);
   conserved(f.s, f.now);
 });
 
@@ -234,10 +246,10 @@ it("keeps electronic payments out of the driver's cash count", () => {
   conserved(f.s, f.now);
 
   // ₪10 of cash is missing. That must not hold up the money already in the bank.
-  f.run(driver, { ...close, countedAgorot: 5000, note: "₪10 missing" });
+  f.run(driver, { ...close, countedAgorot: 3000, note: "₪10 missing" });
   const [electronic, cash] = f.s.remittances.slice(-2);
   expect(electronic).toMatchObject({ method: "electronic", expectedAgorot: 9000, receivedAgorot: 9000 });
-  expect(cash).toMatchObject({ method: "cash", expectedAgorot: 6000, receivedAgorot: 5000 });
+  expect(cash).toMatchObject({ method: "cash", expectedAgorot: 4000, receivedAgorot: 3000 });
   for (const r of [electronic, cash]) f.run(finance, { type: "matchRemittance", remittanceId: r.id });
   expect(f.s.remittances.slice(-2).map(r => r.status)).toEqual(["matched", "short"]);
   expect(f.parcel().entries.map(e => e.stage)).toEqual(["reconciled", "short"]);
@@ -252,5 +264,133 @@ it("lets a driver with only electronic payments end the shift at zero", () => {
   expect(f.s.remittances).toHaveLength(1);
   f.run(finance, { type: "matchRemittance", remittanceId: f.s.remittances[0].id });
   expect(shopLabel(f.parcel())).toBe("delivered_payout_pending");
+  conserved(f.s, f.now);
+});
+
+it("settles a driver's electronic and return fees once, even with no cash", () => {
+  const f = fixture();
+  f.out();
+  f.run(driver, { ...full, receipt: { ...receipt, method: "electronic" } });
+  f.run(admin, { type: "saveSettings", settings: { ...f.s.settings, returnFeeAgorot: 500 } });
+  const returned = f.out({ ...draft, invoiceNumber: "RET" });
+  f.run(dispatch, { type: "startReturn", parcelId: returned, reason: "Exchange" });
+  f.run(driver, { type: "handBackReturn", parcelId: returned, receivedBy: "Samar" });
+  expect(cashInHand(f.s, driver)).toMatchObject({ earnedAgorot: 2500, handOverAgorot: 0, driverOwedAgorot: 2500 });
+  match(f, 0);
+  const remittanceId = f.s.remittances[0].id;
+  const mark = { type: "markDriverPaid", remittanceId } as const;
+  expect(overview(f.s, user(finance), f.now)?.driverOwedAgorot).toBe(2500);
+  f.blocked(driver, mark, "not_allowed");
+  f.run(finance, mark);
+  f.blocked(finance, mark, "wrong_status");
+  f.run(driver, { ...close, countedAgorot: 0 });
+  expect(f.s.remittances).toHaveLength(1);
+  expect(overview(f.s, user(finance), f.now)?.driverOwedAgorot).toBe(0);
+  expect(moneyLedger(f.s, user(finance)).filter(row => row.kind === "driver_payment"))
+    .toMatchObject([{ amountAgorot: -2500, remittanceId }]);
+  conserved(f.s, f.now);
+});
+
+it("covers the fee first even when finance collects the rest after shift close", () => {
+  const f = fixture();
+  f.out();
+  f.run(driver, { ...partial, receipt: { ...receipt, amountAgorot: 501 } });
+  expect(cashInHand(f.s, driver)).toMatchObject({ earnedAgorot: 501, keepAgorot: 501, handOverAgorot: 0 });
+  match(f, 0);
+  expect(payoutLineFor(f.parcel())).toMatchObject({ feeAgorot: 501, serviceFeeAgorot: 13, netAgorot: -13 });
+  f.run(finance, { ...later, receipt: { ...later.receipt, amountAgorot: 14499 } });
+  expect(cashInHand(f.s, driver)).toMatchObject({ earnedAgorot: 1499, driverOwedAgorot: 1499 });
+  f.run(driver, { ...close, countedAgorot: 0 });
+  expect(f.s.remittances.at(-1)?.driverOwedAgorot).toBe(1499);
+  f.run(finance, prepare);
+  expect(f.s.payouts[0].netAgorot).toBe(12625);
+  conserved(f.s, f.now);
+});
+
+it("credits each day's earnings on the receipt date, including installments collected by finance", () => {
+  const f = fixture();
+  f.out();
+  f.run(driver, { ...partial, receipt: { ...receipt, amountAgorot: 501 } });
+  match(f, 0);
+  f.now.setUTCDate(26);
+  f.run(finance, { ...later, receipt: { ...later.receipt, amountAgorot: 14499 } });
+  for (const [day, earned, service] of [["2026-12-25", 501, 13], ["2026-12-26", 1499, 362]] as const) {
+    const earnings = driverEarnings(f.s, user(driver), day);
+    expect(earnings.todayAgorot).toBe(earned);
+    expect(earnings.byParcel.get(parcelId)).toBe(2000);
+    expect(driverEarnings(f.s, user(other), day).byParcel.size).toBe(0);
+    const ledger = moneyLedger(f.s, user(finance), { from: day, to: day });
+    expect(ledger.find(r => r.kind === "driver_fee")?.amountAgorot).toBe(earned);
+    expect(ledger.find(r => r.kind === "fee")?.amountAgorot).toBe(service);
+  }
+});
+
+it("balances generated splits through shortages, refunds and payouts to the agora", () => {
+  for (let i = 1; i <= 24; i++) {
+    const f = fixture();
+    const itemAgorot = 17000 + (i * 1193) % 13729;
+    const feeAgorot = 1 + (i * 491) % 3553;
+    const rate = [0, 250, 333, 987][i % 4];
+    f.run(admin, { type: "saveSettings", settings: { ...f.s.settings, serviceFeeBps: rate } });
+    const total = itemAgorot + feeAgorot;
+    const first = 1 + (i * 859) % (total - 1);
+    const refundAmount = (i * 73) % 1200 + 1;
+    f.out({ ...draft, itemAgorot, feeAgorot });
+    function check(gross: number, returned = 0) {
+      const p = f.parcel();
+      const split = sharesFor(p);
+      expect(split.feeAgorot).toBe(Math.min(feeAgorot, gross));
+      expect(split.serviceFeeAgorot).toBe(Math.round(gross * rate / 10000));
+      expect(split.netAgorot + split.feeAgorot + split.serviceFeeAgorot).toBe(gross - returned);
+      conserved(f.s, f.now);
+    }
+    f.run(driver, { ...partial, receipt: { ...receipt, amountAgorot: first } });
+    check(first);
+    const hand = Math.max(0, first - feeAgorot);
+    const id = match(f, Math.max(0, hand - 1), "Missing agora");
+    check(first);
+    if (hand) f.run(finance, { type: "resolveShortage", remittanceId: id, note: "Found" });
+    f.run(finance, { ...later, receipt: { ...later.receipt, amountAgorot: total - first } });
+    check(total);
+    f.run(finance, { ...refund, amountAgorot: refundAmount });
+    check(total, refundAmount);
+    f.run(finance, prepare);
+    check(total, refundAmount);
+    send(f);
+    expect(f.s.payouts[0].netAgorot).toBe(itemAgorot - Math.round(total * rate / 10000) - refundAmount);
+    check(total, refundAmount);
+  }
+});
+
+it("clears prepaid deductions even when finance selects only the positive shipment", () => {
+  const f = fixture();
+  const pp = f.out({ ...draft, payment: "prepaid", itemAgorot: 0 });
+  f.run(driver, { ...full, parcelId: pp, receipt: { ...receipt, amountAgorot: 2000 } });
+  const sale = f.out({ ...draft, itemAgorot: 20000, invoiceNumber: "sale" });
+  f.run(driver, { ...full, parcelId: sale, receipt: { ...receipt, amountAgorot: 22000, number: "SALE" } });
+  match(f, 20000);
+  f.run(finance, { ...prepare, parcelIds: [sale] });
+  expect(f.s.payouts[0]).toMatchObject({ netAgorot: 19400, lines: [
+    { parcelId: sale, netAgorot: 19450 }, { parcelId: pp, netAgorot: -50 },
+  ] });
+  send(f);
+  conserved(f.s, f.now);
+});
+
+it("deducts only the driver's remaining fees across a mixed shift and a later shift", () => {
+  const f = fixture();
+  f.out();
+  f.run(driver, { ...partial, receipt: { ...receipt, amountAgorot: 101 } });
+  const second = f.out({ ...draft, invoiceNumber: "E" });
+  f.run(driver, { ...full, parcelId: second, receipt: { ...receipt, number: "E", method: "electronic" } });
+  expect(cashInHand(f.s, driver)).toMatchObject({
+    collectedAgorot: 15101, keepAgorot: 101, handOverAgorot: 0, driverOwedAgorot: 2000,
+  });
+  f.run(driver, { ...close, countedAgorot: 0 });
+  for (const r of f.s.remittances) f.run(finance, { type: "matchRemittance", remittanceId: r.id });
+  f.run(driver, { ...later, receipt: { ...later.receipt, amountAgorot: 14899 } });
+  expect(cashInHand(f.s, driver)).toMatchObject({ keepAgorot: 1899, handOverAgorot: 13000, driverOwedAgorot: 0 });
+  match(f, 13000);
+  expect(overview(f.s, user(finance), f.now)?.driverOwedAgorot).toBe(2000);
   conserved(f.s, f.now);
 });

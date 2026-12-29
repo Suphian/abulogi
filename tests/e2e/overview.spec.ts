@@ -130,7 +130,7 @@ for (const lang of ["en", "ar"] as const) {
         // The local development badge can cover the label in RTL.
         await more.locator("svg").click();
       }
-      await expect(page.getByRole("link", { name: /^(Routes|Inventory|المسارات|المخزون)$/ })).toHaveCount(0);
+      await expect(page.locator('a[href="/shop/routes"], a[href="/shop/inventory"]')).toHaveCount(0);
       const name = lang === "en" ? en : ar;
       await page.getByRole("link", { name, exact: true }).click();
       await expect(page).toHaveURL("/shop/" + path);
@@ -146,6 +146,7 @@ for (const lang of ["en", "ar"] as const) {
       } else if (path === "services") {
         await expect(main.getByRole("link")).toHaveCount(3);
       } else if (path === "reports") {
+        await expect(main).toContainText(lang === "en" ? "You get" : "لك");
         const viewPayouts = main.getByRole("link", { name: lang === "en" ? "View payouts" : "عرض المستحقات" });
         await viewPayouts.click();
         await expect(page).toHaveURL("/shop/payouts");

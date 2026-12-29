@@ -1,5 +1,5 @@
 import {
-  can, dayBoard, dayOf, exceptionsFor, homePathFor, payableParcels, payoutLineFor, payoutsFor, remittancesFor,
+  boardStatusFor, can, dayBoard, dayOf, exceptionsFor, homePathFor, parcelsFor, payableParcels, payoutLineFor, payoutsFor, remittancesFor,
   runFor, shopsFor, usersFor, type AppState, type Command, type Parcel, type Role, type User,
 } from "@/domain";
 import { orderedProblems } from "@/features/dispatch/ExceptionsScreen";
@@ -25,8 +25,6 @@ export const destinations: Destination[] = [
   { href: "/dispatch/parcels", label: "find", icon: "parcelSearch", access: dispatch },
   { href: "/dispatch/exceptions", label: "exceptions", icon: "exceptions", access: dispatch },
   { href: "/dispatch?view=map", label: "map", parent: "route", icon: "map", access: dispatch },
-  { href: "/dispatch/pickups", label: "pickups", parent: "route", icon: "parcel", access: dispatch },
-  { href: "/dispatch?view=hub", label: "hub", parent: "route", icon: "hub", access: dispatch },
   { href: "/dispatch/import", label: "importReport", parent: "find", icon: "importReport", access: ["importCarrierReport"] },
 
   { href: "/office", label: "officeHome", icon: "office", access: ["inviteUser", "preparePayout", "approvePayout"] },
@@ -152,6 +150,11 @@ export function workspaceFor(state: AppState, user: User, path: string, now: Dat
   // The Problems screen includes open requests and merges simultaneous alerts.
   const problems = board && orderedProblems(exceptionsFor(state, actor, now));
   if (problems?.length) counts.exceptions = problems.length;
+  if (has("shipments")) {
+    const unanswered = parcelsFor(state, actor).filter(p => p.status === "submitted" && p.shopId === user.shopId &&
+      boardStatusFor(state, actor, p.id, now)?.state === "no_takers");
+    if (unanswered.length) counts.shipments = unanswered.length;
+  }
   if (has("stops")) {
     const left = runFor(state, actor, user.id, day, now)?.left;
     if (left) counts.stops = left;

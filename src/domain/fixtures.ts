@@ -3,14 +3,14 @@ import {
   createSeedState, execute, moneyLedger, overview, shopTotals, type Actor, type AppState,
   type Command, type Env, type ErrorCode, type ParcelDraft, type ReceiptInput,
 } from "./index";
-import { moneyStatus } from "./money";
+import { moneyStatus, outstanding, sharesFor } from "./money";
 
 export const owner = "u-owner", admin = "u-admin", finance = "u-finance", approver = "u-approver";
 export const shop = "u-shop-shoes", dispatch = "u-dispatch", driver = "u-driver-1", other = "u-driver-2";
 export const user = (userId: string): Actor => ({ kind: "user", userId });
 export const window = { day: "2026-12-25", from: "10:00", to: "13:00" };
 export const draft: ParcelDraft = {
-  invoiceNumber: "S-150", contents: "Shoes", size: "small", payment: "on_delivery", amountDueAgorot: 15000,
+  invoiceNumber: "S-150", contents: "Shoes", size: "small", payment: "on_delivery", itemAgorot: 13000, feeAgorot: 2000,
   buyer: { areaId: "hebron", locality: { en: "Hebron", ar: "الخليل" }, name: "Safa", phone: "+970599000099",
     landmark: "Book shop" },
 };
@@ -48,7 +48,6 @@ export function fixture(seeded = false) {
   }
   function out(order = draft, id = "ABU-" + state.nextParcelNumber) {
     run(shop, { ...create, submitKey: id, draft: order });
-    run(dispatch, { type: "confirmParcel", parcelId: id, window });
     run(dispatch, { type: "assignParcels", parcelIds: [id], assignee: { kind: "driver", userId: driver } });
     run(driver, { type: "markPickedUp", parcelId: id });
     run(driver, { type: "startDelivery", parcelIds: [id] });
@@ -58,17 +57,34 @@ export function fixture(seeded = false) {
     parcel: (id = "ABU-1") => state.parcels.find(p => p.id === id)! };
 }
 
+/** A new order that no driver has accepted yet. */
+export function waiting(f: Pick<ReturnType<typeof fixture>, "s" | "run">, who = shop, changes: Partial<ParcelDraft> = {}) {
+  const id = "ABU-" + f.s.nextParcelNumber;
+  f.run(who, { ...create, submitKey: id, draft: { ...draft, invoiceNumber: id, ...changes } });
+  return id;
+}
+
 export function conserved(s: AppState, now: Date) {
   const o = overview(s, user(finance), now)!;
   const ledger = moneyLedger(s, user(finance));
   const external = ledger.filter(r => r.movesCash).reduce((sum, r) => sum + r.amountAgorot, 0);
   const held = o.withDriversAgorot + o.withCarrierAgorot + o.waitingForMatchAgorot + o.shortAgorot +
-    o.readyForShopsAgorot + o.inPayoutsAgorot + o.feesEarnedAgorot;
-  expect(held).toBe(external);
+    o.readyForShopsAgorot + o.inPayoutsAgorot + o.feesEarnedAgorot + o.driverEarningsAgorot;
+  const paidToDrivers = s.remittances.reduce((sum, r) => sum + (r.keptAgorot ?? 0) +
+    (r.driverPaid ? r.driverOwedAgorot ?? 0 : 0), 0);
+  expect(held - paidToDrivers).toBe(external);
   const gross = s.parcels.flatMap(p => p.entries).reduce((sum, e) =>
     sum + (e.kind === "payment" ? 1 : -1) * e.amountAgorot, 0);
   expect(held + o.paidToShopsAgorot).toBe(gross);
-  for (const p of s.parcels) expect(p.money, p.id).toBe(moneyStatus(p, s.payouts));
+  for (const p of s.parcels) {
+    expect(p.money, p.id).toBe(moneyStatus(p, s.payouts));
+    if (p.status !== "delivered" && p.status !== "returned") continue;
+    const receipts = p.entries.reduce((sum, e) => sum + (e.kind === "payment" ? e.amountAgorot : -e.amountAgorot), 0);
+    const sent = s.payouts.filter(batch => batch.status === "paid").flatMap(batch => batch.lines)
+      .reduce((sum, l) => l.parcelId === p.id ? sum + l.netAgorot : sum, 0);
+    const { feeAgorot, serviceFeeAgorot } = sharesFor(p);
+    expect(sent + outstanding(p) + feeAgorot + serviceFeeAgorot, p.id).toBe(receipts);
+  }
   for (const shop of s.shops) {
     const t = shopTotals(s, user(owner), shop.id, now)!;
     expect(t.owedAgorot + t.paidAgorot + t.feesAgorot).toBe(t.collectedAgorot);

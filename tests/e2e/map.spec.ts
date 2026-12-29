@@ -43,6 +43,7 @@ async function backToMap(page: Page, open: ReturnType<typeof panel>) {
 }
 
 test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-27T08:00:00Z"));
   // The tiles are stubbed, so every test also covers a map that cannot load.
   await offlineTiles(page);
 });
@@ -54,8 +55,7 @@ test("Today opens as a map with every driver and what waits where", async ({ pag
   await expect(map.getByRole("status")).toHaveText("Map unavailable");
   await expect(button(map, /^Karam · now$/)).toBeVisible();
   await expect(button(map, /^Dana · now$/)).toBeVisible();
-  await expect(button(map, /^Hebron sorting hub · \d+ parcels/)).toBeVisible();
-  await expect(button(map, /^Dar Home Goods · \d+ parcels · .*No driver 1$/)).toBeVisible();
+  await expect(button(map, /^Dar Home Goods · \d+ parcels · .*No driver 2$/)).toBeVisible();
   await expect(button(map, /^Taffuh · 1 parcel · Late 1$/)).toBeVisible();
   await expect(map.getByText("Driver positions are simulated")).toBeVisible();
   await expect(map.getByRole("link", { name: "© OpenStreetMap contributors" })).toBeVisible();
@@ -63,7 +63,7 @@ test("Today opens as a map with every driver and what waits where", async ({ pag
   await expect(map.getByRole("button", { name: /ABU-\d+/ })).toHaveCount(0);
 });
 
-test("a driver, a town and the hub on the map open the same panels as the list", async ({ page }) => {
+test("a driver, a town and a shop on the map open the same panels as the list", async ({ page }) => {
   await start(page, "Hala");
   await openMap(page);
   await closeDrivers(page);
@@ -83,7 +83,7 @@ test("a driver, a town and the hub on the map open the same panels as the list",
   const parcel = panel(page, "ABU-1020");
   await expect(parcel.getByRole("definition").filter({ hasText: /^Driver Karam$/ })).toBeVisible();
   await expect(parcel.getByText("Late", { exact: true })).toBeVisible();
-  await expect(parcel.getByText("Today, 10:00–14:00", { exact: true })).toBeVisible();
+  await expect(parcel.getByText("Today, 09:00–12:00", { exact: true })).toBeVisible();
   await expect(parcel.getByText("Question from")).toBeVisible();
   await expect(parcel.getByRole("definition").filter({ hasText: /^Khutwa Shoes$/ })).toBeVisible();
   await expect(parcel.getByText("When will the order arrive?")).toBeVisible();
@@ -94,13 +94,17 @@ test("a driver, a town and the hub on the map open the same panels as the list",
   if (wide(page)) await expect(button(map, /^Taffuh · 1 parcel/)).toHaveAttribute("aria-pressed", "true");
   await button(parcel, "Close").click();
 
-  await button(map, /^Hebron sorting hub/).click();
-  await expect(page).toHaveURL(/place=hub/);
-  const hub = panel(page, "Hebron sorting hub");
-  await button(hub, /ABU-1022/).click();
-  const pickup = panel(page, "ABU-1022");
-  await expect(pickup.getByRole("definition").filter({ hasText: /^Hebron sorting hub$/ })).toBeVisible();
-  await expect(pickup.getByText("Start delivery", { exact: true })).toBeVisible();
+  await button(map, /^Khutwa Shoes · \d+ parcels · Store/).click();
+  await expect(page).toHaveURL(/place=shop/);
+  const store = panel(page, "Khutwa Shoes · Store");
+  await expect(button(store, /ABU-1025/)).toBeVisible();
+  await expect(button(store, /ABU-1031/)).toHaveCount(0);
+  await button(store, "Close").click();
+
+  await button(map, /^Khutwa Shoes · 1 parcel · Warehouse/).click();
+  await expect(page).toHaveURL(/parcel=ABU-1031/);
+  const pickup = panel(page, "ABU-1031");
+  await expect(pickup.getByText("Finding a driver", { exact: true }).first()).toBeVisible();
   await expect(page).toHaveURL(/view=map/);
 });
 
@@ -117,13 +121,9 @@ test("the Today filters decide what the map shows", async ({ page }) => {
   await expect(button(map, /^Wasla Phone Accessories · \d+ parcels · Store/)).toBeVisible();
   await expect(button(map, /^Wasla Phone Accessories · 1 parcel · Warehouse/)).toBeVisible();
   await expect(button(map, /^Taffuh/)).toHaveCount(0);
-  await expect(button(map, /^Hebron sorting hub/)).toHaveCount(0);
   // Drivers stay, so the nearest one is easy to find.
   await expect(button(map, /^Dana · now$/)).toBeVisible();
 
-  await button(chips, /^At the hub \d+$/).click();
-  await expect(button(map, /^Hebron sorting hub · 2 parcels/)).toBeVisible();
-  await expect(button(map, /^Wasla Phone Accessories/)).toHaveCount(0);
   await expect(page).toHaveURL(/view=map/);
 
   await button(chips, /^All \d+$/).click();
@@ -136,7 +136,7 @@ test("the map and its place names read in Arabic", async ({ page }) => {
   const map = dayMap(page);
   await expect(map).toHaveAttribute("dir", "rtl");
   await expect(map.getByRole("status")).toHaveText("الخريطة غير متاحة");
-  await expect(button(map, /^مركز الفرز في الخليل · /)).toBeVisible();
+  await expect(button(map, /^أحذية خطوة · .*المستودع/)).toBeVisible();
   await expect(button(map, /^تفوح · طرد واحد · متأخر 1$/)).toBeVisible();
   await expect(button(map, /^كرم · /)).toBeVisible();
   await expect(map.getByText("مواقع السائقين تجريبية")).toBeVisible();
@@ -178,7 +178,7 @@ test("a stop a driver fails in another tab changes the open map and panel", asyn
   const other = await context.newPage();
   await start(other, "Dana");
   await stop(other, "ABU-1021");
-  await deliver(other, 80, "LIVE-80");
+  await deliver(other, 105, "LIVE-105");
   await expect(second.getByRole("definition").filter({ hasText: /^Buyer$/ })).toBeVisible();
   await backToMap(page, second);
   await expect(button(map, /^Beit Sahour/)).toHaveCount(0);
@@ -192,8 +192,8 @@ test("Karam delivers ABU-1020 and dispatch sees the buyer payment in the open pa
   const payment = details.locator('dt:text-is("Payment") + dd');
   const tracking = details.getByRole("list", { name: "Where the parcel is" });
   const steps = tracking.locator(":scope > li > ol > li");
-  await expect(payment).toHaveText("Not paid ₪210");
-  await expect(steps.last()).toHaveText("Payment ₪210");
+  await expect(payment).toHaveText("Not paid ₪230");
+  await expect(steps.last()).toHaveText("Payment ₪230");
   await expect(details.getByRole("heading", { name: "Tracking" })).toBeVisible();
   if (wide(page)) await expect(tracking).toBeInViewport();
 
@@ -201,14 +201,14 @@ test("Karam delivers ABU-1020 and dispatch sees the buyer payment in the open pa
   await offlineTiles(phone);
   await start(phone, "Karam");
   await stop(phone, "ABU-1020");
-  await deliver(phone, 210, "LIVE-210");
+  await deliver(phone, 230, "LIVE-230");
 
-  await expect(payment).toHaveText("Paid ₪210");
+  await expect(payment).toHaveText("Paid ₪230");
   await expect(steps.last()).toHaveAttribute("aria-current", "step");
-  await expect(steps.last()).toHaveText(/^Paid ₪210\s*\d\d:\d\d$/);
+  await expect(steps.last()).toHaveText(/^Paid ₪230\s*\d\d:\d\d$/);
   await expect(steps.nth(-2)).toHaveText(/^Delivered in Taffuh\s*\d\d:\d\d$/);
-  await expect(tracking).not.toContainText("LIVE-210");
-  await expect(tracking).not.toContainText("Payment ₪210");
+  await expect(tracking).not.toContainText("LIVE-230");
+  await expect(tracking).not.toContainText("Payment ₪230");
 });
 
 test("the map's one-second timer stops when the tab is hidden or the map is closed", async ({ page }) => {

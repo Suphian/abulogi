@@ -1,12 +1,12 @@
 "use client";
 
-import { LanguageToggle, Money, ParcelTrack, When, WindowText } from "@/components";
+import { LanguageToggle, Money, ParcelTrack, PriceSummary, When, WindowText } from "@/components";
 import { updateText } from "@/components/ParcelTrack";
 import { useAppState } from "@/data";
 import { buyerView, type BuyerView } from "@/domain";
 import { showTrackingNumber } from "@/domain/trackingNumber";
 import { OneBrowserNote } from "@/features/tracking/OneBrowserNote";
-import { parcelStatus, paymentType, plural, useLang } from "@/i18n";
+import { parcelStatus, plural, useLang } from "@/i18n";
 import { Button, Divider, EmptyState, Facts, Ltr, Row, Stack, Text } from "@/ui";
 import { Icon } from "@/ui/icons";
 import { Brand } from "@/ui/identity";
@@ -33,7 +33,7 @@ export function BuyerScreen({ token }: { token: string }) {
           <Row className="px-1">
             <Icon name="parcel" size="large" />
             <Text as="h1" size="lead" strong className="flex-1"><bdi>{t(view.shopName)}</bdi></Text>
-            <Text tone="muted"><Ltr>{showTrackingNumber(view.trackingNumber)}</Ltr></Text>
+            <Text tone="muted"><Ltr className="whitespace-nowrap">{showTrackingNumber(view.trackingNumber)}</Ltr></Text>
           </Row>
           <div className="ui-tracking-actions grid grid-cols-2 gap-2">
             <Button href="#tracking" variant="secondary" icon={<Icon name="parcelSearch" />}>{t(words.track)}</Button>
@@ -59,7 +59,6 @@ function CurrentStatus({ view }: { view: BuyerView }) {
   const delivered = track.findLast(step => step.type === "delivered");
   const original = onHold || status === "attempt_failed" || view.reply.state === "reschedule_requested"
     || status === "returning" || status === "returned" || status === "cancelled";
-  const prepaid = view.payment === "prepaid";
 
   return (
     <Stack gap={3} aria-live="polite" aria-atomic="true">
@@ -78,8 +77,8 @@ function CurrentStatus({ view }: { view: BuyerView }) {
           <dd>{delivered?.at ? <When at={delivered.at} /> : <WindowText window={view.window} />}</dd>
         </div>
         <div>
-          <dt>{t(prepaid ? words.payment : delivered || !view.balanceAgorot ? words.balance : words.due)}</dt>
-          <dd>{prepaid ? t(paymentType.prepaid) : <Money agorot={view.balanceAgorot} />}</dd>
+          <dt>{t(delivered || !view.balanceAgorot ? words.balance : words.due)}</dt>
+          <dd><Money agorot={view.balanceAgorot} /></dd>
         </div>
       </dl>
     </Stack>
@@ -94,14 +93,14 @@ function Details({ view }: { view: BuyerView }) {
         { key: "address", label: t(words.destination), value: (
           <Row gap={2}><span>{t(view.locality)}</span><bdi>{say(view.landmark)}</bdi></Row>
         ) },
-        ...(view.paidAgorot ? [
-          { key: "paid", label: t(words.paid), value: <Money agorot={view.paidAgorot} /> },
-        ] : []),
+      ]} />
+      <PriceSummary buyer={view} />
+      {!!view.paidAgorot && <Facts items={[
+        { key: "paid", label: t(words.paid), value: <Money agorot={view.paidAgorot} /> },
         ...(view.refundedAgorot ? [
           { key: "refund", label: t(words.refund), value: <Money agorot={view.refundedAgorot} /> },
         ] : []),
-      ]} />
-      <Text tone="muted" size="small">{t(words.fee)}</Text>
+      ]} />}
     </Stack>
   );
 }

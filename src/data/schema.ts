@@ -28,6 +28,7 @@ function person(user: Record<string, unknown>) {
     statuses.includes(user.status) &&
     (user.phone === undefined || typeof user.phone === "string") &&
     (user.email === undefined || typeof user.email === "string") &&
+    (user.online === undefined || typeof user.online === "boolean") &&
     rows(user.sessions) && user.sessions.every((device) =>
       typeof device.device === "string" && typeof device.lastSeenAt === "string"
     );
@@ -41,18 +42,28 @@ export function isAppState(value: unknown): value is AppState {
     record(value.settings) && text(value.settings.companyName) &&
     text(value.settings.carrierName) && typeof value.settings.supportPhone === "string" &&
     Array.isArray(value.settings.workDays) && record(value.settings.sizeSurchargeAgorot) &&
-    record(value.settings.hub) && text(value.settings.hub.name) && point(value.settings.hub.at) &&
+    Number.isSafeInteger(value.settings.serviceFeeBps) &&
     typeof value.settings.allowPartPayment === "boolean" &&
     Array.isArray(value.driverLocations) && value.driverLocations.every(location =>
       record(location) && point(location) && typeof location.userId === "string" &&
       typeof location.at === "string" && (location.source === "phone" || location.source === "pretend")
     ) &&
     rows(value.users) && value.users.every(person) &&
+    (value.offerAnswers === undefined || (Array.isArray(value.offerAnswers) && value.offerAnswers.every(answer =>
+      record(answer) && typeof answer.driverId === "string" && Array.isArray(answer.parcelIds) &&
+      answer.parcelIds.every((id: unknown) => typeof id === "string") && typeof answer.at === "string" &&
+      typeof answer.accepted === "boolean" && Number.isSafeInteger(answer.feeAgorot) &&
+      Number.isFinite(answer.addedKm) && Number.isFinite(answer.tripKm)
+    ))) &&
     rows(value.shops) && value.shops.every((shop) => text(shop.name) && record(shop.payoutAccount)) &&
     rows(value.areas) && value.areas.every((area) =>
       text(area.name) && point(area.center) && Array.isArray(area.localities) && area.localities.every(text)
     ) &&
     rows(value.parcels) && value.parcels.every((parcel) =>
+      typeof parcel.trackingNumber === "string" && typeof parcel.buyerToken === "string" &&
+      Number.isSafeInteger(parcel.serviceFeeBps) && Number.isSafeInteger(parcel.serviceFeeAgorot) &&
+      (parcel.cancelledDrivers === undefined || (Array.isArray(parcel.cancelledDrivers) &&
+        parcel.cancelledDrivers.every((id: unknown) => typeof id === "string"))) &&
       record(parcel.buyer) && text(parcel.buyer.locality) && record(parcel.buyerReply) &&
       record(parcel.holder) && typeof parcel.holder.kind === "string" && typeof parcel.holderSince === "string" &&
       typeof parcel.status === "string" && typeof parcel.money === "string" &&

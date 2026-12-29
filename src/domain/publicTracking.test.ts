@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { create, dispatch, draft, driver, fixture, proof, receipt, shop, window } from "./fixtures";
+import { create, dispatch, draft, driver, fixture, other, proof, receipt, shop, window } from "./fixtures";
 import { buyerView, execute, type ParcelEventType, type ParcelStatus } from "./index";
 import { driverReachable, publicTracking } from "./publicTracking";
 import { showTrackingNumber } from "./trackingNumber";
@@ -19,7 +19,7 @@ describe("what anyone with the number can see", () => {
     const { f, view } = delivery();
     const at = f.now.toISOString();
     expect(view()).toEqual({
-      number: f.parcel().trackingNumber, status: "out_for_delivery", onHold: false, window,
+      number: f.parcel().trackingNumber, status: "out_for_delivery", onHold: false, window: { ...window, from: "12:00", to: "15:00" },
       shopName: f.s.shops.find(s => s.id === "shop-shoes")!.name, town,
       where: "driver", contact: true, supportPhone: "0599000000",
       steps: [
@@ -127,6 +127,27 @@ describe("the steps", () => {
       .toEqual(["submitted 8", "confirmed", "picked_up", "out_for_delivery", "delivered"]);
     expect(steps("confirmed", ["submitted", "confirmed", "confirmed"]))
       .toEqual(["submitted 8", "confirmed 10", "picked_up", "out_for_delivery", "delivered"]);
+  });
+
+  it("removes a cancelled pickup and contact until the next driver accepts", () => {
+    const f = fixture();
+    f.run(shop, create);
+    const { id, trackingNumber } = f.parcel();
+    const view = () => publicTracking(f.s, trackingNumber)!;
+    const waiting = view();
+    const assign = (userId: string) => f.run(dispatch, { type: "assignParcels", parcelIds: [id], assignee: { kind: "driver", userId } });
+    assign(driver);
+    expect(view().contact).toBe(true);
+    f.run(driver, { type: "cancelPickup", parcelIds: [id] });
+    expect(view()).toEqual(waiting);
+    expect(view().contact).toBe(false);
+    f.now.setTime(+f.now + 60_000);
+    assign(other);
+    expect(view().contact).toBe(true);
+    expect(view().steps.filter(step => step.status === "confirmed")).toEqual([{ status: "confirmed", at: f.now.toISOString() }]);
+    f.run(other, { type: "cancelPickup", parcelIds: [id] });
+    f.run(shop, { type: "cancelParcel", parcelId: id, reason: "No longer needed" });
+    expect(view().steps.map(step => step.status)).toEqual(["submitted", "cancelled"]);
   });
 
   it("show a problem without promising what comes after it", () => {

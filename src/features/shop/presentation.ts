@@ -1,4 +1,4 @@
-import { balanceOf, isEditable, payoutLineFor, type Parcel, type PayoutLine } from "@/domain";
+import type { BoardStatus, Parcel, PayoutLine } from "@/domain";
 
 export const filters = ["all", "problem", "returns", "waiting", "moving", "delivered"] as const;
 export type Filter = typeof filters[number] | "returned";
@@ -21,34 +21,37 @@ export function filterHref(filter: Filter, query: string) {
   return "/shop/shipments" + shipmentQuery(filter, query);
 }
 
-export function bucket(p: Parcel) {
+export function bucket(p: Parcel, board?: BoardStatus | null) {
   if (p.status === "returned" || p.status === "cancelled" || p.status === "delivered") return p.status;
   if (p.status === "returning") return "returning";
   if (p.returnRequest) return "returnAsked";
   if (p.buyerReply.state === "refused") return "refused";
   if (p.hold || p.status === "attempt_failed" || p.buyerReply.state === "reschedule_requested") return "problems";
-  if (p.status === "submitted") return "check";
+  if (p.status === "submitted") return board?.state === "no_takers" ? "noTakers" : "finding";
   if (p.status === "confirmed") return "pickup";
-  return p.holder.kind === "hub" ? "hub" : "moving";
+  if (p.status === "picked_up") return "collectedAtShop";
+  return "moving";
 }
 
 const attention = ["problems", "refused", "returnAsked", "returning"] as const;
-const active = [...attention, "pickup", "check", "moving", "hub"] as const;
+const waiting = ["finding", "pickup"] as const;
+const moving = ["collectedAtShop", "moving"] as const;
+const active = ["noTakers", ...attention, ...waiting, ...moving] as const;
 const finished = ["delivered", "returned", "cancelled"] as const;
 const groups = {
   all: [...active, ...finished],
-  waiting: ["pickup", "check"],
-  moving: ["moving", "hub"],
-  problem: attention,
+  waiting: ["noTakers", ...waiting], moving,
+  problem: ["noTakers", ...attention],
   delivered: ["delivered"],
   returns: ["returnAsked", "returning", "returned"],
   returned: ["returned"],
 } as const;
 
-export function shipmentSections(parcels: Parcel[], filter: Filter, query: string, selected: string | null) {
+export function shipmentSections(parcels: Parcel[], filter: Filter, query: string, selected: string | null,
+  boards?: ReadonlyMap<string, BoardStatus | null>) {
   const byStatus = new Map<ReturnType<typeof bucket>, Parcel[]>();
   for (const parcel of parcels) {
-    const key = bucket(parcel);
+    const key = bucket(parcel, boards?.get(parcel.id));
     const items = byStatus.get(key);
     if (items) items.push(parcel);
     else byStatus.set(key, [parcel]);
@@ -62,27 +65,7 @@ export function shipmentSections(parcels: Parcel[], filter: Filter, query: strin
   });
 }
 
-export function pickupAvailable(parcel: Parcel) {
-  return isEditable(parcel) && !parcel.pickupRequested;
-}
-
-export function parcelAmounts(parcel: Parcel) {
-  const { dueAgorot, paidAgorot, refundedAgorot } = balanceOf(parcel);
-  const back = parcel.status === "returning" || parcel.status === "returned";
-  const fee = back ? parcel.returnFeeAgorot : parcel.status === "cancelled" ? 0 : parcel.feeAgorot;
-  const amount = parcel.status === "delivered" ? paidAgorot - refundedAgorot :
-    back || parcel.status === "cancelled" ? 0 : dueAgorot;
-  return { back, fee, net: amount - fee };
-}
-
-// A payment can still be with the driver when a second payment or a refund
-// reaches finance. Show both on the pending line, excluding earlier batches.
-export function pendingAmount(parcel: Parcel) {
-  const ready = payoutLineFor(parcel);
-  const inTransit = parcel.entries.filter(entry =>
-    entry.stage === "held" || entry.stage === "handed_over" || entry.stage === "short");
-  return inTransit.reduce((net, entry) => net + entry.amountAgorot, ready.netAgorot);
-}
+export { shipmentAmounts as parcelAmounts, pendingAmount } from "@/domain";
 
 // Only entries included in this batch count. A later refund belongs on a different statement.
 export function payoutBreakdown(lines: PayoutLine[], parcels: Parcel[]) {

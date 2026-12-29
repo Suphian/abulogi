@@ -1,7 +1,7 @@
 import type { DayPlace } from "./api";
 import { pickupOf, placeTitle } from "./pickups";
 import { nextStep } from "./rules";
-import type { Area, LatLng, Parcel, Settings, Shop, Text2 } from "./types";
+import type { Area, LatLng, Parcel, Shop, Text2 } from "./types";
 
 // Approximate town centres. The individual stops are fictional offsets from them.
 export const townPins: Record<string, LatLng> = {
@@ -23,42 +23,62 @@ export function townCentre(town: Text2 | undefined, areas: readonly Area[]): Lat
   return town && (townPins[town.en] ?? areas.find(a => a.localities.some(l => l.en === town.en))?.center);
 }
 
+export function pickupSpot(p: Parcel, shop: Shop, areas: readonly Area[]) {
+  const place = pickupOf({ shops: [shop] }, p);
+  const at = place.at ?? townCentre(place.locality, areas) ?? null;
+  // A saved place can move while a driver still has a booking at the old door.
+  const door = place.at ? [place.at.lat, place.at.lng] : [place.locality?.en, place.landmark];
+  const key = JSON.stringify([shop.id, place.id, ...door]);
+  return { name: placeTitle(shop, place), at, key, id: place.id };
+}
+
+export function middle(points: LatLng[]): LatLng | null {
+  if (!points.length) return null;
+  const lat = points.reduce((sum, p) => sum + p.lat, 0) / points.length;
+  const lng = points.reduce((sum, p) => sum + p.lng, 0) / points.length;
+  return { lat, lng };
+}
+
 function placeKind(p: Parcel): DayPlace["kind"] | null {
   const held = p.holder.kind;
   switch (nextStep(p)) {
     case "none": return null;
-    case "confirm": case "assign_pickup": case "pick_up": case "hand_back": return "shop";
-    case "to_hub": case "assign_delivery": return "hub";
+    case "assign_pickup": case "pick_up": case "hand_back": return "shop";
     case "deliver": return "town";
     // A hold or a failed stop stays where the parcel is.
-    default: return held === "shop" ? "shop" : held === "hub" ? "hub" : "town";
+    default: return held === "shop" ? "shop" : "town";
   }
 }
 
-/** Groups open parcels by where their next handoff happens: the shop's pickup place, the hub or
+/** Groups open parcels by where their next handoff happens: the pickup place or
  * the buyer's town. A town sits on its centre, so a shared map never shows a
  * buyer's door. Pass parcels from a permission-checked read. Places the map
  * cannot locate are left out. */
 export function placesFor(
-  parcels: readonly Parcel[], shops: readonly Shop[], areas: readonly Area[], hub: Settings["hub"],
+  parcels: readonly Parcel[], shops: readonly Shop[], areas: readonly Area[],
 ): DayPlace[] {
   const places = new Map<string, DayPlace>();
+  const keys = new Set<string>();
   for (const p of parcels) {
     const kind = placeKind(p);
     if (!kind) continue;
     const shop = kind === "shop" ? shops.find(s => s.id === p.shopId) : undefined;
-    const stop = shop && pickupOf({ shops }, p);
+    const spot = shop && pickupSpot(p, shop, areas);
     const town = p.buyer.locality;
-    const key = kind === "hub" ? "hub" : kind === "shop" ? "shop:" + (stop?.id ?? p.shopId) : "town:" + town.en;
-    const place = places.get(key);
+    if (kind === "shop" && !spot) continue;
+    const location = spot?.key ?? "town:" + town.en;
+    const place = places.get(location);
     if (place) {
       place.parcels.push(p);
       continue;
     }
-    const at = kind === "hub" ? hub.at : kind === "shop" ? stop?.at
-      : townPins[town.en] ?? areas.find(a => a.id === p.buyer.areaId)?.center;
-    const name = kind === "hub" ? hub.name : kind === "shop" ? shop && stop && placeTitle(shop, stop) : town;
-    if (at && name) places.set(key, { key, kind, name, at, parcels: [p] });
+    const at = spot ? spot.at : townPins[town.en] ?? areas.find(a => a.id === p.buyer.areaId)?.center;
+    if (!at) continue;
+    // Keep coordinates and landmarks out of the dispatch URL.
+    const base = spot ? "shop:" + spot.id : location;
+    const key = keys.has(base) ? base + ":" + p.id : base;
+    keys.add(key);
+    places.set(location, { key, kind, name: spot?.name ?? town, at, parcels: [p] });
   }
   return [...places.values()];
 }

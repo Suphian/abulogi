@@ -21,9 +21,9 @@ test("a customer confirms availability and requests a new day from the tracking 
   await expect(page.getByText(trackingNumber)).toBeVisible();
   const summary = page.getByRole("main").locator("header");
   await expect(summary.getByRole("img", { name: "AbuLogi", exact: true })).toBeVisible();
-  await expect(summary.getByText("Confirmed", { exact: true })).toBeVisible();
-  await expect(summary.getByText(/10:00–14:00/)).toBeVisible();
-  await expect(summary.getByText("₪95", { exact: true })).toBeVisible();
+  await expect(summary.getByText("Pickup confirmed", { exact: true })).toBeVisible();
+  await expect(summary.getByText(/09:00–12:00/)).toBeVisible();
+  await expect(summary.getByText("₪120", { exact: true })).toBeVisible();
   await expect(page.getByText("Wasla Phone Accessories", { exact: true })).toBeVisible();
   await expect(page.getByRole("main")).not.toContainText("Power bank");
   await page.getByRole("link", { name: "Track parcel" }).click();
@@ -55,10 +55,10 @@ test("a buyer receives a support reply, files a separate complaint and rates the
   await expect(page.getByText("Can I pick it up?")).toBeVisible();
   await button(page, "Answer").click();
   const reply = page.getByRole("dialog");
-  await field(reply, "Reply").fill("Yes, at the hub");
+  await field(reply, "Reply").fill("Yes, with the driver");
   await button(reply, "Save reply").click();
   await expect(buyer.getByText(/Support replied about/)).toBeVisible();
-  await expect(buyer.getByText("Yes, at the hub")).toBeVisible();
+  await expect(buyer.getByText("Yes, with the driver")).toBeVisible();
   await button(buyer, "Submit a complaint").click();
   await field(buyer, "What happened?").fill("The box was damaged");
   await button(buyer.getByRole("dialog"), "Submit a complaint").click();

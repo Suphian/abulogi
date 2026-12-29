@@ -22,7 +22,7 @@ export function RunSummary({ run, actions }: { run: RunView; actions?: ReactNode
   const vehicleName = vehicle && (vehicle.name ?? t(vehicleKind[vehicle.kind]));
   const name = driver ? t(driver.name) : t(words.carrier);
   const { timing, startedAt, expectedEnd, latestUpdate, load } = run;
-  // load.open includes assigned pickups and parcels waiting at the hub.
+  // load.open includes all assigned pickups.
   // Physical custody only changes on a scan.
   const parcels = parcelsFor(useAppState(), useActor());
   const onBoard = parcels.filter(({ holder }) => driver

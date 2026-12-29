@@ -6,18 +6,14 @@ import type {
 
 export const holderText: Record<Holder["kind"], Text2> = {
   shop: { en: "At the shop", ar: "في المتجر" },
-  hub: { en: "At the hub", ar: "في مركز الفرز" },
   driver: { en: "With the driver", ar: "مع السائق" },
   carrier: { en: "With the carrier", ar: "مع شركة النقل" },
   buyer: { en: "With the buyer", ar: "مع المستلم" },
 };
 
 export const nextStepText: Record<NextStep, Text2> = {
-  confirm: { en: "Confirm the order", ar: "تأكيد الطلب" },
   assign_pickup: { en: "Assign a pickup driver", ar: "تعيين سائق للاستلام" },
   pick_up: { en: "Pick up from the shop", ar: "الاستلام من المتجر" },
-  to_hub: { en: "Take to the hub", ar: "نقل الطرد إلى مركز الفرز" },
-  assign_delivery: { en: "Assign a delivery driver", ar: "تعيين سائق للتوصيل" },
   start_delivery: { en: "Start delivery", ar: "بدء التوصيل" },
   deliver: { en: "Deliver to the buyer", ar: "التسليم للمستلم" },
   decide: { en: "Review with dispatch", ar: "المراجعة مع منسّق التوصيل" },
@@ -33,10 +29,10 @@ export const runTiming: Record<RunView["timing"], Text2> = {
 };
 
 export const parcelStatus: Record<ParcelStatus, Text2> = {
-  submitted: { en: "Submitted", ar: "تم إرسال الطلب" },
-  confirmed: { en: "Confirmed", ar: "تم تأكيد الطلب" },
-  picked_up: { en: "Picked up", ar: "تم استلام الطرد من المتجر" },
-  out_for_delivery: { en: "Out for delivery", ar: "في الطريق للمستلم" },
+  submitted: { en: "Finding a driver", ar: "جارٍ البحث عن سائق" },
+  confirmed: { en: "Pickup confirmed", ar: "تم تأكيد الاستلام" },
+  picked_up: { en: "Picked up", ar: "تم الاستلام" },
+  out_for_delivery: { en: "On the way", ar: "في الطريق" },
   attempt_failed: { en: "Delivery failed", ar: "تعذّر التسليم" },
   delivered: { en: "Delivered", ar: "تم التسليم" },
   returning: { en: "Returning to shop", ar: "في طريق العودة للمتجر" },
@@ -46,7 +42,6 @@ export const parcelStatus: Record<ParcelStatus, Text2> = {
 
 export const moneyStatus: Record<MoneyStatus, Text2> = {
   to_collect: { en: "To collect", ar: "بانتظار التحصيل" },
-  nothing_to_collect: { en: "Nothing to collect", ar: "لا يوجد مبلغ للتحصيل" },
   part_paid: { en: "Part paid", ar: "دفع المستلم جزءًا من المبلغ" },
   collected: { en: "Collected", ar: "تم التحصيل" },
   short: { en: "Shortage", ar: "نقص في المبلغ" },
@@ -69,7 +64,9 @@ export const entryStage: Record<MoneyEntry["stage"], Text2> = {
 export const ledgerKind: Record<LedgerRow["kind"], Text2> = {
   payment: { en: "Buyer payment", ar: "دفعة من المستلم" },
   refund: { en: "Refund", ar: "مبلغ مُعاد للمستلم" },
-  fee: { en: "Fee", ar: "رسوم" },
+  fee: { en: "AbuLogi fee", ar: "عمولة أبو لوجي" },
+  driver_payment: { en: "Paid to driver", ar: "دُفع للسائق" },
+  driver_fee: { en: "Driver earnings", ar: "أجرة السائق" },
   waived: { en: "Balance waived", ar: "إعفاء من المبلغ المتبقي" },
   handover: { en: "Handover", ar: "تسليم المبلغ للشركة" },
   payout: { en: "Shop payout", ar: "تحويل مستحقات المتجر" },
@@ -130,7 +127,6 @@ export const holdReason: Record<HoldReason, Text2> = {
   area_paused: { en: "Area paused", ar: "التوصيل متوقف مؤقتًا في المنطقة" },
   road_closed: failureReason.road_closed,
   buyer_refused: failureReason.buyer_refused,
-  check_order: { en: "Order needs checking", ar: "الطلب بحاجة لمراجعة" },
   other: failureReason.other,
 };
 
@@ -175,16 +171,15 @@ export const driverUpdateKind: Record<DriverUpdateKind, Text2> = {
 
 export const parcelEventType: Record<ParcelEventType, Text2> = {
   submitted: parcelStatus.submitted,
+  pickup_cancelled: { en: "Pickup cancelled", ar: "أُلغي الاستلام" },
   edited: { en: "Order edited", ar: "تم تعديل الطلب" },
   cancelled: { en: "Order cancelled", ar: "تم إلغاء الطلب" },
-  pickup_requested: { en: "Pickup requested", ar: "طلب المتجر استلام الطرد" },
   pickup_changed: { en: "Pickup location changed", ar: "غيّر المتجر موقع الاستلام" },
   confirmed: parcelStatus.confirmed,
   window_changed: { en: "Delivery window changed", ar: "تغيّر موعد التوصيل" },
   assigned: { en: "Assigned for delivery", ar: "تم تحديد من سيوصّل الطرد" },
   unassigned: { en: "Driver removed", ar: "أُلغي تعيين السائق" },
   picked_up: parcelStatus.picked_up,
-  arrived_hub: { en: "Arrived at sorting hub", ar: "وصل الطرد إلى مركز الفرز" },
   out_for_delivery: parcelStatus.out_for_delivery,
   driver_update: { en: "Driver update", ar: "تحديث من السائق" },
   photo_added: { en: "Photo added", ar: "أُضيفت صورة" },
@@ -263,8 +258,8 @@ export const errorText: Record<ErrorCode, Text2> = {
     ar: "المبلغ أعلى من الحد المسموح. راجع المبلغ أو تواصل مع الدعم.",
   },
   amount_mismatch: {
-    en: "Enter the exact amount due. Don’t add a delivery fee.",
-    ar: "أدخل المبلغ المطلوب بالضبط دون إضافة أجرة التوصيل.",
+    en: "Enter the total including delivery.",
+    ar: "أدخل المجموع مع أجرة التوصيل.",
   },
   part_payment_off: {
     en: "Part payment is off. Collect the full amount or report a failed delivery.",
@@ -306,9 +301,9 @@ export const errorText: Record<ErrorCode, Text2> = {
     en: "This driver’s vehicle can’t take this parcel. Choose another driver.",
     ar: "وسيلة نقل هذا السائق لا تناسب الطرد. اختر سائقًا آخر.",
   },
-  area_full: {
-    en: "This area is fully booked that day. Choose another day.",
-    ar: "لا توجد مواعيد متاحة في هذه المنطقة يومها. اختر يومًا آخر.",
+  bad_pickup_time: {
+    en: "Choose a pickup time within the next 14 days.",
+    ar: "اختر موعد استلام من الآن وحتى 14 يومًا.",
   },
   retry_used: {
     en: "You’ve used the one retry. Arrange a return to the shop.",

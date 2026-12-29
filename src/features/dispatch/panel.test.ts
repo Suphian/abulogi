@@ -45,8 +45,6 @@ describe("dispatch requests", () => {
   it("shows a failed attempt, a hold, a refusal and missing notes", () => {
     expect(request(parcelFor(state, actor, "ABU-1018")!)).toEqual(["scheduleRetry", ["Problem", "Delivery failed"],
       ["Reason", "No answer"], ["Reported by", "Karam"], ["Note", "None"]]);
-    expect(request(parcelFor(state, actor, "ABU-1025")!)).toEqual(["liftHold",
-      ["Problem", "Order needs checking"], ["Note", "Check the phone number"]]);
     expect(request(parcelFor(state, actor, "ABU-1027")!)).toEqual(["liftHold",
       ["Problem", "Buyer refused"], ["Reason", "I didn’t order it"]]);
   });
@@ -59,8 +57,8 @@ describe("dispatch requests", () => {
       .toEqual(["changeWindow", ["Asked by", "Jamal"], ["New day", expect.stringContaining("28 Dec")], ["Message", "None"]]);
   });
 
-  it("identifies an order to check, a missing driver and a delay without a question", () => {
-    expect(request(parcelFor(state, actor, "ABU-1031")!)).toEqual(["confirmParcel", ["Order", "To check"]]);
+  it("identifies a missing driver and a delay without a question", () => {
+    expect(request(parcelFor(state, actor, "ABU-1031")!)).toEqual(["assignParcels", ["Problem", "No driver"]]);
     expect(request(parcelFor(state, actor, "ABU-1038")!)).toEqual(["assignParcels", ["Problem", "No driver"]]);
     expect(request(parcel, "en", { ...state, issues: [] })).toEqual(["placeHold", ["Problem", "Delivery delay"]]);
   });
@@ -69,7 +67,6 @@ describe("dispatch requests", () => {
 describe("parcel details", () => {
   it.each<[Holder, string, string]>([
     [{ kind: "shop" }, "Shop Khutwa Shoes", "متجر أحذية خطوة"],
-    [{ kind: "hub" }, "Hebron sorting hub", "مركز الفرز في الخليل"],
     [{ kind: "carrier" }, "Carrier South Express", "شركة النقل سريع الجنوب"],
     [{ kind: "buyer" }, "Buyer", "المستلم"],
     [parcel.holder, "Driver Karam", "السائق كرم"],
@@ -80,8 +77,8 @@ describe("parcel details", () => {
   });
 
   it("keeps the promised range when late and uses delivery time once delivered", () => {
-    expect(parcelTime(parcel, now, "en")).toBe("Today, 10:00–14:00");
-    expect(parcelTime(parcel, now, "ar")).toBe("اليوم، \u206610:00–14:00\u2069");
+    expect(parcelTime(parcel, now, "en")).toBe("Today, 14:00–17:00");
+    expect(parcelTime(parcel, now, "ar")).toBe("اليوم، \u206614:00–17:00\u2069");
     expect(parcelTime({ ...parcel, window: null }, now, "en")).toBe("Not set");
     expect(parcelTime({ ...parcel, window: null }, now, "ar")).toBe("غير محدد");
     const later = { ...parcel, window: { ...parcel.window!, day: "2026-12-28" } };

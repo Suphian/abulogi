@@ -9,8 +9,10 @@ import { Icon } from "@/ui/icons";
 import { MissingStop, useDriverDay, useStop } from "./driver";
 import { DriverTools } from "./DriverTools";
 import { Location } from "./Location";
+import { NewWork } from "./online/NewWork";
+import { words as onlineWords } from "./online/strings";
 import { parcelId } from "./qr";
-import { scanId } from "./route";
+import { nextVisit, scanId } from "./route";
 import { StopDetail } from "./StopScreen";
 import { StopsList } from "./StopsList";
 import { words } from "./strings";
@@ -30,9 +32,11 @@ function Stops() {
   const parcel = useStop(id ?? "") ?? day?.run.doneToday.find(p => p.id === id);
   const [query, setQuery] = useState("");
   const [map, setMap] = useState(true);
+  const [location, setLocation] = useState<boolean | "online">(false);
   const title = t(parcelsView ? words.parcels : words.stops);
   if (!day) return <Workspace title={title}><MissingStop /></Workspace>;
   const { run } = day;
+  const busy = !!nextVisit(day.sections);
   const path = parcelsView ? "/driver?view=parcels" : "/driver";
 
   function open(stop: string) {
@@ -78,7 +82,8 @@ function Stops() {
           {!parcelsView && <>
             {run.left > 0 && <IconButton label={t(map ? words.hideMap : words.map)} icon={<Icon name="map" />}
               aria-expanded={map} onClick={() => setMap(!map)} />}
-            <Location route={run} />
+            <Location route={run} open={!!location} setOpen={setLocation}
+              why={location === "online" ? t(onlineWords.closer) : undefined} />
           </>}
           <DriverTools route={run} open={open} parcelsView={parcelsView} />
         </>
@@ -90,6 +95,8 @@ function Stops() {
           {parcel ? <StopDetail key={parcel.id} parcel={parcel} /> : <MissingStop />}
         </div>,
       }}>
+      {!parcelsView && <NewWork busy={busy} main={!busy && id === null}
+        onOnline={() => { if (!run.position) setLocation("online"); }} />}
       <StopsList day={day} parcelsView={parcelsView} map={map} selected={id} open={open} />
     </Workspace>
   );

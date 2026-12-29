@@ -1,6 +1,24 @@
 import type { Balance, TrackEvent } from "./api";
-import type { MoneyEntry, MoneyStatus, Parcel, Payout, PayoutLine, Settings } from "./types";
+import type { Agorot, AppState, MoneyEntry, MoneyStatus, Parcel, Payout, PayoutLine, Settings } from "./types";
 import { dayOf } from "./rules";
+
+// Round the cumulative amount once. Splitting a receipt must not create extra agorot.
+function serviceCharge(amount: Agorot, bps: number) {
+  return Math.floor(amount / 10000) * bps + Math.round((amount % 10000) * bps / 10000);
+}
+
+export function pricesFor(itemAgorot: Agorot, feeAgorot: Agorot, settings: Settings) {
+  const amountDueAgorot = itemAgorot + feeAgorot;
+  return { amountDueAgorot, feeAgorot, serviceFeeAgorot: serviceCharge(amountDueAgorot, settings.serviceFeeBps) };
+}
+
+export function itemDue(p: Parcel) {
+  return p.amountDueAgorot - p.feeAgorot;
+}
+
+export function split(collectedAgorot: Agorot, feeAgorot: Agorot, serviceFeeAgorot: Agorot) {
+  return { collectedAgorot, feeAgorot, serviceFeeAgorot, netAgorot: collectedAgorot - feeAgorot - serviceFeeAgorot };
+}
 
 export function signed(e: MoneyEntry) {
   return e.kind === "payment" ? e.amountAgorot : -e.amountAgorot;
@@ -16,14 +34,13 @@ export function balanceOf(p: Parcel): Balance {
   const waivedAgorot = p.balanceWaived?.amountAgorot ?? 0;
   // A refund is money returned, never a new debt.
   const closed = ["cancelled", "returning", "returned"].includes(p.status);
-  const balanceAgorot = closed ? 0 : Math.max(0, dueAgorot - paidAgorot - waivedAgorot);
+  const balanceAgorot = closed ? 0 : p.collectionBalanceAgorot ?? Math.max(0, dueAgorot - paidAgorot - waivedAgorot);
   return { dueAgorot, paidAgorot, refundedAgorot, waivedAgorot, balanceAgorot };
 }
 
 /** What the buyer paid is independent of reconciliation and shop payouts. */
 export function buyerPayment(p: Parcel) {
   const b = balanceOf(p);
-  if (p.payment === "prepaid") return { status: "paid_to_shop" } as const;
   if (b.refundedAgorot) return { status: "refunded", amount: b.refundedAgorot } as const;
   if (b.waivedAgorot) return { status: "waived", amount: b.waivedAgorot } as const;
   if (b.paidAgorot >= b.dueAgorot && b.paidAgorot) return { status: "paid", amount: b.paidAgorot } as const;
@@ -34,7 +51,6 @@ export function buyerPayment(p: Parcel) {
 
 /** Only use entries visible to this reader. A refund never reopens a balance. */
 export function paymentSteps(p: Parcel, canForecast: boolean): TrackEvent[] {
-  if (p.payment === "prepaid") return [{ id: "prepaid", type: "paid_to_shop", at: p.createdAt }];
   const steps: TrackEvent[] = [];
   let paid = 0;
   for (const entry of [...p.entries].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))) {
@@ -59,13 +75,13 @@ export function paymentSteps(p: Parcel, canForecast: boolean): TrackEvent[] {
 export function moneyStatus(p: Parcel, payouts: Payout[]): MoneyStatus {
   if (p.status === "cancelled" || (p.status === "returned" && !p.returnFeeAgorot)) return "closed";
   if (p.status !== "delivered" && p.status !== "returned") {
-    return p.payment === "prepaid" ? "nothing_to_collect" : "to_collect";
+    return "to_collect";
   }
   const b = balanceOf(p);
   if (b.balanceAgorot) return "part_paid";
   if (b.paidAgorot && b.refundedAgorot === b.paidAgorot) return "refunded";
   if (!p.entries.length) {
-    // Prepaid deliveries and charged returns only have a fee line.
+    // A charged return has no customer receipt.
     if (!p.feePayoutId) return "reconciled";
     return payouts.find(x => x.id === p.feePayoutId)?.status === "paid" ? "paid" : "in_payout";
   }
@@ -77,30 +93,103 @@ export function moneyStatus(p: Parcel, payouts: Payout[]): MoneyStatus {
   return "paid";
 }
 
-export function feeDue(p: Parcel) {
-  return p.status === "delivered" ? p.feeAgorot : p.status === "returned" ? p.returnFeeAgorot : 0;
+// Use the same rounded increments for the ledger, driver earnings and payouts.
+export function receiptShare(p: Parcel, e: MoneyEntry, before: Agorot) {
+  const paid = before + (e.kind === "payment" ? e.amountAgorot : 0);
+  const driver = Math.min(paid, p.feeAgorot) - Math.min(before, p.feeAgorot);
+  const service = serviceCharge(paid, p.serviceFeeBps) - serviceCharge(before, p.serviceFeeBps);
+  return { paid, driver, service };
+}
+
+// Allocate in receipt order, even if the bank matches a later installment first.
+// Refunds reduce only the shop's share. A return is charged once without a receipt.
+export function sharesFor(p: Parcel, include: (entry: MoneyEntry) => boolean = () => true, includeReturn = true) {
+  if (p.status === "returned" && includeReturn) return split(0, p.returnFeeAgorot, 0);
+  let paid = 0, collected = 0, driver = 0, service = 0;
+  for (const e of p.entries) {
+    const share = receiptShare(p, e, paid);
+    paid = share.paid;
+    if (!include(e)) continue;
+    collected += signed(e);
+    driver += share.driver;
+    service += share.service;
+  }
+  return split(collected, driver, service);
+}
+
+export function shipmentAmounts(p: Parcel) {
+  const back = p.status === "returning" || p.status === "returned";
+  const open = !back && p.status !== "cancelled" && p.status !== "delivered";
+  const amounts = open ? split(p.amountDueAgorot, p.feeAgorot, p.serviceFeeAgorot) : sharesFor(p);
+  return { back, fee: amounts.feeAgorot, service: amounts.serviceFeeAgorot, net: amounts.netAgorot };
 }
 
 export function payoutLineFor(p: Parcel): PayoutLine {
-  const entries = p.entries.filter(e => e.stage === "reconciled");
-  const collectedAgorot = entries.reduce((sum, e) => sum + signed(e), 0);
-  const feeAgorot = p.feePayoutId ? 0 : feeDue(p);
-  return { parcelId: p.id, entryIds: entries.map(e => e.id), collectedAgorot, feeAgorot,
-    netAgorot: collectedAgorot - feeAgorot };
+  const ready = (e: MoneyEntry) => e.stage === "reconciled";
+  return { parcelId: p.id, entryIds: p.entries.filter(ready).map(e => e.id),
+    ...sharesFor(p, ready, !p.feePayoutId) };
+}
+
+export function payoutTotals(lines: PayoutLine[]) {
+  const collectedAgorot = lines.reduce((sum, l) => sum + l.collectedAgorot, 0);
+  const driverFeesAgorot = lines.reduce((sum, l) => sum + l.feeAgorot, 0);
+  const serviceFeesAgorot = lines.reduce((sum, l) => sum + l.serviceFeeAgorot, 0);
+  const feesAgorot = driverFeesAgorot + serviceFeesAgorot;
+  return { collectedAgorot, driverFeesAgorot, serviceFeesAgorot, feesAgorot, netAgorot: collectedAgorot - feesAgorot };
 }
 
 export function payable(p: Parcel) {
   if (p.status === "returned") return !p.feePayoutId && p.returnFeeAgorot > 0;
-  return p.status === "delivered" && (p.entries.some(e => e.stage === "reconciled") ||
-    (p.payment === "prepaid" && !p.feePayoutId));
+  return p.status === "delivered" && p.entries.some(e => e.stage === "reconciled");
 }
 
-// A fee leaves this total when its batch is paid, even if a later refund arrives.
+export function pendingAmount(p: Parcel) {
+  return sharesFor(p, e => e.stage !== "in_payout" && e.stage !== "settled", !p.feePayoutId).netAgorot;
+}
+
 export function outstanding(p: Parcel) {
-  const entries = p.entries.filter(e => e.stage !== "settled");
-  const feePaid = p.feePayoutId && !entries.some(e => e.payoutId === p.feePayoutId) &&
-    (p.entries.length || p.money === "paid");
-  return entries.reduce((sum, e) => sum + signed(e), 0) - (feePaid ? 0 : feeDue(p));
+  return sharesFor(p, e => e.stage !== "settled", p.money !== "paid").netAgorot;
+}
+
+/** Show the agreed fee until handoff, then only what was earned. */
+export function driverPayFor(p: Parcel, settings: Settings) {
+  switch (p.status) {
+    case "cancelled": return 0;
+    case "returning": return settings.returnFeeAgorot;
+    case "returned": case "delivered": return sharesFor(p).feeAgorot;
+    default: return p.feeAgorot;
+  }
+}
+
+// A fee can be earned without a cash receipt, including a signed return or an
+// installment taken by finance. Subtract amounts already accounted for on earlier shifts.
+export function shiftAmounts(state: AppState, driverId: string) {
+  const accounted = new Map<string, number>();
+  for (const r of state.remittances) {
+    if (r.source.kind !== "driver" || r.source.userId !== driverId) continue;
+    for (const fee of r.driverFees ?? []) {
+      accounted.set(fee.parcelId, (accounted.get(fee.parcelId) ?? 0) + fee.amountAgorot);
+    }
+  }
+  let totalAgorot = 0, electronicAgorot = 0, earnedAgorot = 0;
+  const driverFees = [];
+  for (const p of state.parcels) {
+    for (const e of p.entries) {
+      if (e.stage !== "held" || e.by !== driverId) continue;
+      if (e.method === "cash") totalAgorot += e.amountAgorot;
+      else electronicAgorot += e.amountAgorot;
+    }
+    if (p.assignee?.kind !== "driver" || p.assignee.userId !== driverId) continue;
+    if (p.status !== "delivered" && p.status !== "returned") continue;
+    const amountAgorot = driverPayFor(p, state.settings) - (accounted.get(p.id) ?? 0);
+    if (amountAgorot > 0) {
+      driverFees.push({ parcelId: p.id, amountAgorot });
+      earnedAgorot += amountAgorot;
+    }
+  }
+  const keepAgorot = Math.min(totalAgorot, earnedAgorot);
+  return { totalAgorot, collectedAgorot: totalAgorot + electronicAgorot, electronicAgorot, earnedAgorot, driverFees, keepAgorot,
+    handOverAgorot: totalAgorot - keepAgorot, driverOwedAgorot: earnedAgorot - keepAgorot };
 }
 
 export function isOverdue(p: Parcel, settings: Settings, now: Date) {

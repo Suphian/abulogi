@@ -2,6 +2,7 @@ import { emailFor } from "./identity";
 import { assigned, has } from "./access";
 import { accountNumbers } from "./contact";
 import { fail, required, type Context, type Handlers } from "./context";
+import { goOffline } from "./online";
 import { isAmount, isTime, mobile, validPoint } from "./rules";
 import { checkPayoutAccount } from "./signup";
 import type { Role, Text2, User } from "./types";
@@ -54,6 +55,7 @@ function numbers(person?: Pick<User, "phone" | "whatsapp">) {
  * can't clean up after itself: by then its session is gone. */
 function endSessions(ctx: Context, u: User, sessionId?: string) {
   u.sessions = sessionId ? u.sessions.filter(s => s.id !== sessionId) : [];
+  goOffline(u);
   ctx.state.driverLocations = ctx.state.driverLocations.filter(l => l.userId !== u.id || l.source !== "phone");
 }
 
@@ -104,7 +106,7 @@ export const admin = {
     if (ctx.state.users.some(other => other !== u && other.phone && mobile(other.phone) === next.phone)) fail("contact_taken", "phone");
     ctx.audit("user", userId, numbers(u), numbers(next));
     // A new sign-in number ends every session. A new WhatsApp number does not.
-    if (u.phone !== next.phone) endSessions(ctx, u);
+    if (mobile(u.phone ?? "") !== next.phone) endSessions(ctx, u);
     Object.assign(u, next);
   },
   setVehicle(ctx, { userId, vehicle }) {
@@ -122,6 +124,7 @@ export const admin = {
     if (u.status !== "active") fail("wrong_status");
     u.status = "suspended";
     u.sessions = [];
+    goOffline(u);
     ctx.state.driverLocations = ctx.state.driverLocations.filter(l => l.userId !== userId);
   },
   reactivateUser(ctx, { userId }) {
@@ -161,9 +164,10 @@ export const admin = {
     name(area.name);
     if (!isTime(area.cutoff)) fail("missing_field", "cutoff");
     if (!validPoint(area.center)) fail("missing_field", "center");
-    if (![area.costAgorot, area.feeAgorot, area.dailyCapacity].every(isAmount)) fail("bad_amount");
+    if (!isAmount(area.feeAgorot) || !area.feeAgorot) fail("bad_amount", "feeAgorot");
+    if (!isAmount(area.dailyCapacity)) fail("bad_amount", "dailyCapacity");
     const id = current?.id ?? ctx.env.newId();
-    const price = (a: typeof area) => [a.feeAgorot, a.costAgorot, a.dailyCapacity, a.cutoff, a.active].join(" ");
+    const price = (a: typeof area) => [a.feeAgorot, a.dailyCapacity, a.cutoff, a.active].join(" ");
     ctx.audit("area", id, current ? price(current) : "", price(area));
     const next = { ...area, id, paused: current?.paused ?? null };
     if (current) Object.assign(current, next);
@@ -173,7 +177,7 @@ export const admin = {
     if (!isTime(settings.openFrom) || !isTime(settings.openTo) || settings.openFrom >= settings.openTo) {
       fail("missing_field", "openFrom");
     }
-    if (!validPoint(settings.hub.at)) fail("missing_field", "hub");
+    if (!isAmount(settings.serviceFeeBps) || settings.serviceFeeBps > 10000) fail("bad_amount", "serviceFeeBps");
     if (![settings.maxAmountDueAgorot, settings.returnFeeAgorot, settings.payoutDueDays,
       ...Object.values(settings.sizeSurchargeAgorot)].every(isAmount)) fail("bad_amount");
     const old = ctx.state.settings;

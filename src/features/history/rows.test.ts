@@ -56,7 +56,7 @@ describe("settings history", () => {
     expect(store.after).not.toContain("Demo Bank");
     expect(describeChange("changeRoles", "dispatcher, yatta", "en", new Map([["yatta", "Yatta"]])))
       .toBe("Dispatcher · Yatta");
-    expect(describeChange("saveSettings", 'openFrom="07:00", hub={"name":', "en", new Map()))
+    expect(describeChange("saveSettings", 'openFrom="07:00", carrierName={"en":', "en", new Map()))
       .toContain("Details incomplete");
   });
 

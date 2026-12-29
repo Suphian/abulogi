@@ -1,20 +1,35 @@
 import { useState } from "react";
 import { MapLink, WindowText } from "@/components";
-import { useAppState, useRun } from "@/data";
+import { useRun } from "@/data";
 import type { RunView } from "@/domain";
 import { deliveryPlan } from "@/domain/optimize";
 import { errorText, useLang } from "@/i18n";
 import { Button, Dialog, Ltr, Notice, Row, Stack, Text } from "@/ui";
 import { Icon } from "@/ui/icons";
 import { Scanner } from "./Scanner";
-import { words as w } from "./strings";
+import { visit, words as w } from "./strings";
 
 function Plan({ route, close }: { route: RunView; close: () => void }) {
-  const plan = deliveryPlan(route, useAppState().settings.hub.at);
+  const plan = deliveryPlan(route);
   const { t, say } = useLang();
   const run = useRun();
   const [error, setError] = useState("");
-  if (!plan) return <Text>{t(w.noneReady)}</Text>;
+  if (!plan) {
+    // Pickups and returns lock the order, but the driver still needs directions.
+    const remaining = route.points.filter(point => !point.doneAt);
+    if (!remaining.length || !route.estimateFrom) return <Text>{t(w.noneReady)}</Text>;
+    return <Stack>
+      <Text strong>{t(w.currentOrder)}</Text>
+      <Text>{t(w.distance, { n: route.estimateFrom.distanceKm.toFixed(1) })}</Text>
+      {remaining.map(point => <Row key={point.key} className="justify-between">
+        <Stack gap={1}>
+          <Text strong>{t(point.name)}</Text>
+          <Text tone="muted">{t(visit[point.kind])}</Text>
+        </Stack>
+        <MapLink directions pin={point.at ?? undefined} place={t(point.name)}>{t(w.navigate)}</MapLink>
+      </Row>)}
+    </Stack>;
+  }
   const { before, after, order } = plan;
   return <Stack>
     <div className="ui-highlight">

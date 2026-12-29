@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { useAppState, useRun } from "@/data";
+import { middle } from "@/domain/places";
+import { useRun } from "@/data";
 import { roadBetween } from "@/data/roads";
 import { watchRouteTimer } from "@/data/ticker";
 import type { RunView } from "@/domain";
@@ -12,12 +13,12 @@ import { pointAt } from "@/ui/map";
 import { usePermission } from "./driver";
 import { words } from "./strings";
 
-export function Location({ route }: { route: RunView }) {
+export function Location({ route, open, setOpen, why }: {
+  route: RunView; open: boolean; setOpen(open: boolean): void; why?: string;
+}) {
   const { t } = useLang();
   const run = useRun();
   const allowed = usePermission();
-  const hub = useAppState().settings.hub.at;
-  const [open, setOpen] = useState(false);
   const [phone, setPhone] = useState(false);
   const [failed, setFailed] = useState(false);
   const [driving, setDriving] = useState(false);
@@ -74,8 +75,7 @@ export function Location({ route }: { route: RunView }) {
   // Rebuild the path only at a handoff, not every time a fix is published.
   const beginLeg = useEffectEvent(() => {
     if (!target) return;
-    const visited = route.points.filter(p => p.doneAt && p.at).sort((a, b) => b.doneAt!.localeCompare(a.doneAt!));
-    const start = route.position?.source === "pretend" ? route.position : visited[0]?.at ?? hub;
+    const start = route.position ?? middle(route.points.flatMap(point => point.at ?? [])) ?? target;
     const path = roadBetween(start, target);
     // The shared map interpolates between fixes. Publish demo progress to
     // other tabs too, stopping just before the next recorded handoff.
@@ -110,6 +110,7 @@ export function Location({ route }: { route: RunView }) {
       <IconButton label={t(words.location)} icon={<Icon name="locate" />} onClick={() => setOpen(true)} />
       <Dialog open={open} onClose={() => setOpen(false)} title={t(words.location)} closeLabel={t(words.close)}>
         <Stack gap={3}>
+          {why && <Text>{why}</Text>}
           <Checkbox role="switch" label={t(words.share)} checked={phone}
             onChange={event => event.currentTarget.checked ? share() : stop()} />
           <Text tone="muted">{t(words.local)}</Text>

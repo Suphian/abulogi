@@ -6,25 +6,24 @@ import { holdReason, issueTopic, useLang, useStoredField } from "@/i18n";
 import {
   Button, Checkbox, DayInput, Dialog, Field, Ltr, Row, Select, Stack, Text, TextArea, TimeInput,
 } from "@/ui";
-import { Assignment, HubScan } from "./Assignment";
-import { assignmentTarget, checkInTarget, shiftDay } from "./model";
+import { Assignment } from "./Assignment";
+import { assignmentTarget, shiftDay } from "./model";
 import { Failure, useDispatch, useSave } from "./shared";
 import { s } from "./strings";
 import { b } from "./briefing/strings";
 
 export const actions = {
-  confirmParcel: s.confirm, changeWindow: s.change, scheduleRetry: s.retry, assignParcels: s.assign,
+  cancelPickup: s.cancelPickup, changeWindow: s.change, scheduleRetry: s.retry, assignParcels: s.assign,
   placeHold: s.hold, liftHold: s.lift, logContact: s.call, startReturn: s.startReturn,
-  resolveIssue: s.resolve, openIssue: s.openIssue, arriveAtHub: s.arrived,
+  resolveIssue: s.resolve, openIssue: s.openIssue,
 };
 export type Action = keyof typeof actions;
 
 export function visibleActions(p: Parcel, allowed: (type: Command["type"]) => boolean, paused: boolean) {
   const result: Action[] = [];
-  if (p.status === "submitted") result.push("confirmParcel");
+  if (p.status === "confirmed") result.push("cancelPickup");
   if (["confirmed", "picked_up", "out_for_delivery"].includes(p.status)) result.push("changeWindow");
   if (assignmentTarget(p)) result.push("assignParcels");
-  if (checkInTarget(p)) result.push("arriveAtHub");
   if (p.status === "attempt_failed" && !p.retryUsed && !p.hold) result.push("scheduleRetry");
   if (p.hold) {
     if (p.hold.reason !== "area_paused" || !paused) result.push("liftHold");
@@ -69,7 +68,7 @@ export function WindowFields({ parcel, retry, error }: { parcel?: Parcel; retry?
   );
 }
 
-const reasons: HoldReason[] = ["check_order", "road_closed", "buyer_refused", "other"];
+const reasons: HoldReason[] = ["road_closed", "buyer_refused", "other"];
 
 function ParcelForm({ parcel, action, issue, onClose }: {
   parcel: Parcel; action: Action; issue?: Issue; onClose(): void;
@@ -79,8 +78,7 @@ function ParcelForm({ parcel, action, issue, onClose }: {
   const { save, error, reset } = useSave(onClose);
   const parcelId = parcel.id;
   if (action === "assignParcels") return <Assignment parcels={[parcel]} onClose={onClose} />;
-  if (action === "arriveAtHub") return <HubScan ids={[parcelId]} onClose={onClose} />;
-  const hasWindow = action === "confirmParcel" || action === "changeWindow" || action === "scheduleRetry";
+  const hasWindow = action === "changeWindow" || action === "scheduleRetry";
   const noteLabel = action === "startReturn" ? s.reason : action === "resolveIssue" ? s.resolution : s.note;
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -89,7 +87,8 @@ function ParcelForm({ parcel, action, issue, onClose }: {
     const value = (key: string) => String(data.get(key) ?? "").trim();
     const window = { day: value("day"), from: value("from"), to: value("to") };
     switch (action) {
-      case "confirmParcel": case "changeWindow": return save({ type: action, parcelId, window });
+      case "cancelPickup": return save({ type: action, parcelIds: [parcelId] });
+      case "changeWindow": return save({ type: action, parcelId, window });
       case "scheduleRetry": return save({ type: action, parcelId, window, buyerAgreed: data.has("agreed") });
       case "placeHold": return save({ type: action, parcelId, reason: value("reason") as HoldReason, note });
       case "logContact": return save({ type: action, parcelId, who: value("who") === "shop" ? "shop" : "buyer", note });
@@ -105,7 +104,7 @@ function ParcelForm({ parcel, action, issue, onClose }: {
           <Row><Ltr>{parcelId}</Ltr><bdi>{say(parcel.contents)}</bdi></Row>
           {issue && <Text><bdi>{say(issue.note)}</bdi></Text>}
           {hasWindow && <WindowFields parcel={parcel} retry={action === "scheduleRetry"} />}
-          {hasWindow && action !== "confirmParcel" && <Text tone="muted" size="small">{t(b.notify)}</Text>}
+          {hasWindow && <Text tone="muted" size="small">{t(b.notify)}</Text>}
           {action === "logContact" && (
             <Field label={t(s.who)}>
               <Select name="who" options={[{ value: "buyer", label: t(s.buyer) }, { value: "shop", label: t(s.shop) }]} />
@@ -121,7 +120,8 @@ function ParcelForm({ parcel, action, issue, onClose }: {
               <Select name="topic" options={Object.entries(issueTopic).map(([value, title]) => ({ value, label: t(title) }))} />
             </Field>
           )}
-          {!hasWindow && (
+          {action === "cancelPickup" && <Text>{t(s.backOnBoard)}</Text>}
+          {!hasWindow && action !== "cancelPickup" && (
             <Field label={t(noteLabel)} optional={action === "placeHold" ? t(s.optional) : undefined}>
               <TextArea name="note" required={action !== "placeHold"} dir="auto" {...noteInput} />
             </Field>

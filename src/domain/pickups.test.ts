@@ -32,19 +32,13 @@ function order(f: Fixture, pickup?: PickupChoice, who = shop, extra: Partial<Par
   return id;
 }
 
-function confirmed(f: Fixture, pickup?: PickupChoice, who = shop) {
-  const parcelId = order(f, pickup, who);
-  f.run(dispatch, { type: "confirmParcel", parcelId, window });
-  return parcelId;
-}
-
 function accept(f: Fixture, parcelId: string) {
   f.run(dispatch, { type: "assignParcels", parcelIds: [parcelId], assignee: { kind: "driver", userId: driver } });
   return parcelId;
 }
 
 /** Confirmed and with a driver, ready to be collected. */
-const ready = (f: Fixture, pickup?: PickupChoice, who = shop) => accept(f, confirmed(f, pickup, who));
+const ready = (f: Fixture, pickup?: PickupChoice, who = shop) => accept(f, order(f, pickup, who));
 
 const run = (f: Fixture, id = driver) => runFor(f.s, user(id), id, window.day, f.now)!;
 // The way every screen reads it: a parcel this person may see, then its place.
@@ -160,15 +154,15 @@ describe("where a parcel is collected", () => {
     const f = fixture();
     const mine = add(f), id = order(f, { placeId: mine.id });
     f.run(shop, { type: "removePickupPlace", placeId: mine.id });
-    f.run(shop, { type: "editParcel", parcelId: id, draft: { ...draft, contents: "Boots" } });
-    expect(f.parcel(id).contents).toBe("Boots");
+    f.run(shop, { type: "editParcel", parcelId: id, draft: { ...draft, buyer: { ...draft.buyer, landmark: "Gate 2" } } });
+    expect(f.parcel(id).buyer.landmark).toBe("Gate 2");
     expect(seen(f, shop, id)).toEqual(mine);
   });
 
   it("follows a correction until a driver accepts", () => {
     const f = fixture();
-    const mine = add(f), accepted = ready(f, { placeId: mine.id }), waiting = confirmed(f, { placeId: mine.id });
-    const elsewhere = confirmed(f);
+    const mine = add(f), accepted = ready(f, { placeId: mine.id }), waiting = order(f, { placeId: mine.id });
+    const elsewhere = order(f);
     const moved = { ...mine, at: { lat: 31.541, lng: 35.052 } };
     const history = f.parcel(elsewhere).history.length;
     f.run(shop, { type: "savePickupPlace", place: moved });
@@ -176,11 +170,11 @@ describe("where a parcel is collected", () => {
     expect(f.parcel(waiting).history.at(-1)).toMatchObject({ type: "pickup_changed", by: shop });
     expect(seen(f, driver, accepted)).toEqual(mine);
     expect(f.parcel(elsewhere).history).toHaveLength(history);
-    // Still one stop there today, at the newest pin.
+    // Both drivers' agreements stand, even when the same saved place moved.
     accept(f, waiting);
-    expect(run(f).points.filter(p => p.parcelIds.includes(waiting))[0]).toMatchObject({
-      at: moved.at, parcelIds: [accepted, waiting],
-    });
+    const stops = run(f).points.filter(p => p.kind === "shop");
+    expect(stops.find(p => p.parcelIds.includes(waiting))).toMatchObject({ at: moved.at, parcelIds: [waiting] });
+    expect(stops.find(p => p.parcelIds.includes(accepted))).toMatchObject({ at: mine.at, parcelIds: [accepted] });
   });
 
   it("follows the shop's address until the shop saves a list", () => {
@@ -196,17 +190,26 @@ describe("where a parcel is collected", () => {
     expect(seen(f, dispatch, id)).toMatchObject({ id: "shop-home", name: garage.name, at });
   });
 
+  it("keeps the accepted shop address even when the office moves the shop", () => {
+    const f = fixture();
+    const id = ready(f, undefined, lina);
+    const home = f.s.shops.find(s => s.id === "shop-home")!;
+    f.run(admin, { type: "saveShop", shop: { ...home, at: garage.at } });
+    expect(seen(f, driver, id)?.at).toEqual(home.at);
+    expect(seen(f, dispatch, order(f, undefined, lina))?.at).toEqual(garage.at);
+  });
+
   it("changes until a driver accepts, and not after", () => {
     const f = fixture();
-    const mine = add(f), id = confirmed(f), store = places(f)[0];
+    const mine = add(f), id = order(f), store = places(f)[0];
     const change = (pickup: PickupChoice): Command => ({ type: "changePickup", parcelId: id, pickup });
     const correct = (pickup?: PickupChoice): Command => ({ type: "editParcel", parcelId: id,
-      draft: { ...draft, contents: "Boots", invoiceNumber: id, pickup } });
+      draft: { ...draft, buyer: { ...draft.buyer, landmark: "Gate 2" }, invoiceNumber: id, pickup } });
     const reply = f.parcel(id).buyerReply;
     expect(canChangePickup(f.parcel(id))).toBe(true);
     f.run(shop, change({ placeId: mine.id }));
     expect(seen(f, dispatch, id)).toEqual(mine);
-    expect(f.parcel(id)).toMatchObject({ status: "confirmed", buyerReply: reply });
+    expect(f.parcel(id)).toMatchObject({ status: "submitted", buyerReply: reply });
     const events = f.parcel(id).history.length;
     f.run(shop, change({ placeId: mine.id }));
     expect(f.parcel(id).history).toHaveLength(events);
@@ -217,10 +220,10 @@ describe("where a parcel is collected", () => {
     f.blocked(shop, change({ placeId: store.id }), "wrong_status");
     f.blocked(shop, correct(once), "wrong_status");
     f.blocked(shop, correct({ placeId: store.id }), "wrong_status");
-    // The rest of the order can still be corrected, with or without naming the same place.
+    // The delivery directions can still be corrected, with or without naming the same place.
     f.run(shop, correct({ placeId: mine.id }));
     f.run(shop, correct());
-    expect(f.parcel(id).contents).toBe("Boots");
+    expect(f.parcel(id).buyer.landmark).toBe("Gate 2");
     expect(seen(f, driver, id)).toEqual(mine);
   });
 });
@@ -251,7 +254,7 @@ describe("driver stops", () => {
     const mine = add(f, { ...garage, at: undefined }), id = ready(f, { placeId: mine.id });
     const { pickups, points, left } = run(f);
     expect(pickups[0]).toMatchObject({ place: { landmark: "Behind the clinic", locality: town }, parcels: [{ id }] });
-    expect(points[0]).toMatchObject({ kind: "shop", at: null, state: "current" });
+    expect(points[0]).toMatchObject({ kind: "shop", at: { lat: 31.539, lng: 35.049 }, state: "current" });
     expect(left).toBe(points.length);
   });
 
@@ -277,7 +280,7 @@ describe("driver stops", () => {
     const f = fixture();
     const mine = add(f), one = order(f), two = order(f, { placeId: mine.id }), three = order(f, { placeId: mine.id });
     const board = dayBoard(f.s, user(dispatch), window.day, f.now)!;
-    const shown = placesFor(board.toCheck, shopsFor(f.s, user(dispatch)), f.s.areas, f.s.settings.hub);
+    const shown = placesFor(board.finding, shopsFor(f.s, user(dispatch)), f.s.areas);
     expect(shown.map(p => [p.key, p.at, p.parcels.map(x => x.id)])).toEqual([
       ["shop:shop-shoes", places(f)[0].at, [one]], ["shop:" + mine.id, at, [two, three]],
     ]);
@@ -296,7 +299,7 @@ describe("planning", () => {
 
   it("drives to the place's pin and visits each place once", () => {
     const f = solo();
-    const mine = add(f), a = confirmed(f), b = confirmed(f, { placeId: mine.id }), c = confirmed(f, { placeId: mine.id });
+    const mine = add(f), a = order(f), b = order(f, { placeId: mine.id }), c = order(f, { placeId: mine.id });
     const stops = plan(f).runs[0].stops.filter(s => s.kind === "shop");
     expect(stops.map(s => [...s.parcelIds].sort())).toEqual(expect.arrayContaining([[a], [b, c]]));
     expect(stops).toHaveLength(2);
@@ -309,7 +312,7 @@ describe("planning", () => {
   it("uses the middle of the place's town when nobody has pinned it", () => {
     const f = solo();
     const far = add(f, { ...garage, at: undefined, locality: { en: "As-Samu", ar: "السموع" } });
-    confirmed(f, { placeId: far.id });
+    order(f, { placeId: far.id });
     const words = plan(f).runs[0].after.distanceKm;
     f.run(shop, { type: "savePickupPlace", place: { ...far, at: { lat: 31.397, lng: 35.066 } } });
     expect(plan(f).runs[0].after.distanceKm).toBeCloseTo(words, 6);
@@ -317,7 +320,7 @@ describe("planning", () => {
 
   it("asks for a fresh plan after a place moves", () => {
     const f = solo();
-    const mine = add(f), id = confirmed(f, { placeId: mine.id });
+    const mine = add(f), id = order(f, { placeId: mine.id });
     const { runs } = plan(f);
     f.run(shop, { type: "savePickupPlace", place: { ...mine, at: { lat: 31.541, lng: 35.052 } } });
     f.blocked(dispatch, { type: "applyPlan", day: window.day, runs }, "wrong_status");
@@ -358,7 +361,7 @@ describe("who sees the place", () => {
   it("never tells the buyer, or anyone with the tracking number", () => {
     const f = fixture();
     const mine = add(f, { ...garage, photoId: "picture-of-garage" });
-    const ids = [confirmed(f, { placeId: mine.id }), confirmed(f, once)];
+    const ids = [order(f, { placeId: mine.id }), order(f, once)];
     f.run(shop, { type: "savePickupPlace", place: { ...mine, landmark: "Behind the clinic, gate 2" } });
     for (const [i, id] of ids.entries()) {
       const parcelId = accept(f, id);
@@ -392,15 +395,18 @@ describe("the demo", () => {
     expect(board.runs.some(r => new Set(r.pickups.map(p => p.shop.id)).size < r.pickups.length)).toBe(true);
   });
 
-  it.each(["06:00", "08:00", "12:00", "15:30"])("finds every waiting parcel a driver at %s, wherever it is collected", time => {
-    const at = new Date(`2026-12-27T${time}:00Z`);
+  it.each(["06:00", "08:00", "12:00", "15:30"])("accounts for every waiting parcel in the plan at %s, across locations", time => {
+    const at = new Date('2026-12-27T' + time + ':00Z');
     const today = createSeedState({ now: () => at, newId: () => String(++n) });
-    const drivers = (s: AppState) => suggestPlan(s, user(dispatch), dayOf(at), at)!.runs.map(r => [r.driverId, r.newParcelIds]);
-    const waiting = today.parcels.filter(p => p.status === "confirmed" && !p.assignee && !p.hold);
+    const waiting = today.parcels.filter(p => p.status === "submitted" && !p.hold);
     expect(waiting.length).toBeGreaterThan(0);
-    expect(drivers(today).flatMap(([, ids]) => ids).sort()).toEqual(waiting.map(p => p.id).sort());
-    // A second location is one more stop. It does not decide who gets a parcel.
-    expect(drivers(older(today))).toEqual(drivers(today));
+    for (const s of [today, older(today)]) {
+      const plan = suggestPlan(s, user(dispatch), dayOf(at), at)!;
+      const allocated = plan.runs.flatMap(r => r.newParcelIds);
+      const accounted = allocated.concat(plan.unassigned.map(p => p.parcelId));
+      expect(allocated.length).toBeGreaterThan(0);
+      for (const p of waiting) expect(accounted.filter(id => id === p.id)).toEqual([p.id]);
+    }
   });
 
   it("still works on data saved before pickup places existed", () => {
@@ -410,12 +416,12 @@ describe("the demo", () => {
       const who = "u-" + s.id;
       expect(pickupPlacesFor(before, user(who))).toEqual([expect.objectContaining({ id: s.id, at: s.at, locality: s.address })]);
     }
-    const waiting = before.parcels.find(p => p.status === "confirmed" && p.assignee?.kind === "driver" && !p.hold)!;
+    const waiting = before.parcels.find(p => p.status === "confirmed" && p.assignee?.kind === "driver" && p.assignee.userId === other && !p.hold)!;
     const from = before.shops.find(s => s.id === waiting.shopId)!;
     expect(pickupOf(before, waiting)).toMatchObject({ id: from.id, at: from.at });
     const { pickups, points } = runFor(before, user(other), other, dayOf(now), now)!;
     expect(pickups.map(p => p.place.id)).toEqual(["shop-phones"]);
-    expect(points.find(p => p.key === "shop-shop-phones")).toMatchObject({ name: pickups[0].shop.name, at: pickups[0].shop.at });
+    expect(points.find(p => p.kind === "shop" && p.parcelIds.includes(waiting.id))).toMatchObject({ name: pickups[0].shop.name, at: pickups[0].shop.at });
     expect(suggestPlan(before, user(dispatch), dayOf(now), now)?.runs.length).toBeGreaterThan(0);
   });
 });

@@ -122,14 +122,14 @@ describe("shared parcel components", () => {
     };
     expect(render(createElement(HolderText, { parcel }))).toBe("With " + driver.name.en);
     expect(render(createElement(HolderText, { parcel, shop: true }))).toBe("With the driver");
-    expect(render(createElement(NextStepText, { parcel }))).toBe("Take to the hub");
+    expect(render(createElement(NextStepText, { parcel }))).toBe("Start delivery");
   });
 
   it("separates paid, outstanding, waived and refunded amounts", () => {
     const parcels = parcelsFor(state, actor);
     const part = parcels.find(p => p.money === "part_paid")!;
     const partial = render(createElement(BalanceLine, { parcel: part }));
-    expect(partial).toContain("₪100");
+    expect(partial).toContain("₪120");
     expect(partial).toContain("₪50");
     const waived = parcels.find(p => p.balanceWaived)!;
     expect(render(createElement(BalanceLine, { parcel: waived }))).toContain("Waived");

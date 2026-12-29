@@ -345,7 +345,6 @@ describe("who can see a customer", () => {
   const f = merchant();
   f.send();
   f.send({ name: "Safa at the phone shop" }, {}, second);
-  f.run(dispatch, { type: "confirmParcel", parcelId: "ABU-1", window: { day: "2026-12-25", from: "10:00", to: "13:00" } });
   f.run(dispatch, { type: "assignParcels", parcelIds: ["ABU-1"], assignee: { kind: "driver", userId: driver } });
   const seen = (state: AppState, who: string | null) =>
     scopeCustomers(state, who === null ? null : user(who)).customers?.map(c => c.name);

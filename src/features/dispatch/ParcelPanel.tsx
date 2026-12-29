@@ -8,10 +8,9 @@ import { PackagePhoto, PackagePhotoTrack } from "@/components/PackagePhoto";
 import { updateText } from "@/components/ParcelTrack";
 import { placeLine, placeMap, placeText } from "@/components/PickupPlace";
 import { paymentWords } from "@/components/strings";
-import { driversFor, exceptionsFor, shopsFor, type LatLng, type Parcel } from "@/domain";
+import { driversFor, exceptionsFor, pickupOf, shopsFor, type LatLng, type Parcel } from "@/domain";
 import { contactText } from "@/domain/identity";
 import { buyerPayment } from "@/domain/money";
-import { pickupOf } from "@/domain/pickups";
 import { buyerUrl, shopUrl } from "@/features/people/links";
 import { formatRelative, runTiming, useLang } from "@/i18n";
 import { Button, Dialog, Divider, Facts, IconButton, Line, Ltr, Menu, Pill, Row, Section, Stack, Text } from "@/ui";
@@ -44,7 +43,7 @@ function BuyerPayment({ parcel }: { parcel: Parcel }) {
   const { t } = useLang();
   const payment = buyerPayment(parcel);
   const status = payment.status;
-  const tone = status === "paid" || status === "paid_to_shop" ? "good" : status === "part_paid" ? "warn" : "neutral";
+  const tone = status === "paid" ? "good" : status === "part_paid" ? "warn" : "neutral";
   return <>
     <Pill tone={tone}>{t(paymentLabels[status])}</Pill>
     {payment.amount != null && <> <Money agorot={payment.amount} /></>}
@@ -103,7 +102,7 @@ function Person({ label, name, place, contact = {}, map, href, onSelect }: {
 export function useParcelView(p: Parcel) {
   const { state, actor, now, allowed, t } = useDispatch();
   const form = useParcelAction();
-  const shop = shopsFor(state, actor).find(shop => shop.id === p.shopId);
+  const shop = shopsFor(state, actor).find(s => s.id === p.shopId);
   const drivers = driversFor(state, actor);
   const paused = !!state.areas.find(area => area.id === p.buyer.areaId)?.paused;
   const exceptions = exceptionsFor(state, actor, now).filter(item => item.parcel.id === p.id);
@@ -149,7 +148,7 @@ export function ParcelSections({ view, onDriver, buyerDetails, shopDetails, chil
   const { buyer } = p;
   const place = [t(buyer.locality), say(buyer.landmark)].filter(Boolean).join(" · ");
   const origin = p.history.findLast(event => event.place &&
-    (event.holder?.kind === "driver" || event.holder?.kind === "carrier" || event.holder?.kind === "hub"))?.place;
+    (event.holder?.kind === "driver" || event.holder?.kind === "carrier"))?.place;
   const stop = pickupOf(state, p);
   const route = p.holder.kind === "shop" ? t(w.pickupAt, { place: placeLine(stop, t) })
     : origin ? t(w.from, { place: t(origin) }) : undefined;

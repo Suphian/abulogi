@@ -1,6 +1,6 @@
 import { active, managesArea, managesRuns } from "./access";
 import { driversFor, visible } from "./reads";
-import { areaLoad, dayOf, isDay, isOpen, lateSince } from "./rules";
+import { dayOf, isDay, isOpen, lateSince } from "./rules";
 import type { Actor, AppState, Assignee, Day, Parcel, Text2 } from "./types";
 
 // Shift calendar labels, never elapsed hours on the local clock.
@@ -29,7 +29,6 @@ export interface WeekDay {
   parcels: Parcel[];
   late: number;
   drivers: WeekDriver[];
-  overCapacity: { areaId: string; area: Text2; overBy: number }[];
 }
 
 // A booking belongs to one day. The live board also carries forward overdue stops,
@@ -40,10 +39,9 @@ export function weekFor(state: AppState, actor: Actor | null, now: Date, anchor?
 
   const start = weekStart(anchor && isDay(anchor) ? anchor : dayOf(now));
   const drivers = driversFor(state, actor);
-  const areas = state.areas.filter(a => managesArea(viewer, a.id));
   const days = Array.from({ length: 7 }, (_, i): WeekDay => ({
     day: shiftDay(start, i), off: !state.settings.workDays.includes((i + 6) % 7),
-    parcels: [], late: 0, drivers: [], overCapacity: [],
+    parcels: [], late: 0, drivers: [],
   }));
   const unscheduled: Parcel[] = [];
   for (const parcel of state.parcels) {
@@ -70,7 +68,7 @@ export function weekFor(state: AppState, actor: Actor | null, now: Date, anchor?
     }
     // On booked days make it explicit when every parcel has a driver.
     if (loads.size && !loads.has("none")) loads.set("none", { count: 0, open: 0 });
-    // A finished stop frees a driver's slot, but still occupies the area's booking.
+    // A finished stop frees a driver's slot.
     for (const [key, load] of loads) {
       const driver = drivers.find(d => d.id === key);
       day.drivers.push({
@@ -79,10 +77,6 @@ export function weekFor(state: AppState, actor: Actor | null, now: Date, anchor?
       });
     }
     day.drivers.sort((a, b) => Number(a.key === "none") - Number(b.key === "none"));
-    for (const area of areas) {
-      const overBy = areaLoad(state.parcels, area.id, day.day) - area.dailyCapacity;
-      if (overBy > 0) day.overCapacity.push({ areaId: area.id, area: area.name, overBy });
-    }
   }
   return { start, days, unscheduled };
 }

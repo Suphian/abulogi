@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { useActor, useAppState, useCurrentUser, useNow } from "@/data";
 import { can, dayOf, parcelFor, parcelsFor, runFor, type Command } from "@/domain";
+import { driverEarnings } from "@/domain/reads";
 import { useLang } from "@/i18n";
 import { Button, EmptyState } from "@/ui";
 import { ownParcel, runSections } from "./route";
@@ -23,7 +24,7 @@ export function useDriverDay() {
     const run = runFor(state, actor, driverId, dayOf(now), now);
     if (!run) return null;
     const assigned = parcelsFor(state, actor).filter(p => ownParcel(p, driverId));
-    return { driverId, run, assigned, sections: runSections(run, assigned) };
+    return { driverId, run, assigned, earnings: driverEarnings(state, actor, run.day), sections: runSections(run, assigned) };
   }, [actor, state, driverId, now]);
 }
 

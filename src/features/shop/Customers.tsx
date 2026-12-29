@@ -1,10 +1,10 @@
 import { useState } from "react";
 import {
-  ConfirmDialog, ContactLinks, MapLink, ParcelStateIcon, PhoneLink, ShopStatusPill, WindowText,
+  ConfirmDialog, ContactLinks, MapLink, Money, ParcelStateIcon, PhoneLink, ShopStatusPill, WindowText,
 } from "@/components";
 import { screens, words as shared } from "@/components/strings";
 import { useRun } from "@/data";
-import type { AppState, Customer, Id } from "@/domain";
+import { balanceOf, type AppState, type Customer, type Id } from "@/domain";
 import { contactText } from "@/domain/identity";
 import { customersFor } from "@/domain/merchant";
 import { formatDay, useLang } from "@/i18n";
@@ -112,10 +112,15 @@ export function Customers() {
                     <Button variant="quiet" onClick={() => setRemoving(customer)}>{t(customers.remove)}</Button>
                   </Row>}
                 </Stack>
-                <List>{parcels.map(p => <ListRow key={p.id} href={shipmentPath(p.id)}
-                  title={<Ltr>{p.id}</Ltr>}
-                  detail={<Stack gap={1}><bdi>{t(p.buyer.locality)}</bdi><WindowText window={p.window} /></Stack>}
-                  trailing={<ShopStatusPill parcel={p} />} />)}</List>
+                <List>{parcels.map(p => {
+                  const { balanceAgorot } = balanceOf(p);
+                  return <ListRow key={p.id} href={shipmentPath(p.id)} title={<Ltr>{p.id}</Ltr>}
+                    detail={<Stack gap={1}>
+                      <bdi>{t(p.buyer.locality)}</bdi><WindowText window={p.window} />
+                      {balanceAgorot > 0 && <span>{t(shared.balance)} <Money agorot={balanceAgorot} /></span>}
+                    </Stack>}
+                    trailing={<ShopStatusPill parcel={p} />} />;
+                })}</List>
               </>}
             </details>
             <PhoneLink phone={customer.phone}>

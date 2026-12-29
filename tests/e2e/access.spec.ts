@@ -28,7 +28,7 @@ test("Karam cannot open Dana’s stop or collect from it", async ({ page }) => {
   for (const suffix of ["", "/complete"]) {
     await page.goto("/driver/stops/ABU-1021" + suffix);
     await expect(page.getByRole("heading", { name: "Stop not found" })).toBeVisible();
-    await expect(page.getByRole("main")).not.toContainText(/ABU-1021|56 ?900 ?0121|₪80|Wasla/);
+    await expect(page.getByRole("main")).not.toContainText(/ABU-1021|56 ?900 ?0121|₪105|Wasla/);
     await expect(page.getByRole("link", { name: "Call" })).toHaveCount(0);
     await expect(page.getByRole("textbox", { name: "Amount collected" })).toHaveCount(0);
   }

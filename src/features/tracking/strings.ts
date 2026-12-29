@@ -1,6 +1,4 @@
-import type { Message, ParcelStatus, Text2 } from "@/domain";
-import type { PublicTracking } from "@/domain/publicTracking";
-import { holderText, parcelStatus } from "@/i18n";
+import type { Message, Text2 } from "@/domain";
 
 export const words = {
   track: { en: "Track a parcel", ar: "تتبّع طردًا" },
@@ -39,19 +37,7 @@ export const words = {
   },
 } satisfies Record<string, Text2>;
 
-/** The steps in the words of someone waiting for a parcel. */
-export const steps: Record<ParcelStatus, Text2> = {
-  ...parcelStatus,
-  submitted: { en: "Waiting for a driver", ar: "بانتظار سائق" },
-  confirmed: { en: "Driver confirmed", ar: "تم تأكيد السائق" },
-  out_for_delivery: { en: "On the way", ar: "في الطريق" },
-};
-
-/** Where the parcel is. A recipient hears nothing about a hub, and that line can go when the hub does. */
-export const places: Record<PublicTracking["where"] | "hub", Text2> = {
-  ...holderText,
-  hub: { en: "With AbuLogi", ar: "لدى أبو لوجي" },
-};
+export { holderText as places, parcelStatus as steps } from "@/i18n";
 
 type Channel = Exclude<Message["channel"], "app">;
 

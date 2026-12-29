@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { Money } from "@/components";
 import { placeLabel, placeText } from "@/components/PickupPlace";
 import { placeWords } from "@/components/PickupPlace/strings";
-import { manifestCsv, shopsFor, type Parcel } from "@/domain";
+import { balanceOf, manifestCsv, shopsFor, type Parcel } from "@/domain";
 import { windowText } from "@/domain/context";
 import { contactText } from "@/domain/identity";
 import { pickupOf, placeTitle } from "@/domain/pickups";
@@ -31,17 +31,19 @@ function Manifest({ driverId }: { driverId: string }) {
     </Workspace>
   );
   const stops = manifestStops(boardParcels(board), driverId, day);
+  const shops = shopsFor(state, actor);
   /** Where the driver collects this parcel, or takes it back. Other stops do not need it. */
   function shopEnd(p: Parcel) {
-    const shop = shopsFor(state, actor).find(shop => shop.id === p.shopId), place = pickupOf(state, p);
+    const shop = shops.find(shop => shop.id === p.shopId);
     if (!shop || !["confirmed", "returning"].includes(p.status)) return "";
+    const place = pickupOf(state, p);
     return placeText({ ...place, name: placeTitle(shop, place) }, { t, say });
   }
-  // The export lists the original amount due. Only active deliveries and pickups need collection.
+  // Only active deliveries and pickups need collection.
   const download = csv([
     [s.stop, s.parcel, s.window, s.buyer, s.phone, s.town, s.landmark, fileWords.due, placeWords.place].map(text => t(text)),
     ...stops.map(p => [p.stopOrder ?? "", p.id, windowText(p.window), say(p.buyer.name), contactText(p.buyer),
-      t(p.buyer.locality), say(p.buyer.landmark), (p.amountDueAgorot / 100).toFixed(2), shopEnd(p)]),
+      t(p.buyer.locality), say(p.buyer.landmark), (balanceOf(p).balanceAgorot / 100).toFixed(2), shopEnd(p)]),
   ]);
   const active = new Set([...run.pickups.flatMap(group => group.parcels), ...run.deliveries].map(p => p.id));
   const total = stops.reduce((sum, p) => sum + (active.has(p.id) ? p.amountDueAgorot : 0), 0);

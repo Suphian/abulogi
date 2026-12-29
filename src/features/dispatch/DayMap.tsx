@@ -16,20 +16,11 @@ import { s } from "./strings";
 
 export type Chosen = { parcel?: string | null; driver?: string | null; place?: string | null };
 
-/** The places of the day for the parcels given, hub first. */
-export function useDayPlaces(parcels: readonly Parcel[], withHub: boolean) {
+export function useDayPlaces(parcels: readonly Parcel[]) {
   const { state, actor } = useDispatch();
-  return useMemo(() => {
-    const { hub } = state.settings;
-    const places = placesFor(parcels, shopsFor(state, actor), state.areas, hub);
-    if (withHub && !places.some(place => place.kind === "hub")) {
-      places.unshift({ key: "hub", kind: "hub", name: hub.name, at: hub.at, parcels: [] });
-    }
-    return places;
-  }, [parcels, withHub, state, actor]);
+  return useMemo(() => placesFor(parcels, shopsFor(state, actor), state.areas), [parcels, state, actor]);
 }
 
-/** The whole day on one map: drivers, the hub, shops and towns with what waits there. */
 export function DayMap({ board, places, runs, chosen, steady, onDriver, onPlace }: {
   board: DayBoard;
   places: readonly DayPlace[];

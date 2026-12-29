@@ -42,8 +42,8 @@ function Reports() {
       [t(w.from), from, t(w.to), to],
       ...(Object.keys(measures) as (keyof typeof measures)[]).map(key => [t(w[key]), measures[key]]),
       ...failures.map(item => [item.label, item.value]),
-      [w.area, w.load, w.dailyTotal, w.delivered, w.revenue, w.cost, w.profit].map(text => t(text)),
-      ...byArea.map(a => [t(a.area.name), a.load, a.capacity, a.delivered, a.revenueAgorot / 100, a.costAgorot / 100, a.profitAgorot / 100]),
+      [w.area, w.load, w.dailyTotal, w.delivered, w.revenue].map(text => t(text)),
+      ...byArea.map(a => [t(a.area.name), a.load, a.capacity, a.delivered, a.revenueAgorot / 100]),
     ]));
   }
   return <Workspace title={t(w.reports)}
@@ -79,15 +79,13 @@ function Reports() {
           </Stack>
         </Disclosure>
         <Divider />
-        <Disclosure title={t(w.profitByRoute)} open={byArea.some(a => a.profitAgorot < 0)}>
-          <DataTable rows={byArea} label={t(w.profitByRoute)} rowKey={a => a.area.id}
+        <Disclosure title={t(w.earningsByArea)} open>
+          <DataTable rows={byArea} label={t(w.earningsByArea)} rowKey={a => a.area.id}
             empty={<EmptyState title={t(w.noAreas)} />}
             columns={[
               { key: "area", header: t(w.area), cell: a => t(a.area.name) },
               { key: "count", header: t(w.delivered), cell: a => a.delivered, align: "end" },
               { key: "revenue", header: t(w.revenue), cell: a => <Money agorot={a.revenueAgorot} />, align: "end" },
-              { key: "cost", header: t(w.cost), cell: a => <Money agorot={a.costAgorot} />, align: "end" },
-              { key: "profit", header: t(w.profit), cell: a => <Text strong tone={a.profitAgorot < 0 ? "bad" : "ink"}><Money agorot={a.profitAgorot} /></Text>, align: "end" },
             ]} />
         </Disclosure>
       </div>

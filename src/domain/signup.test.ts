@@ -35,12 +35,11 @@ function joined(command: SignUp, seeded = false) {
 function sold(f: ReturnType<typeof fixture>, who: string, number = "H-1") {
   f.run(who, { ...create, submitKey: number, draft: { ...draft, invoiceNumber: number } });
   const id = f.s.parcels.at(-1)!.id;
-  f.run(dispatch, { type: "confirmParcel", parcelId: id, window });
   f.run(dispatch, { type: "assignParcels", parcelIds: [id], assignee: { kind: "driver", userId: driver } });
   f.run(driver, { type: "markPickedUp", parcelId: id });
   f.run(driver, { type: "startDelivery", parcelIds: [id] });
   f.run(driver, { type: "completeDelivery", parcelId: id, ...proof, receipt: { ...receipt, number } });
-  f.run(driver, { type: "endShift", countedAgorot: 15000 });
+  f.run(driver, { type: "endShift", countedAgorot: 13000 });
   f.run(finance, { type: "matchRemittance", remittanceId: f.s.remittances.at(-1)!.id });
   return id;
 }
@@ -58,14 +57,14 @@ describe("a merchant who signs up", () => {
     expect(f.s.users.length).toBe(before.users.length + 1);
   });
 
-  it("can send a parcel at once, and dispatch still checks it", () => {
+  it("can send a parcel at once, straight to the board", () => {
     const { f, id, person } = joined(merchant, true);
     f.run(id, create);
     const [parcel, ...others] = parcelsFor(f.s, user(id));
     expect(others).toEqual([]);
     expect(parcel).toMatchObject({ shopId: person.shopId, status: "submitted" });
     expect(parcelsFor(f.s, user(dispatch)).map(p => p.id)).toContain(parcel.id);
-    f.blocked(id, { type: "confirmParcel", parcelId: parcel.id, window }, "not_allowed");
+    f.blocked(id, { type: "assignParcels", parcelIds: [parcel.id], assignee: { kind: "driver", userId: driver } }, "not_allowed");
   });
 
   it("has one saved pickup location, chosen for the first parcel, and cannot be left without it", () => {

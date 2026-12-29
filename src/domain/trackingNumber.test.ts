@@ -1,14 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { admin, approver, create, dispatch, draft, driver, finance, fixture, freeze, other, owner, shop, user } from "./fixtures";
-import { parcelsFor, searchParcels, type AppState } from "./index";
-import { newTrackingNumber, showTrackingNumber, trackingNumberFrom, withTrackingNumbers } from "./trackingNumber";
-
-/** Data saved before parcels had a tracking number. */
-function older(state: AppState): AppState {
-  const copy = structuredClone(state);
-  for (const p of copy.parcels) delete (p as Partial<typeof p>).trackingNumber;
-  return copy;
-}
+import { admin, approver, create, dispatch, draft, driver, finance, fixture, other, owner, shop, user } from "./fixtures";
+import { parcelsFor, searchParcels } from "./index";
+import { newTrackingNumber, showTrackingNumber, trackingNumberFrom } from "./trackingNumber";
 
 describe("tracking numbers", () => {
   it("gives every parcel its own twelve digits, unrelated to the ABU number", () => {
@@ -60,17 +53,6 @@ describe("tracking numbers", () => {
     f.run(shop, { type: "editParcel", parcelId: "ABU-1", draft: { ...draft, buyer: { ...draft.buyer, phone: "0599000098" } } });
     expect(f.parcel().buyerToken).not.toBe(buyerToken);
     expect(f.parcel().trackingNumber).toBe(trackingNumber);
-    expect(withTrackingNumbers(f.s)).toBe(f.s);
-  });
-
-  it("numbers parcels saved before this once, without touching anything else", () => {
-    const current = fixture(true).s;
-    const saved = freeze(older(current));
-    const upgraded = withTrackingNumbers(saved);
-    // Two tabs can upgrade the same data at the same time, so they must agree.
-    expect(upgraded).toEqual(current);
-    expect(withTrackingNumbers(saved)).toEqual(upgraded);
-    expect(withTrackingNumbers(upgraded)).toBe(upgraded);
   });
 });
 

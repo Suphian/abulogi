@@ -13,8 +13,6 @@ Once there are enough drivers and enough trust, AbuLogi could open a small wareh
 **What it would need**
 
 - Enough regular parcels to one area, from several shops together
-- A way for shops to keep stock there, or to send parcels in bulk
+- A way for shops to send parcels in bulk
 - Two-step trips: to the warehouse, then to the customer
 - Separate prices for each step
-
-**Already built once.** The app had a hub and an inventory page until December 28, 2026. Both are still in the history, up to commit `46b4009`.

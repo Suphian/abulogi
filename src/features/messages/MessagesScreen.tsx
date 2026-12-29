@@ -2,13 +2,14 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useMemo } from "react";
-import { useAppState, useCurrentUser } from "@/data";
+import { useAppState, useCurrentUser, useNow } from "@/data";
 import { conversationsFor, type ConversationEntry } from "@/domain/conversations";
 import { formatDay, formatTime, useLang } from "@/i18n";
 import { Avatar, Button, Chips, EmptyState, GroupedList, Ltr, Skeleton, Tag, Workspace } from "@/ui";
 import { useDesktop } from "@/ui/frame";
 import { Icon } from "@/ui/icons";
-import { MessageDetail, MessageText, useParticipant } from "./MessageDetail";
+import { MessageDetail, useParticipant } from "./MessageDetail";
+import { MessageText } from "./MessageText";
 import { conversationDays } from "./days";
 import { recipients, words } from "./strings";
 import { ChatInbox } from "./Chat";
@@ -36,7 +37,8 @@ function Updates({ userId }: { userId: string }) {
   const params = useSearchParams();
   const id = params.get("message");
   const to = params.get("to") ?? "all";
-  const threads = useMemo(() => conversationsFor(state, { kind: "user", userId }), [state, userId]);
+  const now = useNow();
+  const threads = useMemo(() => conversationsFor(state, { kind: "user", userId }, now), [state, userId, now]);
   const selected = id && threads.find(thread => thread.entries.some(entry => entry.id === id));
   const title = selected ? participant(selected) : t(words.title);
   const days = conversationDays(threads, to);
@@ -74,7 +76,7 @@ function Updates({ userId }: { userId: string }) {
       side={id === null ? undefined : {
         title: desktop || !selected ? title : [title, t(words.pretend)].join(" · "),
         closeLabel: t(words.close), onClose: () => filter(to),
-        children: selected ? <MessageDetail key={selected.entries[0].id} thread={selected} current={id} onSelect={open} />
+        children: selected ? <MessageDetail key={selected.entries[0].id} thread={selected} current={id} onSelect={open} onClose={() => filter(to)} />
           : <EmptyState title={t(words.missing)} action={reset} />,
       }}
     >

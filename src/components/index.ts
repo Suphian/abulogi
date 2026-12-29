@@ -3,6 +3,7 @@ export { ParcelStatusPill, MoneyStatusPill, ShopStatusPill, HoldPill } from "./s
 export { FragileMark, FragileNote } from "./Fragile";
 export { ContactLinks, PhoneLink, MapLink, PersonLinks, type Contact } from "./links";
 export { ContactFields, WhatsAppField } from "./ContactFields";
+export { OnlineTag, onlineFirst } from "./online";
 export { BalanceLine, MoneyTimeline, ParcelRow, HolderText, NextStepText } from "./parcels";
 export { parcelGroups, parcelLine, ParcelStateIcon, useParcelOptions, type ParcelLineOptions } from "./parcelLine";
 export { ParcelTrack, trackGroups } from "./ParcelTrack";
@@ -11,3 +12,4 @@ export { RunSummary } from "./RunSummary";
 export { ConfirmDialog, Disclosure, SimulatedNote, LanguageToggle } from "./common";
 export { PersonSwitcher } from "./PersonSwitcher";
 export { NeedsRole } from "./Shell";
+export { PriceSummary } from "./PriceSummary";

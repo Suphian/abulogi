@@ -45,16 +45,16 @@ function examples(role: Role | "buyer" | "visitor") {
     signUp: newDriver, addPayoutAccount: { type: "addPayoutAccount", bank: "Bank", last4: "1234" },
     approveDriver: { type: "approveDriver", userId: applicant }, declineDriver: { type: "declineDriver", userId: applicant },
     addParcelPhoto: { type: "addParcelPhoto", parcelId, photoId: "picture-1", stage: "delivery" },
+    acceptOffer: { type: "acceptOffer", parcelIds: [submitted.id] }, passOffer: { type: "passOffer", parcelIds: [submitted.id] },
+    raiseFee: { type: "raiseFee", parcelId: submitted.id, feeAgorot: submitted.feeAgorot + 100 },
     createParcel: create, editParcel: { type: "editParcel", parcelId: submitted.id, draft },
     cancelParcel: { type: "cancelParcel", parcelId: submitted.id, reason: "Exchange" },
     requestReturn: { type: "requestReturn", parcelId, reason: "Wrong size" },
-    requestPickup: { type: "requestPickup", parcelIds: [submitted.id] },
     changePickup: { type: "changePickup", parcelId: submitted.id, pickup: { placeId: "shop-shoes" } },
     savePickupPlace: { type: "savePickupPlace", place: { ...s.shops[0].pickupPlaces![0], landmark: "Side door" } },
     setDefaultPickupPlace: { type: "setDefaultPickupPlace", placeId: "shop-shoes-warehouse" },
     removePickupPlace: { type: "removePickupPlace", placeId: "shop-shoes-warehouse" },
     openIssue: { type: "openIssue", parcelId, kind: "claim", topic: "lost", note: "Missing" },
-    confirmParcel: { type: "confirmParcel", parcelId: submitted.id, window },
     changeWindow: { type: "changeWindow", parcelId, window },
     assignParcels: { type: "assignParcels", parcelIds: [confirmed.id], assignee: { kind: "driver", userId: driver } },
     reorderStops: { type: "reorderStops", driverId: driver, parcelIds },
@@ -70,16 +70,18 @@ function examples(role: Role | "buyer" | "visitor") {
     importCarrierReport: { type: "importCarrierReport", rows: [{ line: 1, parcelId: confirmed.id, outcome: "delivered",
       amountAgorot: confirmed.amountDueAgorot, receiptNumber: "New", method: "cash", at: base.now.toISOString(), signedBy: "A" }] },
     markPickedUp: { type: "markPickedUp", parcelId },
-    arriveAtHub: { type: "arriveAtHub", parcelIds }, startDelivery: { type: "startDelivery", parcelIds },
+    cancelPickup: { type: "cancelPickup", parcelIds },
+    startDelivery: { type: "startDelivery", parcelIds },
     sendDriverUpdate: { type: "sendDriverUpdate", parcelIds, update: { kind: "on_time" } },
     shareLocation: { type: "shareLocation", at: { lat: 31, lng: 35 }, source: "phone" },
     stopSharingLocation: { type: "stopSharingLocation" },
+    setOnline: { type: "setOnline", online: false },
     completeDelivery: { type: "completeDelivery", parcelId, ...proof,
       receipt: { ...receipt, amountAgorot: s.parcels.find(p => p.id === parcelId)!.amountDueAgorot } },
     recordPayment: { type: "recordPayment", parcelId: partial.id, receipt: { ...receipt, amountAgorot: 5000 } },
     reportFailure: { type: "reportFailure", parcelId, reason: "no_answer", owner: "dispatch" },
     handBackReturn: { type: "handBackReturn", parcelId, receivedBy: "Seller" },
-    endShift: { type: "endShift", countedAgorot: cashInHand(s, driver).totalAgorot,
+    endShift: { type: "endShift", countedAgorot: cashInHand(s, driver).handOverAgorot,
       carry: { parcelIds: driverLoad(s, user(driver)).map(p => p.id), reason: "Late pickup", until: "2026-12-26" } },
     importOrders: { type: "importOrders", rows: [draft] },
     assignBalance: { type: "assignBalance", parcelId: partial.id, userId: finance, dueDay: window.day },
@@ -88,6 +90,7 @@ function examples(role: Role | "buyer" | "visitor") {
       parcelIds: [s.parcels.find(p => p.assignee?.kind === "carrier" && p.money === "collected")!.id] },
     issueRefund: { type: "issueRefund", parcelId: ready.id, amountAgorot: 2000, reason: "Exchange", method: "cash", number: "RF" },
     waiveBalance: { type: "waiveBalance", parcelId: partial.id, reason: "Discount" },
+    markDriverPaid: { type: "markDriverPaid", remittanceId: s.remittances.find(r => r.driverOwedAgorot)!.id },
     matchRemittance: { type: "matchRemittance", remittanceId: s.remittances.find(r => r.status === "submitted")!.id },
     resolveShortage: { type: "resolveShortage", remittanceId: s.remittances.find(r => r.status === "short")!.id, note: "Found" },
     preparePayout: { type: "preparePayout", shopId: ready.shopId, parcelIds: [ready.id] },
@@ -125,19 +128,23 @@ describe.each(Object.keys(roleActors) as (Role | "buyer" | "visitor")[])("%s gra
     const allowed = permissions[type].includes(role);
     expect(can(s, a, type)).toBe(allowed);
     const parcel: Parcel = { ...mine, history: [], assignee: role === "driver" ? mine.assignee : { kind: "carrier" } };
-    if (type === "markPickedUp") parcel.status = "confirmed";
-    if (type === "arriveAtHub" || type === "startDelivery") parcel.status = "picked_up";
+    if (type === "markPickedUp" || type === "cancelPickup") parcel.status = "confirmed";
+    if (type === "startDelivery") parcel.status = "picked_up";
     if (type === "handBackReturn") parcel.status = "returning";
-    const state = { ...s, parcels: s.parcels.map(p => p === mine && permissions[type].includes("driver") ? parcel :
-      type === "requestPickup" ? { ...p, pickupRequested: false } : p),
+    const state = { ...s, parcels: s.parcels.map(p => p === mine && permissions[type].includes("driver") ? parcel : p),
       shops: type === "addPayoutAccount" ? noBank : s.shops,
-      users: s.users.map(u => ({ ...u, sessions: [{ id: "device", device: "Phone", lastSeenAt: base.now.toISOString() }] })) };
+      users: s.users.map(u => ({ ...u, online: u.id === driver, sessions: [{ id: "device", device: "Phone", lastSeenAt: base.now.toISOString() }] })) };
+    // A driver with no prior commitments can reach the warehouse before the deadline.
+    if (role === "driver" && (type === "acceptOffer" || type === "passOffer")) {
+      state.parcels = state.parcels.filter(p => !p.assignee);
+    }
     const actor = type === "inspectReturn" && role === "merchant" ? user("u-shop-phones") : a;
     const result = execute(freeze(state), actor, samples[type], base.env);
     if (allowed) {
       expect(result.ok ? "ok" : result.error.code).toBe("ok");
-      if (result.ok && !["shareLocation", "stopSharingLocation"].includes(type)) {
-        expect(result.value.audit.at(-1)?.action).toBe(type === "applyPlan" ? "assignParcels" : type);
+      if (result.ok && type === "passOffer") expect(result.value.offerAnswers?.at(-1)?.driverId).toBe(driver);
+      else if (result.ok && !["shareLocation", "stopSharingLocation", "setOnline"].includes(type)) {
+        expect(result.value.audit.at(-1)?.action).toBe(type === "applyPlan" || type === "acceptOffer" ? "assignParcels" : type);
       }
     } else {
       const expected = type === "approvePayout" && role === "finance" ? "own_payout" : "not_allowed";
@@ -221,7 +228,7 @@ it("limits driver, dispatcher and private token writes and reads to their own wo
   const d = user(dispatch);
   expect(parcelsFor(limited, d).every(p => p.buyer.areaId === "hebron")).toBe(true);
   expect(issuesFor(limited, d).every(i => parcelFor(limited, d, i.parcelId))).toBe(true);
-  expect(execute(limited, d, { type: "confirmParcel", parcelId: foreign.id, window }, base.env))
+  expect(execute(limited, d, { type: "assignParcels", parcelIds: [foreign.id], assignee: { kind: "carrier" } }, base.env))
     .toMatchObject({ error: { code: "not_found" } });
   expect(execute(limited, d, { type: "pauseArea", areaId: "dura", reason: "Snow" }, base.env))
     .toMatchObject({ error: { code: "not_found" } });
@@ -241,7 +248,11 @@ it("keeps tokens, staff notes and settlement details out of restricted views", (
   const merchant = parcelsFor(s, user(shop));
   expect(merchant.every(p => !p.hold?.note && p.history.every(e => !e.note))).toBe(true);
   for (const p of parcelsFor(s, user(driver))) {
-    expect(p.feeAgorot + p.returnFeeAgorot).toBe(0);
+    const raw = s.parcels.find(row => row.id === p.id)!;
+    expect(p.feeAgorot).toBe(raw.assignee?.kind === "driver" && raw.assignee.userId === driver ? raw.feeAgorot : 0);
+    expect(p).toMatchObject({ serviceFeeBps: 0, serviceFeeAgorot: 0, returnFeeAgorot: 0 });
+    expect(p.cancelledDrivers).toBeUndefined();
+    expect(p.prepaidAgorot).toBeUndefined();
     expect(p.feePayoutId).toBeUndefined();
     expect(p.entries.every(e => !e.remittanceId && !e.payoutId && e.stage === "held")).toBe(true);
   }
@@ -254,5 +265,5 @@ it.each(["u-invited", "u-suspended"])("blocks all workspace activity for %s", id
   expect(commands.some(type => can(s, a, type))).toBe(false);
   expect(parcelsFor(s, a)).toEqual([]);
   expect(usersFor(s, a)).toEqual([]);
-  expect(execute(s, a, examples("dispatcher").confirmParcel, base.env)).toMatchObject({ error: { code: "not_allowed" } });
+  expect(execute(s, a, examples("dispatcher").assignParcels, base.env)).toMatchObject({ error: { code: "not_allowed" } });
 });

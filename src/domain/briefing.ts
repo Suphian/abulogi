@@ -7,17 +7,16 @@ import { dayBoard } from "./runs";
 import type { Actor, AppState, Day, Parcel } from "./types";
 
 const minute = 60_000;
-export type Check = "order" | "window" | "driver" | "reply" | "directions" | "phone" | "hold" | "newDay" | "failed" | "access";
+export type Check = "window" | "driver" | "reply" | "directions" | "phone" | "hold" | "newDay" | "failed" | "access";
 
 function readiness(p: Parcel) {
   const checks: Check[] = [];
   if (p.hold) checks.push("hold");
   if (p.status === "attempt_failed") checks.push("failed");
   else if (!p.hold && roadReport(p)) checks.push("access");
-  if (p.status === "submitted") checks.push("order");
+  if (!p.assignee) checks.push("driver");
   else {
     if (!p.window) checks.push("window");
-    if (!p.assignee) checks.push("driver");
     if (p.buyerReply.state === "waiting") checks.push("reply");
     if (p.buyerReply.state === "reschedule_requested") checks.push("newDay");
   }
@@ -52,8 +51,7 @@ export function briefingFor(state: AppState, actor: Actor, now: Date, day: Day =
   const board = dayBoard(state, actor, day, now);
   if (!viewer || !board) return null;
   const live = dayOf(now) === day;
-  const open = [...board.toCheck, ...board.toPickUp, ...board.collected, ...board.atHub.map(row => row.parcel),
-    ...board.onTheWay, ...board.problems];
+  const open = [...board.finding, ...board.confirmed, ...board.collected, ...board.onTheWay, ...board.problems];
   const due = open.filter(p => (p.window?.day ?? dayOf(new Date(p.createdAt))) <= day);
   const drivers = board.runs.flatMap(r => r.who.kind === "driver" ? [r.who.user.id] : []);
   const plan = suggestPlan(state, actor, day, now, drivers);
@@ -70,7 +68,7 @@ export function briefingFor(state: AppState, actor: Actor, now: Date, day: Day =
       risk: forecast(parcel, estimates.get(parcel.id), now.getTime()),
     })).sort((a, b) => a.end - b.end);
   const scheduled = deliveries.filter(row => row.parcel.window?.day === day);
-  const cod = scheduled.filter(({ parcel: p }) => p.payment === "on_delivery" && nextStep(p) !== "decide");
+  const cod = scheduled.filter(({ parcel: p }) => nextStep(p) !== "decide");
   const atRisk = deliveries.filter(row => row.risk);
   const returns = open.filter(p => (p.status === "returning" || p.returnRequest) &&
     (live || (p.window?.day ?? day) <= day));

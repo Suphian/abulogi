@@ -1,13 +1,13 @@
 import { expect, it } from "vitest";
 import { admin, create, dispatch, draft, driver, fixture, other, owner, shop, user, window } from "./fixtures";
 import {
-  auditFor, buyerView, cashInHand, dayOf, driverLocationsFor, driversFor, exceptionsFor, issuesFor,
+  auditFor, buyerView, cashInHand, dayBoard, dayOf, execute, driverLocationsFor, driversFor, exceptionsFor, issuesFor,
   ledgerCsv, manifestCsv, moneyLedger, overview, ownerReport, parcelFor, parcelsFor, parseShekels, payableParcels,
   payoutsFor, remittancesFor, searchParcels, shopsFor, shopTotals, statementCsv, trackFor, usersFor,
   type Actor, type Command,
 } from "./index";
 
-it("deduplicates per shop, ignores cancelled invoices and recalculates edited fees", () => {
+it("deduplicates per shop, ignores cancelled invoices and keeps the agreed fee on size edits", () => {
   const f = fixture();
   const first = f.run(shop, create);
   expect(f.run(shop, create)).toBe(first);
@@ -15,8 +15,11 @@ it("deduplicates per shop, ignores cancelled invoices and recalculates edited fe
   f.blocked(shop, duplicate, "duplicate_invoice");
   f.run("u-shop-phones", duplicate);
   f.run(shop, { type: "editParcel", parcelId: "ABU-1", draft: { ...draft, size: "large" } });
-  expect(f.parcel().feeAgorot).toBe(2500);
+  expect(f.parcel().feeAgorot).toBe(draft.feeAgorot);
   expect(f.parcel().amountDueAgorot).toBe(15000);
+  f.run(shop, { type: "editParcel", parcelId: "ABU-1", draft: { ...draft, size: "large", feeAgorot: 2500 } });
+  expect(f.parcel().feeAgorot).toBe(2500);
+  expect(f.parcel().amountDueAgorot).toBe(15500);
   f.run(shop, { type: "cancelParcel", parcelId: "ABU-1", reason: "Change" });
   f.run(shop, duplicate);
   expect(f.s.parcels).toHaveLength(3);
@@ -36,13 +39,14 @@ it("validates mobile, payment type, limit and whole agorot", () => {
   for (const phone of ["0579000001", "+970529000001", "05990001", "+965599000001", ""]) {
     f.blocked(shop, { ...create, draft: { ...draft, buyer: { ...draft.buyer, phone } } }, "bad_phone");
   }
-  for (const amountDueAgorot of [0, -5, 1.1, Infinity]) {
-    f.blocked(shop, { ...create, draft: { ...draft, amountDueAgorot } }, "bad_amount");
+  for (const itemAgorot of [0, -5, 1.1, Infinity]) {
+    f.blocked(shop, { ...create, draft: { ...draft, itemAgorot } }, "bad_amount");
+    f.blocked(shop, { ...create, draft: { ...draft, feeAgorot: itemAgorot } }, "bad_amount");
   }
   f.blocked(shop, { ...create, draft: { ...draft, payment: "prepaid" } }, "bad_amount");
   const limit = f.s.settings.maxAmountDueAgorot;
-  f.blocked(shop, { ...create, draft: { ...draft, amountDueAgorot: limit + 1 } }, "amount_over_limit");
-  f.run(shop, { ...create, draft: { ...draft, amountDueAgorot: limit } });
+  f.blocked(shop, { ...create, draft: { ...draft, itemAgorot: limit - draft.feeAgorot + 1 } }, "amount_over_limit");
+  f.run(shop, { ...create, draft: { ...draft, itemAgorot: limit - draft.feeAgorot } });
   expect(parseShekels("١٥٠٫٥")).toBe(15050);
   expect(parseShekels("0.29")).toBe(29);
   for (const bad of ["-1", "10.345", "Infinity", "+22", "1e5", ""]) expect(parseShekels(bad)).toBeNull();
@@ -53,13 +57,30 @@ it("uses the Hebron calendar in winter and summer", () => {
   expect(dayOf(new Date("2026-07-01T21:00:00Z"))).toBe("2026-07-02");
 });
 
-it("moves orders created after the local area cutoff to the next day", () => {
+it.each([
+  ["2026-12-25T12:01:00Z", "2026-12-25", "14:01", "17:01"],
+  ["2026-07-01T20:58:00Z", "2026-07-01", "23:58", "23:59"],
+  ["2026-12-25T21:59:30Z", "2026-12-25", "23:59", "23:59"],
+  ["2026-12-25T22:00:00Z", "2026-12-26", "00:00", "03:00"],
+])("puts ASAP orders on the board at %s", (at, day, from, to) => {
   const f = fixture();
-  f.now.setTime(Date.parse("2026-12-25T12:01:00Z"));
+  f.now.setTime(Date.parse(at));
+  f.s.settings.workDays = [];
   f.run(shop, create);
-  const confirm = { type: "confirmParcel", parcelId: "ABU-1", window } as const;
-  f.blocked(dispatch, confirm, "wrong_status");
-  f.run(dispatch, { ...confirm, window: { ...window, day: "2026-12-26" } });
+  expect(f.parcel()).toMatchObject({ status: "submitted", assignee: null, window: { day, from, to } });
+});
+
+it("accepts scheduled pickups through exactly two weeks and reports invalid times on pickupAt", () => {
+  const f = fixture();
+  const schedule = (pickupAt: string) => ({ ...create, draft: { ...draft, pickupAt } });
+  const limit = +f.now + 14 * 86400000;
+  for (const at of ["invalid", "", new Date(+f.now - 1).toISOString(), new Date(limit + 1).toISOString()]) {
+    expect(execute(f.s, user(shop), schedule(at), f.env)).toMatchObject({ ok: false, error: { field: "pickupAt" } });
+  }
+  f.run(shop, schedule(new Date(limit).toISOString()));
+  expect(f.parcel()).toMatchObject({ status: "submitted", assignee: null,
+    window: { day: "2027-01-08", from: "12:00", to: "15:00" } });
+  expect(dayBoard(f.s, user(dispatch), window.day, f.now)?.finding.map(p => p.id)).toEqual(["ABU-1"]);
 });
 
 it("prevents self-management and loss of the last active owner", () => {
@@ -154,4 +175,17 @@ it("keeps a single latest position and exposes coordinates exclusively through t
   f.run(driver, { type: "stopSharingLocation" });
   expect(f.s.driverLocations.map(l => l.userId)).toEqual([other]);
   expect(f.s.audit.length).toBe(before);
+});
+
+it("locks the rate on creation, including subsequent edits", () => {
+  const f = fixture();
+  f.run(shop, create);
+  for (const serviceFeeBps of [-1, 10001, 1.3, NaN]) {
+    f.blocked(admin, { type: "saveSettings", settings: { ...f.s.settings, serviceFeeBps } }, "bad_amount");
+  }
+  f.run(admin, { type: "saveSettings", settings: { ...f.s.settings, serviceFeeBps: 300 } });
+  f.run(shop, { type: "editParcel", parcelId: "ABU-1", draft: { ...draft, itemAgorot: 20000 } });
+  expect(f.parcel().serviceFeeAgorot).toBe(550);
+  f.run(shop, { ...create, submitKey: "next", draft: { ...draft, invoiceNumber: "B", itemAgorot: 20000 } });
+  expect(f.parcel("ABU-2").serviceFeeAgorot).toBe(660);
 });

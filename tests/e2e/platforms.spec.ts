@@ -16,7 +16,7 @@ test("find the COD order, and scan the merchant’s screen as the assigned drive
   await field(page, "What's inside").fill("Blue shoes");
   await button(page, "Change").click();
   await field(page, "Invoice number").fill("TEST-BLUE");
-  await field(page, "Amount due").fill("180");
+  await field(page, "Item price").fill("180");
   await button(page, "Create parcel").click();
   await expect(page).toHaveURL(/\/shop\/shipments\/ABU-\d+$/);
   const id = new URL(page.url()).pathname.split("/").pop()!;
@@ -24,7 +24,7 @@ test("find the COD order, and scan the merchant’s screen as the assigned drive
   const qr = page.getByRole("img", { name: "Parcel QR code" });
   await expect(qr).toBeVisible();
   const screenshot = await qr.screenshot();
-  await expect(page.getByRole("main")).not.toContainText(/Sample Buyer|56 ?900 ?0999|Opposite the sample shop|₪180/);
+  await expect(page.getByRole("main")).not.toContainText(/Sample Buyer|56 ?900 ?0999|Opposite the sample shop|₪180|₪200/);
   const merchant = await context.newPage();
   await start(merchant, "Sameer");
   await merchant.goto("/shop/shipments/" + id + "/label");
@@ -38,9 +38,6 @@ test("find the COD order, and scan the merchant’s screen as the assigned drive
   await button(dialog, "Close").click();
   await switchPerson(page, "Hala");
   await page.goto("/dispatch/parcels/" + id);
-  await button(page, "Confirm order").click();
-  await dialog.getByLabel("Day", { exact: true }).fill("2026-12-27");
-  await button(dialog, "Save window").click();
   await assign(page, "Karam");
   await switchPerson(page, "Karam");
   await button(page, "Scan QR code").click();
@@ -50,28 +47,35 @@ test("find the COD order, and scan the merchant’s screen as the assigned drive
     .or(page.getByRole("dialog", { name: "Stop details" }));
   await expect(stop.getByText(id, { exact: true })).toBeVisible();
   await expect(stop).toContainText("Sample Buyer");
-  await expect(stop).toContainText("Opposite the sample shop");
-  await expect(stop).toContainText("₪180");
+  await expect(stop).toContainText("+970 56 900 0999");
+  await expect(stop).toContainText("Ground floor, next to the juice shop");
+  await expect(stop).not.toContainText("Opposite the sample shop");
+  await expect(stop).toContainText("₪200");
   await expect(button(stop, "Show QR code")).toHaveCount(0);
   await expect(waiting).toBeVisible();
   await button(stop, "Picked up").click();
   await expect(waiting).toHaveCount(0);
-  await expect(merchant.getByText("Pickup confirmed", { exact: true })).toBeVisible();
+  await expect(merchant.getByText("Picked up", { exact: true })).toBeVisible();
   await button(stop, "Show QR code").click();
   const relay = page.getByRole("dialog", { name: "Parcel QR code" });
   await expect(relay.getByRole("img", { name: "Parcel QR code" })).toBeVisible();
   await expect(relay).toContainText(id);
   await expect(relay).not.toContainText("Sample Buyer");
   await button(relay, "Close").click();
-  await button(stop, "Drop at the hub").click();
-  await expect(button(stop, "Show QR code")).toHaveCount(0);
+  await button(stop, "Start delivery").click();
+  await expect(stop).toContainText("On the way");
+  await expect(stop).toContainText("Opposite the sample shop");
+  await expect(stop).not.toContainText("Ground floor, next to the juice shop");
+  await expect(button(stop, "Show QR code")).toBeVisible();
 });
 
-test("a driver's route preview has directions and leaves the route untouched on close", async ({ page }) => {
+test("a driver's trip preview has directions and leaves stop order untouched on close", async ({ page }) => {
   await offlineTiles(page);
   await start(page, "Karam");
-  await button(page, "Optimize route").click();
-  const dialog = page.getByRole("dialog", { name: "Optimize route" });
+  await button(page, "Optimize stops").click();
+  const dialog = page.getByRole("dialog", { name: "Optimize stops" });
+  await expect(dialog.getByText("Current stop order")).toBeVisible();
+  await expect(button(dialog, "Use this order")).toHaveCount(0);
   await expect(dialog.getByText(/km estimated/)).toBeVisible();
   await expect(dialog.getByRole("link", { name: "Navigate" }).first()).toHaveAttribute("href", /maps\/dir.*destination=/);
   await button(dialog, "Close").click();

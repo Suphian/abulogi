@@ -1,6 +1,6 @@
 import type {
-  Actor, Agorot, AppState, Area, CarrierRow, Command, Day, DriverLocation, DriverUpdate, Env, ErrorCode, Id,
-  IsoTime, Issue, LatLng, MoneyEntry, Parcel, ParcelEventType, ParcelSize, Payout, PickupPlace, Remittance, Result, Role, Settings, Shop, Text2, User,
+  Actor, Agorot, AppState, Area, Buyer, Message, TripDetails, Vehicle, CarrierRow, Command, Day, DriverLocation, DriverUpdate, Env, ErrorCode, Id,
+  IsoTime, Issue, LatLng, MoneyEntry, Parcel, ParcelEventType, ParcelSize, Payout, PickupChoice, PickupPlace, Remittance, Result, Role, Settings, Shop, Text2, User,
 } from "./types";
 
 /** What a shop reads on its parcel, e.g. "Delivered · payout pending". */
@@ -16,7 +16,7 @@ export type TrackEvent = {
   update?: DriverUpdate;
 } & (
   | { at: IsoTime; type: Extract<ParcelEventType,
-      | "submitted" | "confirmed" | "window_changed" | "picked_up" | "arrived_hub" | "out_for_delivery"
+      | "submitted" | "confirmed" | "window_changed" | "picked_up" | "pickup_cancelled" | "out_for_delivery"
       | "driver_update" | "delivered" | "attempt_failed" | "retry_scheduled" | "return_started" | "returned"
       | "cancelled" | "photo_added"> }
   | { at: IsoTime; type: "paid_to_shop" }
@@ -24,7 +24,7 @@ export type TrackEvent = {
   | { at: null; type: "payment_due"; amountAgorot: Agorot }
 );
 
-/** The only fields a buyer may see. No fee, no shop phone, no staff names, no driver position. */
+/** The only fields a buyer may see. No service fee, no shop phone, no staff names, no driver position. */
 export interface BuyerView {
   stars?: number;
   complaints: Pick<Issue, "note" | "status" | "resolution" | "openedAt" | "resolvedAt">[];
@@ -37,6 +37,8 @@ export interface BuyerView {
   status: Parcel["status"];
   onHold: boolean;
   window: Parcel["window"];
+  itemAgorot: Agorot;
+  feeAgorot: Agorot;
   amountDueAgorot: Agorot;
   payment: Parcel["payment"];
   landmark: string;
@@ -67,7 +69,7 @@ export interface Balance {
 export interface LedgerRow {
   id: Id;
   at: IsoTime;
-  kind: "payment" | "refund" | "fee" | "waived" | "handover" | "payout";
+  kind: "payment" | "refund" | "driver_payment" | "driver_fee" | "fee" | "waived" | "handover" | "payout";
   /** Money in is above 0, money out is below 0. Fees and waived amounts move no cash. */
   amountAgorot: Agorot;
   movesCash: boolean;
@@ -97,6 +99,8 @@ export interface Overview {
   paidToShopsAgorot: Agorot;
   refundedAgorot: Agorot;
   feesEarnedAgorot: Agorot;
+  driverEarningsAgorot: Agorot;
+  driverOwedAgorot: Agorot;
   overdueShops: number;
 }
 
@@ -119,6 +123,8 @@ export interface ShopTotals {
   deliveredCount: number;
   returnedCount: number;
   collectedAgorot: Agorot;
+  driverFeesAgorot: Agorot;
+  serviceFeesAgorot: Agorot;
   feesAgorot: Agorot;
   /** Net still to be paid to the shop. */
   owedAgorot: Agorot;
@@ -140,18 +146,18 @@ export interface OwnerReport {
   medianHoursToDeliver: number | null;
   failedAttempts: number;
   reasons: { reason: string; count: number }[];
-  byArea: { area: Area; delivered: number; revenueAgorot: Agorot; costAgorot: Agorot; profitAgorot: Agorot; load: number; capacity: number }[];
+  byArea: { area: Area; delivered: number; revenueAgorot: Agorot; load: number; capacity: number }[];
 }
 
 /** What has to happen next to a parcel. */
 export type NextStep =
-  | "confirm" | "assign_pickup" | "pick_up" | "to_hub" | "assign_delivery" | "start_delivery" | "deliver"
+  | "assign_pickup" | "pick_up" | "start_delivery" | "deliver"
   | "decide" | "hand_back" | "none";
 
 /** One place on a run, in driving order. */
 export interface RunPoint {
   key: string;
-  kind: "shop" | "hub" | "delivery" | "return";
+  kind: "shop" | "delivery" | "return";
   /** Null when nobody has given a map position. The stop still counts and is listed. */
   at: LatLng | null;
   name: Text2;
@@ -173,6 +179,7 @@ export interface RunView {
   doneToday: Parcel[];
   points: RunPoint[];
   position: DriverLocation | null;
+  estimateFrom?: { origin: LatLng; at: IsoTime; distanceKm: number };
   /** First pickup or departure today. */
   startedAt: IsoTime | null;
   /** End of the last open window today. */
@@ -188,14 +195,13 @@ export interface RunView {
   latestUpdate: { update: DriverUpdate; at: IsoTime } | null;
 }
 
-/** Where every parcel of the day is in the flow. Each open parcel is in exactly one of the first six lists. */
+/** Where every parcel of the day is in the flow. Each open parcel is in exactly one of the first five lists. */
 export interface DayBoard {
   day: Day;
-  toCheck: Parcel[];
-  toPickUp: Parcel[];
-  /** Picked up and still with the driver or carrier, not yet at the hub or out for delivery. */
+  finding: Parcel[];
+  confirmed: Parcel[];
+  /** Picked up and still with the driver or carrier, not yet out for delivery. */
   collected: Parcel[];
-  atHub: { parcel: Parcel; since: IsoTime }[];
   onTheWay: Parcel[];
   /** Failed, on hold, or going back to the shop. */
   problems: Parcel[];
@@ -204,17 +210,43 @@ export interface DayBoard {
   late: Parcel[];
   unassigned: Parcel[];
   runs: RunView[];
-  areas: { area: Area; planned: number; delivered: number; capacity: number }[];
+  areas: { area: Area; planned: number; delivered: number }[];
 }
 
 /** One spot on the day map. A town is its centre, never a buyer's address. */
 export interface DayPlace {
-  /** "hub", "shop:<pickup place id>" or "town:<English name>". */
+  /** "shop:<pickup place id>" (plus parcel id for a moved stop) or "town:<English name>". */
   key: string;
-  kind: "hub" | "shop" | "town";
+  kind: "shop" | "town";
   name: Text2;
   at: LatLng;
   parcels: Parcel[];
+}
+
+/** Work shown to one online driver. Worked out from the state, never stored. */
+export interface DriverOffer {
+  id: string;
+  parcelIds: Id[];
+  pickups: { name: Text2; at: LatLng | null; parcelIds: Id[] }[];
+  dropoffs: { town: Text2; parcelIds: Id[] }[];
+  payAgorot: Agorot;
+  addedKm: number;
+  pickupAt?: IsoTime;
+  finishAt: IsoTime;
+}
+
+export interface BoardStatus {
+  state: "finding" | "no_takers" | "accepted";
+  since: IsoTime;
+  drivers: number;
+  raiseToAgorot?: Agorot;
+  driver?: { name: Text2; vehicle?: Vehicle };
+}
+
+export interface FeeTrip extends TripDetails {
+  pickup?: PickupChoice;
+  buyer: Pick<Buyer, "areaId" | "locality" | "mapPin">;
+  size: ParcelSize;
 }
 
 export interface PlanEstimate {
@@ -235,7 +267,7 @@ export interface PlanStop {
 export interface PlanRun {
   driverId: Id;
   name: Text2;
-  /** Delivery order. The itinerary also shows grouped pickups and the hub first. */
+  /** Delivery order. The itinerary includes each pickup before delivery. */
   parcelIds: Id[];
   newParcelIds: Id[];
   stops: PlanStop[];
@@ -250,7 +282,7 @@ export interface PlanRun {
 
 export type PlanReason = "on_hold" | "area_unavailable" | "driver_full" | "no_driver" | "no_vehicle"
   | "needs_review" | "missing_window" | "attempt_failed" | "return_requested" | "reschedule_requested"
-  | "buyer_refused" | "road_closed" | "check_order" | "unconfirmed";
+  | "buyer_refused" | "road_closed";
 
 export interface DayPlan {
   day: Day;
@@ -286,18 +318,28 @@ export interface DomainApi {
   /** Parcels ready for a shop's next payout. */
   payableParcels(state: AppState, actor: Actor, shopId: Id): Parcel[];
   /** Receipts a driver has not handed over yet. The total counts cash only. */
-  cashInHand(state: AppState, driverId: Id): { entries: { parcel: Parcel; entry: MoneyEntry }[]; totalAgorot: Agorot };
+  cashInHand(state: AppState, driverId: Id): ReturnType<typeof import("./money").shiftAmounts> & {
+    entries: { parcel: Parcel; entry: MoneyEntry }[];
+  };
+  pricesFor: typeof import("./money").pricesFor;
   balanceOf(parcel: Parcel): Balance;
   moneyLedger(state: AppState, actor: Actor, filter?: { from?: Day; to?: Day; shopId?: Id }): LedgerRow[];
   overview(state: AppState, actor: Actor, now: Date): Overview | null;
   nextStep(parcel: Parcel): NextStep;
   assignmentAllowed(parcel: Parcel): boolean;
+  boardStatusFor(state: AppState, actor: Actor, parcelId: Id, now: Date): BoardStatus | null;
+  boardNoticesFor(state: AppState, actor: Actor, now: Date): Message[];
+  suggestFee(state: AppState, actor: Actor, trip: FeeTrip, now: Date): { feeAgorot: Agorot; km: number | null } | null;
+  /** Empty for anyone who is not an online driver. */
+  offersFor(state: AppState, actor: Actor, now: Date): DriverOffer[];
+  /** Dispatch only: open work nobody has taken, and how many drivers can see it. */
+  unclaimedFor(state: AppState, actor: Actor, now: Date): { parcelId: Id; since: IsoTime; drivers: number; overdue: boolean }[];
   suggestPlan(state: AppState, actor: Actor, day: Day, now: Date, excludedDrivers?: Id[]): DayPlan | null;
   /** Null for anyone who may not see this run. Leave driverId null for the carrier. */
   runFor(state: AppState, actor: Actor, driverId: Id | null, day: Day, now: Date): RunView | null;
   dayBoard(state: AppState, actor: Actor, day: Day, now: Date): DayBoard | null;
   /** Where the next handoff of each open parcel happens. Pass parcels from a read above. */
-  placesFor(parcels: readonly Parcel[], shops: readonly Shop[], areas: readonly Area[], hub: Settings["hub"]): DayPlace[];
+  placesFor(parcels: readonly Parcel[], shops: readonly Shop[], areas: readonly Area[]): DayPlace[];
   trackFor(state: AppState, actor: Actor, parcelId: Id): TrackEvent[];
   /** Dispatch, admins and owners only. Never buyers, shops or other drivers. */
   driverLocationsFor(state: AppState, actor: Actor): DriverLocation[];
@@ -307,7 +349,6 @@ export interface DomainApi {
 
   shopLabel(parcel: Parcel): ShopLabel;
   isOverdue(parcel: Parcel, settings: Settings, now: Date): boolean;
-  feeFor(area: Area, size: ParcelSize, settings: Settings): Agorot;
   /** What the next payout would hold for this parcel: unpaid entries and the fee if not charged yet. */
   payoutLineFor(parcel: Parcel): Payout["lines"][number];
   homePathFor(roles: Role[]): string;

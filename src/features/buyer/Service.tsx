@@ -4,7 +4,7 @@ import { useRun } from "@/data";
 import type { BuyerView, DomainError } from "@/domain";
 import { errorText, useLang } from "@/i18n";
 import { Button, Dialog, Divider, Field, Notice, Row, Stack, Text, TextArea } from "@/ui";
-import { templates } from "../messages/templates";
+import { MessageText } from "../messages/MessageText";
 import { BuyerChat } from "../messages/Chat";
 import { words as w } from "./strings";
 
@@ -20,10 +20,10 @@ export function Alerts({ view }: { view: BuyerView }) {
     <summary aria-live="polite">{t(w.alerts)} <span>{view.alerts.length}</span></summary>
     <Stack gap={2}>
       <Text tone="muted" size="small">{t(view.alerts.length ? w.simulated : w.empty)}</Text>
-      {view.alerts.map(({ template, values, at }, index) => <Stack gap={1} key={view.alerts.length - index}
+      {view.alerts.map((alert, index) => <Stack gap={1} key={view.alerts.length - index}
         aria-live={index === 0 ? "polite" : undefined}>
-        <Divider /><Text size="small" tone="muted"><When at={at} /></Text>
-        <Text>{templates[template](values, lang)}</Text>
+        <Divider /><Text size="small" tone="muted"><When at={alert.at} /></Text>
+        <Text><MessageText message={alert} language={lang} /></Text>
       </Stack>)}
     </Stack>
   </details>;

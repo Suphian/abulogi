@@ -1,11 +1,11 @@
 import { expect, it, vi } from "vitest";
 import * as engine from "./execute";
 import {
-  approver, conserved, create, dispatch, driver, finance, fixture, owner, proof, receipt, shop, user, window,
+  approver, conserved, create, dispatch, driver, finance, fixture, owner, proof, receipt, shop, user,
 } from "./fixtures";
 import { cashInHand, dayOf, moneyLedger, overview, parcelFor, shopLabel, type Command } from "./index";
 
-it("runs the ₪150 launch order without charging the buyer for delivery", () => {
+it("runs the ₪150 launch order including ₪20 delivery", () => {
   const f = fixture();
   function step(who: string, command: Command) {
     const before = f.s.audit.length;
@@ -16,7 +16,6 @@ it("runs the ₪150 launch order without charging the buyer for delivery", () =>
   step(shop, create);
   const parcelId = f.parcel().id, parcelIds = [parcelId];
   expect(f.parcel().feeAgorot).toBe(2000);
-  step(dispatch, { type: "confirmParcel", parcelId, window });
   step(dispatch, { type: "assignParcels", parcelIds, assignee: { kind: "driver", userId: driver } });
   step(driver, { type: "markPickedUp", parcelId });
   step(driver, { type: "startDelivery", parcelIds });
@@ -24,21 +23,21 @@ it("runs the ₪150 launch order without charging the buyer for delivery", () =>
   const label = () => shopLabel(parcelFor(f.s, user(shop), parcelId)!);
   expect(label()).toBe("delivered_payout_pending");
   expect(cashInHand(f.s, driver).totalAgorot).toBe(15000);
-  step(driver, { type: "endShift", countedAgorot: 15000 });
+  step(driver, { type: "endShift", countedAgorot: 13000 });
   expect(cashInHand(f.s, driver).totalAgorot).toBe(0);
   expect(f.parcel().money).toBe("collected");
   step(finance, { type: "matchRemittance", remittanceId: f.s.remittances[0].id });
   expect(f.parcel().money).toBe("reconciled");
   step(finance, { type: "preparePayout", shopId: "shop-shoes", parcelIds });
   const payoutId = f.s.payouts[0].id;
-  expect(f.s.payouts[0].netAgorot).toBe(13000);
+  expect(f.s.payouts[0].netAgorot).toBe(12625);
   f.blocked(finance, { type: "approvePayout", payoutId }, "own_payout");
   conserved(f.s, f.now);
   step(approver, { type: "approvePayout", payoutId });
   expect(label()).toBe("delivered_payout_pending");
   step(finance, { type: "confirmPayoutSent", payoutId, reference: "TR 01" });
   expect(label()).toBe("paid");
-  expect(moneyLedger(f.s, user(owner)).map(r => r.kind).sort()).toEqual(["fee", "handover", "payment", "payout"]);
+  expect(moneyLedger(f.s, user(owner)).map(r => r.kind).sort()).toEqual(["driver_fee", "driver_payment", "fee", "handover", "payment", "payout"]);
   expect(f.s.messages.filter(m => m.template === "payout_paid").map(m => m.to.kind)).toEqual(["shop", "finance"]);
 });
 
@@ -63,10 +62,10 @@ it("seeds linked histories, balanced books, every workflow state and active rout
   const o = overview(s, user(owner), now)!;
   expect(Object.values(o.parcelsByStatus).every(n => n > 0)).toBe(true);
   expect(o.overdueShops).toBeGreaterThan(0);
-  expect(new Set(s.parcels.map(p => p.money))).toEqual(new Set(["to_collect", "nothing_to_collect", "part_paid",
+  expect(new Set(s.parcels.map(p => p.money))).toEqual(new Set(["to_collect", "part_paid",
     "collected", "short", "reconciled", "in_payout", "paid", "refunded", "closed"]));
   expect(new Set(s.parcels.flatMap(p => p.hold ? [p.hold.reason] : []))).toEqual(new Set([
-    "area_paused", "buyer_refused", "road_closed", "check_order", "other"]));
+    "area_paused", "buyer_refused", "road_closed", "other"]));
   expect(new Set(s.payouts.map(b => b.status)).size).toBe(4);
   expect(new Set(s.remittances.map(r => r.status)).size).toBe(3);
   expect(s.driverLocations.map(l => l.source)).toEqual(["pretend", "pretend"]);
@@ -97,7 +96,7 @@ it("seeds linked histories, balanced books, every workflow state and active rout
   for (const r of s.remittances) {
     const es = entries.filter(e => r.entryIds.includes(e.id));
     expect(es).toHaveLength(r.entryIds.length);
-    expect(es.reduce((n, e) => n + e.amountAgorot, 0)).toBe(r.expectedAgorot);
+    expect(es.reduce((n, e) => n + e.amountAgorot, 0)).toBe(r.expectedAgorot + (r.keptAgorot ?? 0));
     expect(r.parcelIds.every(id => ids.has(id))).toBe(true);
   }
   for (const b of s.payouts) {

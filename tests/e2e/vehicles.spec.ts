@@ -4,15 +4,11 @@ import { button, createOrder, field, start, stop, switchPerson, unfold } from ".
 const today = "2026-12-27";
 const fragile = (page: Page) => page.getByRole("main").getByText("Fragile", { exact: true });
 
-/** Confirm for today and open the driver choices. */
+/** The new parcel is ready to assign as soon as the shop sends it. */
 async function chooseDriver(page: Page, id: string) {
   await switchPerson(page, "Hala");
   await page.goto("/dispatch/parcels/" + id);
-  await button(page, "Confirm order").click();
-  const confirm = page.getByRole("dialog", { name: "Confirm order" });
-  await confirm.getByLabel("Day", { exact: true }).fill(today);
-  await button(confirm, "Save window").click();
-  await expect(confirm).toBeHidden();
+  await expect(page.getByRole("main")).toContainText("Finding a driver");
   await button(page, "Assign a driver").click();
   const assign = page.getByRole("dialog", { name: "Assign" });
   return { assign, driver: assign.getByRole("combobox", { name: "Driver or carrier" }) };

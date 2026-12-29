@@ -66,6 +66,7 @@ export interface User {
   maxStops?: number;
   /** Drivers only. */
   vehicle?: Vehicle;
+  online?: boolean;
   invitedAt?: IsoTime;
   inviteExpiresAt?: IsoTime;
   sessions: DeviceSession[];
@@ -134,10 +135,8 @@ export interface Area {
   id: Id;
   name: Text2;
   localities: Text2[];
-  /** Charged to the shop and taken out of its payout. Never added at the door. */
+  /** Suggested delivery fee. The shop sets the actual amount. */
   feeAgorot: Agorot;
-  /** What one delivery in this area costs the company. Used for profit by route. */
-  costAgorot: Agorot;
   dailyCapacity: number;
   /** Middle of the area, for the simple driver map. */
   center: LatLng;
@@ -160,20 +159,20 @@ export interface Settings {
   sizeSurchargeAgorot: Record<ParcelSize, Agorot>;
   /** Taken from the shop's payout when a parcel comes back. 0 = no charge. */
   returnFeeAgorot: Agorot;
+  /** Hundredths of a percent. 250 = 2.5%. */
+  serviceFeeBps: number;
   maxAmountDueAgorot: Agorot;
   /** Days after delivery before an unpaid shop counts as overdue. */
   payoutDueDays: number;
   /** Off means a driver must collect the full amount or report a failed stop. */
   allowPartPayment: boolean;
-  /** Where parcels are sorted between pickup and delivery. */
-  hub: { name: Text2; at: LatLng };
 }
 
 // ---------- Parcels ----------
 
 export type ParcelStatus =
   | "submitted" // the shop sent the order
-  | "confirmed" // dispatch checked it and set a delivery window
+  | "confirmed" // the pickup has been accepted
   | "picked_up" // the driver or carrier has it
   | "out_for_delivery"
   | "attempt_failed" // needs a retry or a return
@@ -185,11 +184,10 @@ export type ParcelStatus =
 /** Where the money is. Kept apart from where the parcel is. */
 export type MoneyStatus =
   | "to_collect" // payment on delivery, not collected yet
-  | "nothing_to_collect" // prepaid and not delivered yet
   | "part_paid" // delivered, and the buyer still owes a balance
   | "collected" // the driver or carrier holds it
   | "short" // the handover did not match the receipts
-  | "reconciled" // matched by finance, ready for a payout (prepaid parcels arrive here on delivery)
+  | "reconciled" // matched by finance, ready for a payout
   | "in_payout" // in a batch that is not paid yet
   | "paid"
   | "refunded" // everything the buyer paid was given back
@@ -211,7 +209,7 @@ export type FailureReason =
 /** Who has to act next on a failed stop. */
 export type FailureOwner = "dispatch" | "shop" | "buyer";
 
-export type HoldReason = "area_paused" | "road_closed" | "buyer_refused" | "check_order" | "other";
+export type HoldReason = "area_paused" | "road_closed" | "buyer_refused" | "other";
 
 export interface DeliveryWindow {
   day: Day;
@@ -331,7 +329,6 @@ export type Holder =
   | { kind: "shop" }
   | { kind: "driver"; userId: Id }
   | { kind: "carrier" }
-  | { kind: "hub" }
   | { kind: "buyer" };
 
 /** Which of the two timelines an event belongs to. */
@@ -342,21 +339,20 @@ export interface ParcelPhoto {
   id: Id;
   at: IsoTime;
   by: Id;
-  stage: "pickup" | "hub" | "delivery" | "problem" | "other";
+  stage: "pickup" | "delivery" | "problem" | "other";
 }
 
 export type ParcelEventType =
   | "submitted"
   | "edited"
   | "cancelled"
-  | "pickup_requested"
+  | "pickup_cancelled"
   | "pickup_changed"
   | "confirmed"
   | "window_changed"
   | "assigned"
   | "unassigned"
   | "picked_up"
-  | "arrived_hub"
   | "out_for_delivery"
   | "driver_update"
   | "photo_added"
@@ -397,14 +393,21 @@ export interface ParcelEvent {
   by: string;
   note?: string;
   amountAgorot?: Agorot;
-  /** Where it happened or where it left from: the shop, the hub, the buyer's town. */
+  /** Where it happened or where it left from: the pickup place or the buyer's town. */
   place?: Text2;
   update?: DriverUpdate;
   /** Set on handoffs: who has the parcel after this event. */
   holder?: Holder;
 }
 
-export interface Parcel {
+export interface TripDetails {
+  pickupAt?: IsoTime;
+  weightGrams?: number;
+  /** The shop's choice. Missing or empty means anyone the box allows. */
+  vehicles?: VehicleKind[];
+}
+
+export interface Parcel extends TripDetails {
   /** Merchant's recorded prepaid invoice value, separate from money due at the door. */
   prepaidAgorot?: Agorot;
   /** Shown as a QR code and used everywhere, e.g. "ABU-1042". */
@@ -417,15 +420,16 @@ export interface Parcel {
   createdAt: IsoTime;
   contents: string;
   size: ParcelSize;
-  /** The only kinds of vehicle that may carry it. Missing means anyone. */
-  vehicles?: VehicleKind[];
   fragile?: boolean;
   buyer: Buyer;
   payment: PaymentType;
-  /** Exactly what the buyer pays at the door. 0 when prepaid. */
+  /** Item still due plus delivery. */
   amountDueAgorot: Agorot;
-  /** The delivery fee, fixed when the order is created. Shown separately, paid by the shop. */
+  /** The customer pays it and the driver earns it. */
   feeAgorot: Agorot;
+  /** Quoted service charge and the rate agreed at creation. */
+  serviceFeeAgorot: Agorot;
+  serviceFeeBps: number;
   /** Set when a parcel is returned and settings charge for it. */
   returnFeeAgorot: Agorot;
   status: ParcelStatus;
@@ -433,10 +437,13 @@ export interface Parcel {
   /** A hold sits on top of the status. Lifting it leaves the status as it was. */
   hold: { reason: HoldReason; note?: string; at: IsoTime; by: string } | null;
   window: DeliveryWindow | null;
-  pickupRequested: boolean;
   /** A copy, so removing the place later changes nothing here. Missing means the shop's address. */
   pickup?: PickupPlace;
-  /** Who moves it next: the pickup driver, then maybe another driver from the hub. */
+  boardSince?: IsoTime;
+  raisedAt?: IsoTime;
+  /** Drivers who gave this pickup back. */
+  cancelledDrivers?: Id[];
+  /** One courier from pickup to final handoff. */
   assignee: Assignee | null;
   holder: Holder;
   holderSince: IsoTime;
@@ -458,9 +465,11 @@ export interface Parcel {
   proof?: Proof;
   photos?: ParcelPhoto[];
   entries: MoneyEntry[];
+  /** Driver read only. The open amount after office receipts, without sharing those receipts. */
+  collectionBalanceAgorot?: Agorot;
   /** Finance gave up collecting the rest. */
   balanceWaived: { amountAgorot: Agorot; reason: string; by: Id; at: IsoTime } | null;
-  /** The payout that charged the delivery or return fee. A fee is charged once. */
+  /** Payout for a charged return, which has no receipt. */
   feePayoutId?: Id;
   history: ParcelEvent[];
 }
@@ -491,7 +500,12 @@ export interface Remittance {
   createdBy: Id;
   parcelIds: Id[];
   entryIds: Id[];
-  /** Sum of the entries. */
+  /** Shift fees are recorded once, including returns and fees earned from bank receipts. */
+  driverFees?: { parcelId: Id; amountAgorot: Agorot }[];
+  keptAgorot?: Agorot;
+  driverOwedAgorot?: Agorot;
+  driverPaid?: { at: IsoTime; by: Id };
+  /** Cash after fees kept, or the full electronic or carrier transfer. */
   expectedAgorot: Agorot;
   /** What was counted or transferred. */
   receivedAgorot: Agorot;
@@ -511,8 +525,9 @@ export interface PayoutLine {
   entryIds: Id[];
   /** Payments minus refunds in this batch. Below 0 when a refund came after an earlier payout. */
   collectedAgorot: Agorot;
-  /** Delivery fee, or the return fee for a returned parcel. 0 when an earlier payout charged it. */
+  /** Driver share of these receipts, or a return fee. */
   feeAgorot: Agorot;
+  serviceFeeAgorot: Agorot;
   netAgorot: Agorot;
 }
 
@@ -521,6 +536,8 @@ export interface Payout {
   shopId: Id;
   lines: PayoutLine[];
   collectedAgorot: Agorot;
+  driverFeesAgorot: Agorot;
+  serviceFeesAgorot: Agorot;
   feesAgorot: Agorot;
   netAgorot: Agorot;
   status: "prepared" | "approved" | "paid" | "rejected";
@@ -543,6 +560,9 @@ export type MessageTemplate =
   | "road_held"
   | "invite"
   | "pickup_accepted"
+  | "pickup_cancelled_shop"
+  | "raise_fee_shop"
+  | "pickup_cancelled_driver"
   | "driver_assigned"
   | "buyer_confirm_request"
   | "buyer_out_for_delivery"
@@ -585,7 +605,7 @@ export interface AuditEntry {
   id: Id;
   at: IsoTime;
   by: string;
-  action: Command["type"];
+  action: Exclude<Command["type"], "passOffer" | "acceptOffer">;
   subject: { kind: "user" | "shop" | "area" | "settings" | "parcel" | "remittance" | "payout" | "issue"; id: Id };
   /** Short before and after text for sensitive changes such as roles and payout details. */
   before?: string;
@@ -594,7 +614,20 @@ export interface AuditEntry {
 
 // ---------- The whole state ----------
 
+export interface OfferAnswer {
+  driverId: Id;
+  at: IsoTime;
+  accepted: boolean;
+  parcelIds: Id[];
+  feeAgorot: Agorot;
+  addedKm: number;
+  areaId: Id;
+  tripKm: number;
+  size: ParcelSize;
+}
+
 export interface AppState {
+  offerAnswers?: OfferAnswer[];
   shiftCarry?: { driverId: Id; parcelIds: Id[]; until: Day; reason: string; at: IsoTime }[];
   balanceFollowUps?: { parcelId: Id; userId: Id; dueDay: Day; by: Id; at: IsoTime }[];
   returnInspections?: { parcelId: Id; condition: "sellable" | "damaged" | "missing"; by: Id; at: IsoTime }[];
@@ -619,22 +652,22 @@ export interface AppState {
   audit: AuditEntry[];
 }
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 // ---------- Commands: the only way to change anything ----------
 
-export interface ParcelDraft {
+export interface ParcelDraft extends TripDetails {
   prepaidAgorot?: Agorot;
   /** Only a number the shop typed. Empty means AbuLogi gives the next one. */
   invoiceNumber: string;
   contents: string;
   size: ParcelSize;
-  /** The shop's choice. Missing or empty means anyone the box allows. */
-  vehicles?: VehicleKind[];
   fragile?: boolean;
   buyer: Buyer;
   payment: PaymentType;
-  amountDueAgorot: Agorot;
+  /** Remaining item price, zero only for a prepaid item. */
+  itemAgorot: Agorot;
+  feeAgorot: Agorot;
   /** Missing means the shop's default, or no change when editing. */
   pickup?: PickupChoice;
 }
@@ -671,7 +704,6 @@ export type Command =
   | { type: "editParcel"; parcelId: Id; draft: ParcelDraft; customerId?: Id; updateCustomer?: Id }
   | { type: "cancelParcel"; parcelId: Id; reason: string } // before pickup only
   | { type: "requestReturn"; parcelId: Id; reason: string } // after pickup
-  | { type: "requestPickup"; parcelIds: Id[] }
   | { type: "changePickup"; parcelId: Id; pickup: PickupChoice } // until a driver accepts
   | { type: "savePickupPlace"; place: Omit<PickupPlace, "id"> & { id?: Id } }
   | { type: "setDefaultPickupPlace"; placeId: Id }
@@ -679,7 +711,6 @@ export type Command =
   | { type: "openIssue"; parcelId: Id; kind: Issue["kind"]; topic: Issue["topic"]; note: string }
   | { type: "addPayoutAccount"; bank: string; last4: string } // once, when there is none
   // Dispatch
-  | { type: "confirmParcel"; parcelId: Id; window: DeliveryWindow }
   | { type: "changeWindow"; parcelId: Id; window: DeliveryWindow }
   | { type: "assignParcels"; parcelIds: Id[]; assignee: Assignee }
   | { type: "reorderStops"; driverId: Id; parcelIds: Id[] }
@@ -695,17 +726,21 @@ export type Command =
   | { type: "importCarrierReport"; rows: CarrierRow[] }
   // Driver (dispatch may also record these for the carrier)
   | { type: "markPickedUp"; parcelId: Id }
-  | { type: "arriveAtHub"; parcelIds: Id[] } // optional step: parcels sorted at the hub
+  | { type: "acceptOffer"; parcelIds: Id[] }
+  | { type: "passOffer"; parcelIds: Id[] }
+  | { type: "raiseFee"; parcelId: Id; feeAgorot: Agorot }
+  | { type: "cancelPickup"; parcelIds: Id[]; reason?: string }
   | { type: "startDelivery"; parcelIds: Id[] }
   | { type: "sendDriverUpdate"; parcelIds: Id[]; update: DriverUpdate }
   | { type: "shareLocation"; at: LatLng; source: DriverLocation["source"] }
   | { type: "stopSharingLocation" }
+  | { type: "setOnline"; online: boolean }
   | {
       type: "completeDelivery";
       parcelId: Id;
       signedBy: string;
       signaturePath: string;
-      /** Required for payment on delivery, left out when prepaid. */
+      /** Required on every delivery, including prepaid items. */
       receipt?: ReceiptInput;
       /** Required when the receipt is for less than the amount due. */
       partReason?: string;
@@ -719,6 +754,7 @@ export type Command =
   | { type: "recordCarrierTransfer"; parcelIds: Id[]; receivedAgorot: Agorot; reference: string }
   | { type: "issueRefund"; parcelId: Id; amountAgorot: Agorot; method: PaymentMethod; number: string; reason: string }
   | { type: "waiveBalance"; parcelId: Id; reason: string }
+  | { type: "markDriverPaid"; remittanceId: Id }
   | { type: "matchRemittance"; remittanceId: Id }
   | { type: "resolveShortage"; remittanceId: Id; note: string }
   | { type: "preparePayout"; shopId: Id; parcelIds: Id[] }
@@ -790,7 +826,7 @@ export type ErrorCode =
   | "area_unavailable"
   | "driver_full"
   | "vehicle_not_allowed" // the shop or the box rules out what the driver drives
-  | "area_full"
+  | "bad_pickup_time"
   | "retry_used"
   | "buyer_not_agreed"
   | "signature_required"

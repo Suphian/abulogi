@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { admin, approver, create, dispatch, driver, finance, fixture, other, owner, proof, receipt,
-  shop, user, window } from "./fixtures";
+  shop, user } from "./fixtures";
 import { buyerView, execute, parcelFor, trackFor, type Actor, type ParcelPhoto } from "./index";
 import { photosFor, scopePhotos } from "./photos";
 
@@ -61,11 +61,10 @@ describe("parcel photos", () => {
     expect(execute(state, user(dispatch), add, f.env)).toMatchObject({ error: { code: "not_found" } });
   });
 
-  it("changes driver access at the scan, hub, second departure and delivery", () => {
+  it("changes driver access at pickup and delivery", () => {
     const f = fixture();
     f.run(shop, create);
     f.run(shop, { ...add, stage: "pickup" });
-    f.run(dispatch, { type: "confirmParcel", parcelId, window });
     const assign = (userId: string) => f.run(dispatch, { type: "assignParcels", parcelIds: [parcelId],
       assignee: { kind: "driver", userId } });
     const read = (id: string) => photosFor(f.s, user(id), parcelId);
@@ -74,17 +73,12 @@ describe("parcel photos", () => {
     f.blocked(driver, add, "not_found");
     f.run(driver, { type: "markPickedUp", parcelId });
     expect(read(driver)?.items).toHaveLength(1);
-    f.run(driver, { type: "arriveAtHub", parcelIds: [parcelId] });
+    expect(read(other)).toBeNull();
+    f.run(driver, { type: "startDelivery", parcelIds: [parcelId] });
+    expect(read(driver)?.items).toHaveLength(1);
+    f.run(driver, { type: "completeDelivery", parcelId, ...proof, receipt });
     expect(read(driver)).toBeNull();
     f.blocked(driver, add, "not_found");
-    assign(other);
-    expect(read(other)).toBeNull();
-    f.run(other, { type: "startDelivery", parcelIds: [parcelId] });
-    expect(read(other)?.items).toHaveLength(1);
-    expect(read(driver)).toBeNull();
-    f.run(other, { type: "completeDelivery", parcelId, ...proof, receipt });
-    expect(read(other)).toBeNull();
-    f.blocked(other, add, "not_found");
     expect(read(shop)?.items).toHaveLength(1);
   });
 

@@ -91,7 +91,7 @@ describe("message wording", () => {
     expect(recipientName(shop, "ar")).toBe(shop.values.shopAr);
     expect(recipientName(dispatch, "en")).toBe("Dispatch");
     expect(recipientName(buyer, "ar")).toBe(buyer.to.name);
-    expect(templates.buyer_out_for_delivery({ ...values, amount: "0" }, "en")).toContain("Nothing to pay");
+    expect(templates.buyer_out_for_delivery({ ...values, amount: "2000" }, "en")).toContain("₪20");
     expect(templates.delay_buyer({ ...values, reason: "buyer_refused" }, "en")).toContain("recorded your refusal");
     expect(templates.delay_buyer({ ...values, reason: "no_answer" }, "ar")).toContain("التواصل معك");
   });
