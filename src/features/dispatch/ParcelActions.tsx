@@ -10,6 +10,7 @@ import { Assignment, HubScan } from "./Assignment";
 import { assignmentTarget, checkInTarget, shiftDay } from "./model";
 import { Failure, useDispatch, useSave } from "./shared";
 import { s } from "./strings";
+import { b } from "./briefing/strings";
 
 export const actions = {
   confirmParcel: s.confirm, changeWindow: s.change, scheduleRetry: s.retry, assignParcels: s.assign,
@@ -45,22 +46,22 @@ export function useParcelAction() {
   return { open, dialog, error };
 }
 
-function WindowFields({ parcel, retry }: { parcel: Parcel; retry: boolean }) {
+export function WindowFields({ parcel, retry, error }: { parcel?: Parcel; retry?: boolean; error?: string }) {
   const { today, t } = useDispatch();
-  const reply = parcel.buyerReply;
-  const day = reply.state === "reschedule_requested" ? reply.preferredDay :
-    retry || !parcel.window ? shiftDay(today, 1) : parcel.window.day;
+  const reply = parcel?.buyerReply;
+  const day = reply?.state === "reschedule_requested" ? reply.preferredDay :
+    retry || !parcel?.window ? shiftDay(today, 1) : parcel.window.day;
   return (
     <>
-      <Field label={t(s.day)}>
+      <Field label={t(s.day)} error={error}>
         <DayInput required name="day" defaultValue={day} />
       </Field>
       <div className="grid grid-cols-2 gap-3">
         <Field label={t(s.from)}>
-          <TimeInput required name="from" defaultValue={parcel.window?.from ?? "10:00"} />
+          <TimeInput required name="from" defaultValue={parcel?.window?.from ?? "10:00"} />
         </Field>
         <Field label={t(s.to)}>
-          <TimeInput required name="to" defaultValue={parcel.window?.to ?? "14:00"} />
+          <TimeInput required name="to" defaultValue={parcel?.window?.to ?? "14:00"} />
         </Field>
       </div>
       {retry && <Checkbox name="agreed" label={t(s.agreed)} />}
@@ -104,6 +105,7 @@ function ParcelForm({ parcel, action, issue, onClose }: {
           <Row><Ltr>{parcelId}</Ltr><bdi>{say(parcel.contents)}</bdi></Row>
           {issue && <Text><bdi>{say(issue.note)}</bdi></Text>}
           {hasWindow && <WindowFields parcel={parcel} retry={action === "scheduleRetry"} />}
+          {hasWindow && action !== "confirmParcel" && <Text tone="muted" size="small">{t(b.notify)}</Text>}
           {action === "logContact" && (
             <Field label={t(s.who)}>
               <Select name="who" options={[{ value: "buyer", label: t(s.buyer) }, { value: "shop", label: t(s.shop) }]} />

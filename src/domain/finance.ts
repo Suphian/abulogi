@@ -1,7 +1,8 @@
+import { has } from "./access";
 import { fail, required, type Context, type Handlers } from "./context";
 import { addEntry, bankReference, handOver } from "./entries";
 import { balanceOf, isOverdue, outstanding, payable, payoutLineFor } from "./money";
-import { dayOf, isAmount } from "./rules";
+import { dayOf, isAmount, isDay } from "./rules";
 import type { Parcel, Payout, Shop } from "./types";
 
 function match(ctx: Context, id: string, resolving: boolean, note?: string) {
@@ -65,6 +66,24 @@ function delivered(ctx: Context, parcelId: string): Parcel {
 }
 
 export const finance = {
+  assignBalance(ctx, { parcelId, userId, dueDay }) {
+    const p = delivered(ctx, parcelId);
+    if (!balanceOf(p).balanceAgorot) fail("nothing_owed");
+    const user = ctx.state.users.find(u => u.id === userId && u.status === "active");
+    if (!has(user, "finance", "owner")) fail("not_found", "userId");
+    if (!isDay(dueDay) || dueDay < dayOf(new Date(ctx.at))) fail("missing_field", "dueDay");
+    const assignments = ctx.state.balanceFollowUps ??= [];
+    const previous = assignments.find(item => item.parcelId === parcelId);
+    if (previous?.userId === userId && previous.dueDay === dueDay) {
+      ctx.ignored = true;
+      return;
+    }
+    ctx.audit("parcel", parcelId, previous && previous.userId + " · " + previous.dueDay,
+      userId + " · " + dueDay);
+    const assignment = { parcelId, userId, dueDay, by: ctx.by, at: ctx.at };
+    if (previous) Object.assign(previous, assignment);
+    else assignments.push(assignment);
+  },
   issueRefund(ctx, c) {
     const p = delivered(ctx, c.parcelId);
     const b = balanceOf(p);

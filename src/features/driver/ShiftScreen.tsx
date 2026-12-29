@@ -5,14 +5,19 @@ import { ConfirmDialog, Money } from "@/components";
 import { useActor, useAppState, useRun } from "@/data";
 import { cashInHand, parseShekels, type MoneyEntry } from "@/domain";
 import { driverHandovers } from "@/domain/reads";
-import { errorText, formatTime, useLang } from "@/i18n";
+import { driverLoad } from "@/domain/shift";
+import { shiftDay } from "@/domain/week";
+import { errorText, formatDay, formatTime, useLang } from "@/i18n";
 import {
   Button, EmptyState, Facts, Field, Line, Ltr, MoneyInput, Notice, Row, Section, Stack, Text,
-  TextArea, Workspace,
+  Checkbox, DayInput, Dialog, TextArea, TextInput, Workspace,
 } from "@/ui";
 import { Icon } from "@/ui/icons";
 import { MissingStop, useDriverDay, usePermission, type DriverDay } from "./driver";
 import { words } from "./strings";
+import { Scanner } from "./Scanner";
+import { stopPath } from "./route";
+import { loadWords as w } from "./shift/strings";
 
 export function ShiftScreen() {
   const { t } = useLang();
@@ -44,28 +49,38 @@ function Shift({ day }: { day: DriverDay }) {
   const [confirming, setConfirming] = useState<string>();
   const [ended, setEnded] = useState(false);
   const [error, setError] = useState("");
+  const [checked, setChecked] = useState<string[]>([]);
+  const [scanning, setScanning] = useState(false);
+  const [reason, setReason] = useState("");
+  const [until, setUntil] = useState(() => shiftDay(day.run.day, 1));
+  const load = driverLoad(state, actor);
+  const tomorrow = shiftDay(day.run.day, 1);
+  const reviewed = load.every(p => checked.includes(p.id + "/" + p.holderSince));
+  const carry = load.length ? { parcelIds: load.map(p => p.id), until, reason } : undefined;
   const { entries, totalAgorot } = cashInHand(state, day.driverId);
   const money = parseShekels(counted);
   const difference = money === null ? null : money - totalAgorot;
   const needsNote = difference !== null && difference !== 0;
-  const invalid = money === null || (needsNote && !note.trim());
+  const invalid = money === null || (needsNote && !note.trim()) ||
+    (!!carry && (!reviewed || !reason.trim() || until < tomorrow));
   const held = day.assigned.filter(p => p.status === "returning" && p.holder.kind === "driver");
   const handovers = driverHandovers(state, actor, day.run.day);
   const electronic = entries.reduce((sum, { entry }) =>
     entry.method === "electronic" ? sum + entry.amountAgorot : sum, 0);
-  const receiptIds = JSON.stringify(entries.map(({ entry }) => entry.id).sort());
+  const snapshot = JSON.stringify([entries.map(({ entry }) => entry.id).sort(),
+    load.map(p => [p.id, p.holderSince, p.status]), day.run.day]);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setAttempted(true);
-    if (!invalid) setConfirming(receiptIds);
+    if (!invalid) setConfirming(snapshot);
   }
 
   function finish() {
     setConfirming(undefined);
-    if (confirming !== receiptIds) return setError(t(words.receiptsChanged));
+    if (confirming !== snapshot) return setError(t(w.changed));
     if (invalid || money === null) return;
-    const result = run({ type: "endShift", countedAgorot: money, note: needsNote ? note.trim() : undefined });
+    const result = run({ type: "endShift", countedAgorot: money, note: needsNote ? note.trim() : undefined, carry });
     if (!result.ok) return setError(t(errorText[result.error.code]));
     setEnded(true);
   }
@@ -116,6 +131,35 @@ function Shift({ day }: { day: DriverDay }) {
                   <TextArea required dir="auto" value={note} onChange={e => setNote(e.currentTarget.value)} />
                 </Field>
               )}
+              {carry ? <Section title={t(w.parcels)}>
+                <Text tone="muted">{t(w.review)}</Text>
+                {load.map(p => {
+                  const key = p.id + "/" + p.holderSince;
+                  return <Row key={key} className="justify-between">
+                    <Checkbox label={t(w.check, { id: p.id })} checked={checked.includes(key)}
+                      onChange={e => setChecked(e.currentTarget.checked ? [...checked, key] : checked.filter(k => k !== key))} />
+                    <Button href={stopPath(p.id)} variant="quiet"><bdi>{t(p.buyer.locality)}</bdi></Button>
+                  </Row>;
+                })}
+                <Button type="button" variant="secondary" onClick={() => { setError(""); setScanning(true); }}>
+                  {t(words.camera)}
+                </Button>
+                {scanning && <Dialog open title={t(words.camera)} closeLabel={t(w.close)} onClose={() => setScanning(false)}>
+                  <Scanner found={id => {
+                    setScanning(false);
+                    const p = load.find(row => row.id === id);
+                    if (!p) return setError(t(w.unknown));
+                    setChecked(ids => [...new Set([...ids, p.id + "/" + p.holderSince])]);
+                  }} />
+                </Dialog>}
+                {attempted && !reviewed && <Notice tone="bad" title={t(w.unchecked)} />}
+                <Field label={t(w.due)} error={attempted && until < tomorrow && t(w.date)}>
+                  <DayInput required min={tomorrow} value={until} onChange={e => setUntil(e.currentTarget.value)} />
+                </Field>
+                <Field label={t(w.reason)} error={attempted && !reason.trim() && t(w.explain)}>
+                  <TextInput required dir="auto" value={reason} onChange={e => setReason(e.currentTarget.value)} />
+                </Field>
+              </Section> : <Text tone="good">{t(w.clear)}</Text>}
               <Stack gap={2}>
                 <Row className="justify-between"><Text tone="muted">{t(words.open)}</Text>{day.run.left}</Row>
                 <Row className="justify-between"><Text tone="muted">{t(words.held)}</Text>{held.length}</Row>
@@ -128,6 +172,11 @@ function Shift({ day }: { day: DriverDay }) {
             onClose={() => setConfirming(undefined)} onConfirm={finish}>
             <Stack>
               <Facts items={[
+                ...(carry ? [
+                  { key: "load", label: t(w.parcels), value: <Ltr>{carry.parcelIds.join(", ")}</Ltr> },
+                  { key: "date", label: t(w.due), value: formatDay(until, lang) },
+                  { key: "reason", label: t(w.reason), value: <bdi>{reason}</bdi> },
+                ] : []),
                 { key: "expected", label: t(words.expected), value: <Money agorot={totalAgorot} /> },
                 { key: "count", label: t(words.counted), value: <Money agorot={money ?? 0} /> },
                 { key: "difference", label: t(words.difference), value: <Money agorot={difference ?? 0} /> },

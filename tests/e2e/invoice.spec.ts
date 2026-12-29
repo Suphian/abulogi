@@ -35,9 +35,10 @@ test("every way into New parcel already has the invoice number", async ({ page }
 
   await opens("the button on Operations", () => page.getByRole("main").getByRole("link", { name: "New parcel" }).click());
   await opens("a reload", () => page.reload());
-  await opens("Shipping in the header", async () => {
-    await page.goto("/shop");
-    await link("Shipping").click();
+  await opens("back from bulk import", async () => {
+    await link("Import orders").click();
+    await expect(page).toHaveURL("/shop/new/import");
+    await page.getByRole("main").getByRole("link", { name: "New parcel", exact: true }).click();
   });
   await opens("the menu", async () => {
     await page.goto("/shop/shipments");

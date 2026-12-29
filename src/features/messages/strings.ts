@@ -85,8 +85,8 @@ export const copy: Record<MessageTemplate, Text2> = {
     ar: "ندعوك للانضمام إلى أبو لوجي ({roles}). سجّل الدخول قبل {expiry} لقبول الدعوة.",
   },
   pickup_accepted: {
-    en: "Pickup accepted for {id}. Delivery is set for {window}. Print label {label} in My shipments.",
-    ar: "وافقنا على استلام الطرد {id}. موعد التوصيل {window}. اطبع الملصق {label} من شحناتي.",
+    en: "Pickup accepted for {id}. Delivery is set for {window}. Show the driver the pickup QR code in My shipments.",
+    ar: "وافقنا على استلام الطرد {id}. موعد التوصيل {window}. اعرض رمز الاستلام للسائق من شحناتي.",
   },
   driver_assigned: {
     en: "New stops ({count}) · {stops}.",
@@ -111,6 +111,18 @@ export const copy: Record<MessageTemplate, Text2> = {
   delay_buyer: {
     en: "{shop} · {id}. {reason}. {next}",
     ar: "{shop} · {id}. {reason}. {next}",
+  },
+  delivery_revised: {
+    en: "{id} · New delivery time · {window}.",
+    ar: "{id} · موعد التوصيل الجديد {window}.",
+  },
+  road_held: {
+    en: "{id} · Dispatch paused this stop. Wait for an update before proceeding.",
+    ar: "{id} · علّق قسم التوصيل هذه المحطة. انتظر التحديث قبل المتابعة.",
+  },
+  road_resumed: {
+    en: "{id} · Dispatch lifted the road hold. Check tracking for the next step.",
+    ar: "{id} · رفع قسم التوصيل التعليق بسبب الطريق. تابع الطرد لمعرفة الخطوة التالية.",
   },
   retry_buyer: {
     en: "We’ll try again with your order {id} from {shop} on {window}. {payment}",

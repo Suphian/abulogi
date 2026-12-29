@@ -35,7 +35,8 @@ describe("feature map", () => {
   it("covers every requirement line in the spec and additions", () => {
     for (const [source, lines] of Object.entries({
       spec: [5, 11, 12, 13, 14, 15, 16, 22, 23, 24, 25, 27, 31, 32, 33, 34, 35, 41, 42, 43, 44, 45, 46, 50, 51, 52, 54],
-      additions: [5, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 22, 24, 25, 26, 27, 28, 29, 33, 37, 59, 60, 61, 62, 63, 64],
+      additions: [5, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 22, 24, 25, 26, 27, 28, 29, 33, 37,
+        61, 62, 63, 65, 66, 67, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80],
     })) {
       expect([...new Set(features.filter(f => f.source === source).map(f => f.line))]).toEqual(lines);
     }
@@ -90,7 +91,7 @@ describe("feature map", () => {
   it("matches either language, combines filters and counts before status filtering", () => {
     const { rows, counts } = filterCatalog("", "driver", "later");
     expect(rows.some(f => f.id === "driver.offline")).toBe(true);
-    expect(filterCatalog("barcode", "driver", "works").rows.some(f => f.id === "driver.camera")).toBe(true);
+    expect(filterCatalog("QR code", "driver", "works").rows.some(f => f.id === "driver.camera")).toBe(true);
     expect(rows.every(f => f.status === "later" && f.area === "driver")).toBe(true);
     expect(counts.all).toBe(counts.works + counts.simulated + counts.later);
     expect(filterCatalog("الكاميرا", "all", "all").rows.some(f => f.id === "driver.camera")).toBe(true);

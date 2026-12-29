@@ -13,9 +13,11 @@ import {
 import { Icon } from "@/ui/icons";
 import { westernDigits } from "./draft";
 import { changeParams } from "./panels";
+import { pickupQrPath } from "./pickupQr";
 import {
   bucket, filterHref, filters, pickupAvailable, shipmentFilter, shipmentQuery, shipmentSections, type Filter,
 } from "./presentation";
+import { inspection } from "./returns/strings";
 import { shipmentPath, useShop } from "./shop";
 import { words } from "./strings";
 
@@ -62,10 +64,14 @@ function ListView() {
     !query && parcels.length <= 1 ? filters.filter(key => key === "all" || key === "returns" || key === filter) : filters;
   const sections = shipmentSections(parcels, filter, query, null);
   const canCheck = allowed("requestPickup");
-  const selected = sections.flatMap(section => section.items).filter(p => checked.includes(p.id) && pickupAvailable(p));
+  const editable = sections.flatMap(section => section.items).filter(isEditable);
+  const selected = editable.filter(p => checked.includes(p.id));
+  // With a single pickup already requested, go straight to its code.
+  const codes = editable.length === 1 && editable[0].pickupRequested ? editable : selected;
+  const toRequest = selected.filter(pickupAvailable);
 
   function requestPickup() {
-    const result = run({ type: "requestPickup", parcelIds: selected.map(p => p.id) }, { success: words.requested });
+    const result = run({ type: "requestPickup", parcelIds: toRequest.map(p => p.id) }, { success: words.requested });
     if (!result.ok) return setError(result.error.code);
     setError(undefined);
     setChecked([]);
@@ -82,7 +88,7 @@ function ListView() {
   }
 
   function line(p: Parcel) {
-    const check = canCheck && pickupAvailable(p) ? {
+    const check = canCheck && isEditable(p) && (editable.length > 1 || pickupAvailable(p)) ? {
       label: t(words.select, { id: p.id }), checked: checked.includes(p.id),
       onChange: (on: boolean) => setChecked(ids => on ? [...ids, p.id] : ids.filter(id => id !== p.id)),
     } : undefined;
@@ -99,7 +105,8 @@ function ListView() {
         pickup || (travelling ? <HolderText parcel={p} shop /> : <bdi>{say(p.buyer.name)}</bdi>)),
       tags: p.hold ? undefined : row.tags,
       ...(received && {
-        end: <bdi>{t(words.received, { name: say(received.name) })}</bdi>, endNote: <When at={received.at} />,
+        end: <bdi>{t(words.received, { name: say(received.name) })}</bdi>,
+        endNote: p.inspectionPending ? t(inspection.pending) : <When at={received.at} />,
       }),
     };
   }
@@ -114,10 +121,17 @@ function ListView() {
 
   return (
     <Workspace title={selected.length ? t(words.selected, { count: selected.length }) : t(words.shipments)}
-      actions={canCheck && selected.length > 0 && (
-        <Button onClick={requestPickup}>{t(words.requestPickup)}</Button>
+      actions={canCheck && codes.length > 0 && (
+        <Button icon={<Icon name="scan" />} href={pickupQrPath(codes.map(p => p.id))}>
+          {t(codes.length === 1 ? words.showQr : words.showCodes)}
+        </Button>
       )}
       bar={(filtered || parcels.length > 0) && <>
+        {canCheck && toRequest.length > 0 && (
+          <Button variant="secondary" onClick={requestPickup}>
+            {t(words.requestPickup)}{toRequest.length !== selected.length && <> ({toRequest.length})</>}
+          </Button>
+        )}
         {(query || parcels.length > 1) && (
           <div className="w-full lg:order-last lg:ms-auto lg:w-72">
             <SearchInput label={t(words.search)} placeholder={t(words.searchBy)} value={query}

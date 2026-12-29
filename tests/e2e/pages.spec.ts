@@ -23,7 +23,7 @@ const routes: Route[] = [
   { path: "/shop/shipments", en: "Shipments", ar: "الشحنات", allow: shop },
   { path: "/shop/shipments/ABU-1031", en: "ABU-1031", ar: "ABU-1031", allow: shop },
   { path: "/shop/shipments/ABU-1031/edit", en: "Edit parcel", ar: "تعديل الطرد", allow: shop },
-  { path: "/shop/shipments/ABU-1031/label", en: "Parcel label", ar: "ملصق الطرد", allow: shop },
+  { path: "/shop/shipments/ABU-1031/label", en: "Pickup QR code", ar: "رمز الاستلام", allow: shop },
   { path: "/shop/returns", en: "Shipments", ar: "الشحنات", allow: shop },
   { path: "/shop/payouts", en: "Payouts", ar: "مستحقاتي", allow: shop },
 
@@ -203,13 +203,33 @@ for (const lang of ["en", "ar"] as const) {
 }
 
 for (const lang of ["en", "ar"] as const) {
-  test(lang + " · the parcel label prints in the selected language", async ({ page }) => {
+  test(lang + " · a pickup code keeps buyer details off the phone screen", async ({ page }) => {
     await start(page, "Sameer", lang);
     await page.goto(labelPath);
     await expect(page.getByText("ABU-1031", { exact: true })).toBeVisible();
-    const label = page.getByRole("main");
-    const headings = lang === "en" ? ["Buyer", "Landmark", "Size"] : ["المستلم", "أقرب معلم", "الحجم"];
-    for (const word of headings) await expect(label).toContainText(word);
-    await expect(label).not.toContainText(lang === "en" ? "المستلم" : "Buyer");
+    const main = page.getByRole("main");
+    const name = lang === "en" ? "Parcel QR code" : "رمز الطرد";
+    await expect(main.getByRole("img", { name })).toBeVisible();
+    await expect(main).toContainText(lang === "en" ? "Show this code to the assigned driver" : "اعرض هذا الرمز للسائق");
+    await expect(main).not.toContainText(/Kareem|كريم|Buyer|المستلم|Landmark|أقرب معلم|₪/);
+    await expect(main.getByRole("button", { name: /Print|طباعة/ })).toHaveCount(0);
   });
 }
+
+test("a batch shows one merchant QR at a time and skips foreign or duplicate IDs", async ({ page }) => {
+  await start(page, "Sameer");
+  await page.goto(labelPath + "?ids=ABU-1031,ABU-1032,ABU-1025,ABU-1031");
+  const main = page.getByRole("main");
+  const code = main.getByRole("img", { name: "Parcel QR code" });
+  await expect(code).toHaveCount(1);
+  const first = await code.locator("path").getAttribute("d");
+  await expect(main).toContainText("1 of 2");
+  await main.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(main).toContainText("ABU-1025");
+  await expect(main).toContainText("2 of 2");
+  await expect(code).toHaveCount(1);
+  await expect(code.locator("path")).not.toHaveAttribute("d", first!);
+  await main.getByRole("button", { name: "Previous" }).click();
+  await expect(main).toContainText("ABU-1031");
+  await expect(code.locator("path")).toHaveAttribute("d", first!);
+});

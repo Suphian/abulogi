@@ -7,17 +7,21 @@ import { useRun } from "@/data";
 import { feeFor, parcelsFor, type Parcel, type ParcelSize, type Text2 } from "@/domain";
 import { storedText } from "@/domain/demoText";
 import { inventoryFor, nextInvoiceFor } from "@/domain/merchant";
+import { lastDropOffFor } from "@/domain/merchantHistory";
+import { mobile } from "@/domain/rules";
 import { errorText, parcelSize, useLang } from "@/i18n";
 import {
   Button, Divider, EmptyState, Field, Grid, Ltr, MoneyInput, Notice, PhoneInput,
   RadioCards, Row, Select, Stack, Text, TextInput, useToast,
 } from "@/ui";
 import { Icon } from "@/ui/icons";
+import { address } from "./address/strings";
 import { amountFor, fieldsFor, parseMapPin, toDraft, westernDigits, type DraftFields } from "./draft";
 import { shipmentPath, useShop } from "./shop";
 import { business, words } from "./strings";
 
 type Problem = { field?: string; message: Text2 };
+type WorkingFields = DraftFields & { addressPhone?: string };
 
 function loadDraft(key: string, parcel?: Parcel) {
   const fields = fieldsFor(parcel);
@@ -49,12 +53,12 @@ export function ParcelForm({ parcel }: { parcel?: Parcel }) {
   const run = useRun();
   const storageKey = `abulogi.draft.${shopId}.${user?.id}.${parcel?.id ?? "new"}`;
   const [initial] = useState(() => loadDraft(storageKey, parcel));
-  const [fields, setFields] = useState(initial.fields);
+  const [fields, setFields] = useState<WorkingFields>(initial.fields);
   const [error, setError] = useState<Problem>();
   const toast = useToast();
   const warned = useRef(false);
   const [locating, setLocating] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [destination, setDestination] = useState<string>();
   // AbuLogi numbers the parcel unless the shop types its own, now or in a restored draft.
   const [ownNumber, setOwnNumber] = useState(!parcel && !!initial.fields.invoiceNumber.trim());
   const [savedNumber, setSavedNumber] = useState(parcel?.invoiceNumber);
@@ -65,6 +69,15 @@ export function ParcelForm({ parcel }: { parcel?: Parcel }) {
   const stock = inventoryFor(state, actor, parcel?.id);
   const selectedProduct = stock.find(i => i.sku === fields.stockSku);
   const invoiceNumber = savedNumber ?? nextInvoiceFor(state, actor) ?? "";
+  const last = !parcel && lastDropOffFor(state, actor, fields.phone);
+
+  useEffect(() => {
+    if (!destination) return;
+    // Let a second tap land on the inert form, never on an action on the next screen.
+    if (!window.matchMedia("(pointer: coarse)").matches) return router.replace(destination);
+    const timer = window.setTimeout(() => router.replace(destination), 320);
+    return () => window.clearTimeout(timer);
+  }, [destination, router]);
 
   useEffect(() => {
     if (sent.current || fields === initial.fields) return;
@@ -79,14 +92,21 @@ export function ParcelForm({ parcel }: { parcel?: Parcel }) {
   if (!allowed(parcel ? "editParcel" : "createParcel")) return <EmptyState title={t(errorText.not_allowed)} />;
   if (!areas.some(item => !item.paused && item.localities.length)) return <EmptyState title={t(words.noAreas)} />;
 
-  function change(values: Partial<DraftFields>) {
-    setFields(previous => ({ ...previous, ...values }));
+  function change(values: Partial<WorkingFields>) {
+    setFields(previous => {
+      // A copied destination belongs to one number, even after restoring a saved draft.
+      if (previous.addressPhone && values.phone !== undefined && mobile(values.phone) !== previous.addressPhone) {
+        return { ...previous, ...values, addressPhone: undefined, areaId: "", locality: "", landmark: "", mapPin: "" };
+      }
+      return { ...previous, ...values };
+    });
     setError(undefined);
   }
 
   function input(key: keyof DraftFields) {
     // Keep raw draft values in session storage, even across language switches.
-    const original = key === "contents" || key === "name" || key === "landmark" ? initial.fields[key] : undefined;
+    const original = key === "landmark" && last && fields.addressPhone === last.phone ? last.landmark :
+      key === "contents" || key === "name" || key === "landmark" ? initial.fields[key] : undefined;
     const value = fields[key] === original ? say(original) : fields[key];
     return {
       name: key, value, required: key !== "mapPin",
@@ -145,21 +165,32 @@ export function ParcelForm({ parcel }: { parcel?: Parcel }) {
     );
     if (!saved) return show({ message: words.missing });
     sent.current = true;
-    setSaving(true);
+    setDestination(shipmentPath(saved.id));
     // Another tab may have taken the number on screen, so confirm the one that was used.
     setSavedNumber(saved.invoiceNumber);
     if (!parcel) toast(t(words.created, { number: `\u2066${saved.invoiceNumber}\u2069` }), "good");
     try { sessionStorage.removeItem(storageKey); } catch { /* Nothing was stored. */ }
-    router.replace(shipmentPath(saved.id));
   }
 
   return (
-    <form onSubmit={submit} noValidate autoComplete="off">
+    <form onSubmit={submit} noValidate autoComplete="off" inert={!!destination}>
       <Stack gap={4}>
         <Grid gap={3}>
           <Field {...label("name")}><TextInput {...input("name")} dir="auto" /></Field>
           <Field {...label("phone")}><PhoneInput {...input("phone")} autoComplete="off" /></Field>
         </Grid>
+        {last && <Row gap={2} className="justify-between" aria-live="polite">
+          {fields.addressPhone === last.phone ? <Text tone="muted">{t(address.applied)}</Text> : <>
+            <Stack gap={1} className="min-w-0">
+              <Text tone="muted">{t(address.last)}{t(address.separator)}<bdi>{say(last.name)}</bdi></Text>
+              <Text>{t(last.locality)}{t(address.separator)}<bdi>{say(last.landmark)}</bdi></Text>
+            </Stack>
+            <Button variant="secondary" disabled={locating} onClick={() => change({
+              addressPhone: last.phone, areaId: last.areaId, locality: last.locality.en,
+              landmark: last.landmark, mapPin: last.mapPin ? [last.mapPin.lat, last.mapPin.lng].join(", ") : "",
+            })}>{t(address.reuse)}</Button>
+          </>}
+        </Row>}
         <Grid gap={3}>
           <Field {...label("areaId")}>
             <Select {...input("areaId")} onChange={e => change({ areaId: e.currentTarget.value, locality: "" })}
@@ -251,7 +282,7 @@ export function ParcelForm({ parcel }: { parcel?: Parcel }) {
           <Summary due={amountFor(fields)} fee={area && feeFor(area, fields.size, state.settings)} />
         </Stack>
         {error && !error.field && <Notice title={t(error.message)} tone="bad" />}
-        <Button type="submit" busy={saving} disabled={locating} size="large" className="sm:self-end">
+        <Button type="submit" busy={!!destination} disabled={locating} size="large" className="sm:self-end">
           {t(parcel ? words.save : words.create)}
         </Button>
       </Stack>

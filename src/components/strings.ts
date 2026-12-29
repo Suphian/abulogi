@@ -10,7 +10,7 @@ export const screens = {
   shipments: { en: "Shipments", ar: "الشحنات" },
   shipment: { en: "Shipment details", ar: "تفاصيل الشحنة" },
   editParcel: { en: "Edit parcel", ar: "تعديل الطرد" },
-  label: { en: "Parcel label", ar: "ملصق الطرد" },
+  label: { en: "Pickup QR code", ar: "رمز الاستلام" },
   returns: { en: "Returns", ar: "المرتجعات" },
   payouts: { en: "Payouts", ar: "مستحقاتي" },
   route: { en: "Today", ar: "اليوم" },

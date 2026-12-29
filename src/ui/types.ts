@@ -190,7 +190,6 @@ export type SignaturePadProps = {
 };
 export type SignatureViewProps = { path: string; label: string };
 export type QrCodeProps = { value: string; label: string };
-export type LabelSheetProps = Content;
 
 /** One circle that fills as something moves forward. Shape and color both change. */
 export type StateShape = "dashed" | "empty" | "third" | "moving" | "done" | "stopped" | "back" | "closed";

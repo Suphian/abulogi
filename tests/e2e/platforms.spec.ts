@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { assign, button, field, offlineTiles, start, switchPerson } from "./helpers";
 
-test("reserve stock, find the COD order, and scan its printed label as the assigned driver", async ({ page }) => {
+test("reserve stock, find the COD order, and scan the merchant’s screen as the assigned driver", async ({ page, context }) => {
   test.setTimeout(80_000);
   await offlineTiles(page);
   await page.clock.setFixedTime(new Date("2026-12-27T08:00:00Z"));
@@ -30,9 +30,16 @@ test("reserve stock, find the COD order, and scan its printed label as the assig
   await button(page, "Create parcel").click();
   await expect(page).toHaveURL(/\/shop\/shipments\/ABU-\d+$/);
   const id = new URL(page.url()).pathname.split("/").pop()!;
-  await page.goto("/shop/shipments/" + id + "/label");
-  await expect(page.getByRole("img", { name: "Parcel QR code" })).toBeVisible();
-  const label = await page.getByRole("img", { name: "Parcel barcode" }).screenshot();
+  await page.getByRole("link", { name: "Show QR code" }).click();
+  const qr = page.getByRole("img", { name: "Parcel QR code" });
+  await expect(qr).toBeVisible();
+  const screenshot = await qr.screenshot();
+  await expect(page.getByRole("main")).not.toContainText(/Sample Buyer|0569000999|Opposite the sample shop|₪180/);
+  const merchant = await context.newPage();
+  await start(merchant, "Sameer");
+  await merchant.goto("/shop/shipments/" + id + "/label");
+  const waiting = merchant.getByRole("img", { name: "Parcel QR code" });
+  await expect(waiting).toBeVisible();
   await page.goto("/shop?tool=inventory");
   await expect(dialog.getByText(/1 in stock/)).toBeVisible();
   await expect(dialog.getByText("Low stock", { exact: true })).toBeVisible();
@@ -49,13 +56,28 @@ test("reserve stock, find the COD order, and scan its printed label as the assig
   await button(dialog, "Save window").click();
   await assign(page, "Karam");
   await switchPerson(page, "Karam");
-  await button(page, "Scan label").click();
-  await dialog.locator('input[type="file"]').setInputFiles({ name: "label.png", mimeType: "image/png", buffer: label });
+  await button(page, "Scan QR code").click();
+  await dialog.locator('input[type="file"]').setInputFiles({ name: "pickup.png", mimeType: "image/png", buffer: screenshot });
   await expect(page).toHaveURL(new RegExp("stop=" + id));
   const stop = page.getByRole("complementary", { name: "Stop details" })
     .or(page.getByRole("dialog", { name: "Stop details" }));
   await expect(stop.getByText(id, { exact: true })).toBeVisible();
-  await expect(button(stop, "Picked up")).toBeVisible();
+  await expect(stop).toContainText("Sample Buyer");
+  await expect(stop).toContainText("Opposite the sample shop");
+  await expect(stop).toContainText("₪180");
+  await expect(button(stop, "Show QR code")).toHaveCount(0);
+  await expect(waiting).toBeVisible();
+  await button(stop, "Picked up").click();
+  await expect(waiting).toHaveCount(0);
+  await expect(merchant.getByText("Pickup confirmed", { exact: true })).toBeVisible();
+  await button(stop, "Show QR code").click();
+  const relay = page.getByRole("dialog", { name: "Parcel QR code" });
+  await expect(relay.getByRole("img", { name: "Parcel QR code" })).toBeVisible();
+  await expect(relay).toContainText(id);
+  await expect(relay).not.toContainText("Sample Buyer");
+  await button(relay, "Close").click();
+  await button(stop, "Drop at the hub").click();
+  await expect(button(stop, "Show QR code")).toHaveCount(0);
 });
 
 test("a driver's route preview has directions and leaves the route untouched on close", async ({ page }) => {

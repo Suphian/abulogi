@@ -88,10 +88,9 @@ Tones for these components are `neutral`, `info`, `good`, `warn` and `bad`.
 | `Skeleton` | `lines?`, `label?`, `className?` |
 | `ToastProvider`, `useToast()` | Wrap children once. In a client component use `const toast = useToast()`, then `toast(message, tone?)`. |
 
-## Drawing and printing
+## Signatures and QR codes
 
 | Component | Props |
 | --- | --- |
 | `SignaturePad` | `value`, `onChange(path)`, `label`, `clearLabel`. Store each returned path. Empty and cleared values are `""`. |
 | `SignatureView`, `QrCode` | Both take `label`. Pass `path` to SignatureView or `value` to QrCode. |
-| `LabelSheet` | Wrap only one label's contents. Allow 90 × 140 mm of usable space. Keep the print button outside the sheet. |

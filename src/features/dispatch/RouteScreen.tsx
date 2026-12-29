@@ -13,6 +13,7 @@ import { useDesktop } from "@/ui/frame";
 import { Icon } from "@/ui/icons";
 import { Assignment, HubScan } from "./Assignment";
 import { Areas, BoardFilter, EmptyAssignment, clearFilters } from "./BoardTools";
+import { BriefingBar } from "./briefing/BriefingBar";
 import { DayMap, useDayPlaces } from "./DayMap";
 import { ParcelPanel } from "./ParcelPanel";
 import { PlanPanel } from "./PlanPanel";
@@ -158,6 +159,7 @@ function BoardList({ board, data }: {
               onClick={() => setPopup("filter")}>{filterCount || null}</Button>}
           </div>
         </div>
+        {day === today && <BriefingBar />}
       </> : <Row gap={1} className="w-full">
           <Text strong>{t(s.selected)} {selected.length}</Text>
           {delivery.length > 0 && !primaryDelivery &&

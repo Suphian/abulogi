@@ -4,8 +4,10 @@ import { Money, parcelLine, useParcelOptions } from "@/components";
 import {
   balanceOf, moneyLedger, parcelsFor, payableParcels, payoutsFor, remittancesFor, type Parcel,
 } from "@/domain";
-import { ledgerKind } from "@/i18n";
+import { balanceFollowUpsFor, followUpStages } from "@/domain/balanceFollowUps";
+import { formatDay, ledgerKind } from "@/i18n";
 import { EmptyState, GroupedList, Ltr, StateIcon, type LineGroup, type WorkspaceProps } from "@/ui";
+import { followUp as f } from "./balances/strings";
 import { change, Missing, useOffice } from "./common";
 import { useHandoverLine } from "./Handover";
 import { OfficeWorkspace as Workspace } from "./OfficeWorkspace";
@@ -13,7 +15,7 @@ import { useBatchLine, useShopLines } from "./SettlementsScreen";
 import { places, w } from "./strings";
 
 export function PlaceRows({ place, side }: { place: string; side: WorkspaceProps["side"] }) {
-  const { t, shops, state, actor, params } = useOffice();
+  const { t, shops, state, actor, params, allowed, now, lang } = useOffice();
   const options = useParcelOptions();
   const batchLine = useBatchLine();
   const handoverLine = useHandoverLine();
@@ -30,6 +32,25 @@ export function PlaceRows({ place, side }: { place: string; side: WorkspaceProps
   function parcelAmount(parcel: Parcel, amount: number) {
     return { key: parcel.id, ...parcelLine(parcel, { ...options, selected: params.get("parcel") === parcel.id,
       onSelect: () => open({ parcel: parcel.id }) }), end: <Money agorot={amount} /> };
+  }
+  if (place === "buyersStillOweAgorot" && allowed("assignBalance")) {
+    const balances = balanceFollowUpsFor(state, actor, now);
+    const byId = new Map(parcels.map(p => [p.id, p]));
+    const groups = followUpStages.flatMap(stage => {
+      const lines = balances.filter(item => item.stage === stage).map(item => {
+        const parcel = byId.get(item.parcelId)!;
+        // Keep the parcel number and the collector visible even on a narrow phone.
+        return {
+          ...parcelAmount(parcel, item.balanceAgorot), id: undefined, person: undefined,
+          title: <><Ltr>{item.parcelId}</Ltr>{t(f.separator)}<bdi>{item.person ? t(item.person.name) : t(f.unassigned)}</bdi></>,
+          endNote: item.dueDay && formatDay(item.dueDay, lang),
+        };
+      });
+      return lines.length ? [{ key: stage, title: t(f[stage]), count: lines.length, lines }] : [];
+    });
+    return <Workspace title={t(f.title)} side={side} back={back}>
+      <GroupedList label={t(f.title)} groups={groups} empty={<EmptyState title={t(w.noTasks)} />} />
+    </Workspace>;
   }
   let lines: LineGroup["lines"];
   switch (place) {

@@ -10,9 +10,12 @@ import { finance } from "./finance";
 import { moneyStatus } from "./money";
 import { photos } from "./photos";
 import { shop } from "./shop";
+import { importOrders } from "./orders";
 import type { Actor, AppState, Command, Env, Result } from "./types";
 
-const handlers: Handlers = { ...shop, ...dispatch, ...driver, ...finance, ...carrier, ...admin, ...buyer, ...photos, sendChat };
+const handlers: Handlers = {
+  ...shop, ...dispatch, ...driver, ...finance, ...carrier, ...admin, ...buyer, ...photos, sendChat, importOrders,
+};
 
 // Only execute's private copy and the fresh seed use this writer.
 export function applyCommand(state: AppState, actor: Actor, command: Command, env: Env) {

@@ -335,7 +335,7 @@ export interface Parcel {
   prepaidAgorot?: Agorot;
   /** Units set aside from the merchant's available stock for this shipment. */
   stock?: { sku: string; quantity: number };
-  /** Printed on the label and used everywhere, e.g. "ABU-1042". */
+  /** Shown as a QR code and used everywhere, e.g. "ABU-1042". */
   id: Id;
   shopId: Id;
   /** Given by AbuLogi, or typed by a shop that uses its own numbers. Unique within a shop and never changed. */
@@ -372,6 +372,8 @@ export interface Parcel {
   /** The shop asked to cancel after pickup, or dispatch decided to send it back. */
   returnRequest: { at: IsoTime; by: Id; reason: string } | null;
   returnedTo?: { name: string; at: IsoTime };
+  /** Older returns were already restocked at hand-back. */
+  inspectionPending?: boolean;
   pickedUpAt?: IsoTime;
   deliveredAt?: IsoTime;
   proof?: Proof;
@@ -457,6 +459,9 @@ export interface Payout {
 // ---------- Messages and audit ----------
 
 export type MessageTemplate =
+  | "delivery_revised"
+  | "road_resumed"
+  | "road_held"
   | "invite"
   | "pickup_accepted"
   | "driver_assigned"
@@ -511,6 +516,9 @@ export interface AuditEntry {
 export interface StockItem { shopId: Id; sku: string; name: string; quantity: number; threshold: number }
 
 export interface AppState {
+  shiftCarry?: { driverId: Id; parcelIds: Id[]; until: Day; reason: string; at: IsoTime }[];
+  balanceFollowUps?: { parcelId: Id; userId: Id; dueDay: Day; by: Id; at: IsoTime }[];
+  returnInspections?: { parcelId: Id; condition: "sellable" | "damaged" | "missing"; by: Id; at: IsoTime }[];
   chats?: { id: Id; thread: string; sender: Id; text: string; at: IsoTime }[];
   inventory?: StockItem[];
   feedback?: { token: string; stars?: number; ratedAt?: IsoTime; complaints: Id[]; support?: Id[] }[];
@@ -565,10 +573,14 @@ export interface ReceiptInput {
   paper: boolean;
 }
 
+export type RoadReview = { areaId: Id; parcels: { id: Id; lastEventId: Id }[] };
+
 export type Command =
   | { type: "addParcelPhoto"; parcelId: Id; photoId: Id; stage: ParcelPhoto["stage"] }
   // Shop
   | { type: "createParcel"; submitKey: string; draft: ParcelDraft }
+  | { type: "importOrders"; rows: ParcelDraft[] }
+  | { type: "inspectReturn"; parcelId: Id; condition: "sellable" | "damaged" | "missing" }
   | { type: "editParcel"; parcelId: Id; draft: ParcelDraft }
   | { type: "cancelParcel"; parcelId: Id; reason: string } // before pickup only
   | { type: "requestReturn"; parcelId: Id; reason: string } // after pickup
@@ -580,8 +592,8 @@ export type Command =
   | { type: "assignParcels"; parcelIds: Id[]; assignee: Assignee }
   | { type: "reorderStops"; driverId: Id; parcelIds: Id[] }
   | { type: "applyPlan"; day: Day; runs: { driverId: Id; parcelIds: Id[]; revision?: string }[] }
-  | { type: "placeHold"; parcelId: Id; reason: HoldReason; note?: string }
-  | { type: "liftHold"; parcelId: Id }
+  | { type: "placeHold"; parcelId: Id; reason: HoldReason; note?: string; review?: RoadReview }
+  | { type: "liftHold"; parcelId: Id; review?: RoadReview & { window?: DeliveryWindow } }
   | { type: "logContact"; parcelId: Id; who: "buyer" | "shop"; note: string }
   | { type: "scheduleRetry"; parcelId: Id; window: DeliveryWindow; buyerAgreed: boolean }
   | { type: "startReturn"; parcelId: Id; reason: string }
@@ -609,8 +621,9 @@ export type Command =
   | { type: "recordPayment"; parcelId: Id; receipt: ReceiptInput } // the balance, paid later
   | { type: "reportFailure"; parcelId: Id; reason: FailureReason; owner: FailureOwner; note?: string }
   | { type: "handBackReturn"; parcelId: Id; receivedBy: string }
-  | { type: "endShift"; countedAgorot: Agorot; note?: string }
+  | { type: "endShift"; countedAgorot: Agorot; note?: string; carry?: { parcelIds: Id[]; until: Day; reason: string } }
   // Finance
+  | { type: "assignBalance"; parcelId: Id; userId: Id; dueDay: Day }
   | { type: "recordCarrierTransfer"; parcelIds: Id[]; receivedAgorot: Agorot; reference: string }
   | { type: "issueRefund"; parcelId: Id; amountAgorot: Agorot; method: PaymentMethod; number: string; reason: string }
   | { type: "waiveBalance"; parcelId: Id; reason: string }

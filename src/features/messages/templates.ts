@@ -82,9 +82,7 @@ export const templates: Record<MessageTemplate, Template> = {
     roles: v.roles.split(", ").map(r => role[r as keyof typeof role][lang]).join(words.separator[lang]),
     expiry: time(v.expiresAt, v.expiresAt, lang),
   })),
-  pickup_accepted: message("pickup_accepted", (v, lang) => ({
-    window: windowText(v.window, lang), label: ltr(v.label),
-  })),
+  pickup_accepted: message("pickup_accepted", (v, lang) => ({ window: windowText(v.window, lang) })),
   driver_assigned: message("driver_assigned", (v, lang) => {
     const windows = v.windows.split(", ");
     return {
@@ -101,6 +99,9 @@ export const templates: Record<MessageTemplate, Template> = {
   })),
   delay_shop: message("delay_shop", (v, lang) => delay(v, lang, "shop")),
   delay_buyer: buyer("delay_buyer", (v, lang) => delay(v, lang, "buyer")),
+  delivery_revised: message("delivery_revised", (v, lang) => ({ window: windowText(v.window, lang) })),
+  road_held: message("road_held"),
+  road_resumed: message("road_resumed"),
   retry_buyer: buyer("retry_buyer", delivery),
   driver_update_buyer: buyer("driver_update_buyer", (v, lang) => ({ update: update(v, lang) })),
   driver_update_dispatch: message("driver_update_dispatch", (v, lang) => ({

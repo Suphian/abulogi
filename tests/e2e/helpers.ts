@@ -167,6 +167,11 @@ export async function deliver(page: Page, due: number, receipt: string, paid = d
 }
 
 export async function endShift(page: Page) {
+  const held = page.getByRole("checkbox", { name: /^I have ABU-/ });
+  if (await held.count()) {
+    for (const checkbox of await held.all()) await checkbox.check();
+    await field(page, "Why are you keeping these parcels?").fill("Next shift delivery");
+  }
   await button(page, "End shift").click();
   await button(page.getByRole("dialog"), "End shift").click();
   await expect(page.getByText("Shift ended", { exact: true })).toBeVisible();

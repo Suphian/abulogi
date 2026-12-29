@@ -1,0 +1,63 @@
+import type { Text2 } from "@/domain";
+import type { Check } from "@/domain/briefing";
+import { s } from "../strings";
+
+export const b = {
+  briefing: { en: "Morning briefing", ar: "موجز الصباح" },
+  short: { en: "Briefing", ar: "الموجز" },
+  scheduled: { en: "Scheduled today", ar: "مواعيد اليوم" },
+  unconfirmed: { en: "Awaiting buyer confirmation", ar: "بانتظار تأكيد المستلم" },
+  ready: { en: "Ready for delivery", ar: "جاهز للتوصيل" },
+  readiness: { en: "Delivery readiness", ar: "جاهزية التوصيل" },
+  checks: { en: "Needs a check", ar: "بحاجة إلى مراجعة" },
+  capacity: { en: "Drivers at capacity", ar: "سائقون بحمولة كاملة" },
+  atRisk: { en: "At risk", ar: "قد يتأخر" },
+  late: { en: "Past the delivery window", ar: "فات موعد التوصيل" },
+  cod: { en: "Expected on delivery", ar: "المتوقع تحصيله عند التسليم" },
+  returns: s.returns,
+  roads: { en: "Road disruptions", ar: "عقبات الطريق" },
+  roadsShort: { en: "Roads", ar: "الطرق" },
+  active: { en: "{count} open deliveries · {day}", ar: "التوصيلات المفتوحة {count} · {day}" },
+  done: { en: "No stops in this list", ar: "لا توجد محطات في هذه القائمة" },
+  enough: { en: "No road disruptions reported", ar: "لا توجد بلاغات عن عقبات في الطريق" },
+  time: { en: "Estimated arrival {time} · {minutes} min past the window", ar: "الوصول المتوقع {time} · بعد الموعد بـ{minutes} د" },
+  delay: { en: "Driver delay · {minutes} min left", ar: "تأخير السائق · بقي {minutes} د" },
+  estimates: {
+    en: "Estimates use the current stop order and driver updates. Road access is unknown.",
+    ar: "التقديرات حسب ترتيب المحطات وتحديثات السائق. لا نعرف إن كانت الطرق مفتوحة.",
+  },
+  booked: { en: "Open stops / driver limit", ar: "المحطات المفتوحة / سعة السائق" },
+  plan: { en: "Review route plan", ar: "مراجعة خطة الجولات" },
+  sameArea: { en: "Other stops in this area", ar: "محطات أخرى في المنطقة" },
+  reported: { en: "Reported stops", ar: "المحطات المبلّغ عنها" },
+  stopped: { en: "Road hold", ar: "معلّق بسبب الطريق" },
+  review: { en: "Review stops", ar: "مراجعة المحطات" },
+  resume: { en: "Resume selected", ar: "استئناف المحدّد" },
+  apply: { en: "Hold {count} and notify", ar: "تعليق {count} وإبلاغ المعنيين" },
+  release: { en: "Resume {count} and notify", ar: "استئناف {count} وإبلاغ المعنيين" },
+  revise: { en: "Set a new delivery window", ar: "تحديد موعد توصيل جديد" },
+  reschedule: { en: "Resume {count} and reschedule", ar: "استئناف {count} وتغيير الموعد" },
+  checkTime: { en: "Choose a valid day and time range.", ar: "اختر يومًا ووقتًا مناسبين للتوصيل." },
+  proposed: { en: "Select stops to hold", ar: "حدّد المحطات المراد تعليقها" },
+  lift: { en: "Select stops to resume", ar: "حدّد المحطات المراد استئنافها" },
+  otherHolds: { en: "Other holds stay in place · {count}", ar: "تبقى التعليقات الأخرى كما هي · {count}" },
+  paused: { en: "Area paused", ar: "التوصيل معلّق في المنطقة" },
+  notify: {
+    en: "Simulated notices go to each buyer, shop and assigned driver.",
+    ar: "إشعارات تجريبية لكل مستلم ومتجر وسائق مكلّف بالتوصيل.",
+  },
+  stale: { en: "The stops changed. Review them again.", ar: "تغيّرت المحطات. راجعها من جديد." },
+  window: { en: "No delivery time", ar: "لم يحدّد موعد التوصيل" },
+  call: { en: "Call buyer", ar: "اتصل بالمستلم" },
+} satisfies Record<string, Text2>;
+
+export const needs = {
+  order: s.confirm, window: b.window, driver: s.noDriver,
+  reply: { en: "Buyer hasn’t confirmed", ar: "لم يؤكّد المستلم" },
+  directions: { en: "Missing directions", ar: "تنقصنا تفاصيل العنوان" },
+  phone: { en: "Check phone number", ar: "تحقّق من رقم الهاتف" },
+  hold: { en: "On hold", ar: "معلّق" },
+  newDay: { en: "New time requested", ar: "طلب تغيير الموعد" },
+  failed: { en: "Last attempt failed", ar: "تعذّر التسليم في المحاولة الأخيرة" },
+  access: { en: "Check road access", ar: "تحقّق من وضع الطريق" },
+} satisfies Record<Check, Text2>;

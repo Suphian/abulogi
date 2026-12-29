@@ -95,12 +95,23 @@ export function nextStep(p: Parcel): NextStep {
   return p.retryUsed ? "start_delivery" : "to_hub";
 }
 
+// The timeline retains every report. Only the current leg can still be blocked.
+export function activeDriverUpdate(p: Parcel) {
+  if (!isOpen(p)) return;
+  const latest = p.history.findLast(e => e.update || e.type === "hold_lifted" ||
+    e.type === "window_changed" || e.type === "retry_scheduled" || e.type === "arrived_hub" ||
+    e.type === "attempt_failed" || e.type === "return_started");
+  if (latest?.update && p.assignee?.kind === "driver" && latest.by === p.assignee.userId) return latest;
+}
+
 export function lateSince(p: Parcel, now: Date) {
   if (!isOpen(p)) return null;
   const end = p.window && windowEnd(p.window);
-  const incident = p.history.find(e => e.update?.kind === "checkpoint" || e.update?.kind === "road_closed")?.at
-    ?? p.attempts.find(a => a.reason === "road_closed")?.at
-    ?? (p.hold?.reason === "road_closed" ? p.hold.at : null);
+  const report = activeDriverUpdate(p);
+  const attempt = p.status === "attempt_failed" && p.attempts.at(-1);
+  const incident = p.hold?.reason === "road_closed" ? p.hold.at
+    : report?.update?.kind === "checkpoint" || report?.update?.kind === "road_closed" ? report.at
+    : attempt && attempt.reason === "road_closed" ? attempt.at : null;
   if (end !== null && end < now.getTime() && (!incident || end < Date.parse(incident))) {
     return new Date(end).toISOString();
   }

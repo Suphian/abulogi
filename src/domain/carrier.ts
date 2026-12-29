@@ -9,7 +9,7 @@ import type { Actor, AppState, CarrierRow, FailureReason } from "./types";
 const reasons: FailureReason[] = ["no_answer", "wrong_address", "buyer_not_home", "buyer_refused",
   "no_money", "damaged", "road_closed", "other"];
 
-function records(text: string) {
+export function csvRecords(text: string) {
   const result: { raw: string; line: number; fields: string[]; bad: boolean }[] = [];
   let start = 0, line = 1, first = 1, quoted = false, closed = false, bad = false;
   let fields: string[] = [], value = "";
@@ -54,7 +54,7 @@ function wellFormed(row: CarrierRow) {
 }
 
 export function parseCarrierCsv(text: string): CarrierPreviewRow[] {
-  const rows = records(text.replace(/^\uFEFF/, ""));
+  const rows = csvRecords(text.replace(/^\uFEFF/, ""));
   const header = rows[0]?.fields.map(k => k.toLowerCase().replace(/[\s_-]/g, ""));
   const hasHeader = header?.includes("parcelid");
   const keys = hasHeader ? header : ["parcelid", "outcome", "amount", "receiptnumber", "method", "at", "signedby", "reason"];

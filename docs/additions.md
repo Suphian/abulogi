@@ -65,3 +65,16 @@ Suphian looked at the first full version and found too many side features, which
 - **Buyer pages** open from a parcel for the same staff. A parcel ID stays in the URL. Matching uses the normalized phone number within the viewer’s area. Staff see first-try deliveries and landmarks.
 - **Messages** groups simulated notices by person. A shop’s questions and dispatch’s answers stay together with links to their parcels. Needs an answer shows open requests.
 - **History** in Settings lets admins and owners search by person and kind, inspect recorded changes and download the filtered rows.
+
+## Paperless pickup and the daily run (Dec 28, 2026)
+
+- **Show QR code** on a merchant shipment opens a phone handoff. The QR contains only the parcel ID. An assigned driver scans it or enters the ID, checks the current details and confirms pickup. Scanning alone never moves a parcel. The driver can show the QR while holding it. For identical packages, check the invoice and take a pickup photo. Demo changes only reach other tabs in the same browser.
+- **Import orders** under New parcel accepts the first sheet of an Excel workbook or a CSV. Use the template, one unique invoice per parcel and up to 200 rows. Review the whole file before saving. Request pickup together and step through one code at a time.
+- **Morning briefing** on Today and Problems links to scheduled work, open returns, driver capacity and expected cash on delivery.
+- **Readiness** shows missing directions, unconfirmed buyers, requests to move a delivery and other issues that need attention before departure.
+- **At risk** uses the planned travel time and current driver updates to estimate which promised windows may be missed.
+- **Road disruptions** groups reported and nearby stops. Dispatch reviews each selection and can resume stops with a shared delivery window. If there is no room for the whole group, every hold stays in place. Changes to routes need their own approval. Notices are simulated.
+- **End shift** checks parcels still in the driver's custody alongside the receipts. Finish the stop or record the parcels staying with the driver, a reason and a handover date. Dispatch can follow up in Problems.
+- **Address reuse** offers the last successful drop-off for the same phone number at this shop. The merchant chooses whether to apply it.
+- **Payment follow-ups** in Money assign a collector and due date to a remaining balance. Due and overdue reminders clear when the balance is paid or waived.
+- **Return inspection** records sellable, damaged or missing. Only sellable units go back into stock. A shop can review a claim for a damaged or missing item.

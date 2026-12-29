@@ -10,6 +10,7 @@ import {
   Button, Divider, Facts, Field, Ltr, MoneyInput, Row, Section, Select, Stack, Text, TextArea, TextInput,
 } from "@/ui";
 import { change, Disclosure, Missing, Save, useAction, useOffice } from "./common";
+import { BalanceFollowUp } from "./balances/BalanceFollowUp";
 import { amountInput, value } from "./helpers";
 import { w } from "./strings";
 
@@ -77,11 +78,14 @@ function PaymentActions({ parcel }: { parcel: Parcel }) {
   const selected = actions.find(key => key === action);
   if (selected) return <PaymentForm key={selected} mode={selected} parcel={parcel} />;
   if (!actions.length) return null;
-  return <div className="grid grid-cols-2 gap-2">
-    {actions.map(key => <Button key={key} variant={key === "record" ? "primary" : "secondary"}
-      className={key === "record" || actions.length < 3 ? "col-span-2" : undefined}
-      onClick={() => change({ action: key })}>{t(w[key])}</Button>)}
-  </div>;
+  return <>
+    {balanceAgorot > 0 && allowed("assignBalance") && <BalanceFollowUp parcel={parcel} />}
+    <div className="grid grid-cols-2 gap-2">
+      {actions.map(key => <Button key={key} variant={key === "record" ? "primary" : "secondary"}
+        className={key === "record" || actions.length < 3 ? "col-span-2" : undefined}
+        onClick={() => change({ action: key })}>{t(w[key])}</Button>)}
+    </div>
+  </>;
 }
 
 function PaymentForm({ mode, parcel }: { mode: "record" | "refund" | "waive"; parcel: Parcel }) {

@@ -3,11 +3,14 @@
 import { Suspense } from "react";
 import { useParcelOptions } from "@/components";
 import { type ExceptionItem } from "@/domain";
+import { activeDriverUpdate } from "@/domain/rules";
 import { driverUpdateKind, failureOwner, failureReason, formatDay, formatRelative, holdReason, issueTopic, runTiming } from "@/i18n";
 import { Button, EmptyState, GroupedList, Ltr, Skeleton, Text, Workspace } from "@/ui";
 import { useDesktop } from "@/ui/frame";
 import { actions, useParcelAction, visibleActions, type Action } from "./ParcelActions";
 import { useListPanel } from "./ListPanel";
+import { BriefingBar } from "./briefing/BriefingBar";
+import { ShiftCarry } from "./ShiftCarry";
 import { dispatchLine, Failure, useDispatch } from "./shared";
 import { s } from "./strings";
 
@@ -27,7 +30,7 @@ export function orderedProblems(items: ExceptionItem[]) {
 export function problem(item: ExceptionItem) {
   const { parcel, issue, kind } = item;
   const last = parcel.attempts.at(-1);
-  const update = parcel.history.findLast(e => e.update)?.update;
+  const update = activeDriverUpdate(parcel)?.update;
   const reply = parcel.buyerReply;
   const blocked = update?.kind === "checkpoint" || update?.kind === "road_closed";
   const reason = kind === "issue" && issue ? issueTopic[issue.topic]
@@ -82,8 +85,9 @@ function Problems() {
     };
   });
   return (
-    <Workspace title={t(s.problems)} side={side}>
+    <Workspace title={t(s.problems)} side={side} bar={<BriefingBar />}>
       <Failure error={error} />
+      <ShiftCarry />
       <GroupedList label={t(s.problems)} groups={lines.length ? [{
         key: "exceptions", title: t(s.problems), count: lines.length, lines,
       }] : []} empty={<EmptyState title={t(s.clear)} action={<Button href="/dispatch" variant="secondary">{t(s.today)}</Button>} />} />

@@ -1,73 +1,58 @@
 "use client";
 
-import type { ReactNode } from "react";
-import { Money } from "@/components";
-import { isEditable, shopsFor, type Text2 } from "@/domain";
-import { parcelSize, useLang } from "@/i18n";
-import { Barcode, Button, Divider, EmptyState, LabelSheet, Ltr, QrCode, Row, Stack, Text, Workspace } from "@/ui";
-import { Icon } from "@/ui/icons";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
+import { isEditable, shopsFor } from "@/domain";
+import { holdReason, useLang } from "@/i18n";
+import { Button, EmptyState, Ltr, Notice, QrCode, Row, Skeleton, Stack, Text, Workspace } from "@/ui";
 import { shipmentPath, useShop } from "./shop";
 import { words } from "./strings";
 
-function LabelField({ title, children }: { title: Text2; children: ReactNode }) {
-  const { t } = useLang();
-  return (
-    <Stack gap={1}>
-      <Text as="div" tone="muted" size="small">{t(title)}</Text>
-      {children}
-    </Stack>
-  );
+export function LabelScreen({ id }: { id: string }) {
+  return <Suspense fallback={<Skeleton />}><PickupCodes key={id} id={id} /></Suspense>;
 }
 
-export function LabelScreen({ id }: { id: string }) {
-  const { state, actor, find } = useShop();
-  const { t, say } = useLang();
-  const parcel = find(id);
-  const shop = shopsFor(state, actor).find(item => item.id === parcel?.shopId);
-  const area = state.areas.find(item => item.id === parcel?.buyer.areaId);
-  const ready = parcel && shop && isEditable(parcel);
-  const unavailable = !parcel || !shop ? words.missing :
-    parcel.status === "cancelled" ? words.cancelled : words.labelClosed;
+function PickupCodes({ id }: { id: string }) {
+  const { state, actor, find, shopId } = useShop();
+  const { t } = useLang();
+  const selection = useSearchParams().get("ids");
+  const [current, setCurrent] = useState(id);
+  // Every ID in a pasted batch link must still belong to this shop. Keep the
+  // current slot after a handoff so a second scan cannot silently pick the next box.
+  const ids = [...new Set([id, ...(selection?.split(",") ?? [])])].filter(key => find(key));
+  const index = ids.indexOf(current);
+  const parcel = index < 0 ? null : find(current);
+  const shop = shopsFor(state, actor).find(item => item.id === shopId);
+  const many = ids.length > 1;
+  const last = index === ids.length - 1;
   return (
     <Workspace title={t(words.label)} width="reading"
-      back={{ label: t(words.back), href: parcel ? shipmentPath(id) : "/shop/shipments" }}
-      actions={ready && <Button icon={<Icon name="print" />} onClick={() => window.print()}>{t(words.print)}</Button>}>
-      {!ready ? <EmptyState title={t(unavailable)} /> : (
-        <LabelSheet className="mx-auto">
-          <Stack gap={3}>
-            <div className="flex items-center gap-2">
-              <Stack gap={1} className="flex-1">
-                <Text strong><bdi>{t(shop.name)}</bdi></Text>
-                <Text size="display" strong><Ltr>{id}</Ltr></Text>
-              </Stack>
-              <div className="w-1/3"><QrCode value={id} label={t(words.code)} /></div>
-            </div>
-            <Barcode value={id} label={t(words.barcode)} />
-            <Divider />
-            <LabelField title={words.buyer}>
-              <Row className="justify-between" gap={1}>
-                <Text strong size="lead"><bdi>{say(parcel.buyer.name)}</bdi></Text>
-                <Text size="lead"><Ltr>{parcel.buyer.phone}</Ltr></Text>
-              </Row>
-            </LabelField>
-            <Stack gap={1}>
-              {area && t(area.name)}
-              <Text strong as="div" size="lead">{t(parcel.buyer.locality)}</Text>
-            </Stack>
-            <LabelField title={words.landmark}>
-              <Text dir="auto">{say(parcel.buyer.landmark)}</Text>
-            </LabelField>
-            <LabelField title={words.size}>{t(parcelSize[parcel.size])}</LabelField>
-            <Divider />
-            {parcel.payment === "prepaid" ? (
-              <Text as="div" size="lead" strong>{t(words.prepaid)}</Text>
-            ) : (
-              <LabelField title={words.collect}>
-                <Text strong size="display"><Money agorot={parcel.amountDueAgorot} /></Text>
-              </LabelField>
-            )}
+      back={{ label: t(words.back), href: parcel && !many ? shipmentPath(parcel.id) : "/shop/shipments" }}>
+      {!parcel || !shop ? <EmptyState title={t(words.missing)} /> : (
+        <Stack gap={4} className="mx-auto w-full max-w-sm">
+          <Stack gap={2} className="items-center text-center" aria-live="polite" aria-atomic="true">
+            <Text tone="muted"><bdi>{t(shop.name)}</bdi></Text>
+            <Text size="display" strong><Ltr>{parcel.id}</Ltr></Text>
+            {many && <Text tone="muted">{t(words.invoice)} · <Ltr>{parcel.invoiceNumber}</Ltr></Text>}
+            {isEditable(parcel) ? <>
+              <QrCode value={parcel.id} label={t(words.code)} />
+              <Text strong size="lead">{t(words.showDriver)}</Text>
+              {parcel.hold && <Notice tone="warn" title={t(holdReason[parcel.hold.reason])} />}
+              {parcel.status === "submitted" && <Text tone="muted">{t(words.check)}</Text>}
+            </> : parcel.status === "cancelled"
+              ? <Notice tone="warn" title={t(words.cancelled)} />
+              : <Notice tone="good" title={t(words.collectedAtShop)} />}
           </Stack>
-        </LabelSheet>
+          {many && <Row gap={1} className="justify-between">
+            <Button variant="secondary" disabled={!index} onClick={() => setCurrent(ids[index - 1])}>
+              {t(words.previousQr)}
+            </Button>
+            <Text tone="muted" role="status">{t(words.qrPosition, { current: index + 1, total: ids.length })}</Text>
+            {last ? <Button href="/shop/shipments">{t(words.qrDone)}</Button>
+              : <Button onClick={() => setCurrent(ids[index + 1])}>{t(words.nextQr)}</Button>}
+          </Row>}
+          <Text tone="muted" className="text-center" size="small">{t(words.codeHint)}</Text>
+        </Stack>
       )}
     </Workspace>
   );

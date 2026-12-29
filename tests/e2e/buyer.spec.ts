@@ -51,7 +51,7 @@ test("a buyer receives a support reply, files a separate complaint and rates the
   await button(buyer, "Send message").click();
   await expect(buyer.getByText("Awaiting a reply")).toBeVisible();
   await expect(page.getByText("Can I pick it up?")).toBeVisible();
-  await button(page, "Save reply").click();
+  await button(page, "Answer").click();
   const reply = page.getByRole("dialog");
   await field(reply, "Reply").fill("Yes, at the hub");
   await button(reply, "Save reply").click();

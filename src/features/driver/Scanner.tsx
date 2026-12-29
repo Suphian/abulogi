@@ -1,17 +1,18 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useLang } from "@/i18n";
 import { Notice, PhotoPicker, Stack, Text } from "@/ui";
-import { printedId, scanBars } from "./barcode";
+import { detectedQr, readQr } from "./qr";
 import { words as w } from "./strings";
 
 type Source = HTMLVideoElement | HTMLImageElement;
-type Detector = { detect(source: Source): Promise<{ rawValue: string }[]> };
+type Detector = { detect(source: Source): Promise<{ format: string; rawValue: string }[]> };
+type DetectorCtor = new (options: { formats: string[] }) => Detector;
 
-function labelReader() {
-  const Reader = (window as Window & { BarcodeDetector?: new () => Detector }).BarcodeDetector;
+function qrReader() {
+  const Reader = (window as Window & { BarcodeDetector?: DetectorCtor }).BarcodeDetector;
   let detector: Detector | undefined;
   if (Reader) {
-    try { detector = new Reader(); } catch { /* Use the printed bars. */ }
+    try { detector = new Reader({ formats: ["qr_code"] }); } catch { /* Decode locally below. */ }
   }
   const canvas = document.createElement("canvas");
   const context = canvas.getContext("2d", { willReadFrequently: true });
@@ -19,19 +20,18 @@ function labelReader() {
     if (detector) {
       try {
         const codes = await detector.detect(source);
-        const id = codes.map(code => printedId(code.rawValue)).find(Boolean);
-        if (id) return id;
+        if (codes.length || "videoWidth" in source) return detectedQr(codes);
       } catch { detector = undefined; }
     }
-    // Read the linear barcode locally on devices without native QR support.
+    // On Safari, decode locally from camera frames or a photo. No image is uploaded.
     const width = "videoWidth" in source ? source.videoWidth : source.naturalWidth;
     const height = "videoHeight" in source ? source.videoHeight : source.naturalHeight;
     if (!width || !height || !context) return;
-    const scale = Math.min(1, 1600 / Math.max(width, height));
+    const scale = Math.min(1, ("videoWidth" in source ? 960 : 1600) / Math.max(width, height));
     canvas.width = Math.max(1, Math.round(width * scale));
     canvas.height = Math.max(1, Math.round(height * scale));
     context.drawImage(source, 0, 0, canvas.width, canvas.height);
-    return scanBars(context.getImageData(0, 0, canvas.width, canvas.height));
+    return readQr(context.getImageData(0, 0, canvas.width, canvas.height));
   };
 }
 
@@ -46,7 +46,7 @@ function LiveCamera({ found }: { found: (id: string) => void }) {
     let timer: number;
     const stop = () => stream?.getTracks().forEach(track => track.stop());
     async function start() {
-      const read = labelReader();
+      const read = qrReader();
       stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } } });
       if (closed || !video.current) return stop();
       const element = video.current;
@@ -91,8 +91,8 @@ export function Scanner({ found }: { found: (id: string) => void }) {
     try {
       image.src = url;
       await image.decode();
-      id = await labelReader()(image);
-    } catch { /* Report unreadable images just like an unreadable barcode. */ }
+      id = await qrReader()(image);
+    } catch { /* Report an unreadable photo below. */ }
     finally { URL.revokeObjectURL(url); }
     if (upload.current !== image) return;
     setBusy(false);
@@ -102,7 +102,7 @@ export function Scanner({ found }: { found: (id: string) => void }) {
 
   return <Stack>
     {!busy && !error && <LiveCamera found={found} />}
-    <PhotoPicker label={t(w.scanPhoto)} hint={t(w.photoHint)} busy={busy}
+    <PhotoPicker allowLibrary label={t(w.scanPhoto)} hint={t(w.photoHint)} busy={busy}
       error={error ? t(w.unreadable) : undefined} onFile={scan} />
   </Stack>;
 }

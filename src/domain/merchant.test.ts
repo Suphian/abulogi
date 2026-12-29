@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { create, dispatch, draft, driver, finance, fixture, proof, receipt, shop, user, window } from "./fixtures";
-import { parcelFor } from "./index";
+import { execute, parcelFor } from "./index";
 import { codFor, customersFor, inventoryFor, salesCsv, salesFor } from "./merchant";
+import { inspectionFor, lastDropOffFor } from "./merchantHistory";
 
 const item = { type: "saveStock", sku: "blue", quantity: 4, threshold: 1, name: "Shoes" } as const;
 const other = "u-shop-phones";
@@ -90,7 +91,7 @@ describe("stock on shipments", () => {
     expect(f.parcel().stock).toBeUndefined();
   });
 
-  it("keeps stock reserved until the driver hands it back to the shop", () => {
+  it("keeps stock reserved until the shop inspects a hand-back and marks it sellable", () => {
     const f = fixture();
     f.run(shop, item);
     f.out(order(2));
@@ -102,13 +103,26 @@ describe("stock on shipments", () => {
     expect(inventoryFor(f.s, merchant)[0].quantity).toBe(2);
     expect(codFor(f.s, merchant).paused.total).toBe(0);
     const hand = { type: "handBackReturn", parcelId, receivedBy: "Sameer" } as const;
+    const inspect = { type: "inspectReturn", parcelId, condition: "sellable" } as const;
+    f.blocked(shop, inspect, "wrong_status");
     f.run(driver, hand);
     f.blocked(driver, hand, "wrong_status");
+    expect(inventoryFor(f.s, merchant)[0].quantity).toBe(2);
+    f.blocked(other, inspect, "not_found");
+    f.blocked(driver, inspect, "not_allowed");
+    f.blocked(shop, { ...inspect, condition: "unknown" as "sellable" }, "missing_field");
+    const legacy = { ...f.s, parcels: [{ ...f.parcel(), inspectionPending: undefined }] };
+    expect(execute(legacy, merchant, inspect, f.env)).toMatchObject({ ok: false, error: { code: "wrong_status" } });
+    f.run(shop, inspect);
+    expect(inspectionFor(f.s, merchant, parcelId)?.condition).toBe("sellable");
+    expect(inspectionFor(f.s, user(other), parcelId)).toBeUndefined();
+    expect(inspectionFor(f.s, user(driver), parcelId)).toBeUndefined();
+    f.blocked(shop, inspect, "wrong_status");
     expect(inventoryFor(f.s, merchant)[0].quantity).toBe(4);
     expect(salesFor(f.s, merchant, "").count).toBe(0);
   });
 
-  it("also restores units on a carrier return", () => {
+  it.each(["sellable", "damaged", "missing"] as const)("handles a %s carrier return once", condition => {
     const f = fixture();
     f.run(shop, item);
     f.run(shop, { ...create, draft: order(4) });
@@ -118,8 +132,39 @@ describe("stock on shipments", () => {
     f.run(dispatch, { type: "startReturn", parcelId, reason: "Exchange" });
     f.run(dispatch, { type: "importCarrierReport", rows: [{ line: 1, parcelId, outcome: "returned",
       signedBy: "Sameer", at: f.now.toISOString(), amountAgorot: 0, method: "cash", receiptNumber: "" }] });
-    expect(inventoryFor(f.s, merchant)[0].quantity).toBe(4);
+    expect(inventoryFor(f.s, merchant)[0].quantity).toBe(0);
+    f.run(shop, { type: "inspectReturn", parcelId, condition });
+    expect(f.parcel().inspectionPending).toBe(false);
+    expect(inspectionFor(f.s, merchant, parcelId)?.condition).toBe(condition);
+    expect(inventoryFor(f.s, merchant)[0].quantity).toBe(condition === "sellable" ? 4 : 0);
+    f.blocked(shop, { type: "inspectReturn", parcelId, condition: "sellable" }, "wrong_status");
+    expect(f.s.issues).toHaveLength(0);
   });
+});
+
+it("offers only the latest successful drop-off for that shop and exact normalized phone", () => {
+  const f = fixture();
+  f.out();
+  const phone = draft.buyer.phone;
+  expect(lastDropOffFor(f.s, merchant, phone)).toBeUndefined();
+  f.run(driver, { type: "completeDelivery", parcelId, ...proof, receipt });
+  const mapPin = { lat: 31.54, lng: 35.08 };
+  const second = f.out({ ...draft, invoiceNumber: "S-151", buyer: { ...draft.buyer, mapPin } });
+  f.run({ kind: "buyer", token: f.parcel(second).buyerToken }, { type: "buyerDirections", landmark: "Green gate" });
+  f.now.setMinutes(f.now.getMinutes() + 1);
+  f.run(driver, { type: "completeDelivery", parcelId: second, ...proof, receipt: { ...receipt, number: "C-02" } });
+  f.out({ ...draft, invoiceNumber: "S-152" });
+  for (const value of [phone, "+972 59-900-0099", "٠٥٩٩٠٠٠٠٩٩", "00970(0)599000099"]) {
+    expect(lastDropOffFor(f.s, merchant, value)).toMatchObject({ landmark: "Green gate", mapPin });
+  }
+  for (const value of ["", "599000099", "059900009", "0599000091"]) {
+    expect(lastDropOffFor(f.s, merchant, value)).toBeUndefined();
+  }
+  for (const actor of [user(other), user(dispatch), user(driver), user(finance)]) {
+    expect(lastDropOffFor(f.s, actor, phone)).toBeUndefined();
+  }
+  const paused = { ...f.s, areas: f.s.areas.map(area => ({ ...area, active: false })) };
+  expect(lastDropOffFor(paused, merchant, phone)).toBeUndefined();
 });
 
 it("holds collection on failed attempts and reschedule requests", () => {

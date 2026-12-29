@@ -6,10 +6,10 @@ import { Money } from "@/components";
 import { useLang } from "@/i18n";
 import { Button, IconButton, SearchInput, Skeleton, Stack, Text, Workspace, useToast } from "@/ui";
 import { Icon } from "@/ui/icons";
-import { printedId } from "./barcode";
 import { MissingStop, useDriverDay, useStop } from "./driver";
 import { DriverTools } from "./DriverTools";
 import { Location } from "./Location";
+import { parcelId } from "./qr";
 import { scanId } from "./route";
 import { StopDetail } from "./StopScreen";
 import { StopsList } from "./StopsList";
@@ -36,7 +36,7 @@ function Stops() {
   const path = parcelsView ? "/driver?view=parcels" : "/driver";
 
   function open(stop: string) {
-    if (!printedId(stop)) {
+    if (!parcelId(stop)) {
       toast(t(words.checkId), "bad");
       return;
     }

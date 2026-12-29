@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { permissions } from "./access";
+import { driverLoad } from "./shift";
 import { admin, approver, create, dispatch, draft, driver, finance, fixture, freeze, other, owner,
   proof, receipt, shop, user, window } from "./fixtures";
 import {
@@ -65,7 +66,11 @@ function examples(role: Role | "buyer") {
     recordPayment: { type: "recordPayment", parcelId: partial.id, receipt: { ...receipt, amountAgorot: 5000 } },
     reportFailure: { type: "reportFailure", parcelId, reason: "no_answer", owner: "dispatch" },
     handBackReturn: { type: "handBackReturn", parcelId, receivedBy: "Seller" },
-    endShift: { type: "endShift", countedAgorot: cashInHand(s, driver).totalAgorot },
+    endShift: { type: "endShift", countedAgorot: cashInHand(s, driver).totalAgorot,
+      carry: { parcelIds: driverLoad(s, user(driver)).map(p => p.id), reason: "Late pickup", until: "2026-12-26" } },
+    importOrders: { type: "importOrders", rows: [draft] },
+    assignBalance: { type: "assignBalance", parcelId: partial.id, userId: finance, dueDay: window.day },
+    inspectReturn: { type: "inspectReturn", parcelId: s.parcels.find(p => p.inspectionPending)!.id, condition: "sellable" },
     recordCarrierTransfer: { type: "recordCarrierTransfer", reference: "CT1", receivedAgorot: 11800,
       parcelIds: [s.parcels.find(p => p.assignee?.kind === "carrier" && p.money === "collected")!.id] },
     issueRefund: { type: "issueRefund", parcelId: ready.id, amountAgorot: 2000, reason: "Exchange", method: "cash", number: "RF" },
@@ -110,7 +115,8 @@ describe.each(Object.keys(roleActors) as (Role | "buyer")[])("%s grants", role =
     const state = { ...s, parcels: s.parcels.map(p => p === mine && permissions[type].includes("driver") ? parcel :
       type === "requestPickup" ? { ...p, pickupRequested: false } : p),
       users: s.users.map(u => ({ ...u, sessions: [{ id: "device", device: "Phone", lastSeenAt: base.now.toISOString() }] })) };
-    const result = execute(freeze(state), a, samples[type], base.env);
+    const actor = type === "inspectReturn" && role === "merchant" ? user("u-shop-phones") : a;
+    const result = execute(freeze(state), actor, samples[type], base.env);
     if (allowed) {
       expect(result.ok ? "ok" : result.error.code).toBe("ok");
       if (result.ok && !["shareLocation", "stopSharingLocation"].includes(type)) {
@@ -157,6 +163,12 @@ it("scopes every merchant read and command, including mixed batches and sign-out
       const forged = { ...samples.saveStock, shopId: foreign.shopId };
       const result = execute(s, a, forged, base.env);
       expect(result.ok && result.value.inventory?.at(-1)?.shopId).toBe(mine.shopId);
+      continue;
+    }
+    if (type === "importOrders") {
+      const forged = { ...samples.importOrders, shopId: foreign.shopId };
+      const result = execute(s, a, forged, base.env);
+      expect(result.ok && result.value.parcels.at(-1)?.shopId).toBe(mine.shopId);
       continue;
     }
     if (type === "createParcel") {

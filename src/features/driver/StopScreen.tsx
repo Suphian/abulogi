@@ -1,13 +1,15 @@
 "use client";
 
+import { useState } from "react";
 import {
   HolderText, MapLink, Money, ParcelStateIcon, PhoneLink, WindowText,
 } from "@/components";
 import { PackagePhoto } from "@/components/PackagePhoto";
 import { useActor, useAppState, useCurrentUser } from "@/data";
 import { shopsFor, type Parcel } from "@/domain";
-import { failureOwner, failureReason, holdReason, parcelStatus, useLang } from "@/i18n";
-import { Facts, Ltr, Notice, Row, Stack, Text, Workspace } from "@/ui";
+import { failureOwner, failureReason, holdReason, parcelSize, parcelStatus, useLang } from "@/i18n";
+import { Button, Dialog, Facts, Ltr, Notice, QrCode, Row, Stack, Text, Workspace } from "@/ui";
+import { Icon } from "@/ui/icons";
 import { MissingStop, useStop } from "./driver";
 import { Failure } from "./Failure";
 import { StopAction } from "./Move";
@@ -25,20 +27,45 @@ export function StopScreen({ id }: { id: string }) {
   );
 }
 
+function HandoffCode({ id }: { id: string }) {
+  const { t } = useLang();
+  const [open, setOpen] = useState(false);
+  return <>
+    <Button variant="secondary" icon={<Icon name="scan" />} onClick={() => setOpen(true)}>{t(words.showQr)}</Button>
+    {open && <Dialog open onClose={() => setOpen(false)} closeLabel={t(words.close)} title={t(words.qr)}>
+      <Stack className="items-center text-center">
+        <Text strong size="title"><Ltr>{id}</Ltr></Text>
+        <QrCode value={id} label={t(words.qr)} />
+        <Text tone="muted">{t(words.qrHint)}</Text>
+      </Stack>
+    </Dialog>}
+  </>;
+}
+
 export function StopDetail({ parcel }: { parcel: Parcel }) {
   const { t, say } = useLang();
   const { buyer, status, hold, returnedTo } = parcel;
-  const assigned = ownParcel(parcel, useCurrentUser()!.id);
+  const driverId = useCurrentUser()!.id;
+  const assigned = ownParcel(parcel, driverId);
+  const inHand = parcel.holder.kind === "driver" && parcel.holder.userId === driverId;
   const state = useAppState();
   const shop = shopsFor(state, useActor()).find(s => s.id === parcel.shopId);
   const target = assigned && destination(parcel);
   const hub = state.settings.hub;
   const amount = outstanding(parcel);
+  const pickup = assigned && status === "confirmed";
   const failed = status === "attempt_failed" && parcel.attempts.at(-1);
   const facts = [
     { key: "parcel", label: t(words.parcel), value: <bdi>{say(parcel.contents)}</bdi> },
-    ...(target === "buyer" || (assigned && status === "delivered") ? [{
-      key: "collect", label: t(status === "delivered" ? words.still : words.collect),
+    ...(pickup ? [
+      { key: "size", label: t(words.parcelSize), value: t(parcelSize[parcel.size]) },
+      { key: "buyer", label: t(words.buyer), value: <Row gap={1}>
+        <bdi>{say(buyer.name)}</bdi><Ltr>{buyer.phone}</Ltr>
+      </Row> },
+      { key: "destination", label: t(words.pickupDestination), value: t(buyer.locality) },
+    ] : []),
+    ...(pickup || target === "buyer" || (assigned && status === "delivered") ? [{
+      key: "collect", label: t(pickup ? words.dueAtDelivery : status === "delivered" ? words.still : words.collect),
       value: amount ? <Text strong><Money agorot={amount} /></Text> : t(words.paid),
     }] : []),
     ...(buyer.landmark ? [{ key: "landmark", label: t(words.landmark), value: <bdi>{say(buyer.landmark)}</bdi> }] : []),
@@ -60,6 +87,7 @@ export function StopDetail({ parcel }: { parcel: Parcel }) {
         <ParcelStateIcon parcel={parcel} />
         <Ltr>{parcel.id}</Ltr>
         <Text tone="muted">{t(parcelStatus[status])}</Text>
+        {inHand && <HandoffCode id={parcel.id} />}
       </Row>
       {hold && <Notice tone="warn" title={t(holdReason[hold.reason])}>{hold.note && say(hold.note)}</Notice>}
       {target === "hub" ? (

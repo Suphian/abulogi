@@ -7,14 +7,14 @@ import { Button } from "./button";
 import { Text } from "./text";
 import "./photo.css";
 
-export function PhotoPicker({ label, hint, busy, error, onFile }: {
-  label: string; hint: string; busy: boolean; error?: string; onFile(file: File): void;
+export function PhotoPicker({ label, hint, busy, error, onFile, allowLibrary }: {
+  label: string; hint: string; busy: boolean; error?: string; onFile(file: File): void; allowLibrary?: boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const id = useId();
   return (
     <div className="ui-photo-picker">
-      <input ref={input} type="file" hidden accept="image/*" capture="environment"
+      <input ref={input} type="file" hidden accept="image/*" capture={allowLibrary ? undefined : "environment"}
         aria-label={label} aria-describedby={id} aria-invalid={!!error}
         onChange={event => {
           const file = event.currentTarget.files?.[0];

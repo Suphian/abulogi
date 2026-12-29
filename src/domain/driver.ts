@@ -4,7 +4,8 @@ import { collect, handOver } from "./entries";
 import { deliveryPlan } from "./optimize";
 import { runFor } from "./runs";
 import { dayOf, nextStep, validPoint } from "./rules";
-import { restoreStock, shopTown } from "./shop";
+import { shopTown } from "./shop";
+import { closeCustody } from "./shift";
 import type { FailureOwner, FailureReason, Parcel, ReceiptInput } from "./types";
 
 function courier(ctx: Context, p: Parcel) {
@@ -85,7 +86,7 @@ export function returned(ctx: Context, p: Parcel, receivedBy: string, at = ctx.a
   if (p.holder.kind === "hub") departForReturn(ctx, p, at);
   p.status = "returned";
   p.returnedTo = { name: required(receivedBy, "receivedBy"), at };
-  restoreStock(ctx, p);
+  p.inspectionPending = true;
   p.hold = null;
   p.returnFeeAgorot = ctx.state.settings.returnFeeAgorot;
   ctx.event(p, "returned", { at, by: courier(ctx, p), place: shopTown(ctx, p), holder: { kind: "shop" } });
@@ -133,7 +134,8 @@ export const driver = {
     status(p, "delivered");
     collect(ctx, p, receipt, true, has(ctx.user, "finance", "owner"));
   },
-  endShift(ctx, { countedAgorot, note }) {
+  endShift(ctx, { countedAgorot, note, carry }) {
+    closeCustody(ctx, carry);
     const source = { kind: "driver", userId: ctx.by } as const;
     // Electronic payments went to the bank, not the driver's pocket. Finance matches them on their own.
     const electronicAgorot = ctx.state.parcels.flatMap(p => p.entries)

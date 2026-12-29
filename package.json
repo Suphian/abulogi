@@ -16,6 +16,8 @@
     "@fontsource-variable/inter": "^6.0.0",
     "@mapbox/mapbox-gl-rtl-text": "^1.0.0",
     "clsx": "^2.1.1",
+    "fflate": "^0.8.2",
+    "jsqr": "^1.4.0",
     "lucide-react": "^1.96.0",
     "maplibre-gl": "^6.23.1",
     "motion": "^15.0.3",

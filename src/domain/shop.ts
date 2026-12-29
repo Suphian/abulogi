@@ -72,6 +72,18 @@ export function shopTown(ctx: Context, p: Parcel) {
 }
 
 export const shop = {
+  inspectReturn(ctx, { parcelId, condition }) {
+    const p = ctx.parcel(parcelId);
+    status(p, "returned");
+    // Older versions already restored stock on hand-back. Only new hand-backs opt in.
+    if (!p.inspectionPending || !p.returnedTo || p.holder.kind !== "shop" ||
+      ctx.state.returnInspections?.some(item => item.parcelId === parcelId)) fail("wrong_status");
+    if (!["sellable", "damaged", "missing"].includes(condition)) fail("missing_field", "condition");
+    if (condition === "sellable") restoreStock(ctx, p);
+    p.inspectionPending = false;
+    (ctx.state.returnInspections ??= []).push({ parcelId, condition, at: ctx.at, by: ctx.by });
+    ctx.audit("parcel", parcelId, undefined, condition);
+  },
   saveStock(ctx, data) {
     const shopId = shopOf(ctx.state, ctx.user)?.id ?? fail("not_allowed");
     const sku = required(data.sku, "sku").toUpperCase();

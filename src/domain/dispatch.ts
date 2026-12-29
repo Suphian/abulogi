@@ -1,10 +1,11 @@
 import { assigned, canAssignDriver, currentBuyerIssue, inArea } from "./access";
 import { hold } from "./buyer";
 import { checkWindow, fail, movable, required, status, uniqueIds, windowText, type Context, type Handlers } from "./context";
+import { canReviseRoadStop, reviewedStops } from "./disruptions";
 import { isCurrentPlan } from "./planner";
 import { assignmentAllowed, isOpen } from "./rules";
 import { shopTown } from "./shop";
-import type { Parcel, User } from "./types";
+import type { DeliveryWindow, Parcel, User } from "./types";
 
 function driver(ctx: Context, id: string) {
   return ctx.state.users.find(u => u.id === id && canAssignDriver(ctx.user, u)) ?? fail("not_found");
@@ -38,11 +39,34 @@ function notifyDriver(ctx: Context, u: User, parcels: Parcel[]) {
       windows: parcels.map(p => windowText(p.window)).join(", ") });
 }
 
+function notifyRun(ctx: Context, p: Parcel, template: "delivery_revised" | "road_held" | "road_resumed") {
+  if (template !== "road_held") ctx.notify(p, template, "shop");
+  if (template === "road_resumed") ctx.notify(p, template, "buyer");
+  const to = p.assignee;
+  if (to?.kind !== "driver") return;
+  const user = ctx.state.users.find(u => u.id === to.userId && u.status === "active");
+  if (!user) return;
+  // Keep the same parcel/window pairing as driver assignments for scoped conversations.
+  const window = windowText(p.window);
+  ctx.send(template, { kind: "driver", name: user.name.en, address: user.phone ?? user.id },
+    { parcelId: p.id, parcelIds: p.id, window, windows: window, count: "1" }, { parcelId: p.id });
+}
+
 function lift(ctx: Context, p: Parcel) {
   if (!p.hold) fail("wrong_status");
   if (p.hold.reason === "buyer_refused") p.buyerReply = { state: "waiting" };
   p.hold = null;
   ctx.event(p, "hold_lifted");
+}
+
+function reviseWindow(ctx: Context, p: Parcel, window: DeliveryWindow) {
+  status(p, "confirmed", "picked_up", "out_for_delivery");
+  checkWindow(ctx, p, window);
+  p.window = window;
+  if (p.buyerReply.state !== "refused") p.buyerReply = { state: "waiting" };
+  ctx.event(p, "window_changed");
+  ctx.notify(p, "buyer_confirm_request", "buyer");
+  notifyRun(ctx, p, "delivery_revised");
 }
 
 export const dispatch = {
@@ -57,13 +81,7 @@ export const dispatch = {
     ctx.notify(p, "buyer_confirm_request", "buyer");
   },
   changeWindow(ctx, { parcelId, window }) {
-    const p = ctx.parcel(parcelId);
-    status(p, "confirmed", "picked_up", "out_for_delivery");
-    checkWindow(ctx, p, window);
-    p.window = window;
-    if (p.buyerReply.state !== "refused") p.buyerReply = { state: "waiting" };
-    ctx.event(p, "window_changed");
-    ctx.notify(p, "buyer_confirm_request", "buyer");
+    reviseWindow(ctx, ctx.parcel(parcelId), window);
   },
   assignParcels(ctx, { parcelIds, assignee }) {
     const parcels = ctx.parcels(parcelIds);
@@ -118,18 +136,30 @@ export const dispatch = {
     }
     if (!ctx.changed.size) ctx.ignored = true;
   },
-  placeHold(ctx, { parcelId, reason, note }) {
-    const p = ctx.parcel(parcelId);
-    if (!isOpen(p) || p.hold) fail("wrong_status");
+  placeHold(ctx, { parcelId, reason, note, review }) {
+    if (review && reason !== "road_closed") fail("wrong_status", "review");
+    const parcels = review ? reviewedStops(ctx, parcelId, review, false) : [ctx.parcel(parcelId)];
     required(reason, "reason");
-    hold(ctx, p, reason, note);
+    for (const p of parcels) {
+      if (!isOpen(p) || p.hold) fail("wrong_status");
+      hold(ctx, p, reason, note);
+      if (reason === "road_closed") notifyRun(ctx, p, "road_held");
+    }
   },
-  liftHold(ctx, { parcelId }) {
-    const p = ctx.parcel(parcelId);
-    const paused = ctx.area(p.buyer.areaId).paused;
-    if (paused && p.hold?.reason === "area_paused") fail("on_hold");
-    lift(ctx, p);
-    if (paused) hold(ctx, p, "area_paused", paused.reason);
+  liftHold(ctx, { parcelId, review }) {
+    const parcels = review ? reviewedStops(ctx, parcelId, review, true) : [ctx.parcel(parcelId)];
+    for (const p of parcels) {
+      const paused = ctx.area(p.buyer.areaId).paused;
+      const road = p.hold?.reason === "road_closed";
+      if (paused && p.hold?.reason === "area_paused") fail("on_hold");
+      if (review?.window && !canReviseRoadStop(p)) fail("wrong_status", "review", p.id);
+      lift(ctx, p);
+      if (paused) hold(ctx, p, "area_paused", paused.reason);
+      else if (review?.window && windowText(p.window) !== windowText(review.window)) {
+        reviseWindow(ctx, p, review.window);
+        ctx.writeAudit("changeWindow", { kind: "parcel", id: p.id });
+      } else if (road) notifyRun(ctx, p, "road_resumed");
+    }
   },
   logContact(ctx, { parcelId, who, note }) {
     ctx.event(ctx.parcel(parcelId), "contacted", { note: who + " " + required(note, "note") });
@@ -148,6 +178,7 @@ export const dispatch = {
     p.buyerReply = { state: "confirmed", at: ctx.at };
     ctx.event(p, "retry_scheduled");
     ctx.notify(p, "retry_buyer", "buyer");
+    notifyRun(ctx, p, "delivery_revised");
   },
   startReturn(ctx, { parcelId, reason }) {
     const p = ctx.parcel(parcelId);

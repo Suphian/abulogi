@@ -68,9 +68,8 @@ export function Commands({ menu, user, onClose, onSwitch, onParcel }: Props) {
       find: query, icon: <ParcelStateIcon parcel={parcel} />,
       onChoose: href ? jump(href) : () => onParcel(parcel.id),
     };
-    if (href?.startsWith("/shop/")) {
-      const links = [page(href + "/label", "label", "print")];
-      if (isEditable(parcel)) links.push(page(href + "/edit", "editParcel", "document"));
+    if (href?.startsWith("/shop/") && isEditable(parcel)) {
+      const links = [page(href + "/label", "label", "scan"), page(href + "/edit", "editParcel", "document")];
       return [result, ...links.map(link => ({ ...link, note: ref, find: query }))];
     }
     if (href?.startsWith("/driver/") && parcel.status === "out_for_delivery") {
