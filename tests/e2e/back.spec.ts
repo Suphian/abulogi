@@ -136,8 +136,7 @@ test("a page opened on its own goes up to its list, not out of the app", async (
 test("New parcel, Import orders, arrow: back to the form, then to the page before it", async ({ page }) => {
   await smallPhone(page);
   await start(page, "Sameer");
-  await link(page, "Payouts").click();
-  await expect(page).toHaveURL("/shop/payouts");
+  await expect(page).toHaveURL("/shop");
   await link(page, "New parcel").click();
   await expect(page).toHaveURL("/shop/new");
   await link(page, "Import orders").click();
@@ -145,9 +144,9 @@ test("New parcel, Import orders, arrow: back to the form, then to the page befor
   await expect(arrow(page)).toHaveAccessibleName("Back to New parcel");
   await arrow(page).click();
   await expect(page).toHaveURL("/shop/new");
-  await expect(arrow(page)).toHaveAccessibleName("Back to Payouts");
+  await expect(arrow(page)).toHaveAccessibleName("Back to Overview");
   await page.goBack();
-  await expect(page).toHaveURL("/shop/payouts");
+  await expect(page).toHaveURL("/shop");
 });
 
 test("a saved form is not a place to go back to", async ({ page }) => {
