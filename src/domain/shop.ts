@@ -139,6 +139,7 @@ export const shop = {
     const next = p.status === "confirmed"
       ? { buyer: validateBuyer(fields.buyer), ...carrying(fields) }
       : order(ctx, fields, p.shopId, p);
+    if (fields.feeAgorot > p.feeAgorot) ctx.feeRaised(p);
     // Whoever had a contact that was corrected or removed must lose the private link.
     const kept = buyerKeys(next.buyer);
     if (buyerKeys(p.buyer).some(key => !kept.includes(key))) p.buyerToken = ctx.env.newId();

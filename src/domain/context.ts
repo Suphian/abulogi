@@ -135,6 +135,13 @@ export class Context {
     { parcelId: p.id, ...(kind === "buyer" && { link: "/b/" + p.buyerToken }) });
   }
 
+  feeRaised(p: Parcel) {
+    p.boardSince = p.raisedAt = this.at;
+    for (const answer of this.state.offerAnswers ?? []) {
+      if (!answer.accepted && answer.parcelIds.includes(p.id)) answer.superseded = true;
+    }
+  }
+
   returnToBoard(p: Parcel, event: "pickup_cancelled" | "unassigned", note?: string) {
     status(p, "confirmed");
     if (p.assignee?.kind === "driver" && p.assignee.userId !== this.by) this.notifyCancellation(p);

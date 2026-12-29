@@ -23,14 +23,18 @@ export function townCentre(town: Text2 | undefined, areas: readonly Area[]): Lat
   return town && (townPins[town.en] ?? areas.find(a => a.localities.some(l => l.en === town.en))?.center);
 }
 
+export function savedPickupId(p: Parcel, shop: Shop) {
+  const id = p.pickup?.id ?? shop.id;
+  return id === shop.id || shop.pickupPlaces?.some(place => place.id === id) ? id : null;
+}
+
 export function pickupSpot(p: Parcel, shop: Shop, areas: readonly Area[]) {
   const place = pickupOf({ shops: [shop] }, p);
   const at = place.at ?? townCentre(place.locality, areas) ?? null;
   // Repeated one-time pins have different ids. A saved place can also move
   // while a driver still has a booking at the old door.
   const door = place.at ? [place.at.lat, place.at.lng] : [place.locality?.en, place.landmark];
-  const saved = place.id === shop.id || shop.pickupPlaces?.some(p => p.id === place.id);
-  const key = JSON.stringify([shop.id, saved ? place.id : null, ...door]);
+  const key = JSON.stringify([shop.id, savedPickupId(p, shop), ...door]);
   return { name: placeTitle(shop, place), at, key, id: place.id };
 }
 

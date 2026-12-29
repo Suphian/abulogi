@@ -6,7 +6,7 @@ import { LanguageProvider } from "@/i18n";
 import { useDriverDay } from "./driver";
 import { StopsList } from "./StopsList";
 
-const f = fixture();
+let f: ReturnType<typeof fixture>;
 vi.mock("@/data", () => ({
   useActor: () => user(driver), useAppState: () => f.s, useNow: () => f.now,
   useCurrentUser: () => f.s.users.find(u => u.id === driver),
@@ -18,6 +18,7 @@ function List() {
 }
 
 it("numbers the current delivery before a later pickup and shares one number at that pickup", () => {
+  f = fixture();
   const delivery = f.out();
   const book = () => waiting(f, shop, { pickupAt: window.day + "T14:00:00Z" });
   const a = book(), b = book();
@@ -28,4 +29,15 @@ it("numbers the current delivery before a later pickup and shares one number at 
   expect(text).toContain("2. " + a);
   expect(text).toContain("2. " + b);
   expect(text.indexOf(delivery)).toBeLessThan(text.indexOf(a));
+});
+
+it("keeps the route number when a delivery between pickups is not ready yet", () => {
+  f = fixture();
+  const first = waiting(f);
+  const later = waiting(f, shop, { pickupAt: window.day + "T14:00:00Z" });
+  f.run(dispatch, { type: "assignParcels", assignee: { kind: "driver", userId: driver }, parcelIds: [first, later] });
+  const html = renderToStaticMarkup(h(LanguageProvider, null, h(List)));
+  const text = html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
+  expect(text).toContain("1. " + first);
+  expect(text).toContain("3. " + later);
 });

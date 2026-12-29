@@ -3,10 +3,10 @@ import type { DomainApi, DriverOffer } from "./api";
 import { fail, uniqueIds, type Context, type Handlers } from "./context";
 import { acceptPickup } from "./dispatch";
 import { driverPayFor } from "./money";
-import { townCentre } from "./places";
+import { savedPickupId, townCentre } from "./places";
 import { blocked, byOrder, destination, distance, estimate, insertions, MINUTE, pickupKey, project, routeTools, sameRound, startPoint, type Work } from "./routing";
 import { isOpen } from "./rules";
-import type { AppState, Id, Parcel, Text2, User } from "./types";
+import type { AppState, Area, Id, Parcel, Shop, Text2, User } from "./types";
 import { fits } from "./vehicles";
 
 export const matching = { waitMinutes: 5, leadMinutes: 120, maxBundle: 3, kmCost: 80, minuteCost: 50 };
@@ -41,6 +41,20 @@ function rank(a: Candidate, b: Candidate) {
   return b.raised - a.raised || b.score - a.score || b.pay - a.pay;
 }
 
+// One-time pins often have no town. Approximate those by the closest service
+// area, then use only the town centre for ranking, eligibility and distance.
+function boardPickup(w: Work, shop: Shop, areas: Area[]) {
+  const town = w.parcel.pickup ? w.parcel.pickup.locality : shop.address;
+  const at = townCentre(town, areas);
+  if (town && at) return { town, at };
+  const pin = w.spot.at ?? shop.at;
+  if (!pin) return null;
+  const point = project(pin);
+  const nearest = areas.reduce((a, b) =>
+    distance(point, project(a.center)) <= distance(point, project(b.center)) ? a : b);
+  return { town: nearest.name, at: nearest.center };
+}
+
 export function prepareMarket(state: AppState, now: Date) {
   const { workFor } = routeTools(state.areas);
   const areas = new Map(state.areas.map(a => [a.id, a]));
@@ -53,8 +67,8 @@ export function prepareMarket(state: AppState, now: Date) {
     const area = areas.get(p.buyer.areaId), shop = shops.get(p.shopId);
     // A saved pickup already on the route needs no second visit. Compare
     // its shop and saved id here, without consulting the waiting parcel's pin.
-    const saved = !p.pickup || p.pickup.id === p.shopId || shop?.pickupPlaces?.some(place => place.id === p.pickup?.id);
-    const savedKey = saved && JSON.stringify([p.shopId, p.pickup?.id ?? p.shopId]);
+    const saved = shop && savedPickupId(p, shop);
+    const savedKey = saved && JSON.stringify([p.shopId, saved, p.pickup?.locality?.en ?? shop.address.en]);
     if (p.assignee?.kind === "driver") {
       const id = p.assignee.userId;
       loads.set(id, (loads.get(id) ?? 0) + 1);
@@ -65,16 +79,10 @@ export function prepareMarket(state: AppState, now: Date) {
       held.get(id)!.push(w);
     } else if (p.status === "submitted" && !p.assignee && p.holder.kind === "shop" &&
       area && shop?.status === "active" && !blocked(p, area)) {
-      // Match at town level too. Even a change in rank or eligibility could reveal a door.
-      // A one-time pin without a named town uses the nearest service area.
       const w = workFor(p, shop, area);
-      const locality = p.pickup ? p.pickup.locality : shop.address;
-      const centre = townCentre(locality, state.areas);
-      const nearest = !centre && w.pickup ? state.areas.reduce((a, b) =>
-        distance(w.pickup!, project(a.center)) <= distance(w.pickup!, project(b.center)) ? a : b) : undefined;
-      const town = nearest?.name ?? locality;
-      if (!town || (!centre && !nearest)) continue;
-      const at = centre ?? nearest!.center;
+      const pickup = boardPickup(w, shop, state.areas);
+      if (!pickup) continue;
+      const { town, at } = pickup;
       const spot = { name: shop.name, at, id: shop.id, key: savedKey || JSON.stringify([shop.id, "once", town.en]) };
       waiting.push({ ...w, spot, town, pickup: project(at), end: project(destination({ locality: p.buyer.locality }, area)) });
     }

@@ -1,6 +1,6 @@
 # How a shipment finds a driver
 
-**One driver collects and delivers.** A shop sets the fee and chooses pickup now or later. The shipment appears immediately, even at night or for a future date. Each driver sees the pickup, destination town, extra driving, estimated finish and pay.
+**One driver collects and delivers.** A shop sets the fee and chooses pickup now or later. The shipment appears immediately, even at night or for a future date. Each driver sees the shop, pickup and destination towns, whole kilometres between towns, pickup time, parcel size and pay. Exact addresses wait until acceptance.
 
 ## Who can take it?
 
@@ -11,7 +11,7 @@ A road hold removes the shipment from individual and combined offers. Dispatch c
 ## What comes first?
 
 - Drivers see nearby jobs together, up to three at a time. Each keeps its own fee. The board weighs total pay against extra time and driving, including detours from accepted work. New stops must fit around existing promises.
-- Declining a group leaves each job available separately. The first driver to accept the full card wins. The shop gets a notice and shows the pickup QR code. Cancelling before collection alerts the shop and reopens the job for other drivers.
+- Declining a group leaves each job available separately. Both answers require the terms shown on the card. The first driver to accept the full card wins. The shop gets a notice and shows the pickup QR code. Cancelling before collection alerts the shop and reopens the job for other drivers.
 - After five minutes without a taker, the shop can get a suggested increase if an online driver could take the job. For bookings, also wait until two hours before pickup. Only the shop can raise the fee. A raise puts the job first again, including for drivers who declined it. Customers who received tracking get the new total.
 
 ## What the driver follows

@@ -52,14 +52,15 @@ it("rejects an outdated bundle answer without passing on the higher price", () =
   expect(f.s.offerAnswers ?? []).toHaveLength(0);
 });
 
-it("reopens a declined price when a raise returns to that amount", () => {
+it.each(["raiseFee", "editParcel"])("reopens a declined price when %s returns to that amount", command => {
   const { f, post, cards, status } = market();
   const parcelId = post();
   const [old] = cards();
   f.run(driver, { type: "passOffer", parcelIds: old.parcelIds, terms: old.terms });
   expect(cards()).toEqual([]);
   f.run(shop, { type: "editParcel", parcelId, draft: { ...draft, feeAgorot: 1000 } });
-  f.run(shop, { type: "raiseFee", parcelId, feeAgorot: old.payAgorot });
+  if (command === "raiseFee") f.run(shop, { type: "raiseFee", parcelId, feeAgorot: old.payAgorot });
+  else f.run(shop, { type: "editParcel", parcelId, draft: { ...draft, feeAgorot: old.payAgorot } });
   expect(status(parcelId)?.drivers).toBe(2);
   expect(cards()).toMatchObject([{ parcelIds: [parcelId], payAgorot: old.payAgorot }]);
 });

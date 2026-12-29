@@ -30,7 +30,6 @@ export function StopsList({ day, selected, parcelsView, map, open }: Props) {
   const [choice, setChoice] = useState<{ key: string; ids: string[] }>({ key: "", ids: [] });
   const groups: LineGroup[] = [];
   const visit = nextVisit(sections);
-  let number = 0;
   let selecting = false;
 
   function group(key: string, title: string, shape: StateShape, parcels: Parcel[]) {
@@ -41,7 +40,6 @@ export function StopsList({ day, selected, parcelsView, map, open }: Props) {
     const eligible = allowed(action) && route ? parcels.filter(p => pickup || startable(p)) : [];
     const checked = key === choice.key ? eligible.filter(p => choice.ids.includes(p.id)) : [];
     if (checked.length) selecting = true;
-    if (pickup) number++;
     groups.push({
       key, title: checked.length ? t(words.selected) : title,
       count: checked.length || parcels.length, icon: <StateIcon shape={shape} />,
@@ -58,7 +56,6 @@ export function StopsList({ day, selected, parcelsView, map, open }: Props) {
         </Button>
       ),
       lines: parcels.map(parcel => {
-        if (route && !pickup) number++;
         const { buyer, id } = parcel;
         const line = parcelLine(parcel, {
           ...options, selected: selected === id, onSelect: () => open(id),
@@ -73,7 +70,7 @@ export function StopsList({ day, selected, parcelsView, map, open }: Props) {
         const pay = day.earnings.byParcel.get(id);
         return {
           ...line, key: id, person: undefined,
-          title: <>{route && <span className="me-1"><Ltr>{t(words.number, { n: number })}</Ltr></span>}
+          title: <>{route && <span className="me-1"><Ltr>{t(words.number, { n: sections.numbers.get(id)! })}</Ltr></span>}
             {reference && <span className="me-2 lg:hidden"><Ltr>{id}</Ltr></span>}
             {buyer.name ? <bdi>{say(buyer.name)}</bdi> : line.title}</>,
           note: <>{parcel.fragile && <FragileNote />}{parcel.status === "returning" ? t(words.returns) : buyer.landmark
