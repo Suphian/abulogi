@@ -12,7 +12,7 @@ const accounts: Grant[] = ["owner", "admin", "dispatcher", "finance", "payout_ap
 
 export const permissions: Record<Command["type"], Grant[]> = {
   signUp: ["visitor"], approveDriver: admin, declineDriver: admin, addPayoutAccount: shop,
-  sendChat: [...accounts, "buyer"],
+  sendChat: [...accounts, "buyer"], readChat: [...accounts, "buyer"],
   assignBalance: finance, inspectReturn: shop, importOrders: shop,
   addParcelPhoto: [...transport, "admin", "merchant"],
   createParcel: shop, editParcel: shop, cancelParcel: shop, requestReturn: shop,
@@ -84,9 +84,19 @@ export function seesDriver(state: AppState, user: User, driverId: string) {
     state.parcels.some(p => isOpen(p) && assigned(p, driverId) && inArea(user, p.buyer.areaId))));
 }
 
-export function seesParcel(state: AppState, user: User, p: Parcel) {
+export function seesBuyer(state: AppState, user: User, p: Parcel) {
   return has(user, "admin", "finance", "payout_approver") || dispatchScope(user, p.buyer.areaId) ||
-    (has(user, "driver") && assigned(p, user.id)) || shopOf(state, user)?.id === p.shopId;
+    shopOf(state, user)?.id === p.shopId;
+}
+
+export function seesParcel(state: AppState, user: User, p: Parcel) {
+  return seesBuyer(state, user, p) || (has(user, "driver") && assigned(p, user.id));
+}
+
+export function currentDriver(state: AppState, p: Parcel) {
+  if (!isOpen(p) || p.status === "submitted" || p.assignee?.kind !== "driver") return;
+  const driver = active(state, { kind: "user", userId: p.assignee.userId });
+  return has(driver, "driver") ? driver : undefined;
 }
 
 // A driver may still have a stop on the run after the buyer takes custody.

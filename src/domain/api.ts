@@ -24,7 +24,8 @@ export type TrackEvent = {
   | { at: null; type: "payment_due"; amountAgorot: Agorot }
 );
 
-/** The only fields a buyer may see. No service fee, no shop phone, no staff names, no driver position. */
+/** The only fields a buyer may see. No service fee, no shop phone, no staff names. Where the
+ * package is, how many stops come first and the driver's position come from whereabouts.ts. */
 export interface BuyerView {
   stars?: number;
   complaints: Pick<Issue, "note" | "status" | "resolution" | "openedAt" | "resolvedAt">[];
@@ -34,9 +35,11 @@ export interface BuyerView {
   trackingNumber: string;
   shopName: Shop["name"];
   contents: string;
+  size: ParcelSize;
   status: Parcel["status"];
   onHold: boolean;
   window: Parcel["window"];
+  /** What is due at the door for the item and for the delivery. Together they are the amount due. */
   itemAgorot: Agorot;
   feeAgorot: Agorot;
   amountDueAgorot: Agorot;
@@ -49,8 +52,6 @@ export interface BuyerView {
   /** Oldest first, followed by any expected payment. */
   track: TrackEvent[];
   latestUpdate: { update: DriverUpdate; at: IsoTime } | null;
-  /** Stops before this one while the parcel is out for delivery. */
-  stopsAhead: number | null;
   paidAgorot: Agorot;
   refundedAgorot: Agorot;
   balanceAgorot: Agorot;
@@ -341,7 +342,8 @@ export interface DomainApi {
   /** Where the next handoff of each open parcel happens. Pass parcels from a read above. */
   placesFor(parcels: readonly Parcel[], shops: readonly Shop[], areas: readonly Area[]): DayPlace[];
   trackFor(state: AppState, actor: Actor, parcelId: Id): TrackEvent[];
-  /** Dispatch, admins and owners only. Never buyers, shops or other drivers. */
+  /** Dispatch, admins and owners only. Never shops or other drivers. A buyer gets one from
+   * whereabouts.ts, and only while that parcel is the driver's next stop. */
   driverLocationsFor(state: AppState, actor: Actor): DriverLocation[];
   shopTotals(state: AppState, actor: Actor, shopId: Id, now: Date): ShopTotals | null;
   ownerReport(state: AppState, actor: Actor, from: Day, to: Day): OwnerReport | null;

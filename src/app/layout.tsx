@@ -22,6 +22,8 @@ export const metadata: Metadata = {
   title: "AbuLogi",
   authors: [{ name: MADE_BY, url: MADE_BY_URL }],
   robots: { index: false, follow: false },
+  // iPhones turn any number they see into a call link. Ours are links only where we mean it.
+  formatDetection: { telephone: false },
 };
 
 // Browser chrome needs literal colors. Read the two canvas tokens at build

@@ -9,8 +9,9 @@ async function checkLanguage(page: Page, lang: Language) {
     : path.startsWith("/driver") ? { en: " Driver", ar: " السائق" } : null;
   await expect(page, page.url()).toHaveTitle((lang === "ar" ? "أبو لوجي" : "AbuLogi") + (role?.[lang] ?? ""));
   if (role) await expect(page.locator(".ui-profile-brand:visible")).toHaveText(role[lang].trim());
-  const shipmentMap = /^\/shop\/shipments\/[^/]+$/.test(new URL(page.url()).pathname);
-  if (shipmentMap) {
+  // These pages open with a map, which names its sources the same way in both languages.
+  const onMap = /^\/(?:shop\/shipments|b)\/[^/]+$/.test(path);
+  if (onMap) {
     await expect(page.getByText(lang === "en" ? "Map unavailable" : "الخريطة غير متاحة"))
       .toBeVisible({ timeout: 20_000 });
   }
@@ -34,7 +35,7 @@ async function checkLanguage(page: Page, lang: Language) {
     .replace(/\b(?:(?:R-|RF-|TR-)?ABU-\d+|(?:INV|OFF|DEMO)-\d+)\b/g, "")
     .replace(/\b(?:Ford Transit|Skoda Fabia|Honda PCX)\b/g, "")
     .replace(/\b[\w.-]+@abulogi\.example\b|\b[\w.-]+\.csv\b/g, "");
-  const visible = shipmentMap ? prose.replace(/\b(?:OpenFreeMap|OpenMapTiles|OpenStreetMap)\b/g, "") : prose;
+  const visible = onMap ? prose.replace(/\b(?:OpenFreeMap|OpenMapTiles|OpenStreetMap)\b/g, "") : prose;
   const leaks = visible.match(lang === "en" ? /\p{Script=Arabic}+/gu : /[a-z]+/gi);
   expect.soft([...new Set(leaks)], page.url()).toEqual([]);
 }
@@ -70,6 +71,7 @@ test("sign-in, tracking and the private buyer page follow the toggle", async ({ 
   const dispatch = await context.newPage();
   await start(dispatch, "Hala");
   const path = await buyerLink(dispatch);
+  await offlineTiles(page);
   for (const lang of ["en", "ar"] as const) {
     await start(page, undefined, lang);
     await checkLanguage(page, lang);

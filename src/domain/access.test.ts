@@ -116,6 +116,8 @@ function examples(role: Role | "buyer" | "visitor") {
     buyerSupport: { type: "buyerSupport", note: "Where is it?" },
     sendChat: { type: "sendChat", text: "Hello",
       contact: role === "buyer" ? "shop" : role === "dispatcher" || role === "owner" ? "user:" + admin : "support" },
+    readChat: { type: "readChat",
+      contact: role === "buyer" ? "shop" : role === "dispatcher" || role === "owner" ? "user:" + admin : "support" },
     buyerConfirm: { type: "buyerConfirm" }, buyerDirections: { type: "buyerDirections", landmark: "Gate" },
     buyerReschedule: { type: "buyerReschedule", preferredDay: window.day }, buyerRefuse: { type: "buyerRefuse", reason: "Wrong item" },
   } satisfies { [K in Command["type"]]: Extract<Command, { type: K }> };
@@ -143,7 +145,7 @@ describe.each(Object.keys(roleActors) as (Role | "buyer" | "visitor")[])("%s gra
     if (allowed) {
       expect(result.ok ? "ok" : result.error.code).toBe("ok");
       if (result.ok && type === "passOffer") expect(result.value.offerAnswers?.at(-1)?.driverId).toBe(driver);
-      else if (result.ok && !["shareLocation", "stopSharingLocation", "setOnline"].includes(type)) {
+      else if (result.ok && !["shareLocation", "stopSharingLocation", "setOnline", "readChat"].includes(type)) {
         expect(result.value.audit.at(-1)?.action).toBe(type === "applyPlan" || type === "acceptOffer" ? "assignParcels" : type);
       }
     } else {
@@ -178,8 +180,8 @@ it("scopes every merchant read and command, including mixed batches and sign-out
   const previews = samples.importCarrierReport.rows.map(row => ({ row, raw: "", line: 1, problem: null }));
   expect(previewCarrierRows(s, a, previews)[0].problem).toBe("not_allowed");
   for (const type of commands.filter(k => permissions[k].includes("merchant"))) {
-    if (type === "sendChat") {
-      const forged = { ...samples.sendChat, contact: "customer:" + foreign.id };
+    if (type === "sendChat" || type === "readChat") {
+      const forged = { ...samples[type], contact: "customer:" + foreign.id };
       expect(execute(s, a, forged, base.env)).toMatchObject({ ok: false, error: { code: "not_allowed" } });
       continue;
     }

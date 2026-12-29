@@ -82,6 +82,18 @@ The full parcel page uses the panel’s sections in the same order on phones and
 - Positions are simulated and the map says so. The map credits stay visible, in small quiet text.
 - If the map cannot load, the trips, drivers and counters are still drawn, and the list shows the same parcels.
 
+## The recipient's page
+
+The private link in the message, made for a phone. The first screen answers three questions without scrolling: what is happening, where the package is and when it arrives.
+
+- **Order:** tracking number, status and arrival. Then the place in a few words and the map, the driver, what we need an answer to, and the summary. History, notifications and help are folded at the end.
+- **The words come before the map,** and stay when the map cannot load. Where a point would be a guess, there are only words.
+- **What is drawn:** the package in the middle of the shop's town while it waits there, then the recipient's own place. The driver joins once this stop is next, with the age of the position, and leaves when it is over. Never a route, another stop, or the shop's exact spot, which can be someone's home.
+- **The driver stays hidden near other doors.** The car appears once it is 500 m from a door it visited today and 200 m from a pickup or a later customer.
+- **Only the driver bringing it is ever shown.** When one cancels, their arrival time is gone at once and the page says "Finding a driver" again. `mayFollow` in `src/domain/whereabouts.ts` is the only rule for this.
+- **Summary:** shop, size, address, then item, delivery and total. Never what is inside.
+- **Everything once.** Help is only in the last fold. A driver's answer sits beside Message until it is read, then in the status.
+
 ## Planning and follow-up
 
 - **Week** shows days and driver counts. Stack the days on a phone. Keep days off quiet and spell out capacity warnings.
@@ -89,6 +101,13 @@ The full parcel page uses the panel’s sections in the same order on phones and
 - **Shop and buyer names** open a page with the role, place and one contact button. Open parcels lead, requests follow and past parcels start folded.
 - **Messages** shows one row per person, newest first. Read each conversation from oldest to newest. Link the parcel number in the message and offer a reply only on open questions.
 - **History** stays in Settings. Use one sentence per change, grouped by day. Open the row for links and the recorded values before and after.
+
+## Recipient and driver
+
+- **The driver card** holds the vehicle, first name and plate, with Message and Call side by side. Keep it that short. When the page has a map, the card goes right under it.
+- **A new message** is one line under the buttons with its first words and a count. In the list of stops it is a count at the end of the row. Reading the message clears both.
+- **Ready-made answers** sit in one row above the text box. One press sends. On a phone the row scrolls sideways.
+- **When it ends,** the text box gives way to one line and Call goes away. The messages stay.
 
 ## Speed
 

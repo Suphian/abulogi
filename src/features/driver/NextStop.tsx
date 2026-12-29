@@ -8,6 +8,7 @@ import { useActor, useAppState } from "@/data";
 import { pickupOf, shopsFor } from "@/domain";
 import { useLang } from "@/i18n";
 import { Divider, Facts, Field, Ltr, Row, Select, Stack, Text } from "@/ui";
+import { ContactActions, recipientChat } from "../contact/ContactActions";
 import type { DriverDay } from "./driver";
 import { Failure } from "./Failure";
 import { Move, StopAction } from "./Move";
@@ -34,7 +35,8 @@ export function NextStop({ day, map, secondary, selecting }: {
   const pickup = kind === "shop" && sections.pickups[0];
   const toShop = kind === "shop" || parcel.status === "returning";
   const stop = toShop ? pickupOf(state, parcel) : null;
-  const phone = toShop ? shop?.phone : buyer.phone;
+  const phone = toShop ? shop?.phone : undefined;
+  const chat = toShop ? undefined : recipientChat(state, actor, parcel.id);
   const title = pickup ? t(pickup.total === 1 ? words.pickupOne : pickup.total === 2 ? words.pickupTwo
     : words.pickupTitle, { count: pickup.total, shop: t(pickup.shop.name) }) : t(toShop && shop ? shop.name : buyer.locality);
   const contents = [
@@ -60,8 +62,8 @@ export function NextStop({ day, map, secondary, selecting }: {
       </div>
       <div className="min-w-0">
         <Stack gap={2} className="px-4 pt-2 pb-3">
-          <div className="flex items-center justify-between gap-2">
-            <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="min-w-0 flex-1 basis-0">
               <Row gap={2}>
                 <Text as="h2" size="title" strong>{title}</Text>
                 {!toShop && <Text><bdi>{say(buyer.name)}</bdi></Text>}
@@ -72,13 +74,13 @@ export function NextStop({ day, map, secondary, selecting }: {
                   : <WindowText window={window} />}
               </Text>
             </div>
-            <div className="flex shrink-0 gap-2">
+            <ContactActions key={parcel.id} chat={chat} compact className="flex shrink-0 gap-2">
               {phone && <PhoneLink phone={phone}><span className="sr-only">{t(words.call)}</span></PhoneLink>}
               <MapLink directions {...stop ? placeMap(stop, { t, say }) : { pin: buyer.mapPin,
                 place: t(buyer.locality) + " " + say(buyer.landmark) }}>
-                <span className={phone ? "sr-only" : undefined}>{t(words.navigate)}</span>
+                <span className={phone || chat ? "sr-only" : undefined}>{t(words.navigate)}</span>
               </MapLink>
-            </div>
+            </ContactActions>
           </div>
           {fragile.length > 0 && <Row gap={2}>
             <FragileMark />{(pickup ? pickup.total : parcels.length) > 1 && fragile.map(p => <Ltr key={p.id}>{p.id}</Ltr>)}

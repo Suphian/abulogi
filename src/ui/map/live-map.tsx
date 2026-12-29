@@ -100,7 +100,8 @@ function MapContents(props: LiveMapProps) {
     useMap(props, box ?? { west: 0, east: 0, north: 0, south: 0 }, followed?.at);
   const anchors = [...vehicles, ...points].map(marker => project(marker.at));
   const counted = (p: MapPoint) => p.count !== undefined;
-  const pixels = settle(anchors, [...vehicles.map(() => false), ...points.map(counted)], frame);
+  // A pin that stands still holds its place, and a vehicle arriving there gives way.
+  const pixels = settle(anchors, [...vehicles.map(() => false), ...points.map(p => counted(p) || !p.state)], frame);
   // Names stay clear of the note along the top edge. A steady map already leaves that row free.
   const room = note && (failed || props.steady === undefined) ? { ...frame, y: frame.y + 26, height: Math.max(0, frame.height - 26) } : frame;
   // Small maps have space for one line per static pin. Keep the full accessible name.
@@ -211,7 +212,7 @@ function MapContents(props: LiveMapProps) {
         </div>
       )}
       {note && (
-        <span className={css.note} style={{ insetInlineStart: inset?.start ?? 0, insetBlockStart: (inset?.top ?? 0) + (failed ? 44 : 0) }}>
+        <span className={css.note} style={{ insetInlineStart: inset?.start ?? 0, insetBlockStart: (inset?.top ?? 0) + (failed ? 36 : 0) }}>
           {note}
         </span>
       )}

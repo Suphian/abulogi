@@ -131,12 +131,14 @@ export function useMap(props: LiveMapProps, box: Extent, vehicle?: LatLng) {
   }, [map, target]);
 
   const lat = vehicle?.lat, lng = vehicle?.lng;
+  // A town by itself needs more of the map around it than an address does.
+  const near = props.points.some(point => point.kind === "area") ? 13 : 15;
   const offset: [number, number] = [x + (width - size.width) / 2, y + (height - size.height) / 2];
   useLayoutEffect(() => {
     if (!map || paused || !size.width || !size.height) return;
     if ((lat !== undefined && lng !== undefined) || (west === east && south === north)) {
       map.easeTo({
-        center: [lng ?? west, lat ?? south], zoom: 15, duration: 0,
+        center: [lng ?? west, lat ?? south], zoom: lat === undefined ? near : 15, duration: 0,
         offset: [x + (width - size.width) / 2, y + (height - size.height) / 2],
       });
     } else {
@@ -149,7 +151,7 @@ export function useMap(props: LiveMapProps, box: Extent, vehicle?: LatLng) {
         },
       });
     }
-  }, [map, paused, size, x, y, width, height, lat, lng, north, south, east, west]);
+  }, [map, paused, size, x, y, width, height, lat, lng, near, north, south, east, west]);
 
   function zoom(delta: number) {
     if (!map) return;

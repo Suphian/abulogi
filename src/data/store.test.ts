@@ -6,10 +6,11 @@ import {
 import { create, draft } from "@/domain/fixtures";
 import { customersFor, nextInvoiceFor } from "@/domain/merchant";
 import { offerTaken } from "@/domain/online";
-import { scopeState } from "@/domain/scope";
 import { codesKey, sessionKey, stateKey } from "./storage";
 import { photoStorage, storePhoto } from "./photoStorage";
 import { createStore } from "./store";
+import { relayFor } from "@/domain/relay";
+import { buyerView, parcelFor } from "@/domain";
 
 function storage() {
   const data = new Map<string, string>();
@@ -54,6 +55,72 @@ function browser(local = storage(), session = storage()) {
 beforeEach(() => { vi.clearAllMocks(); });
 
 describe("the shared demo", () => {
+  it("gives already accepted shipments private codes just once when upgrading a save", () => {
+    const { store, write, read } = browser();
+    const saved = demo(env);
+    delete saved.callCodes;
+    const p = saved.parcels.find(p => p.id === "ABU-1020")!;
+    write(saved);
+    store.refresh();
+    const a = { kind: "buyer", token: p.buyerToken } as const;
+    const first = relayFor(store.buyerState(a.token), a, p.id);
+    expect(first?.code).toMatch(/^\d{10}$/);
+    store.refresh();
+    expect(relayFor(store.buyerState(a.token), a, p.id)).toEqual(first);
+    expect(read().parcels).toEqual(saved.parcels);
+    expect(read().audit).toEqual(saved.audit);
+    expect(store.getSnapshot()?.state.callCodes).toBeUndefined();
+  });
+  it("resolves a verified login and only the fixed demo links without publishing a directory", () => {
+    const { store, write } = browser();
+    const s = demo(env);
+    const person = s.users.find(u => u.id === "u-shop-shoes")!;
+    write(s);
+    store.refresh();
+    // Whichever way the same number is written, and never a name or a contact.
+    for (const typed of [person.phone!, "+972 " + person.phone!.slice(1), person.email!]) {
+      expect(store.accountsFor(typed)).toEqual([{ id: person.id, status: "active" }]);
+    }
+    for (const unknown of ["unknown@example.test", "0569000999", ""]) expect(store.accountsFor(unknown)).toEqual([]);
+    expect(store.demoLink()).toBe(s.parcels.find(p => p.id === "ABU-1023")!.buyerToken);
+    expect(store.demoLink("ABU-1031")).toBeUndefined();
+    expect(store.getSnapshot()?.state.users).toEqual([]);
+    expect(store.getSnapshot()?.state.parcels).toEqual([]);
+  });
+
+  it("keeps old state intact and scopes snapshots and command results even for a buyer link in a driver tab", () => {
+    const { store, write, read } = browser();
+    const old = JSON.parse(JSON.stringify(demo(env))) as AppState;
+    const id = "ABU-1020";
+    const p = old.parcels.find(p => p.id === id)!;
+    const actor = { kind: "user", userId: "u-driver-1" } as const;
+    const buyer = { kind: "buyer", token: p.buyerToken } as const;
+    const driverPhone = old.users.find(u => u.id === actor.userId)!.phone!;
+    write(old);
+    store.signIn(actor.userId);
+    const state = store.getSnapshot()!.state;
+    const relay = relayFor(old, actor, id);
+    expect(relay).not.toBeNull();
+    expect(relayFor(state, actor, id)).toEqual(relay);
+    expect(JSON.stringify(state)).not.toContain(p.buyer.phone);
+    expect(JSON.stringify(store.buyerState(buyer.token))).not.toContain(driverPhone);
+    expect(buyerView(store.buyerState(buyer.token), buyer.token)?.parcelId).toBe(id);
+    const customerLine = relayFor(store.buyerState(buyer.token), buyer, id);
+    expect(customerLine?.number).toBe(relay?.number);
+    expect(customerLine?.code).not.toBe(relay?.code);
+    expect(JSON.stringify(state)).not.toContain(customerLine!.code);
+    expect(JSON.stringify(store.buyerState(buyer.token))).not.toContain(relay!.code);
+    const change = store.run(buyer, { type: "buyerDirections", landmark: "Gate 8" });
+    expect(change.ok).toBe(true);
+    expect(JSON.stringify(change)).not.toContain(driverPhone);
+    const message = store.run(actor, { type: "sendChat", contact: "support", text: "Check" });
+    expect(message.ok).toBe(true);
+    expect(JSON.stringify(message)).not.toContain(p.buyer.phone);
+    expect(parcelFor(store.getSnapshot()!.state, actor, id)?.buyer.landmark).toBe("Gate 8");
+    expect(read().parcels.find(item => item.id === id)?.buyer.phone).toBe(p.buyer.phone);
+    expect(createSeedState).not.toHaveBeenCalled();
+  });
+
   it("rechecks a driver's offer against the other tab's acceptance before the storage event", () => {
     const first = browser();
     const second = browser(first.local);
@@ -107,7 +174,11 @@ describe("the shared demo", () => {
     const listener = vi.fn();
     const unsubscribe = store.subscribe(listener);
     const first = store.getSnapshot();
-    expect(first?.state).toEqual(read());
+    expect(read().users).toHaveLength(3);
+    expect(first?.state.users).toEqual([]);
+    // Signed out, so only what anyone may know.
+    expect(first?.state.settings).toMatchObject({ supportPhone: "0599000000", companyName: { en: "", ar: "" }, serviceFeeBps: 0 });
+    expect(first?.state.parcels).toEqual([]);
     store.refresh();
     expect(store.getSnapshot()).toBe(first);
     expect(listener).toHaveBeenCalledOnce();
@@ -145,7 +216,7 @@ describe("the shared demo", () => {
     expect(result.ok).toBe(true);
     expect(read()).toMatchObject({ nextParcelNumber: 43, settings });
     expect(notified).toHaveBeenLastCalledWith(read());
-    expect(store.getSnapshot()?.state).toEqual(read());
+    expect(store.getSnapshot()?.state).toEqual({ ...read(), driverChats: [], runCalls: {} });
   });
 
   it("gives two open tabs different invoice numbers, even before one hears about the other", () => {
@@ -259,9 +330,10 @@ describe("package photos across tabs", () => {
     write(demo(env));
     store.signIn(actor.userId);
     const before = read();
+    const beforeView = store.getSnapshot()!.state;
     local.setItem.mockImplementation(() => { throw new Error("quota"); });
     expect(store.run(actor, command)).toMatchObject({ ok: false, error: { field: "photoStorage" } });
-    expect(store.getSnapshot()!.state).toEqual(scopeState(before, actor));
+    expect(store.getSnapshot()!.state).toEqual(beforeView);
     expect(read()).toEqual(before);
   });
 

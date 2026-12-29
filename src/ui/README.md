@@ -57,7 +57,7 @@ Import from `@/ui`. The [exports](index.ts) and [prop types](types.ts) are the c
 
 ## Theme and map
 
-Set `data-theme` on the document element to `light` or `dark`. Remove it to follow the device. The map reads resolved colors from the same stylesheet and updates when the preference changes. Import `LiveMap` and its geometry helpers from `@/ui/map`, and `Icon` from `@/ui/icons`. The [map contract](map/types.ts) lists route geometry, marker labels, focus and control text. A point with `count` draws a counter for a place that holds things: `icon` for a pickup place, `kind: "area"` for a town drawn as a soft disc, `alert` and `open` for trouble and for nobody assigned, each with a mark or a dashed edge and never color alone. A changed counter plays one short ring, and none under reduced motion. A vehicle `tag` shows its name and how fresh its position is. Pass `steady` to keep the camera still while markers change, and `note` for a quiet line such as "positions are simulated". The credits stay visible on every map.
+Set `data-theme` on the document element to `light` or `dark`. Remove it to follow the device. The map reads resolved colors from the same stylesheet and updates when the preference changes. Import `LiveMap` and its geometry helpers from `@/ui/map`, and `Icon` from `@/ui/icons`. The [map contract](map/types.ts) lists route geometry, marker labels, focus and control text. A point with `count` draws a counter for a place that holds things: `icon` for a pickup place, `kind: "area"` for a town drawn as a soft disc, `alert` and `open` for trouble and for nobody assigned, each with a mark or a dashed edge and never color alone. A changed counter plays one short ring, and none under reduced motion. A point without `count` or `state` is a still pin with its `icon`: a package, a shop, someone's home. A vehicle `tag` shows its name and how fresh its position is. Pass `steady` to keep the camera still while markers change, and `note` for a quiet line such as "positions are simulated". The credits stay visible on every map.
 
 `PinMap`, also from `@/ui/map`, lets a person choose one spot. The pin stays in the middle and the map moves under it, by thumb, mouse, tap or arrow keys. `onMove` reports only what the person did. Pass a new `view` object to take them somewhere, and buttons as `children`. `onFail` means there is no map, so offer another way.
 
@@ -101,3 +101,14 @@ Tones for these components are `neutral`, `info`, `good`, `warn` and `bad`.
 | --- | --- |
 | `SignaturePad` | `value`, `onChange(path)`, `label`, `clearLabel`. Store each returned path. Empty and cleared values are `""`. |
 | `SignatureView`, `QrCode` | Both take `label`. Pass `path` to SignatureView or `value` to QrCode. |
+
+## Reaching a person
+
+Import these from `@/ui/contact`.
+
+| Component | Props |
+| --- | --- |
+| `ContactCard` | `label`, `art`, `name`, `detail?`, `id?`, children. The children sit beside the name, or below it when there is no room. |
+| `NewMessage`, `NewMark` | `label` with the count in words, `count`, `onClick`. `NewMessage` is a full line and takes the first words as children. `NewMark` fits the `action` of a `Line`. |
+| `QuickReplies` | `label`, `options: { key, label, onChoose }[]`. One press sends. The row scrolls sideways on a phone. |
+| `CallNumber` | `value`. A number to read, never a link. |

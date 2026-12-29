@@ -3,6 +3,7 @@ import { fail, movable, required, status, type Context, type Handlers } from "./
 import { collect, handOver } from "./entries";
 import { shiftAmounts } from "./money";
 import { goOffline } from "./online";
+import { checkUpdate, shareUpdate } from "./driverChat";
 import { deliveryPlan } from "./optimize";
 import { runFor } from "./runs";
 import { dayOf, nextStep, validPoint } from "./rules";
@@ -137,7 +138,7 @@ export const driver = {
   stopSharingLocation(ctx) { stopSharing(ctx); },
   sendDriverUpdate(ctx, { parcelIds, update }) {
     const { kind, minutesLate } = update;
-    if (kind === "running_late" && ![15, 30, 60].includes(minutesLate ?? 0)) fail("missing_field", "minutesLate");
+    checkUpdate(update);
     const values: Record<string, string> = { kind };
     if (minutesLate !== undefined) values.minutesLate = String(minutesLate);
     for (const p of ctx.parcels(parcelIds)) {
@@ -145,6 +146,7 @@ export const driver = {
       if (p.history.some(e => e.update?.kind === kind && e.update.minutesLate === minutesLate &&
         Date.parse(ctx.at) - Date.parse(e.at) < 120000)) continue;
       ctx.event(p, "driver_update", { update: { kind, minutesLate } });
+      shareUpdate(ctx, p, update);
       ctx.notify(p, "driver_update_buyer", "buyer", values);
       ctx.notify(p, "driver_update_dispatch", "dispatch", values);
     }

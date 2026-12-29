@@ -120,6 +120,7 @@ export const templates: Record<MessageTemplate, Template> = {
   road_resumed: message("road_resumed"),
   retry_buyer: buyer("retry_buyer", delivery),
   driver_update_buyer: buyer("driver_update_buyer", (v, lang) => ({ update: update(v, lang) })),
+  driver_message_buyer: buyer("driver_message_buyer", () => ({})),
   driver_update_dispatch: message("driver_update_dispatch", (v, lang) => ({
     update: update(v, lang), window: windowText(v.window, lang),
   })),

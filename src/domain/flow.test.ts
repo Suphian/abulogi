@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { create, dispatch, draft, driver, fixture, other, proof, receipt, shop, user, window } from "./fixtures";
 import { buyerView, exceptionsFor, execute, trackFor, type Command, type ParcelStatus } from "./index";
+import { whereabouts } from "./whereabouts";
 
 const parcelId = "ABU-1", parcelIds = [parcelId];
 const assign = { type: "assignParcels", parcelIds, assignee: { kind: "driver", userId: driver } } as const;
@@ -137,9 +138,13 @@ it("counts open assignments, and sends one assignment message", () => {
   f.run(other, pickup);
   f.run(other, send);
   f.run(dispatch, { type: "reorderStops", driverId: other, parcelIds: [...both].reverse() });
-  expect(buyerView(f.s, f.parcel().buyerToken)?.stopsAhead).toBe(1);
+  const stopsAhead = () => whereabouts(f.s, parcelId, "live", f.now)?.stopsAhead;
+  expect(stopsAhead()).toBe(1);
   f.run(shop, { type: "cancelParcel", parcelId: "ABU-2", reason: "Mistake" });
-  expect(buyerView(f.s, f.parcel().buyerToken)?.stopsAhead).toBe(0);
+  // Nobody hears that they are next without a position to show for it.
+  expect(stopsAhead()).toBeNull();
+  f.run(other, { type: "shareLocation", at: { lat: 31.6, lng: 35.1 }, source: "phone" });
+  expect(stopsAhead()).toBe(0);
 });
 
 it("records safe tracking places from shop to buyer", () => {

@@ -5,6 +5,7 @@ import { conversationsFor } from "./conversations";
 import { driverHandovers } from "./reads";
 import { salesFor } from "./merchant";
 import { deliveryPlan } from "./optimize";
+import { whereabouts } from "./whereabouts";
 
 it("routes buyer requests to the customer thread and counts current ratings only once", () => {
   const f = fixture();
@@ -42,7 +43,7 @@ it("pauses route and cash collection when a customer or merchant intervenes at t
   f.run(buyer, { type: "buyerReschedule", preferredDay: "2026-12-26" });
   f.blocked(driver, complete, "on_hold");
   expect(route()).toMatchObject({ deliveries: [], toCollectAgorot: 0 });
-  expect(buyerView(f.s, buyer.token)?.stopsAhead).toBeNull();
+  expect(whereabouts(f.s, parcelId, "live", f.now)?.stopsAhead).toBeNull();
   f.run(buyer, { type: "buyerConfirm" });
   expect(route().toCollectAgorot).toBe(15000);
   f.run(shop, { type: "requestReturn", parcelId, reason: "Change size" });

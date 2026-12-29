@@ -442,6 +442,8 @@ export interface Parcel extends TripDetails {
   raisedAt?: IsoTime;
   /** Drivers who gave this pickup back. */
   cancelledDrivers?: Id[];
+  /** Driver at cancellation can still read the chat. */
+  lastDriver?: Id;
   /** One courier from pickup to final handoff. */
   assignee: Assignee | null;
   holder: Holder;
@@ -570,6 +572,7 @@ export type MessageTemplate =
   | "delay_buyer"
   | "retry_buyer"
   | "driver_update_buyer"
+  | "driver_message_buyer"
   | "driver_update_dispatch"
   | "delivered_buyer"
   | "support_reply_buyer"
@@ -630,10 +633,12 @@ export interface AppState {
   shiftCarry?: { driverId: Id; parcelIds: Id[]; until: Day; reason: string; at: IsoTime }[];
   balanceFollowUps?: { parcelId: Id; userId: Id; dueDay: Day; by: Id; at: IsoTime }[];
   returnInspections?: { parcelId: Id; condition: "sellable" | "damaged" | "missing"; by: Id; at: IsoTime }[];
-  chats?: { id: Id; thread: string; sender: Id; text: string; at: IsoTime }[];
+  chats?: { id: Id; thread: string; sender: Id; text: string; at: IsoTime; update?: DriverUpdate; seen?: IsoTime }[];
   /** Wrong answers before "Contact driver" on the public tracking page. */
   recipientChecks?: { parcelId: Id; failures: number; lockedUntil: IsoTime | null }[];
   customers?: Customer[];
+  /** Private command/relay data only. Never attach secrets to a parcel or an event. */
+  callCodes?: Record<Id, { driverId: Id; buyerToken: string; buyer: string; driver: string }>;
   feedback?: { token: string; stars?: number; ratedAt?: IsoTime; complaints: Id[]; support?: Id[] }[];
   /** Raise SCHEMA_VERSION when this shape changes. Browsers with older data start over. */
   schemaVersion: number;
@@ -795,7 +800,8 @@ export type Command =
   | { type: "removeCustomer"; customerId: Id }
   | { type: "buyerComplaint"; note: string }
   | { type: "buyerSupport"; note: string }
-  | { type: "sendChat"; contact: string; text: string }
+  | { type: "sendChat"; contact: string; text: string; update?: DriverUpdate }
+  | { type: "readChat"; contact: string }
   | { type: "buyerRating"; stars: number }
   | { type: "buyerConfirm" }
   | { type: "buyerDirections"; landmark: string }

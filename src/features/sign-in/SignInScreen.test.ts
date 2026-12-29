@@ -2,6 +2,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import { createSeedState, type User } from "@/domain";
+import { availableDemos, demoBuyerToken } from "@/domain/seed";
+import { scopeContacts } from "@/domain/contacts";
 import { LanguageProvider } from "@/i18n";
 import { ToastProvider } from "@/ui";
 import { SignInScreen } from "./SignInScreen";
@@ -11,7 +13,9 @@ const seed = createSeedState({ now: () => new Date("2026-12-25T08:00:00Z"), newI
 let users: User[];
 vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
 vi.mock("@/data", () => ({
-  useAppState: () => ({ ...seed, users }),
+  useAppState: () => scopeContacts(seed, null),
+  demoAccounts: () => availableDemos({ ...seed, users }),
+  demoLink: () => demoBuyerToken(seed),
   useCurrentUser: () => null,
 }));
 

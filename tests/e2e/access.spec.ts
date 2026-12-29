@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { buyerLink, start, stop, switchPerson, trackingNumber, unfold } from "./helpers";
+import { buyerLink, offlineTiles, start, stop, switchPerson, trackingNumber, unfold } from "./helpers";
 
 test("a private shipment URL does not cross shops", async ({ page }) => {
   const path = "/shop/shipments/ABU-1023";
@@ -30,6 +30,7 @@ test("Karam cannot open Dana’s stop or collect from it", async ({ page }) => {
     await expect(page.getByRole("heading", { name: "Stop not found" })).toBeVisible();
     await expect(page.getByRole("main")).not.toContainText(/ABU-1021|56 ?900 ?0121|₪105|Wasla/);
     await expect(page.getByRole("link", { name: "Call" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^(Message|Call)$/ })).toHaveCount(0);
     await expect(page.getByRole("textbox", { name: "Amount collected" })).toHaveCount(0);
   }
 });
@@ -46,6 +47,7 @@ test("changing one character of a private buyer link reveals no order data", asy
   await start(page, "Hala");
   const path = await buyerLink(page);
   const buyer = await context.newPage();
+  await offlineTiles(buyer);
   await buyer.goto(path);
   await expect(buyer.getByText(trackingNumber)).toBeVisible();
   await buyer.goto(path.slice(0, -1) + (path.endsWith("0") ? "1" : "0"));

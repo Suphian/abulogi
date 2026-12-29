@@ -1,26 +1,33 @@
 "use client";
 
-import { LanguageToggle, Money, ParcelTrack, PriceSummary, When, WindowText } from "@/components";
+import type { ReactNode } from "react";
+import { LanguageToggle, Money, PackageLocation, ParcelTrack, When } from "@/components";
 import { updateText } from "@/components/ParcelTrack";
-import { useAppState } from "@/data";
-import { buyerView, type BuyerView } from "@/domain";
+import { words as shared } from "@/components/strings";
+import { useActor, useAppState, useNow } from "@/data";
+import { buyerView, dayOf, type BuyerView } from "@/domain";
+import { driverChatsFor } from "@/domain/driverChat";
+import { expectedArrival, whereabouts } from "@/domain/whereabouts";
+import { formatDay, parcelSize, parcelStatus, useLang } from "@/i18n";
+import { EmptyState, Facts, Ltr, Row, Stack, Text } from "@/ui";
 import { showTrackingNumber } from "@/domain/trackingNumber";
 import { OneBrowserNote } from "@/features/tracking/OneBrowserNote";
-import { parcelStatus, plural, useLang } from "@/i18n";
-import { Button, Divider, EmptyState, Facts, Ltr, Row, Stack, Text } from "@/ui";
-import { Icon } from "@/ui/icons";
 import { Brand } from "@/ui/identity";
 import "@/ui/tracking-summary.css";
+import { DriverCard } from "../contact/DriverCard";
 import { Alerts, Service } from "./Service";
 import { Replies } from "./Replies";
-import { next, stops, words } from "./strings";
+import { words } from "./strings";
 
 export function BuyerScreen({ token }: { token: string }) {
-  const view = buyerView(useAppState(), token);
+  const state = useAppState();
+  const now = useNow();
+  const view = buyerView(state, token);
+  const where = view && whereabouts(state, view.parcelId, "live", now);
   const { t } = useLang();
 
   return (
-    <main className="ui-tracking-page mx-auto flex max-w-xl flex-col gap-3 px-3 pb-6 pt-3">
+    <main className="ui-tracking-page mx-auto flex max-w-xl flex-col gap-4 px-3 pb-6 pt-3">
       <header className="ui-highlight ui-tracking-summary">
         <Row className="justify-between">
           <Brand label={t(words.brand)} />
@@ -28,23 +35,17 @@ export function BuyerScreen({ token }: { token: string }) {
         </Row>
         {view && <CurrentStatus view={view} />}
       </header>
-      {view ? (
-        <Stack gap={3} key={token}>
-          <Row className="px-1">
-            <Icon name="parcel" size="large" />
-            <Text as="h1" size="lead" strong className="flex-1"><bdi>{t(view.shopName)}</bdi></Text>
-            <Text tone="muted"><Ltr className="whitespace-nowrap">{showTrackingNumber(view.trackingNumber)}</Ltr></Text>
-          </Row>
-          <div className="ui-tracking-actions grid grid-cols-2 gap-2">
-            <Button href="#tracking" variant="secondary" icon={<Icon name="parcelSearch" />}>{t(words.track)}</Button>
-            <Button href="#support" variant="secondary" icon={<Icon name="message" />}>{t(words.contact)}</Button>
-          </div>
-          <Details view={view} />
-          <Alerts view={view} />
+      {view && where ? (
+        <Stack gap={4} key={token}>
+          <PackageLocation where={where} />
+          <DriverCard />
           <Replies view={view} />
-          <Divider />
-          <History view={view} />
-          <Service view={view} />
+          <Summary view={view} />
+          <Stack gap={2}>
+            <History view={view} />
+            <Alerts view={view} />
+            <Service view={view} />
+          </Stack>
         </Stack>
       ) : <EmptyState title={t(words.unavailable)} detail={t(words.check)} action={<OneBrowserNote />} />}
     </main>
@@ -53,69 +54,90 @@ export function BuyerScreen({ token }: { token: string }) {
 
 function CurrentStatus({ view }: { view: BuyerView }) {
   const { t, lang } = useLang();
-  const { status, onHold, stopsAhead, track } = view;
+  const now = useNow();
+  const state = useAppState();
+  const chat = driverChatsFor(state, useActor()).find(c => c.kind === "driver");
+  const arrival = expectedArrival(state, view.parcelId, now);
+  const { status, onHold, latestUpdate, track } = view;
   const moving = status === "out_for_delivery" || status === "picked_up";
-  const update = moving && !onHold && track.findLast(step => step.at !== null)?.update;
-  const delivered = track.findLast(step => step.type === "delivered");
-  const original = onHold || status === "attempt_failed" || view.reply.state === "reschedule_requested"
-    || status === "returning" || status === "returned" || status === "cancelled";
+  const last = track.findLast(step => step.at !== null);
+  const update = moving && !onHold && latestUpdate?.at === last?.at ? latestUpdate?.update : undefined;
+
+  // A driver who says they are late knows better than the plan.
+  const delayed = update?.kind === "running_late";
+  // The driver's card says it first, until the recipient has read it there.
+  const unread = chat?.unread ? chat.messages.findLast(m => !m.mine)?.update : undefined;
+
+  let time: ReactNode = null;
+  if (delayed) {
+    time = updateText(update, lang);
+  } else if (arrival?.late) {
+    time = t(words.late);
+  } else if (arrival) {
+    const today = dayOf(now), tomorrow = dayOf(new Date(+now + 86_400_000));
+    const day = arrival.day === today ? t(words.today) : arrival.day === tomorrow ? t(words.tomorrow) : formatDay(arrival.day, lang);
+    time = t(words.arrives, { day, time: arrival.by });
+  } else if (status === "delivered" || status === "returned" || status === "cancelled") {
+    const end = track.findLast(step => step.type === status);
+    time = end?.at && <When at={end.at} />;
+  }
 
   return (
-    <Stack gap={3} aria-live="polite" aria-atomic="true">
-      <Stack gap={1}>
-        <Text as="p" className="ui-tracking-status" size="display" strong>
-          {t(onHold ? words.paused : parcelStatus[status])}
-        </Text>
-        {stopsAhead !== null && !onHold && (
-          <Text size="lead" strong>{stopsAhead === 0 ? t(next) : plural(stopsAhead, stops, lang)}</Text>
-        )}
-        {update && <Text>{updateText(update, lang)}</Text>}
-      </Stack>
-      <dl className="ui-tracking-facts">
-        <div>
-          <dt>{t(!delivered && original && view.window ? words.original : words.window)}</dt>
-          <dd>{delivered?.at ? <When at={delivered.at} /> : <WindowText window={view.window} />}</dd>
-        </div>
-        <div>
-          <dt>{t(delivered || !view.balanceAgorot ? words.balance : words.due)}</dt>
-          <dd><Money agorot={view.balanceAgorot} /></dd>
-        </div>
-      </dl>
+    <Stack gap={1} aria-live="polite">
+      <span><Ltr>{showTrackingNumber(view.trackingNumber)}</Ltr></span>
+      <Text as="h1" strong>{t(onHold ? words.paused : parcelStatus[status])}</Text>
+      {time && <Text size="lead" strong>{time}</Text>}
+      {update && !delayed && update.kind !== unread?.kind && <span>{updateText(update, lang)}</span>}
     </Stack>
   );
 }
 
-function Details({ view }: { view: BuyerView }) {
+function Summary({ view }: { view: BuyerView }) {
   const { t, say } = useLang();
   return (
-    <Stack gap={2}>
+    <Stack gap={3}>
       <Facts items={[
+        { key: "shop", label: t(shared.shop), value: <bdi>{t(view.shopName)}</bdi> },
+        { key: "size", label: t(words.size), value: t(parcelSize[view.size]) },
+        // SLOT, weight: <Weight grams={view.weightGrams} /> goes here, once shops can enter it.
         { key: "address", label: t(words.destination), value: (
           <Row gap={2}><span>{t(view.locality)}</span><bdi>{say(view.landmark)}</bdi></Row>
         ) },
       ]} />
-      <PriceSummary buyer={view} />
-      {!!view.paidAgorot && <Facts items={[
-        { key: "paid", label: t(words.paid), value: <Money agorot={view.paidAgorot} /> },
-        ...(view.refundedAgorot ? [
-          { key: "refund", label: t(words.refund), value: <Money agorot={view.refundedAgorot} /> },
-        ] : []),
-      ]} />}
+      <Price view={view} />
     </Stack>
   );
 }
 
+function Price({ view }: { view: BuyerView }) {
+  const { t } = useLang();
+  const { status, payment, paidAgorot, balanceAgorot, refundedAgorot } = view;
+  // Nobody pays at the door for a package that is not coming.
+  const coming = !["returning", "returned", "cancelled"].includes(status) && view.reply.state !== "refused";
+  const rows = [
+    ...(coming ? [
+      { key: "item", label: t(words.item), value: payment === "prepaid" ? t(words.itemPaid) : <Money agorot={view.itemAgorot} /> },
+      { key: "delivery", label: t(words.delivery), value: <Money agorot={view.feeAgorot} /> },
+      { key: "total", label: t(words.total), value: <>
+        <Text strong><Money agorot={view.amountDueAgorot} /></Text>{!paidAgorot && !!balanceAgorot && <> {t(words.atDoor)}</>}
+      </> },
+    ] : []),
+    ...(paidAgorot ? [{ key: "paid", label: t(words.paid), value: <Money agorot={paidAgorot} /> }] : []),
+    ...(paidAgorot && balanceAgorot ? [
+      { key: "balance", label: t(words.balance), value: <Text strong><Money agorot={balanceAgorot} /></Text> },
+    ] : []),
+    ...(refundedAgorot ? [{ key: "refund", label: t(words.refund), value: <Money agorot={refundedAgorot} /> }] : []),
+  ];
+  return rows.length ? <Facts items={rows} /> : null;
+}
+
 function History({ view }: { view: BuyerView }) {
   const { t } = useLang();
-  const at = view.track.findLast(step => step.at !== null)?.at;
   return (
-    <Stack gap={2} id="tracking" tabIndex={-1}>
-      <Row className="justify-between" gap={1}>
-        <Text as="h2" size="lead" strong>{t(words.history)}</Text>
-        {at && <Text tone="muted" size="small">{t(words.updated)} <When at={at} /></Text>}
-      </Row>
+    <details className="ui-alerts">
+      <summary>{t(words.history)}</summary>
       {view.track.length ? <ParcelTrack events={view.track} parcelStatus={view.status} />
         : <EmptyState title={t(words.noEvents)} />}
-    </Stack>
+    </details>
   );
 }

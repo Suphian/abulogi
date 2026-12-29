@@ -1,21 +1,43 @@
 import { active, assigned, dispatchScope, has, inArea, seesDriver, seesParcel, seesShopMoney, shopOf } from "./access";
 import type { BuyerView, DomainApi, ExceptionItem, TrackEvent } from "./api";
 import { canReply } from "./buyer";
+import { hideCopies, maskMessage, privateText, withoutContacts } from "./redaction";
+import type { RelaySnapshot } from "./relay";
 import { balanceOf, driverPayFor, itemDue, payable, paymentSteps, sharesFor, shiftAmounts } from "./money";
 import { phoneMatches } from "./phone";
 import { dayOf, isOpen, lateSince, nextStep, normalized } from "./rules";
 import { trackingNumberFrom } from "./trackingNumber";
-import type { Actor, AppState, MoneyEntry, Parcel, User } from "./types";
+import type { Actor, AppState, Buyer, MoneyEntry, Parcel, User } from "./types";
 
 function driverEntry(e: MoneyEntry): MoneyEntry {
   const { id, kind, amountAgorot, method, number, paper, at, by } = e;
   return { id, kind, amountAgorot, method, number, paper, at, by, stage: "held" };
 }
 
+const needsBuyer = (p: Parcel, driverId: string) =>
+  assigned(p, driverId) && ["confirmed", "picked_up", "out_for_delivery"].includes(p.status);
+
+/** Never a way to reach the recipient, and no name or door once the job doesn't need them. */
+export function buyerForDriver(p: Parcel, driverId: string): Buyer {
+  const buyer: Buyer = withoutContacts(p.buyer);
+  if (needsBuyer(p, driverId)) return buyer;
+  delete buyer.mapPin;
+  return { ...buyer, name: "", landmark: "" };
+}
+
+// The recipient and staff can type a number that isn't on file.
+function noteForDriver<T extends { note?: string }>(item: T): T {
+  return item.note ? { ...item, note: maskMessage(item.note) } : item;
+}
+
+function replyForDriver(reply: Parcel["buyerReply"]) {
+  return reply.state === "refused" ? { ...reply, reason: maskMessage(reply.reason) }
+    : reply.state === "reschedule_requested" ? noteForDriver(reply) : reply;
+}
+
 export function forDriver(p: Parcel, driverId: string): Parcel {
-  const needsBuyer = assigned(p, driverId) && ["confirmed", "picked_up", "out_for_delivery"].includes(p.status);
   const result: Parcel = {
-    ...p, buyerToken: "", trackingNumber: "", submitKey: "", serviceFeeBps: 0, serviceFeeAgorot: 0, returnFeeAgorot: 0,
+    ...p, buyer: buyerForDriver(p, driverId), buyerToken: "", trackingNumber: "", submitKey: "", serviceFeeBps: 0, serviceFeeAgorot: 0, returnFeeAgorot: 0,
     feeAgorot: assigned(p, driverId) ? p.feeAgorot : 0,
     collectionBalanceAgorot: balanceOf(p).balanceAgorot,
     entries: p.entries.filter(e => e.kind === "payment" && e.by === driverId).map(driverEntry),
@@ -25,11 +47,13 @@ export function forDriver(p: Parcel, driverId: string): Parcel {
   delete result.cancelledDrivers;
   delete result.feePayoutId;
   delete result.prepaidAgorot;
-  result.buyer = { ...p.buyer };
-  delete result.buyer.whatsapp;
-  delete result.buyer.email;
-  if (!needsBuyer) {
-    result.buyer = { name: "", phone: "", landmark: "", areaId: p.buyer.areaId, locality: p.buyer.locality };
+  if (needsBuyer(p, driverId)) {
+    result.buyerReply = replyForDriver(p.buyerReply);
+    result.history = result.history.map(noteForDriver);
+    result.attempts = p.attempts.map(noteForDriver);
+    result.hold = p.hold && noteForDriver(p.hold);
+    result.returnRequest = p.returnRequest && { ...p.returnRequest, reason: maskMessage(p.returnRequest.reason) };
+  } else {
     result.buyerReply = { state: "waiting" };
     delete result.proof;
     result.history = result.history.map(withoutNote);
@@ -41,7 +65,7 @@ export function forDriver(p: Parcel, driverId: string): Parcel {
   result.money = p.status === "cancelled" || p.status === "returned" ? "closed"
     : !result.entries.length ? "to_collect"
     : balanceOf(p).balanceAgorot ? "part_paid" : "collected";
-  return result;
+  return hideCopies(result, [p.buyer]);
 }
 
 function withoutNote<T extends { note?: string }>(item: T) {
@@ -50,13 +74,14 @@ function withoutNote<T extends { note?: string }>(item: T) {
   return copy;
 }
 
-export function visible(p: Parcel, user: User): Parcel {
-  if (p.prepaidAgorot !== undefined && !(has(user, "merchant") && user.shopId === p.shopId)) {
+export function visible(p: Parcel, user: User, shopId = user.shopId): Parcel {
+  const own = has(user, "merchant") && shopId === p.shopId;
+  if (p.prepaidAgorot !== undefined && !own) {
     p = { ...p };
     delete p.prepaidAgorot;
   }
   if (has(user, "dispatcher") && inArea(user, p.buyer.areaId)) return { ...p };
-  if (has(user, "owner", "finance", "admin", "payout_approver")) return { ...p, buyerToken: "", trackingNumber: "" };
+  if (has(user, "owner", "finance", "admin", "payout_approver")) return { ...p, buyer: buyerForDriver(p, driverId), buyerToken: "", trackingNumber: "" };
   if (has(user, "merchant") && user.shopId === p.shopId) {
     return { ...p, cancelledDrivers: undefined, buyerToken: "", hold: p.hold && withoutNote(p.hold),
       history: p.history.map(withoutNote), attempts: p.attempts.map(withoutNote),
@@ -67,13 +92,14 @@ export function visible(p: Parcel, user: User): Parcel {
 
 export const parcelsFor: DomainApi["parcelsFor"] = (s, a) => {
   const u = active(s, a);
-  return u ? s.parcels.filter(p => seesParcel(s, u, p)).map(p => visible(p, u)) : [];
+  const shopId = u && shopOf(s, u)?.id;
+  return u ? s.parcels.filter(p => seesParcel(s, u, p)).map(p => visible(p, u, shopId ?? "")) : [];
 };
 
 export const parcelFor: DomainApi["parcelFor"] = (s, a, id) => {
   const u = active(s, a);
   const p = s.parcels.find(p => p.id === id);
-  return p && u && seesParcel(s, u, p) ? visible(p, u) : null;
+  return p && u && seesParcel(s, u, p) ? visible(p, u, shopOf(s, u)?.id ?? "") : null;
 };
 
 export const searchParcels: DomainApi["searchParcels"] = (s, a, query) => {
@@ -105,10 +131,10 @@ function track(p: Parcel, canForecast = true): TrackEvent[] {
 export const trackFor: DomainApi["trackFor"] = (s, a, id) => {
   const original = s.parcels.find(p => p.id === id);
   if (!original) return [];
-  if (a.kind === "buyer") return a.token && original.buyerToken === a.token ? track(original) : [];
+  if (a.kind === "buyer") return a.token && original.buyerToken === a.token ? privateText(s, a, track(original)) : [];
   const u = active(s, a);
   if (!u || !seesParcel(s, u, original)) return [];
-  const p = visible(original, u);
+  const p = visible(original, u, shopOf(s, u)?.id ?? "");
   // A driver's view omits office receipts. Never infer a balance from incomplete collections.
   const collections = (parcel: Parcel) => parcel.entries.filter(e => e.kind === "payment").length;
   const events = track(p, collections(p) === collections(original));
@@ -117,6 +143,16 @@ export const trackFor: DomainApi["trackFor"] = (s, a, id) => {
   return place ? events.map(e => e.type === "picked_up" ? { ...e, place } : e) : events;
 };
 
+export function stopsAheadFor(s: RelaySnapshot, p: Parcel) {
+  if (s.buyerStopsAhead !== undefined) return s.buyerStopsAhead;
+  const driverId = p.assignee?.kind === "driver" && p.assignee.userId;
+  const order = p.stopOrder;
+  return nextStep(p) === "deliver" && driverId && order !== null
+    ? s.parcels.filter(q => assigned(q, driverId) && isOpen(q) && nextStep(q) !== "decide" &&
+      q.stopOrder !== null && q.stopOrder < order).length
+    : null;
+}
+
 export function buyerView(s: AppState, token: string): BuyerView | null {
   const p = s.parcels.find(p => token && p.buyerToken === token);
   if (!p) return null;
@@ -124,12 +160,6 @@ export function buyerView(s: AppState, token: string): BuyerView | null {
   if (!shop) return null;
   const steps = track(p);
   const latest = steps.findLast(e => e.update);
-  const driverId = p.assignee?.kind === "driver" && p.assignee.userId;
-  const order = p.stopOrder;
-  const stopsAhead = nextStep(p) === "deliver" && driverId && order !== null
-    ? s.parcels.filter(q => assigned(q, driverId) && isOpen(q) && nextStep(q) !== "decide" &&
-      q.stopOrder !== null && q.stopOrder < order).length
-    : null;
   const { paidAgorot, refundedAgorot, balanceAgorot } = balanceOf(p);
   const feedback = s.feedback?.find(entry => entry.token === token);
   const requests = (ids?: string[]) => s.issues
@@ -137,15 +167,16 @@ export function buyerView(s: AppState, token: string): BuyerView | null {
     .map(({ note, status, resolution, openedAt, resolvedAt }) => ({ note, status, resolution, openedAt, resolvedAt })).reverse();
   const complaints = requests(feedback?.complaints);
   const support = requests(feedback?.support);
-  const alerts = s.messages.filter(m => m.to.kind === "buyer" && m.parcelId === p.id && m.link === "/b/" + token)
+  const alerts = s.messages.filter(m => m.to.kind === "buyer" && m.parcelId === p.id && m.link === "/b/" + token &&
+    m.template !== "driver_message_buyer")
     .map(({ at, template, values }) => ({ at, template, values })).reverse();
-  return { stars: feedback?.stars, complaints, support, alerts, parcelId: p.id, trackingNumber: p.trackingNumber, shopName: shop.name, contents: p.contents, status: p.status,
-    onHold: !!p.hold, window: p.window, itemAgorot: itemDue(p), feeAgorot: p.feeAgorot,
+  return privateText(s, { kind: "buyer", token }, { stars: feedback?.stars, complaints, support, alerts, parcelId: p.id, trackingNumber: p.trackingNumber, shopName: shop.name, contents: p.contents, status: p.status,
+    size: p.size, onHold: !!p.hold, window: p.window, itemAgorot: itemDue(p), feeAgorot: p.feeAgorot,
     amountDueAgorot: p.amountDueAgorot, payment: p.payment,
-    landmark: p.buyer.landmark, locality: p.buyer.locality, reply: p.buyerReply,
-    supportPhone: s.settings.supportPhone, canReply: canReply(p), track: steps, stopsAhead,
+    landmark: maskMessage(p.buyer.landmark), locality: p.buyer.locality, reply: p.buyerReply,
+    supportPhone: s.settings.supportPhone, canReply: canReply(p), track: steps,
     latestUpdate: latest?.update && latest.at ? { update: latest.update, at: latest.at } : null,
-    paidAgorot, refundedAgorot, balanceAgorot };
+    paidAgorot, refundedAgorot, balanceAgorot });
 }
 
 export const issuesFor: DomainApi["issuesFor"] = (s, a) => {

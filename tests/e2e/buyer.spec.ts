@@ -1,10 +1,11 @@
 import { expect, test } from "@playwright/test";
-import { button, buyerLink, field, start, trackingNumber } from "./helpers";
+import { button, buyerLink, field, offlineTiles, start, trackingNumber } from "./helpers";
 
 test("a private customer link drops the merchant name even in a signed-in tab", async ({ page, context }) => {
   const staff = await context.newPage();
   await start(staff, "Hala");
   const tracking = await buyerLink(staff);
+  await offlineTiles(page);
   await start(page, "Sameer");
   await expect(page).toHaveTitle("AbuLogi Merchant");
   await page.goto(tracking);
@@ -17,16 +18,18 @@ test("a customer confirms availability and requests a new day from the tracking 
   await staff.clock.setFixedTime(new Date("2026-12-27T08:00:00Z"));
   await start(staff, "Hala");
   const page = await context.newPage();
+  await offlineTiles(page);
   await page.goto(await buyerLink(staff));
   await expect(page.getByText(trackingNumber)).toBeVisible();
   const summary = page.getByRole("main").locator("header");
   await expect(summary.getByRole("img", { name: "AbuLogi", exact: true })).toBeVisible();
   await expect(summary.getByText("Pickup confirmed", { exact: true })).toBeVisible();
-  await expect(summary.getByText(/09:00–12:00/)).toBeVisible();
-  await expect(summary.getByText("₪120", { exact: true })).toBeVisible();
+  const arrival = summary.getByText("Arrives today by 12:00", { exact: true });
+  await expect(arrival).toBeVisible();
+  await expect(page.getByRole("definition").filter({ hasText: "₪120 at the door" })).toBeVisible();
   await expect(page.getByText("Wasla Phone Accessories", { exact: true })).toBeVisible();
   await expect(page.getByRole("main")).not.toContainText("Power bank");
-  await page.getByRole("link", { name: "Track parcel" }).click();
+  await page.getByText("Tracking history").click();
   await expect(page.getByRole("list", { name: "Where the parcel is" })).toBeVisible();
   await button(page, "Confirm availability").click();
   await expect(page.getByText("Availability confirmed")).toBeVisible();
@@ -37,17 +40,18 @@ test("a customer confirms availability and requests a new day from the tracking 
   await button(dialog, "Send request").click();
   await page.reload();
   await expect(page.getByText(/Requested .*28 Dec.*awaiting confirmation/)).toBeVisible();
-  await expect(summary.getByText("Original time")).toBeVisible();
+  await expect(arrival).toHaveCount(0);
   await button(page, "Keep the original time").click();
   await expect(page.getByText("Availability confirmed")).toBeVisible();
-  await expect(summary.getByText("Delivery time")).toBeVisible();
+  await expect(arrival).toBeVisible();
 });
 
 test("a buyer receives a support reply, files a separate complaint and rates the service", async ({ page, context }) => {
   await start(page, "Hala");
   const buyer = await context.newPage();
+  await offlineTiles(buyer);
   await buyer.goto(await buyerLink(page));
-  await buyer.getByRole("link", { name: "Contact support" }).click();
+  await buyer.getByText("Help & feedback").click();
   await button(buyer, "Message support").click();
   await field(buyer, "How can we help?").fill("Can I pick it up?");
   await button(buyer, "Send message").click();

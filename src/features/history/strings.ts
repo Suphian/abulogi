@@ -54,6 +54,7 @@ export const sentences: Record<AuditEntry["action"], Text2> = {
   declineDriver: { en: "{who} declined {what}", ar: "{who} · رُفض طلب {what}" },
   addPayoutAccount: { en: "{who} added bank details for shop {what}", ar: "{who} · أُضيفت البيانات البنكية لمتجر {what}" },
   sendChat: { en: "{who} sent a chat message", ar: "أرسل {who} رسالة" },
+  readChat: { en: "{who} read a chat", ar: "{who} · قُرئت محادثة" },
   addParcelPhoto: { en: "{who} added a photo to {what}", ar: "{who} · أُضيفت صورة للطرد {what}" },
   createParcel: { en: "{who} created {what}", ar: "{who} · سُجّل الطرد {what}" },
   editParcel: { en: "{who} edited {what}", ar: "{who} · عُدّلت بيانات الطرد {what}" },

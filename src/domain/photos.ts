@@ -1,5 +1,6 @@
 import { active, assigned, canUsePhotos, has } from "./access";
 import { fail, required, type Handlers } from "./context";
+import { scopeContacts } from "./contacts";
 import { nextStep } from "./rules";
 import type { Actor, AppState, Id, Parcel, ParcelPhoto, User } from "./types";
 
@@ -41,9 +42,10 @@ export function photosFor(state: AppState, actor: Actor, parcelId: Id) {
   };
 }
 
-/** General parcel reads also serve finance and former drivers. Remove private
- * metadata before those views receive a browser snapshot. */
-export function scopePhotos(state: AppState, actor: Actor | null): AppState {
+/** General parcel reads also serve finance and former drivers. Filter both
+ * private photos and contacts before handing a snapshot to any screen. */
+export function screenState(state: AppState, actor: Actor | null, now?: Date): AppState {
+  if (!actor || actor.kind === "buyer") return scopeContacts(state, actor, now);
   const user = actor && active(state, actor);
   let changed = false;
   const parcels = state.parcels.map(p => {
@@ -53,5 +55,8 @@ export function scopePhotos(state: AppState, actor: Actor | null): AppState {
     delete copy.photos;
     return copy;
   });
-  return changed ? { ...state, parcels } : state;
+  return scopeContacts(changed ? { ...state, parcels } : state, actor, now);
 }
+
+// Older callers of the photo filter must also receive a safe snapshot.
+export { screenState as scopePhotos };

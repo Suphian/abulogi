@@ -1,5 +1,5 @@
 import { useRouter } from "next/navigation";
-import { signIn, signOut, useAppState, useCurrentUser } from "@/data";
+import { demoLink, signIn, signOut, useAppState, useCurrentUser } from "@/data";
 import { errorText, useLang } from "@/i18n";
 import { Button, Row, Text, useToast } from "@/ui";
 import { destination, discussion, type Item } from "./catalog";
@@ -11,13 +11,18 @@ export function Actions({ item, detail = false }: { item: Item; detail?: boolean
   const user = useCurrentUser();
   const router = useRouter();
   const toast = useToast();
-  const href = "route" in item && destination(state, item);
+  const href = "route" in item && (user?.id === item.person ? destination(state, item) : item.route);
 
   function open() {
     if (!href || !("route" in item)) return;
+    if (item.parcelId) {
+      const token = demoLink(item.parcelId);
+      if (!token) return toast(t(words.unavailable), "bad");
+      return router.push("/b/" + encodeURIComponent(token));
+    }
     if (href === "/sign-in") {
       if (user) signOut();
-    } else if (!item.parcelId && user?.id !== item.person) {
+    } else if (user?.id !== item.person) {
       const result = signIn(item.person);
       if (!result.ok) return toast(t(errorText[result.error.code]), "bad");
     }

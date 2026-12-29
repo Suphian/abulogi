@@ -143,7 +143,7 @@ describe("buyers without a phone", () => {
     ["WhatsApp", { whatsapp: "+972569000002" }, ["056 900 0002", "+972569000002", "9000002"]],
     ["a Jordan WhatsApp", { whatsapp: "+962790000001" }, ["+962 79 000 0001", "00962790000001", "0790000001"]],
     ["email", { email: "buyer@example.test" }, ["buyer@example.test", "BUYER@", "example.test"]],
-  ])("keeps pages, search, customers, messages and the manifest working with only %s", (_, contact, queries) => {
+  ])("keeps pages, search, customers and messages working with only %s, and it stays off the run list", (_, contact, queries) => {
     const f = parcels(contact, contact, { phone });
     f.run(dispatch, { type: "assignParcels", parcelIds: f.s.parcels.map(p => p.id), assignee: { kind: "driver", userId: driver } });
     const ids = ["ABU-1", "ABU-2"];
@@ -164,7 +164,10 @@ describe("buyers without a phone", () => {
     expect(threads.map(t => [...new Set(t.entries.flatMap(e => e.parcelIds))].sort())).toContainEqual(ids);
     expect(threads).toHaveLength(2);
     expect(threads.find(t => t.needsAnswer)!.entries.some(e => e.type === "message")).toBe(true);
-    expect(manifestCsv(f.s, user(dispatch), driver, window.day)).toContain(address!);
+    // The driver takes the list along. It has a private line for the one with a phone, and a contact for nobody.
+    const list = manifestCsv(f.s, user(dispatch), driver, window.day)!;
+    expect(list.match(/"\d{5} \d{5}"/g)).toHaveLength(1);
+    for (const secret of [address!, phone, phone.slice(1), address!.slice(-9)]) expect(list).not.toContain(secret);
   });
 
   it("never groups people whose contact is missing or broken", () => {

@@ -2,34 +2,45 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { updateText } from "@/components/ParcelTrack";
 import { useActor, useAppState, useRun } from "@/data";
+import type { Lang } from "@/domain";
 import { chatsFor } from "@/domain/chat";
 import { formatDay, formatTime, useLang } from "@/i18n";
 import { Avatar, Button, Dialog, EmptyState, List, ListRow, Ltr, Row, SearchInput, Stack, Tag, Text, TextArea, Workspace } from "@/ui";
 import { Icon } from "@/ui/icons";
+import { QuickAnswers } from "../contact/QuickAnswers";
 import { words } from "./strings";
 
 type Thread = ReturnType<typeof chatsFor>[number];
 const inbox = "/messages?chat=inbox";
 
-function Conversation({ thread }: { thread: Thread }) {
+/** Ready-made updates are saved by kind. Each side reads them in their own language. */
+export const messageText = ({ text, update }: Thread["messages"][number], lang: Lang) => update ? updateText(update, lang) : text;
+
+/** `open` is false while a closed dialog holds this chat, so nothing counts as read yet. */
+export function Conversation({ thread, open = true }: { thread: Thread; open?: boolean }) {
   const { t, lang } = useLang();
   const run = useRun();
   const [draft, setDraft] = useState("");
   const log = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (log.current) log.current.scrollTop = log.current.scrollHeight;
-  }, [thread.messages.length]);
+    if (open && log.current) log.current.scrollTop = log.current.scrollHeight;
+  }, [open, thread.messages.length]);
+  useEffect(() => {
+    if (open && thread.unread) run({ type: "readChat", contact: thread.key });
+  }, [open, run, thread.key, thread.unread]);
   return <Stack>
     <Text size="small" tone="muted">{t(words.local)}</Text>
     <div ref={log} role="log" aria-label={t(words.chats)} className="ui-chat-log">
       {!thread.messages.length && <Text tone="muted">{t(words.startChat)}</Text>}
       {thread.messages.map(m => <div className="ui-chat-bubble" data-mine={m.mine} key={m.id}>
-        <div dir="auto">{m.text}</div>
+        <div dir="auto">{messageText(m, lang)}</div>
         <Text size="small">{formatDay(m.at, lang)} · <Ltr>{formatTime(m.at, lang)}</Ltr></Text>
       </div>)}
     </div>
-    <form onSubmit={event => {
+    {thread.kind === "recipient" && !thread.closed && <QuickAnswers chat={thread.key} />}
+    {thread.closed ? <Text tone="muted">{t(words.closed)}</Text> : <form onSubmit={event => {
       event.preventDefault();
       if (draft.trim() && run({ type: "sendChat", contact: thread.key, text: draft }).ok) setDraft("");
     }}>
@@ -40,7 +51,7 @@ function Conversation({ thread }: { thread: Thread }) {
           <Button type="submit" disabled={!draft.trim()} icon={<Icon name="forward" />}>{t(words.sendChat)}</Button>
         </Row>
       </Stack>
-    </form>
+    </form>}
   </Stack>;
 }
 
@@ -54,7 +65,7 @@ export function BuyerChat() {
       {t(words.chatShop)}{thread.messages.length > 0 && <Tag>{thread.messages.length}</Tag>}
     </Button>
     <Dialog open={open} onClose={() => setOpen(false)} title={t(words.chatShop)} closeLabel={t(words.close)}>
-      <Conversation thread={thread} />
+      <Conversation thread={thread} open={open} />
     </Dialog>
   </>;
 }
@@ -65,7 +76,7 @@ export function ChatInbox({ contact }: { contact: string }) {
   const [query, setQuery] = useState("");
   const threads = chatsFor(useAppState(), useActor());
   const selected = threads.find(c => c.key === contact);
-  const name = (c: Thread) => typeof c.name === "string" ? say(c.name) : c.name ? t(c.name) : t(words.supportChat);
+  const name = (c: Thread) => typeof c.name === "string" ? say(c.name) : c.name ? t(c.name) : role(c);
   const role = (c: Thread) => t(c.kind === "support" ? words.supportChat : words[c.kind]);
   const filtered = threads.filter(c => c.kind !== "support" &&
     [name(c), role(c), c.parcelId].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
@@ -96,7 +107,7 @@ export function ChatInbox({ contact }: { contact: string }) {
           }}
           title={<bdi>{name(c)}</bdi>} detail={<Stack gap={1}>
             <span>{role(c)} {c.parcelId && <Ltr>{c.parcelId}</Ltr>}</span>
-            {last && <bdi className="ui-chat-preview">{last.text}</bdi>}
+            {last && <bdi className="ui-chat-preview">{messageText(last, lang)}</bdi>}
           </Stack>}
           trailing={last && <Ltr>{formatTime(last.at, lang)}</Ltr>} />;
       })}</List>

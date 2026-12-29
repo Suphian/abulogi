@@ -73,6 +73,21 @@ function users(now: number): User[] {
   ];
 }
 
+// Static sample names let the prototype offer shortcuts without reading anyone's account.
+export const demoPeople: User[] = users(0).filter(u => u.status === "active")
+  .map(({ id, name, roles, status }) => ({ id, name, roles, status, sessions: [] }));
+export function availableDemos(state: AppState) {
+  return demoPeople.filter(sample => state.users.some(u => u.id === sample.id && u.status === "active"));
+}
+export const demoSupport = "0599000000";
+
+// Only the fixed sample orders offered on the sign-in page and feature map.
+export function demoBuyerToken(state: AppState, id = "ABU-1023") {
+  if (!["ABU-1023", "ABU-1020", "ABU-1013", "ABU-1002"].includes(id)) return;
+  const key = "order-" + (Number(id.slice(4)) - 1001);
+  return state.parcels.find(p => p.id === id && p.submitKey === key)?.buyerToken;
+}
+
 export function createSeedState(env: Env): AppState {
   const now = env.now().getTime();
   const hour = 3600000;
@@ -82,7 +97,7 @@ export function createSeedState(env: Env): AppState {
     shops: shops(new Date(now - 30 * 24 * hour).toISOString()), parcels: [], remittances: [],
     driverLocations: [], payouts: [], audit: [], issues: [], messages: [],
     settings: {
-      companyName: demo.company, supportPhone: "0599000000",
+      companyName: demo.company, supportPhone: demoSupport,
       openFrom: "08:00", openTo: "18:00", workDays: [0, 1, 2, 3, 4, 6],
       carrierName: demo.carrier,
       sizeSurchargeAgorot: { small: 0, medium: 0, large: 500 }, returnFeeAgorot: 0,

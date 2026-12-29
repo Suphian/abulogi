@@ -3,6 +3,9 @@ import { withCustomers } from "@/domain/customers";
 import { photosFor } from "@/domain/photos";
 import { checkRecipient } from "@/domain/publicTracking";
 import { scopeState } from "@/domain/scope";
+import { availableDemos, demoBuyerToken } from "@/domain/seed";
+import { peopleFor } from "@/domain/identity";
+import { upgradeCallCodes } from "@/domain/relay";
 import { photoStorage } from "./photoStorage";
 import { isAppState, isTabSession, type TabSession } from "./schema";
 import { codesKey, sessionKey, signUpKey, stateKey, storedItem, type StorageSource } from "./storage";
@@ -56,7 +59,7 @@ export function createStore({ local, session, env, createSeedState, execute }: S
   function latest() {
     const state = app.read();
     if (state) {
-      const updated = withCustomers(state);
+      const updated = upgradeCallCodes(withCustomers(state), env);
       if (updated !== state) app.write(updated);
       return updated;
     }
@@ -81,7 +84,7 @@ export function createStore({ local, session, env, createSeedState, execute }: S
     }
     // Keep the full state for commands. Only expose the scoped copy to screens.
     published = state;
-    snapshot = { state: scopeState(state, actor), user, applicant, memoryOnly, pickupDrafts, photoResetFailed };
+    snapshot = { state: scopeState(state, actor, env.now()), user, applicant, memoryOnly, pickupDrafts, photoResetFailed };
     listeners.forEach((listener) => listener());
   }
 
@@ -121,7 +124,30 @@ export function createStore({ local, session, env, createSeedState, execute }: S
       } else app.write(result.value);
     }
     publish(result.ok ? result.value : state);
-    return result.ok ? { ok: true, value: scopeState(result.value, actor) } : result;
+    if (!result.ok) return result;
+    const value = actor?.kind === "user" && snapshot?.user?.id === actor.userId
+      ? snapshot.state : scopeState(result.value, actor, env.now());
+    return { ok: true, value };
+  }
+
+  // A private link can be opened in a signed-in tab. Derive its view independently.
+  function buyerState(token: string) {
+    const actor = { kind: "buyer", token } as const;
+    if (!published) throw new Error("No active browser snapshot");
+    return scopeState(published, actor, env.now());
+  }
+
+  // Called after the simulated code check. Never return the directory or a contact.
+  function accountsFor(identity: string) {
+    return peopleFor(latest().users, identity).map(({ id, status }) => ({ id, status }));
+  }
+
+  function demoLink(parcelId?: string) {
+    return published ? demoBuyerToken(published, parcelId) : undefined;
+  }
+
+  function demoAccounts() {
+    return published ? availableDemos(published) : [];
   }
 
   // Not a command: a wrong answer has to be saved too, and nobody is signed in.
@@ -213,5 +239,6 @@ export function createStore({ local, session, env, createSeedState, execute }: S
     return cleared;
   }
 
-  return { getSnapshot: () => snapshot, subscribe, refresh, run, confirmRecipient, preparePickup, signIn, signUp, signOut, resetDemo };
+  return { getSnapshot: () => snapshot, buyerState, accountsFor, demoLink, demoAccounts, subscribe, refresh, run, confirmRecipient,
+    preparePickup, signIn, signUp, signOut, resetDemo };
 }

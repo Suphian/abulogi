@@ -1,0 +1,85 @@
+@layer components {
+  /* Wraps by its own width, so it fits a phone, a panel or a wide page. */
+  .ui-contact {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 12px;
+    padding: 12px;
+    border: var(--border-ui);
+    border-radius: var(--radius-panel);
+    background: var(--color-surface);
+  }
+  .ui-contact-art { flex: none; display: inline-flex; }
+  .ui-contact-art .ui-vehicle { inline-size: 72px; }
+  .ui-contact-copy { flex: 1 1 150px; min-inline-size: 0; overflow-wrap: anywhere; }
+  .ui-contact-copy > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
+
+  .ui-new-count {
+    flex: none;
+    min-inline-size: 26px;
+    padding-inline: 8px;
+    border-radius: var(--radius-pill);
+    background: var(--lime);
+    color: var(--forest);
+    font-weight: 650;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+  .ui-new-message {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    inline-size: 100%;
+    min-block-size: max(36px, var(--target-size));
+    padding: 6px 12px;
+    border: 1px solid var(--leaf);
+    border-radius: var(--radius-control);
+    background: var(--color-selected);
+    font-weight: 550;
+    text-align: start;
+    cursor: pointer;
+  }
+  .ui-new-message > bdi {
+    flex: 1;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ui-new-mark {
+    display: grid;
+    place-items: center;
+    min-inline-size: 46px;
+    min-block-size: var(--target-size);
+    cursor: pointer;
+  }
+  .ui-new-mark > .ui-new-count {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    --icon-size: 14px;
+  }
+  @media (width >= 64rem) {
+    /* Leave the same space on the other lines, so their columns still line up. */
+    .ui-grouped:has(.ui-new-mark) .ui-line:not(:has(> .ui-line-action)) {
+      padding-inline-end: calc(var(--panel-padding) + 46px + 10px);
+    }
+  }
+
+  .ui-quick {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    /* Room for the focus ring. */
+    padding: 3px;
+    margin: -3px;
+  }
+  .ui-quick > .ui-button { flex: none; border-radius: var(--radius-pill); padding-inline: 14px; }
+  @media (width >= 64rem) {
+    .ui-quick { flex-wrap: wrap; }
+  }
+  .ui-call-number { font-size: 28px; font-weight: 650; line-height: 1.3; }
+}

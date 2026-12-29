@@ -66,6 +66,8 @@ const track = { path: "/track", en: "Track a parcel", ar: "تتبّع طردًا
 /** The shop of the parcel behind buyerLink(). */
 const buyerPage = { en: "Wasla Phone Accessories", ar: "وصلة لإكسسوارات الجوال" };
 const denied = { en: "You don’t have access to this page", ar: "لا تملك صلاحية فتح هذه الصفحة" };
+// The private page opens with how the delivery is going. Dana has accepted ABU-1023.
+const buyerTitle = { en: "Pickup confirmed", ar: "تم تأكيد الاستلام" };
 const labelPath = "/shop/shipments/ABU-1031/label";
 
 async function waitForMap(page: Page) {
@@ -74,18 +76,21 @@ async function waitForMap(page: Page) {
   // Today is a list until someone switches it to the map. Its panel is words only.
   const dayMap = pathname === "/dispatch" && searchParams.get("view") === "map";
   const shipmentMap = /^\/shop\/shipments\/[^/]+$/.test(pathname);
-  if (driverMap || dayMap || shipmentMap) {
+  const packageMap = pathname.startsWith("/b/");
+  if (driverMap || dayMap || shipmentMap || packageMap) {
     // Navigating away mid-import cancels the MapLibre worker in WebKit.
     const name = shipmentMap ? /^(Shipment map|خريطة الشحنة)$/ :
+      packageMap ? /^(Package location|موقع الطرد)$/ :
       dayMap ? /^(Day map|خريطة اليوم)$/ : /^(Driver trips|رحلات السائقين)$/;
     const map = page.getByRole("group", { name });
     await expect(map.getByText(/^(Map unavailable|الخريطة غير متاحة)$/)).toBeVisible({ timeout: 20_000 });
   }
-  return driverMap || dayMap || shipmentMap;
+  return driverMap || dayMap || shipmentMap || packageMap;
 }
 
 async function openWorkspace(page: Page, person: Person, lang: Language) {
-  if (driver.includes(person) || dispatch.includes(person) || shop.includes(person)) await offlineTiles(page);
+  // Everyone opens the private page at the end, and that one has a map.
+  await offlineTiles(page);
   const errors = watchErrors(page);
   await start(page, person, lang);
   await waitForMap(page);
@@ -169,6 +174,7 @@ for (const lang of ["en", "ar"] as const) {
     });
 
     test("public pages and the private buyer link without an account", async ({ page, context }) => {
+      await offlineTiles(page);
       const errors = watchErrors(page);
       await start(page, undefined, lang);
       for (const item of [signIn, signUp, track, ...shared]) await checkPage(page, lang, item.path, item[lang]);
@@ -178,7 +184,7 @@ for (const lang of ["en", "ar"] as const) {
       const dispatchTab = await context.newPage();
       await start(dispatchTab, "Hala", lang);
       const path = await buyerLink(dispatchTab);
-      await checkPage(page, lang, path, buyerPage[lang]);
+      await checkPage(page, lang, path, buyerTitle[lang]);
       await expect(page.getByText(trackingNumber)).toBeVisible();
       expect(errors).toEqual([]);
     });
@@ -202,7 +208,7 @@ for (const lang of ["en", "ar"] as const) {
         }
         const dispatchTab = await context.newPage();
         await start(dispatchTab, "Hala", lang);
-        await checkPage(page, lang, await buyerLink(dispatchTab), buyerPage[lang]);
+        await checkPage(page, lang, await buyerLink(dispatchTab), buyerTitle[lang]);
         expect(errors).toEqual([]);
       });
 

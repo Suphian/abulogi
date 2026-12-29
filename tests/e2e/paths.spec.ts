@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
-import { assign, button, buyerLink, createOrder, deliver, endShift, field, start, stop, switchPerson, unfold } from "./helpers";
+import {
+  assign, button, buyerLink, createOrder, deliver, endShift, field, offlineTiles, start, stop, switchPerson, unfold,
+} from "./helpers";
 
 test("the shop can correct directions for an accepted scheduled pickup", async ({ page }) => {
   await start(page, "Sameer");
@@ -203,12 +205,13 @@ test("the buyer refuses on the private page and dispatch sees the hold", async (
   await start(page, "Hala");
   const link = await buyerLink(page);
   const buyer = await context.newPage();
+  await offlineTiles(buyer);
   await buyer.goto(link);
   await expect(buyer.getByRole("main")).toContainText("Wasla Phone Accessories");
   await button(buyer, "Refuse delivery").click();
   await field(buyer, "Reason").fill("Ordered by mistake");
   await button(buyer, "Confirm refusal").click();
-  await expect(buyer.getByRole("status")).toContainText("You refused delivery");
+  await expect(buyer.getByRole("status").filter({ hasText: "You refused delivery" })).toBeVisible();
   await expect(button(buyer, "Confirm availability")).toHaveCount(0);
   await expect(page.getByRole("main")).toContainText("Buyer refused");
   await expect(page.getByRole("main")).toContainText("Ordered by mistake");

@@ -1,6 +1,7 @@
 import { dayOf, type AppState, type DayBoard, type DayPlace, type ExceptionItem, type Lang, type Parcel,
   type RunView, type Text2, type User } from "@/domain";
 import { openedByShop } from "@/domain/access";
+import { oldAfterMinutes } from "@/domain/whereabouts";
 import { failureOwner, failureReason, formatDay, formatTime, formatWindow, holdReason, issueTopic, parcelStatus,
   translate } from "@/i18n";
 import { words } from "@/components/strings";
@@ -112,7 +113,7 @@ export function placeMarks(place: DayPlace, board: Pick<DayBoard, "late" | "unas
   return { stopped: count(board.problems), late: count(board.late), free: count(board.unassigned) };
 }
 
-export const oldAfterMinutes = 5;
+export { oldAfterMinutes };
 
 /** How old the position on the map is. A simulated one keeps moving while the
  * driver has stops left, so it is always now. Any other fix ages from its time. */

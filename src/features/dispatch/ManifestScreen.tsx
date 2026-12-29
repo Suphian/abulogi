@@ -4,9 +4,9 @@ import { Suspense } from "react";
 import { Money } from "@/components";
 import { placeLabel, placeText } from "@/components/PickupPlace";
 import { placeWords } from "@/components/PickupPlace/strings";
-import { balanceOf, manifestCsv, shopsFor, type Parcel } from "@/domain";
+import { manifestCsv, shopsFor, type Parcel } from "@/domain";
 import { windowText } from "@/domain/context";
-import { contactText } from "@/domain/identity";
+import { codeText, manifestRow } from "@/domain/contacts";
 import { pickupOf, placeTitle } from "@/domain/pickups";
 import { csv } from "@/i18n/csv";
 import { formatDay, parcelStatus, shopLabelText } from "@/i18n";
@@ -30,8 +30,8 @@ function Manifest({ driverId }: { driverId: string }) {
       <EmptyState title={t(s.missingDriver)} />
     </Workspace>
   );
-  const stops = manifestStops(boardParcels(board), driverId, day);
   const shops = shopsFor(state, actor);
+  const stops = manifestStops(boardParcels(board), driverId, day).map(p => ({ ...manifestRow(state, actor, p), place: shopEnd(p), label: placeLabel(p) }));
   /** Where the driver collects this parcel, or takes it back. Other stops do not need it. */
   function shopEnd(p: Parcel) {
     const shop = shops.find(shop => shop.id === p.shopId);
@@ -41,22 +41,25 @@ function Manifest({ driverId }: { driverId: string }) {
   }
   // Only active deliveries and pickups need collection.
   const download = csv([
-    [s.stop, s.parcel, s.window, s.buyer, s.phone, s.town, s.landmark, fileWords.due, placeWords.place].map(text => t(text)),
-    ...stops.map(p => [p.stopOrder ?? "", p.id, windowText(p.window), say(p.buyer.name), contactText(p.buyer),
-      t(p.buyer.locality), say(p.buyer.landmark), (balanceOf(p).balanceAgorot / 100).toFixed(2), shopEnd(p)]),
+    [s.stop, s.parcel, s.window, s.buyer, s.privateLine, s.driverCode, s.town, s.landmark, fileWords.due, placeWords.place].map(text => t(text)),
+    ...stops.map(p => [p.stopOrder ?? "", p.id, windowText(p.window), say(p.buyer.name), p.call?.number, p.call && codeText(p.call.code),
+      t(p.buyer.locality), say(p.buyer.landmark), (p.amountDueAgorot / 100).toFixed(2), p.place]),
   ]);
   const active = new Set([...run.pickups.flatMap(group => group.parcels), ...run.deliveries].map(p => p.id));
   const total = stops.reduce((sum, p) => sum + (active.has(p.id) ? p.amountDueAgorot : 0), 0);
-  const columns: Column<Parcel>[] = [
+  const columns: Column<(typeof stops)[number]>[] = [
     { key: "stop", header: t(s.stop), cell: p => p.stopOrder },
     { key: "parcel", header: t(s.parcel), primary: true, cell: p => {
-      const place = shopEnd(p);
+      const place = p.place;
       return <><Ltr>{p.id}</Ltr>{place && <Text as="div" size="small" tone="muted" className="lg:max-w-36 xl:max-w-52 print:max-w-52">
-        {t(placeLabel(p))} <bdi>{place}</bdi>
+        {t(p.label)} <bdi>{place}</bdi>
       </Text>}</>;
     } },
     { key: "buyer", header: t(s.buyer), cell: p => <bdi>{say(p.buyer.name)}</bdi> },
-    { key: "phone", header: t(s.phone), cell: p => <PhoneNumber value={contactText(p.buyer)} /> },
+    { key: "call", header: t(s.privateLine), cell: p => p.call && <>
+      <PhoneNumber value={p.call.number} />
+      <div>{t(s.code)} <Ltr className="whitespace-nowrap">{codeText(p.call.code)}</Ltr></div>
+    </> },
     { key: "town", header: t(s.town), cell: p => t(p.buyer.locality) },
     { key: "landmark", header: t(s.landmark), cell: p => <bdi>{say(p.buyer.landmark)}</bdi> },
     { key: "collect", header: t(s.collect), cell: p => active.has(p.id) ? <Money agorot={p.amountDueAgorot} />

@@ -24,7 +24,7 @@
 | **Driver** | Offers, My stops, Stop details, Complete delivery, End shift | Accept or reject offers. See customer details only for assigned work. Collect parcels together at each pickup place, then visit drop-offs in order. Scan the shop’s QR code or enter the ID, check the details and confirm collection. Call the buyer, open maps, collect cash or an approved electronic receipt and capture signed proof. Report failures, hand back returns and reconcile cash after keeping earned fees. Record parcels kept for the next shift. Use numbered paper receipts offline and check for duplicates on reconnect. |
 | **Admin and finance** | Users, Service areas, Daily close, Settlements, Reports | Admins manage accounts, shops, drivers, areas and the service fee. Finance matches receipts to orders, flags shortages, settles driver balances, verifies merchant transfers and exports statements. Owners see volume, on-time delivery, failures, reasons and AbuLogi earnings by area. Grant admin, finance preparation and payout approval separately. |
 
-**Buyer experience without a login.** A private tracking link shows the shop, delivery window, exact amount due and support number. Show Item, Delivery and Total. Mark an already-paid item Paid. Let the buyer confirm, clarify directions, reschedule or refuse. Messages and carrier links are simulated in the prototype.
+**Buyer experience without a login.** A private tracking link shows where the package is, the shop, delivery window, exact amount due and support number. Show Item, Delivery and Total. Mark an already-paid item Paid. Let the buyer confirm, clarify directions, reschedule or refuse. Messages and carrier links are simulated in the prototype.
 
 ## 3. What ties the app together
 

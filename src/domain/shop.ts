@@ -154,6 +154,7 @@ export const shop = {
     const p = ctx.parcel(parcelId);
     status(p, "submitted", "confirmed");
     ctx.notifyCancellation(p);
+    if (p.assignee?.kind === "driver") p.lastDriver = p.assignee.userId;
     p.status = "cancelled";
     p.assignee = null;
     p.stopOrder = null;

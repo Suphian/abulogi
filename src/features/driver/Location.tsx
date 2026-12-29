@@ -113,6 +113,7 @@ export function Location({ route, open, setOpen, why }: {
           {why && <Text>{why}</Text>}
           <Checkbox role="switch" label={t(words.share)} checked={phone}
             onChange={event => event.currentTarget.checked ? share() : stop()} />
+          <Text>{t(words.watched)}</Text>
           <Text tone="muted">{t(words.local)}</Text>
           {phone && route.position?.source !== "phone" && <Text role="status">{t(words.locating)}</Text>}
           {failed && <Notice tone="bad" title={t(words.noLocation)} />}

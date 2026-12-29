@@ -34,6 +34,10 @@
 .ui-alerts summary span { float: inline-end; background: var(--lime); color: var(--forest); border-radius: 20px; padding-inline: 10px; }
 .ui-alerts[open] { padding-block-end: 16px; }
 .ui-service { background: var(--color-surface); border: var(--border-ui); }
+/* Holds the place of a map while it loads, so nothing below it jumps. */
+.ui-map-room { border-radius: var(--radius-control); background: var(--color-map); }
+/* The tracking page has its own text sizes on every screen, so plain text follows them too. */
+.ui-tracking-page { font-size: var(--text-body); }
 .ui-stars { display: flex; gap: 6px; }
 .ui-stars button {
   min-block-size: 46px;
