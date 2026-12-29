@@ -208,7 +208,7 @@ function SignedIn({ user, path, children }: { user: User; path: string; children
         footer={!desktop ? phoneFooter : tools ? (<>
           <div className="ui-route-divider" aria-hidden="true" />
           <button type="button" className="ui-support-card" aria-haspopup="dialog" onClick={() => setOverlay("support")}>
-            <Image src="/abu-logi-support.png" width={80} height={80} alt="" />
+            <Image src="/abu-logi-support.webp" width={80} height={80} alt="" />
             <span>
               <span lang="en">{words.supportLabel.en}</span>
               <span lang="ar">{words.supportLabel.ar}</span>
@@ -233,7 +233,7 @@ function SignedIn({ user, path, children }: { user: User; path: string; children
           onParcel={parcelId => setOverlay({ parcelId })} />
       )}
       <Dialog open={overlay === "support"} title={t(words.customerSupport)} closeLabel={t(words.close)} onClose={close}
-        illustration={<Image src="/abu-logi-support.png" width={880} height={880} sizes="(min-width: 720px) 440px, 94vw" alt="" />}>
+        illustration={<Image src="/abu-logi-support.webp" width={880} height={880} sizes="(min-width: 720px) 440px, 94vw" alt="" />}>
         <Stack gap={2}>
           <Text>{t(words.demoContacts)}</Text>
           <div className="grid gap-2">

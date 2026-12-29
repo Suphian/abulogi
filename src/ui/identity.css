@@ -1,4 +1,4 @@
-/* Three crops of the inverse artwork on the supplied 1536 × 1024 sheet.
+/* Three crops of the inverse artwork on the 600 × 240 lockup sprite.
    Position percentages are relative to the space outside each crop. */
 .ui-lockup {
   display: flex;
@@ -12,24 +12,24 @@
 .ui-lockup::before, .ui-lockup::after {
   content: "";
   flex: none;
-  background: url("/identity.png") no-repeat;
+  background: url("/identity-lockup.webp") no-repeat;
 }
 .ui-lockup::before {
-  /* Donkey at (90, 660), facing the same way in both languages. */
+  /* Donkey at (0, 0), facing the same way in both languages. */
   inline-size: 45%;
   aspect-ratio: 270 / 240;
-  background-size: calc(100% * 1536 / 270) auto;
-  background-position: calc(100% * 90 / 1266) calc(100% * 660 / 784);
+  background-size: calc(100% * 600 / 270) auto;
+  background-position: 0 0;
 }
 .ui-lockup::after {
   inline-size: 53%;
   aspect-ratio: 318 / 58;
-  background-size: calc(100% * 1536 / 318) auto;
-  background-position: calc(100% * 372 / 1218) calc(100% * 798 / 966);
+  background-size: calc(100% * 600 / 318) auto;
+  background-position: 100% calc(100% * 138 / 182);
 }
 .ui-lockup:lang(ar)::after {
   aspect-ratio: 318 / 106;
-  background-position-y: calc(100% * 692 / 918);
+  background-position-y: calc(100% * 32 / 134);
 }
 /* No z-index, opacity or transform here: the logo blends with the bar behind it. */
 .ui-home-link {

@@ -18,7 +18,7 @@ export { Dialog } from "./dialog";
 export { Photo, PhotoPicker } from "./photo";
 export { ToastProvider, useToast } from "./toast";
 export { SignaturePad } from "./signature";
-export { SignatureView, QrCode } from "./print";
+export { SignatureView } from "./signature-view";
 export { AppFrame, NavSection } from "./frame";
 export { Workspace } from "./workspace";
 export { GroupedList, LineGroup, Line } from "./grouped-list";

@@ -11,6 +11,7 @@ const nextConfig: NextConfig = {
     return config;
   },
   poweredByHeader: false,
+  experimental: { optimizePackageImports: ["motion/react"] },
   async redirects() {
     return [
       { source: "/shop/routes", destination: "/shop/shipments", permanent: false },

@@ -2,7 +2,7 @@
 
 import { useRef, useState, type PointerEvent } from "react";
 import { Button } from "./button";
-import { SignatureView } from "./print";
+import { SignatureView } from "./signature-view";
 import { appendStroke, SIGNATURE_HEIGHT, SIGNATURE_WIDTH, type Point } from "./signature-path";
 import type { SignaturePadProps } from "./types";
 

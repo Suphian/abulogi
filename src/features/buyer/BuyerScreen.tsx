@@ -1,7 +1,8 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { LanguageToggle, Money, PackageLocation, ParcelTrack, When } from "@/components";
+import { LanguageToggle, Money, ParcelTrack, When } from "@/components";
+import { PackageLocation } from "@/components/PackageLocation";
 import { updateText } from "@/components/ParcelTrack";
 import { words as shared } from "@/components/strings";
 import { useActor, useAppState, useNow } from "@/data";

@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
@@ -12,7 +13,7 @@ import { pickupCancellation } from "@/domain/dispatch";
 import { driverEarnings } from "@/domain/reads";
 import { dayOf, pickupOf, shopsFor, type Parcel } from "@/domain";
 import { errorText, failureOwner, failureReason, holdReason, formatBox, parcelStatus, useLang } from "@/i18n";
-import { Button, Dialog, Divider, Facts, IconButton, Ltr, Notice, QrCode, Row, Stack, Text, Workspace } from "@/ui";
+import { Button, Dialog, Divider, Facts, IconButton, Ltr, Notice, Row, Stack, Text, Workspace } from "@/ui";
 import { useDesktop } from "@/ui/frame";
 import { Icon } from "@/ui/icons";
 import { ContactActions, recipientChat, RecipientRow } from "../contact/ContactActions";
@@ -22,6 +23,8 @@ import { StopAction } from "./Move";
 import { destination, outstanding, ownParcel } from "./route";
 import { words } from "./strings";
 import { Updates } from "./Updates";
+
+const QrCode = dynamic(() => import("@/ui/qr").then(m => m.QrCode), { ssr: false });
 
 export function StopScreen({ id }: { id: string }) {
   const { t } = useLang();

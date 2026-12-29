@@ -1,10 +1,13 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { isEditable, shopsFor } from "@/domain";
 import { holdReason, useLang } from "@/i18n";
-import { Button, EmptyState, Ltr, Notice, QrCode, Row, Skeleton, Stack, Text, Workspace } from "@/ui";
+import { Button, EmptyState, Ltr, Notice, Row, Skeleton, Stack, Text, Workspace } from "@/ui";
+
+const QrCode = dynamic(() => import("@/ui/qr").then(m => m.QrCode), { ssr: false });
 import { shipmentPath, useShop } from "./shop";
 import { words } from "./strings";
 

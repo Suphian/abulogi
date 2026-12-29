@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Disclosure, FragileMark, MapLink, Money, PhoneLink, RunMap, When, WindowText } from "@/components";
+import { Disclosure, FragileMark, MapLink, Money, PhoneLink, When, WindowText } from "@/components";
 import { PackagePhoto } from "@/components/PackagePhoto";
+import { RunMap } from "@/components/RunMap";
 import { PlaceLook, placeMap } from "@/components/PickupPlace";
 import { useActor, useAppState } from "@/data";
 import { pickupOf, shopsFor } from "@/domain";
