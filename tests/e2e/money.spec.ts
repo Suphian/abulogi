@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import { button, chooseLanguage, deliver, endShift, field, fillOrder, offlineTiles, start, stop, switchPerson, unfold } from "./helpers";
 
@@ -157,7 +158,9 @@ test("a refund during confirmation releases the payout for a fresh approval", as
   await field(office, "Reason").fill("Full refund");
   await button(office, "Issue refund").click();
   await button(office.getByRole("dialog", { name: "Issue refund" }), "Confirm").click();
-  await expect(office.getByText("LATE-REFUND", { exact: true })).toBeVisible();
+  const details = office.getByRole("complementary").or(office.getByRole("dialog"));
+  await details.locator("summary").filter({ hasText: "Receipts" }).click();
+  await expect(details.getByText("LATE-REFUND", { exact: true })).toBeVisible();
   await button(confirm, "Confirm").click();
   await expect(page.getByText(/The amount changed, so prepare/)).toBeVisible();
   await expect(button(page, "Mark as sent")).toHaveCount(0);
@@ -199,4 +202,17 @@ test("an older edit cannot replace a newer fee, even after restoring a draft", a
   await page.reload();
   await expect(field(page, "Delivery fee")).toHaveValue("32");
   await expect(field(page, "Landmark")).toHaveValue("Second gate");
+});
+
+test("the printed manifest and the downloaded CSV both exclude a refused collection", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-27T08:00:00Z"));
+  await start(page, "Hala");
+  await page.goto("/dispatch/manifest/u-driver-1");
+  const file = page.waitForEvent("download");
+  await button(page, "Download CSV").click();
+  const csv = await readFile(await (await file).path(), "utf8");
+  const row = csv.split("\r\n").find(line => line.includes("ABU-1027"));
+  expect(row).toContain(',"0.00",');
+  await page.emulateMedia({ media: "print" });
+  await expect(page.getByRole("row").filter({ hasText: "ABU-1027" })).toContainText("On hold");
 });
