@@ -59,11 +59,11 @@ function message(key: MessageTemplate, values: (v: Raw, lang: Lang) => Values = 
   }).trim();
 }
 
+const help = (support: string, lang: Lang) => " " + translate(words.support, lang, { support: ltr(support) });
+
 function buyer(key: MessageTemplate, values: (v: Raw, lang: Lang) => Values): Template {
   const body = message(key, values);
-  return (v, lang) => [
-    body(v, lang), translate(words.support, lang, { support: ltr(v.support) }),
-  ].join(" ");
+  return (v, lang) => body(v, lang) + help(v.support, lang);
 }
 
 const delivery = (v: Raw, lang: Lang) => ({
@@ -121,4 +121,11 @@ export const templates: Record<MessageTemplate, Template> = {
 
 export function renderMessage(message: Message, lang: Lang) {
   return templates[message.template](message.values, lang);
+}
+
+/** For one line in a list, where the help number at the end would only be cut off. */
+export function previewMessage(message: Message, lang: Lang) {
+  const text = renderMessage(message, lang), { support } = message.values;
+  const end = support ? help(support, lang) : "";
+  return end && text.endsWith(end) ? text.slice(0, -end.length) : text;
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createSeedState, type Message, type MessageTemplate } from "@/domain";
 import { messageDays } from "./days";
-import { recipientName, renderMessage, templates } from "./templates";
+import { previewMessage, recipientName, renderMessage, templates } from "./templates";
 
 let seq = 0;
 const now = () => new Date("2026-12-25T12:00:00Z");
@@ -35,6 +35,20 @@ describe("message wording", () => {
         const display = [recipientName(message, lang), renderMessage(message, lang)].join(" ")
           .replace(/\b(?:TR-|RF-)?ABU-\d+\b/g, "");
         expect(display, message.template).not.toMatch(lang === "en" ? /\p{Script=Arabic}/u : /[a-z]/i);
+      }
+    }
+  });
+  it("leaves only the help number out of a preview", () => {
+    for (const lang of ["en", "ar"] as const) {
+      for (const message of messages) {
+        const full = renderMessage(message, lang), preview = previewMessage(message, lang);
+        if (message.to.kind !== "buyer") expect(preview).toBe(full);
+        else {
+          expect(preview.length).toBeGreaterThan(20);
+          expect(full.startsWith(preview + " ")).toBe(true);
+          expect(preview).not.toContain(message.values.support);
+          expect(full.slice(preview.length)).toContain(message.values.support);
+        }
       }
     }
   });

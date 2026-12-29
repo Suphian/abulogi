@@ -11,7 +11,7 @@ import { Button, Field, Ltr, PhoneNumber, Row, Stack, Tag, Text, TextArea } from
 import { ProfileLink } from "@/ui/profile";
 import { Thread } from "@/ui/thread";
 import { channels, recipients, words } from "./strings";
-import { renderMessage } from "./templates";
+import { previewMessage, renderMessage } from "./templates";
 
 export function useParticipant() {
   const { t, say } = useLang();
@@ -23,8 +23,10 @@ export function useParticipant() {
 
 type ParcelLinks = Map<string, string>;
 
-export function MessageText({ message, language, links }: { message: Message; language: Lang; links?: ParcelLinks }) {
-  return renderMessage(message, language).split(/\u2066(.*?)\u2069/g)
+export function MessageText({ message, language, links, preview }: {
+  message: Message; language: Lang; links?: ParcelLinks; preview?: boolean;
+}) {
+  return (preview ? previewMessage : renderMessage)(message, language).split(/\u2066(.*?)\u2069/g)
     .map((part, i) => {
       if (i % 2 === 0) return part;
       const ids = part.split(", ");

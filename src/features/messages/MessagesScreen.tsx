@@ -56,7 +56,7 @@ function Updates({ userId }: { userId: string }) {
   }
 
   function preview(entry: ConversationEntry) {
-    return entry.type === "message" ? <MessageText message={entry.message} language={lang} />
+    return entry.type === "message" ? <MessageText message={entry.message} language={lang} preview />
       : <bdi>{say(entry.text)}</bdi>;
   }
 
