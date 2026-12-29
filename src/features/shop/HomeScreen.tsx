@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Money, ShopStatusPill } from "@/components";
 import { screens } from "@/components/strings";
 import { useNow } from "@/data";
-import { dayOf, parcelsFor, shopsFor, shopTotals } from "@/domain";
+import { boardStatusFor, dayOf, parcelsFor, shopsFor, shopTotals } from "@/domain";
 import { hasPayoutAccount } from "@/domain/signup";
 import { useLang } from "@/i18n";
 import { BarList, Ltr, Text, Workspace } from "@/ui";
@@ -23,7 +23,9 @@ export function HomeScreen() {
   const totals = shop && shopTotals(state, actor, shop.id, now);
   const needsBank = !!totals && totals.owedAgorot > 0 && !hasPayoutAccount(shop);
   const parcels = parcelsFor(state, actor).filter(p => p.shopId === shopId);
-  const rows = (filter: Filter) => shipmentSections(parcels, filter, "", null).flatMap(group => group.items);
+  const boards = new Map(parcels.filter(p => p.status === "submitted")
+    .map(p => [p.id, boardStatusFor(state, actor, p.id, now)]));
+  const rows = (filter: Filter) => shipmentSections(parcels, filter, "", null, boards).flatMap(group => group.items);
   const waiting = rows("waiting");
   const moving = rows("moving");
   const attention = rows("problem");
@@ -72,7 +74,7 @@ export function HomeScreen() {
               <Link key={p.id} className="ui-summary-item" href={shipmentPath(p.id)}>
                 <Icon name="exceptions" />
                 <span><Ltr>{p.id}</Ltr> · <bdi>{t(p.buyer.locality)}</bdi></span>
-                <ShopStatusPill parcel={p} />
+                <ShopStatusPill parcel={p} board={boards.get(p.id)} />
                 <Icon name="forward" />
               </Link>
             ))}

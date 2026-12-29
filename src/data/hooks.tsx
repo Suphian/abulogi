@@ -7,6 +7,7 @@ import {
 import { createSeedState, execute, type Actor, type Command, type ParcelPhoto, type Text2 } from "@/domain";
 import { photosFor } from "@/domain/photos";
 import { scopeState } from "@/domain/scope";
+import { nextShopReminderAt } from "@/domain/shopNotices";
 import { errorText, useLang } from "@/i18n";
 import { Notice, Skeleton, useToast } from "@/ui";
 import { stateKey } from "./storage";
@@ -58,15 +59,17 @@ function subscribe(listener: () => void) {
 // One timer for every relative timestamp, including long lists of stops.
 function Clock({ children }: { children: ReactNode }) {
   const [now, setNow] = useState(() => new Date());
+  const { user, state } = useData();
+  const deadline = user?.shopId ? nextShopReminderAt(state, { kind: "user", userId: user.id }, now) : Infinity;
   useEffect(() => {
     const tick = () => setNow(new Date());
-    const timer = window.setInterval(tick, 60_000);
+    const timer = window.setTimeout(tick, Math.min(60_000, deadline - Date.now()));
     document.addEventListener("visibilitychange", tick);
     return () => {
-      window.clearInterval(timer);
+      window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", tick);
     };
-  }, []);
+  }, [now, deadline]);
   return <ClockContext.Provider value={now}>{children}</ClockContext.Provider>;
 }
 

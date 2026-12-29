@@ -9,7 +9,7 @@ import { updateText } from "@/components/ParcelTrack";
 import { placeLabel, placeLine } from "@/components/PickupPlace";
 import { paymentWords, words as common } from "@/components/strings";
 import { useNow, useRun } from "@/data";
-import { balanceOf, dayOf, itemDue, issuesFor, nextStep, type Parcel } from "@/domain";
+import { balanceOf, boardStatusFor, dayOf, isEditable, itemDue, issuesFor, nextStep, type BoardStatus, type Parcel } from "@/domain";
 import { buyerPayment } from "@/domain/money";
 import { canChangePickup, pickupOf } from "@/domain/pickups";
 import { lateSince } from "@/domain/rules";
@@ -19,6 +19,7 @@ import {
 } from "@/i18n";
 import { Divider, Facts, Ltr, Pill, Row, Section, SignatureView, Stack, Text } from "@/ui";
 import { ParcelActions } from "./ParcelActions";
+import { BoardInfo, PickupStatus } from "./PickupStatus";
 import { pickupChoice } from "./places/choice";
 import { PickupMenu } from "./places/PickupMenu";
 import { placesWords } from "./places/strings";
@@ -32,6 +33,9 @@ type Props = { parcel: Parcel; panel?: boolean };
 export function ShipmentDetails({ parcel, panel }: Props) {
   const { t, say } = useLang();
   const now = useNow();
+  const { state, actor } = useShop();
+  const board = boardStatusFor(state, actor, parcel.id, now);
+  const pickup = isEditable(parcel) && !parcel.hold ? board : null;
   const { buyer } = parcel;
   const address = [t(buyer.locality), say(buyer.landmark)].filter(Boolean);
 
@@ -39,16 +43,15 @@ export function ShipmentDetails({ parcel, panel }: Props) {
     <div className={panel ? "grid grid-cols-1 gap-4 p-4 pb-8" : "grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-x-9"}>
       <Stack gap={3}>
         {panel && <Text as="h2" strong className="hidden lg:block lg:ps-9"><Ltr>{parcel.id}</Ltr></Text>}
-        <Row gap={2} className="justify-between">
-          <Text as="h2" strong size={panel ? "lead" : "title"}><bdi>{say(parcel.contents)}</bdi></Text>
-          <Row gap={1}>
-            <ShopStatusPill parcel={parcel} />
-            {lateSince(parcel, now) && <Pill tone="warn">{t(runTiming.late)}</Pill>}
-            {parcel.fragile && <FragileMark />}
-          </Row>
+        <Row gap={1}>
+          <ShopStatusPill parcel={parcel} board={pickup} />
+          {lateSince(parcel, now) && <Pill tone="warn">{t(runTiming.late)}</Pill>}
+          {parcel.fragile && <FragileMark />}
         </Row>
+        {pickup && <PickupStatus board={pickup} parcel={parcel} />}
+        <Text as="h2" strong size={panel ? "lead" : "title"}><bdi>{say(parcel.contents)}</bdi></Text>
         <Section compact>
-          <ProgressFacts parcel={parcel} />
+          <ProgressFacts parcel={parcel} onBoard={!!pickup} board={board} />
         </Section>
       </Stack>
       {!panel && <ShipmentMap parcel={parcel} />}
@@ -159,7 +162,7 @@ function ShipmentRecords({ parcel, panel }: Props) {
 
 const paymentLabels = { ...paymentWords, nothing_due: words.nothingDue, waived: common.waived };
 
-function ProgressFacts({ parcel }: Props) {
+function ProgressFacts({ parcel, onBoard, board }: Props & { onBoard: boolean; board: BoardStatus | null }) {
   const { t, lang, say } = useLang();
   const { state, allowed } = useShop();
   const run = useRun();
@@ -183,17 +186,20 @@ function ProgressFacts({ parcel }: Props) {
         ? <div className="-my-2.5 -ms-2"><PickupMenu place={place} onChange={value => {
           run({ type: "changePickup", parcelId: parcel.id, pickup: pickupChoice(value)! }, { success: placesWords.changed });
         }} /></div> : <bdi>{placeLine(place, t)}</bdi> },
-      ...(active ? [{ key: "next", label: t(words.next), value: <NextStepText parcel={parcel} /> }] : []),
+      ...(!onBoard && board?.driver ? [
+        { key: "driver", label: t(common.driver), value: <BoardInfo board={board} /> },
+      ] : []),
+      ...(active && !onBoard ? [{ key: "next", label: t(words.next), value: <NextStepText parcel={parcel} /> }] : []),
       ...(parcel.deliveredAt ? [
         { key: "delivered", label: t(words.delivered), value: <When at={parcel.deliveredAt} /> },
-      ] : active && parcel.status !== "returning" ? [
+      ] : active && parcel.status !== "returning" && (!onBoard || parcel.window) ? [
         { key: "window", label: t(words.window), value: <WindowText window={parcel.window} /> },
       ] : []),
       ...(latest && latest.update ? [
         { key: "update", label: t(words.driverUpdate), value: <>{updateText(latest.update, lang)}
           <Text tone="muted" className="block sm:inline-block sm:ms-2"><When at={latest.at} relative /></Text></> },
       ] : []),
-      { key: "payment", ...paymentRow },
+      ...(!onBoard || payment.status !== "unpaid" ? [{ key: "payment", ...paymentRow }] : []),
       ...(hold && hold.reason !== "buyer_refused" ? [
         { key: "hold", label: t(words.reason), value: t(holdReason[hold.reason]) },
       ] : []),

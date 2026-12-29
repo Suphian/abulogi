@@ -332,7 +332,7 @@ export const names = {
   "launch.pending": { en: "Shop sees delivery before payment", ar: "يرى المتجر التسليم قبل التحويل" },
   "launch.transfer": { en: "Match the carrier transfer before Paid", ar: "مطابقة حوالة شركة النقل قبل الدفع" },
   "launch.once": { en: "No retyping between teams", ar: "انتقال الطلب دون إعادة إدخاله" },
-  "launch.fee": { en: "No extra delivery charge at the door", ar: "لا أجرة توصيل إضافية عند الاستلام" },
+  "launch.fee": { en: "Buyer sees the delivery fee first", ar: "يرى المشتري أجرة التوصيل مسبقًا" },
   "logistics.where": { en: "Where is the parcel?", ar: "أين الطرد؟" },
   "logistics.holder": { en: "Who has it now?", ar: "مع من الطرد الآن؟" },
   "logistics.next": { en: "What moves next?", ar: "ما الخطوة التالية؟" },

@@ -2,8 +2,8 @@
 
 import { redirect, usePathname, useRouter, useSearchParams } from "next/navigation";
 import { startTransition, Suspense, useEffect, useOptimistic, useState } from "react";
-import { HolderText, parcelLine, useParcelOptions, When } from "@/components";
-import { isEditable, parcelsFor, type Parcel } from "@/domain";
+import { FragileNote, HolderText, parcelLine, useParcelOptions, When } from "@/components";
+import { boardStatusFor, isEditable, parcelsFor, type Parcel } from "@/domain";
 import { driverUpdateKind, holdReason, searchLocalizedParcels, useLang } from "@/i18n";
 import {
   Button, Chips, EmptyState, GroupedList, SearchInput, Skeleton,
@@ -17,12 +17,13 @@ import { pickupQrPath } from "./pickupQr";
 import {
   bucket, filterHref, filters, shipmentFilter, shipmentQuery, shipmentSections, type Filter,
 } from "./presentation";
+import { BoardInfo, PickupTime } from "./PickupStatus";
 import { inspection } from "./returns/strings";
 import { shipmentPath, useShop } from "./shop";
 import { words } from "./strings";
 
 const shapes: Record<ReturnType<typeof bucket>, StateShape> = {
-  problems: "stopped", refused: "stopped", returnAsked: "back", returning: "back",
+  noTakers: "stopped", problems: "stopped", refused: "stopped", returnAsked: "back", returning: "back",
   moving: "moving", collectedAtShop: "third", pickup: "empty", finding: "dashed",
   delivered: "done", returned: "closed", cancelled: "closed",
 };
@@ -59,36 +60,48 @@ function ListView() {
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const choices: readonly Filter[] = filter === "returned" ? [...filters, "returned"] :
     !query && parcels.length <= 1 ? filters.filter(key => key === "all" || key === "returns" || key === filter) : filters;
-  const sections = shipmentSections(parcels, filter, query, null);
+  const boards = new Map(parcels.filter(isEditable)
+    .map(p => [p.id, boardStatusFor(state, actor, p.id, options.now)]));
+  const sections = shipmentSections(parcels, filter, query, null, boards);
   const editable = sections.flatMap(section => section.items).filter(isEditable);
   const selected = editable.filter(p => checked.includes(p.id));
   const codes = editable.length === 1 ? editable : selected;
 
   function filterBy(key: Filter, search = query) {
+    setChecked([]);
     startTransition(() => {
       setQuery(search);
       if (key === filter) changeParams({ q: search, parcel: null });
       else router.push(filterHref(key, search));
     });
-    setChecked([]);
   }
 
   function line(p: Parcel) {
+    const board = boards.get(p.id);
+    const key = bucket(p, board);
     const check = isEditable(p) && editable.length > 1 ? {
       label: t(words.select, { id: p.id }), checked: checked.includes(p.id),
       onChange: (on: boolean) => setChecked(ids => on ? [...ids, p.id] : ids.filter(id => id !== p.id)),
     } : undefined;
     const row = parcelLine(p, { ...options, shop: true, check, href: shipmentPath(p.id) + context });
+    const icon = <StateIcon shape={shapes[key]} label={t(words[key])} />;
+    const fragile = p.fragile && <FragileNote />;
+    if (board && (key === "finding" || key === "pickup" || key === "noTakers")) return {
+      ...row, key: p.id, icon, priorityNote: true,
+      note: <>{fragile}<BoardInfo board={board} /></>,
+      meta: row.meta?.map(column => ({ ...column, phone: false })),
+      endNote: p.pickupAt ? <PickupTime parcel={p} compact /> : undefined,
+    };
     const update = p.history.findLast(event => event.update)?.update;
-    const group = bucket(p);
-    const travelling = group === "collectedAtShop" || group === "moving" || p.status === "returning";
+    const travelling = key === "collectedAtShop" || key === "moving" || p.status === "returning";
     const delay = travelling && update && ["running_late", "checkpoint", "road_closed"].includes(update.kind);
     const reason = p.hold && p.buyerReply.state !== "refused" && t(holdReason[p.hold.reason]);
     const received = p.returnedTo;
     return {
-      ...row, key: p.id,
-      note: received ? <bdi>{say(p.buyer.name)}</bdi> : reason || (delay ? t(driverUpdateKind[update.kind]) :
-        (travelling ? <HolderText parcel={p} shop /> : <bdi>{say(p.buyer.name)}</bdi>)),
+      ...row, key: p.id, icon,
+      priorityNote: p.fragile,
+      note: <>{fragile}{received ? <bdi>{say(p.buyer.name)}</bdi> : reason || (delay ? t(driverUpdateKind[update.kind]) :
+        (travelling ? <HolderText parcel={p} shop /> : <bdi>{say(p.buyer.name)}</bdi>))}</>,
       tags: p.hold ? undefined : row.tags,
       ...(received && {
         end: <bdi>{t(words.received, { name: say(received.name) })}</bdi>,

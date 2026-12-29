@@ -1,8 +1,9 @@
 "use client";
 
 import { Icon } from "@/ui/icons";
-import { shopLabel, type MoneyStatus, type Parcel, type ParcelStatus, type ShopLabel } from "@/domain";
+import { shopLabel, type BoardStatus, type MoneyStatus, type Parcel, type ParcelStatus, type ShopLabel } from "@/domain";
 import { holdReason, moneyStatus, parcelStatus, shopLabelText, useLang } from "@/i18n";
+import { words as shipment } from "@/features/shop/strings";
 import { Pill, type Tone } from "@/ui";
 
 const parcelTone: Record<ParcelStatus, Tone> = {
@@ -49,9 +50,13 @@ export function MoneyStatusPill({ status }: { status: MoneyStatus }) {
   return <Pill tone={moneyTone[status]}>{t(moneyStatus[status])}</Pill>;
 }
 
-export function ShopStatusPill({ parcel }: { parcel: Parcel }) {
+export function ShopStatusPill({ parcel, board }: { parcel: Parcel; board?: BoardStatus | null }) {
   const { t } = useLang();
   const label = shopLabel(parcel);
+  if (parcel.status === "delivered" && (label === "paid" || label === "refunded")) {
+    return <Pill tone={shopTone[label]}>{t(shipment.delivered)} · {t(shopLabelText[label])}</Pill>;
+  }
+  if (board?.state === "no_takers") return <Pill tone="warn">{t(shipment.noTakers)}</Pill>;
   return <Pill tone={shopTone[label]}>{t(shopLabelText[label])}</Pill>;
 }
 

@@ -169,7 +169,7 @@ describe("work waiting for this person", () => {
     const problems = orderedProblems(exceptionsFor(state, { kind: "user", userId: "u-dispatch" }, now));
     expect(menuFor("dispatch", "/dispatch").counts).toEqual({ exceptions: problems.length });
     expect(menuFor("admin", "/office/users").counts).toEqual({});
-    expect(menuFor("shop-shoes", "/shop").counts).toEqual({});
+    expect(menuFor("shop-shoes", "/shop").counts).toEqual({ shipments: 1 });
     expect(menuFor("driver-1", "/driver").counts.stops).toBeGreaterThan(0);
   });
 

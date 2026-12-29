@@ -29,7 +29,7 @@ export function acceptPickup(ctx: Context, p: Parcel, assignee: NonNullable<Parc
     ctx.event(p, "confirmed", { place: shopTown(ctx, p) });
     ctx.notify(p, "buyer_confirm_request", "buyer");
   }
-  if (changed) ctx.notify(p, "pickup_accepted", "shop");
+  if (changed) ctx.notify(p, "pickup_accepted", "shop", { pickupAt: p.pickupAt ?? "" });
 }
 
 function assign(ctx: Context, parcels: Parcel[], to: User | null, moving = new Set(parcels)) {

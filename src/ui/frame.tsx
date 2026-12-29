@@ -30,11 +30,13 @@ export function useBack(above?: string) {
 }
 
 function NavLink({ href, label, active, icon, count }: NavItem) {
+  const countId = useId();
   return (
-    <Link href={href} className="ui-nav-link" aria-current={active ? "page" : undefined}>
+    <Link href={href} className="ui-nav-link" aria-current={active ? "page" : undefined}
+      aria-label={label} aria-describedby={count != null ? countId : undefined}>
       <span className="ui-icon" aria-hidden="true">{icon}</span>
       <span>{label}</span>
-      {count != null && <span className="ui-count">{count}</span>}
+      {count != null && <span id={countId} className="ui-count">{count}</span>}
     </Link>
   );
 }

@@ -190,7 +190,7 @@ export type EmptyStateProps = { title: ReactNode; detail?: ReactNode; action?: R
 export type SkeletonProps = { lines?: number; className?: string; label?: string };
 export type ToastProviderProps = { children: ReactNode };
 /** const toast = useToast(); toast(message, "good"); */
-export type Toast = (message: string, tone?: Tone) => void;
+export type Toast = (message: ReactNode, tone?: Tone, link?: { href: string; signal: AbortSignal }) => void;
 
 export type SignaturePadProps = {
   value: string;
@@ -230,6 +230,8 @@ export type LineProps = {
   check?: { checked: boolean; label: string; onChange: (checked: boolean) => void };
   /** A menu or a button that does not open the row. */
   action?: ReactNode;
+  /** Keep key information visible beside an open panel. */
+  priorityNote?: boolean;
   /** Keep the note under the title on laptops too: a person or a place in a panel, not a table row. */
   stacked?: boolean;
 };

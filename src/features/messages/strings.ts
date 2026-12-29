@@ -1,6 +1,7 @@
 import type { Message, MessageTemplate, Text2 } from "@/domain";
 
 export const words = {
+  pickupAt: { en: "Pickup at {time}.", ar: "موعد الاستلام {time}." },
   chats: { en: "Chats", ar: "المحادثات" },
   updates: { en: "Delivery updates", ar: "تحديثات التوصيل" },
   supportChat: { en: "Customer support", ar: "خدمة العملاء" },
@@ -88,8 +89,8 @@ export const copy: Record<MessageTemplate, Text2> = {
     ar: "لم يقبل أي سائق توصيل الطرد {id} بعد. جرّب رفع أجرة التوصيل إلى {amount}.",
   },
   pickup_accepted: {
-    en: "Pickup confirmed for {id}. Delivery is set for {window}. Show the driver the pickup QR code in My shipments.",
-    ar: "تم تأكيد استلام الطرد {id}. موعد التوصيل {window}. اعرض رمز الاستلام للسائق من شحناتي.",
+    en: "Pickup confirmed for {id}. {pickup}Delivery {window}. Show the driver the pickup QR code.",
+    ar: "تم تأكيد استلام الطرد {id}. {pickup}موعد التوصيل {window}. اعرض رمز الاستلام للسائق.",
   },
   pickup_cancelled_shop: {
     en: "Pickup cancelled for {id}. We’re looking for another driver.",
