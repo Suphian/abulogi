@@ -1,5 +1,5 @@
 import { fail, required, type Context } from "./context";
-import { balanceOf, type shiftAmounts } from "./money";
+import { balanceOf, sharesFor, type shiftAmounts } from "./money";
 import { dayOf, isAmount, normalized } from "./rules";
 import type { AppState, Assignee, MoneyEntry, Parcel, ReceiptInput } from "./types";
 
@@ -37,7 +37,7 @@ export function collect(ctx: Context, p: Parcel, receipt: ReceiptInput, later: b
   if (!amount || !isAmount(amount)) fail("bad_amount", "amountAgorot");
   if (amount > balance) fail("amount_mismatch", "amountAgorot");
   const partial = amount < balance;
-  if (partial && !later) {
+  if (partial && !office) {
     if (!ctx.state.settings.allowPartPayment) fail("part_payment_off");
     if (!reason?.trim()) fail("part_reason_required", "partReason");
   }
@@ -50,7 +50,7 @@ export function collect(ctx: Context, p: Parcel, receipt: ReceiptInput, later: b
 
 export function handOver(ctx: Context, source: Assignee, parcels: Parcel[], receivedAgorot: number,
                          note?: string, reference?: string, method?: MoneyEntry["method"],
-                         shift?: ReturnType<typeof shiftAmounts>) {
+                         shift?: ReturnType<typeof shiftAmounts>, feeBankId?: string) {
   if (!isAmount(receivedAgorot)) fail("bad_amount", "receivedAgorot");
   const id = ctx.env.newId();
   const parcelIds: string[] = [], entryIds: string[] = [];
@@ -85,7 +85,11 @@ export function handOver(ctx: Context, source: Assignee, parcels: Parcel[], rece
     note = required(note, "note");
   }
   ctx.state.remittances.push({ id, source, parcelIds, entryIds, expectedAgorot, receivedAgorot,
-    ...(shift && { keptAgorot, driverFees: shift.driverFees, driverOwedAgorot: shift.driverOwedAgorot }),
+    ...(shift && { keptAgorot, feeBankId, driverFees: shift.driverFees, driverOwedAgorot: shift.driverOwedAgorot }),
     status: entryIds.length || receivedAgorot ? "submitted" : "matched", createdAt: ctx.at, day: dayOf(new Date(ctx.at)), createdBy: ctx.by, note, reference, method });
   ctx.audit("remittance", id);
+  // A mixed shift records the fees on its cash handover. Only link the bank
+  // transfer if one of its receipts actually earned part of those fees.
+  if (method === "electronic" && !shift &&
+    parcels.some(p => sharesFor(p, e => e.remittanceId === id, false).feeAgorot > 0)) return id;
 }

@@ -1,7 +1,7 @@
 import { has } from "./access";
 import { fail, required, type Context, type Handlers } from "./context";
 import { addEntry, bankReference, handOver } from "./entries";
-import { balanceOf, isOverdue, outstanding, payable, payoutLineFor, payoutTotals } from "./money";
+import { balanceOf, canSettleFees, overdueByShop, payable, payoutLineFor, payoutTotals, sharesFor } from "./money";
 import { dayOf, isAmount, isDay } from "./rules";
 import { hasPayoutAccount } from "./signup";
 import type { Parcel, Payout, Shop } from "./types";
@@ -15,7 +15,15 @@ function match(ctx: Context, id: string, resolving: boolean, note?: string) {
   r.matchedAt = ctx.at;
   r.matchedBy = ctx.by;
   ctx.audit("remittance", id);
-  for (const p of ctx.parcels(r.parcelIds)) {
+  const parcels = ctx.parcels(r.parcelIds);
+  // A carrier transfers the full amount. Finance pays its fee after matching.
+  if (!short && r.source.kind === "carrier") {
+    r.driverFees = parcels.map(p => ({
+      parcelId: p.id, amountAgorot: sharesFor(p, e => e.remittanceId === id, false).feeAgorot,
+    }));
+    r.driverOwedAgorot = r.driverFees.reduce((sum, fee) => sum + fee.amountAgorot, 0);
+  }
+  for (const p of parcels) {
     for (const e of p.entries.filter(e => e.remittanceId === id)) {
       e.stage = short ? "short" : "reconciled";
       ctx.money(p, short ? "shortage_flagged" : resolving ? "shortage_resolved" : "reconciled", e.amountAgorot, note);
@@ -47,6 +55,12 @@ function moveLines(ctx: Context, batch: Payout, move: "reserve" | "release" | "s
     ctx.money(p, move === "reserve" ? "added_to_payout" : move === "release" ? "removed_from_payout" : "paid_out",
       line.netAgorot);
   }
+}
+
+function release(ctx: Context, batch: Payout, note: string | null) {
+  batch.rejection = { at: ctx.at, by: ctx.by, note };
+  batch.status = "rejected";
+  moveLines(ctx, batch, "release");
 }
 
 function notices(ctx: Context, shop: Shop, parcelIds: string[], amount: number, paid?: Payout) {
@@ -113,7 +127,7 @@ export const finance = {
   },
   markDriverPaid(ctx, { remittanceId }) {
     const r = ctx.state.remittances.find(r => r.id === remittanceId) ?? fail("not_found");
-    if (!r.driverOwedAgorot || r.driverPaid || r.status !== "matched") fail("wrong_status");
+    if (!canSettleFees(r, ctx.state.remittances)) fail("wrong_status");
     r.driverPaid = { at: ctx.at, by: ctx.by };
     ctx.audit("remittance", r.id);
   },
@@ -144,12 +158,22 @@ export const finance = {
   },
   rejectPayout(ctx, { payoutId, note }) {
     const batch = payout(ctx, payoutId, "prepared", "approved");
-    batch.rejection = { at: ctx.at, by: ctx.by, note: required(note, "note") };
-    batch.status = "rejected";
-    moveLines(ctx, batch, "release");
+    release(ctx, batch, required(note, "note"));
   },
   confirmPayoutSent(ctx, { payoutId, reference }) {
     const batch = payout(ctx, payoutId, "approved");
+    // Reserved entries are already in the approved total. Recheck only changes to
+    // those shipments and deductions that must accompany this shop's next payout.
+    const selected = new Set(batch.lines.map(l => l.parcelId));
+    const changed = ctx.state.parcels.some(p => {
+      if (p.shopId !== batch.shopId || !payable(p)) return false;
+      const adjustment = payoutLineFor(p).netAgorot;
+      return adjustment < 0 || (adjustment > 0 && selected.has(p.id));
+    });
+    if (changed) {
+      release(ctx, batch, null);
+      return;
+    }
     const shop = ctx.state.shops.find(s => s.id === batch.shopId)!;
     if (!hasPayoutAccount(shop)) fail("no_bank_details");
     batch.reference = bankReference(ctx.state, reference);
@@ -160,12 +184,13 @@ export const finance = {
   },
   sendOverdueNotices(ctx) {
     const now = new Date(ctx.at);
+    const overdue = overdueByShop(ctx.state.parcels, ctx.state.settings, now);
     ctx.audit("settings", "company");
     for (const shop of ctx.state.shops) {
       if (ctx.state.messages.some(m => m.template === "payout_overdue_shop" &&
         m.values.shopId === shop.id && dayOf(new Date(m.at)) === dayOf(now))) continue;
-      const due = ctx.state.parcels.filter(p => p.shopId === shop.id && isOverdue(p, ctx.state.settings, now));
-      if (due.length) notices(ctx, shop, due.map(p => p.id), due.reduce((sum, p) => sum + outstanding(p), 0));
+      const due = overdue.get(shop.id);
+      if (due) notices(ctx, shop, due.parcelIds, due.amountAgorot);
     }
   },
 } satisfies Partial<Handlers>;

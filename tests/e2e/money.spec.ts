@@ -98,3 +98,63 @@ test("a prepaid item still has a delivery receipt and an electronic fee payable 
   await expect(page.getByText("Paid to driver", { exact: true })).toBeVisible();
   await expect(button(page, "Mark driver paid")).toHaveCount(0);
 });
+
+test("a refund during confirmation releases the payout for a fresh approval", async ({ page, context }) => {
+  await start(page, "Yazan");
+  await page.goto("/office/settlements?status=approved");
+  await button(page, /^Wasla Phone Accessories /).click();
+  await field(page, "Transfer reference").fill("NEVER-SENT");
+  await button(page, "Mark as sent").click();
+  const confirm = page.getByRole("dialog", { name: "Mark as sent" });
+  await expect(confirm).toBeVisible();
+
+  const office = await context.newPage();
+  await start(office, "Yazan");
+  await office.goto("/office/money?parcel=ABU-1005&action=refund");
+  await field(office, "Refund number").fill("LATE-REFUND");
+  await field(office, "Reason").fill("Full refund");
+  await button(office, "Issue refund").click();
+  await button(office.getByRole("dialog", { name: "Issue refund" }), "Confirm").click();
+  await expect(office.getByText("LATE-REFUND", { exact: true })).toBeVisible();
+  await button(confirm, "Confirm").click();
+  await expect(page.getByText(/The amount changed, so prepare/)).toBeVisible();
+  await expect(button(page, "Mark as sent")).toHaveCount(0);
+  await expect(page.getByText("NEVER-SENT")).toHaveCount(0);
+});
+
+test("finance matches the full carrier transfer and settles the fee once", async ({ page }) => {
+  await start(page, "Yazan");
+  await page.goto("/office/close?new=1");
+  await page.getByRole("checkbox", { name: "ABU-1015" }).check();
+  await field(page, "Amount received").fill("141");
+  await field(page, "Transfer reference").fill("CARRIER-141");
+  await button(page, "Save transfer").click();
+  await button(page.getByRole("dialog", { name: "Save transfer" }), "Confirm").click();
+  const pay = button(page, "Mark carrier paid");
+  await expect(pay).toHaveCount(0);
+  await button(page, "Match").click();
+  await pay.click();
+  const confirm = page.getByRole("dialog", { name: "Mark carrier paid" });
+  await expect(confirm).toContainText("₪23");
+  await button(confirm, "Confirm").click();
+  await expect(page.getByText("Paid to carrier", { exact: true })).toBeVisible();
+  await expect(pay).toHaveCount(0);
+});
+
+test("an older edit cannot replace a newer fee, even after restoring a draft", async ({ page, context }) => {
+  const path = "/shop/shipments/ABU-1031";
+  await start(page, "Sameer");
+  await page.goto(path + "/edit");
+  await field(page, "Landmark").fill("Second gate");
+  const newer = await context.newPage();
+  await start(newer, "Sameer");
+  await newer.goto(path + "/edit");
+  await field(newer, "Delivery fee").fill("32");
+  await button(newer, "Save changes").click();
+  await expect(newer).toHaveURL(path);
+  await button(page, "Save changes").click();
+  await expect(page.getByText(/The delivery fee changed/).first()).toBeVisible();
+  await page.reload();
+  await expect(field(page, "Delivery fee")).toHaveValue("32");
+  await expect(field(page, "Landmark")).toHaveValue("Second gate");
+});

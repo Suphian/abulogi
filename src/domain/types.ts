@@ -501,6 +501,8 @@ export interface Remittance {
   entryIds: Id[];
   /** Shift fees are recorded once, including returns and fees earned from bank receipts. */
   driverFees?: { parcelId: Id; amountAgorot: Agorot }[];
+  /** Bank receipts that also contributed fees to this cash handover. */
+  feeBankId?: Id;
   keptAgorot?: Agorot;
   driverOwedAgorot?: Agorot;
   driverPaid?: { at: IsoTime; by: Id };
@@ -545,7 +547,8 @@ export interface Payout {
   /** Never the same person as preparedBy. */
   approvedBy?: Id;
   approvedAt?: IsoTime;
-  rejection?: { by: Id; at: IsoTime; note: string };
+  /** A null note means the amount changed before the transfer. */
+  rejection?: { by: Id; at: IsoTime; note: string | null };
   /** Bank transfer reference. Unique. */
   reference?: string;
   paidAt?: IsoTime;
@@ -700,7 +703,7 @@ export type Command =
   | { type: "createParcel"; submitKey: string; draft: ParcelDraft; sendTracking?: boolean; customerId?: Id; updateCustomer?: Id }
   | { type: "importOrders"; rows: ParcelDraft[] }
   | { type: "inspectReturn"; parcelId: Id; condition: "sellable" | "damaged" | "missing" }
-  | { type: "editParcel"; parcelId: Id; draft: ParcelDraft; customerId?: Id; updateCustomer?: Id }
+  | { type: "editParcel"; parcelId: Id; draft: ParcelDraft; expectedFeeAgorot?: Agorot; customerId?: Id; updateCustomer?: Id }
   | { type: "cancelParcel"; parcelId: Id; reason: string } // before pickup only
   | { type: "requestReturn"; parcelId: Id; reason: string } // after pickup
   | { type: "changePickup"; parcelId: Id; pickup: PickupChoice } // until a driver accepts
@@ -744,7 +747,7 @@ export type Command =
       /** Required when the receipt is for less than the amount due. */
       partReason?: string;
     }
-  | { type: "recordPayment"; parcelId: Id; receipt: ReceiptInput } // the balance, paid later
+  | { type: "recordPayment"; parcelId: Id; receipt: ReceiptInput; partReason?: string } // the balance, paid later
   | { type: "reportFailure"; parcelId: Id; reason: FailureReason; owner: FailureOwner; note?: string }
   | { type: "handBackReturn"; parcelId: Id; receivedBy: string }
   | { type: "endShift"; countedAgorot: Agorot; note?: string; carry?: { parcelIds: Id[]; until: Day; reason: string } }
@@ -816,6 +819,7 @@ export type ErrorCode =
   | "amount_over_limit"
   | "amount_mismatch" // more than the amount due, or a carrier row that does not match
   | "part_payment_off"
+  | "fee_changed"
   | "part_reason_required"
   | "nothing_owed"
   | "refund_too_large"

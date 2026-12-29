@@ -96,7 +96,7 @@ export const sentences: Record<AuditEntry["action"], Text2> = {
   recordCarrierTransfer: { en: "{who} recorded a carrier transfer", ar: "{who} · سُجّلت حوالة من شركة النقل" },
   issueRefund: { en: "{who} refunded the buyer for {what}", ar: "{who} · أُعيد مبلغ للمستلم عن الطرد {what}" },
   waiveBalance: { en: "{who} waived the balance on {what}", ar: "{who} · أُعفي المستلم من المتبقي على الطرد {what}" },
-  markDriverPaid: { en: "{who} marked the driver paid", ar: "{who} · تم تأكيد الدفع للسائق" },
+  markDriverPaid: { en: "{who} confirmed the fee payment", ar: "{who} · تم تأكيد دفع الأجرة" },
   matchRemittance: { en: "{who} matched a handover to its receipts", ar: "{who} · طُوبق المبلغ المسلّم مع الإيصالات" },
   resolveShortage: { en: "{who} settled a shortage", ar: "{who} · سُوّي النقص في المبلغ المسلّم" },
   preparePayout: { en: "{who} prepared a payout for {what}", ar: "{who} · جُهّزت دفعة لمتجر {what}" },

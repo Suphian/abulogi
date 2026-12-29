@@ -3,9 +3,10 @@
 import { Money, SimulatedNote, When } from "@/components";
 import { useWorkspaceMenu } from "@/components/Shell";
 import {
-  isOverdue, parcelsFor, payableParcels, payoutLineFor, payoutsFor, shopTotals,
+  parcelsFor, payableParcels, payoutLineFor, payoutsFor,
   type Payout, type Shop,
 } from "@/domain";
+import { overdueByShop } from "@/domain/money";
 import { plural } from "@/i18n";
 import { Button, Chips, EmptyState, GroupedList, Ltr, StateIcon, type LineGroup } from "@/ui";
 import { Icon } from "@/ui/icons";
@@ -36,11 +37,11 @@ export function useBatchLine() {
 
 export function useShopLines() {
   const { state, actor, shops, params, t, lang, now } = useOffice();
-  const overdue = new Set(parcelsFor(state, actor).filter(p => isOverdue(p, state.settings, now)).map(p => p.shopId));
+  const overdue = overdueByShop(parcelsFor(state, actor), state.settings, now);
   return (due: boolean, choose: (s: Shop) => void) => shops.flatMap(shop => {
     if (due && !overdue.has(shop.id)) return [];
     const ready = payableParcels(state, actor, shop.id);
-    const amount = due ? shopTotals(state, actor, shop.id, now)!.overdueAgorot
+    const amount = due ? overdue.get(shop.id)!.amountAgorot
       : ready.reduce((sum, p) => sum + payoutLineFor(p).netAgorot, 0);
     const line = {
       key: shop.id, icon: <Icon name="shop" />, title: t(shop.name),

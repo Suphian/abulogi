@@ -120,7 +120,10 @@ test("a part payment leaves a balance that can be collected later", async ({ pag
   await stop(page, id);
   await page.getByRole("link", { name: "Record the rest" }).click();
   await expect(page.getByRole("main")).toContainText("₪60");
+  await field(page, "Amount collected").fill("30");
+  await expect(field(page, "Why only part?")).toBeVisible();
   await field(page, "Amount collected").fill("60");
+  await expect(field(page, "Why only part?")).toHaveCount(0);
   await field(page, "Receipt number").fill("REST-60");
   await button(page, "Record the rest").click();
   await expect(page.getByRole("heading", { name: "Payment recorded" })).toBeVisible();

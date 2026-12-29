@@ -71,7 +71,7 @@ function Collection({ draftKey, parcel, due, rest, onSaved }: {
   const [draft, setDraft] = useState(() => storage.read() ?? emptyDraft);
   const [attempted, setAttempted] = useState(false);
   const [error, setError] = useState<DomainError>();
-  const hint = paymentHint(draft.amount, due, rest || settings.allowPartPayment);
+  const hint = paymentHint(draft.amount, due, settings.allowPartPayment);
   const messages = {
     empty: words.nothing, zero: words.nothing, invalid: errorText.bad_amount,
     over: words.over, full: errorText.part_payment_off,
@@ -90,15 +90,16 @@ function Collection({ draftKey, parcel, due, rest, onSaved }: {
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setAttempted(true);
-    if (hint.error || !draft.number.trim() || (!rest && partial && !draft.partReason.trim())) return;
+    if (hint.error || !draft.number.trim() || (partial && !draft.partReason.trim())) return;
     if (!rest && (!draft.signedBy.trim() || !draft.signaturePath)) return;
     const receipt = hint.amount !== undefined ? {
       method: draft.method, number: draft.number, amountAgorot: hint.amount, paper: draft.paper,
     } : undefined;
     const parcelId = parcel.id;
-    const result = run(rest && receipt ? { type: "recordPayment", parcelId, receipt } : {
+    const partReason = partial ? draft.partReason.trim() : undefined;
+    const result = run(rest && receipt ? { type: "recordPayment", parcelId, receipt, partReason } : {
       type: "completeDelivery", parcelId, signedBy: draft.signedBy, signaturePath: draft.signaturePath,
-      receipt, partReason: partial ? draft.partReason.trim() : undefined,
+      receipt, partReason,
     }, { success: rest ? words.paymentSaved : words.delivered });
     if (!result.ok) return setError(result.error);
     storage.write(null);
@@ -134,12 +135,10 @@ function Collection({ draftKey, parcel, due, rest, onSaved }: {
               <Text tone="warn">{t(words.still)}</Text>
               <Money agorot={hint.remaining!} />
             </Row>
-            {!rest && (
-              <Field label={t(words.part)} error={attempted && !draft.partReason.trim() && t(errorText.part_reason_required)}>
-                <TextInput required dir="auto" value={draft.partReason}
-                  onChange={e => change({ partReason: e.currentTarget.value })} />
-              </Field>
-            )}
+            <Field label={t(words.part)} error={attempted && !draft.partReason.trim() && t(errorText.part_reason_required)}>
+              <TextInput required dir="auto" value={draft.partReason}
+                onChange={e => change({ partReason: e.currentTarget.value })} />
+            </Field>
           </>
         )}
         <Field label={t(words.receipt)} error={error?.field === "number" ? t(errorText[error.code])
