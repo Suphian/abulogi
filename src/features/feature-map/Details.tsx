@@ -1,4 +1,5 @@
 import { useAppState } from "@/data";
+import { demoPeople } from "@/domain/seed";
 import { useLang } from "@/i18n";
 import { Divider, Facts, Ltr, Stack, Text } from "@/ui";
 import { Actions } from "./Actions";
@@ -8,7 +9,7 @@ import { areas, statuses, words } from "./strings";
 export function Details({ item }: { item: Item }) {
   const { t } = useLang();
   const { users } = useAppState();
-  const person = "person" in item && users.find(u => u.id === item.person);
+  const person = "person" in item && (users.length ? users : demoPeople).find(u => u.id === item.person);
   return (
     <Stack gap={4} className="p-4 lg:pt-14">
       <Text tone="muted"><Ltr>{item.id}</Ltr></Text>

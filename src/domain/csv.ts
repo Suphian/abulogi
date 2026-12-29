@@ -1,7 +1,7 @@
 import { active, assigned, dispatchScope, has, seesShopMoney } from "./access";
 import type { DomainApi } from "./api";
 import { windowText } from "./context";
-import { contactText } from "./identity";
+import { manifestRow } from "./contacts";
 import { balanceOf, sharesFor, stopCollection } from "./money";
 import { parcelsFor } from "./reads";
 import { moneyLedger } from "./reports";
@@ -50,7 +50,7 @@ export const manifestCsv: DomainApi["manifestCsv"] = (s, a, driverId, day) => {
     !s.users.some(d => d.id === driverId && has(d, "driver"))) return null;
   const stops = parcelsFor(s, a).filter(p => dispatchScope(u, p.buyer.areaId) && isOpen(p) &&
     assigned(p, driverId) && p.window?.day === day).sort((x, y) => (x.stopOrder ?? 0) - (y.stopOrder ?? 0));
-  return csv([["Stop", "Parcel", "Window", "Buyer", "Phone", "Locality", "Landmark", "Due ILS"],
-    ...stops.map(p => [p.stopOrder ?? "", p.id, windowText(p.window), p.buyer.name, contactText(p.buyer),
-      p.buyer.locality.ar, p.buyer.landmark || (p.buyer.mapPin && coordinates(p.buyer.mapPin)), shekels(stopCollection(p))])]);
+  return csv([["Stop", "Parcel", "Window", "Buyer", "Locality", "Landmark", "Due ILS"],
+    ...stops.map(p => ({ ...manifestRow(p), amountDueAgorot: stopCollection(p), pin: p.buyer.mapPin })).map(p => [p.stopOrder ?? "", p.id, windowText(p.window), p.buyer.name,
+      p.buyer.locality.ar, p.buyer.landmark || (p.pin && coordinates(p.pin)), shekels(p.amountDueAgorot)])]);
 };

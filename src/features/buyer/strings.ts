@@ -1,5 +1,3 @@
-import type { PluralForms } from "@/i18n";
-
 export const words = {
   brand: { en: "AbuLogi", ar: "أبو لوجي" },
   alerts: {"en":"Delivery notifications","ar":"إشعارات التوصيل"},
@@ -8,7 +6,6 @@ export const words = {
   complaint: {"en":"Submit a complaint","ar":"تقديم شكوى"},
   detail: {"en":"What happened?","ar":"ماذا حدث؟"},
   waitingReview: { en: "Awaiting a reply", ar: "بانتظار الرد" },
-  track: { en: "Track parcel", ar: "تتبّع الطرد" },
   history: { en: "Tracking history", ar: "حركة الطرد" },
   contact: { en: "Contact support", ar: "تواصل مع الدعم" },
   options: { en: "Delivery options", ar: "خيارات التوصيل" },
@@ -26,19 +23,22 @@ export const words = {
   feedback: {"en":"Help & feedback","ar":"المساعدة والتقييم"},
   unavailable: { en: "This link won’t open", ar: "تعذّر فتح الرابط" },
   check: { en: "Check the link or ask the shop for a new one.", ar: "تأكد من الرابط أو اطلب رابطًا جديدًا من المتجر." },
-  window: { en: "Delivery time", ar: "وقت التوصيل" },
-  original: { en: "Original time", ar: "الموعد الأصلي" },
+  arrives: { en: "Arrives {day} by {time}", ar: "يصل {day} قبل {time}" },
+  today: { en: "today", ar: "اليوم" },
+  tomorrow: { en: "tomorrow", ar: "غدًا" },
+  late: { en: "Running late", ar: "متأخر عن الموعد" },
+  size: { en: "Size", ar: "الحجم" },
   destination: { en: "Address", ar: "العنوان" },
-  payment: { en: "Payment", ar: "الدفع" },
-  due: { en: "Due on delivery", ar: "عند الاستلام" },
+  item: { en: "Item", ar: "ثمن الطلب" },
+  itemPaid: { en: "Paid", ar: "مدفوع" },
+  delivery: { en: "Delivery", ar: "التوصيل" },
+  total: { en: "Total", ar: "المجموع" },
+  atDoor: { en: "at the door", ar: "عند الاستلام" },
   paid: { en: "Paid", ar: "المدفوع" },
-  balance: { en: "Balance due", ar: "المتبقي" },
+  balance: { en: "Still owed", ar: "المتبقي" },
   refund: { en: "Refunded", ar: "أُعيد لك" },
   support: { en: "Call support", ar: "اتصل بالدعم" },
-  updated: { en: "Last updated", ar: "آخر تحديث" },
   paused: { en: "Delivery on hold", ar: "التوصيل معلّق" },
-  waiting: { en: "Waiting for a delivery time", ar: "بانتظار تحديد الموعد" },
-  closed: { en: "This delivery can no longer be changed", ar: "لم يعد بالإمكان تعديل التوصيل" },
   close: { en: "Close", ar: "إغلاق" },
   noEvents: { en: "No updates yet", ar: "لا تحديثات بعد" },
   confirm: { en: "Confirm availability", ar: "تأكيد توفّري للاستلام" },
@@ -66,13 +66,3 @@ export const words = {
   pastDay: { en: "Choose today or a later day.", ar: "اختر اليوم أو يومًا لاحقًا." },
   needReason: { en: "Tell us why you’re refusing.", ar: "اكتب سبب رفض الاستلام." },
 };
-
-export const stops: PluralForms = {
-  en: { one: "1 stop before you", other: "{count} stops before you" },
-  ar: {
-    zero: "أنت التالي", one: "قبلك محطة واحدة", two: "قبلك محطتان",
-    few: "قبلك {count} محطات", many: "قبلك {count} محطة", other: "قبلك {count} محطة",
-  },
-};
-
-export const next = { en: "You’re next", ar: "أنت التالي" };

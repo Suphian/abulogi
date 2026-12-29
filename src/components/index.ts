@@ -6,6 +6,7 @@ export { ContactFields, WhatsAppField } from "./ContactFields";
 export { OnlineTag, onlineFirst } from "./online";
 export { BalanceLine, MoneyTimeline, ParcelRow, HolderText, NextStepText } from "./parcels";
 export { parcelGroups, parcelLine, ParcelStateIcon, useParcelOptions, type ParcelLineOptions } from "./parcelLine";
+export { PackageLocation } from "./PackageLocation";
 export { ParcelTrack, trackGroups } from "./ParcelTrack";
 export { RunMap } from "./RunMap";
 export { TownSelect } from "./TownSelect";

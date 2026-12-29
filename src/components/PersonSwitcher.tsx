@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { signIn, useAppState, useCurrentUser } from "@/data";
+import { demoAccounts, signIn, useAppState, useCurrentUser } from "@/data";
 import type { User } from "@/domain";
 import { errorText, role, useLang } from "@/i18n";
 import { Avatar, Button, Dialog, List, ListRow, Row, Section, Text, useToast } from "@/ui";
@@ -18,8 +18,9 @@ const demoIds = [
 
 export function PersonSwitcher({ onSwitch }: { onSwitch?: () => void }) {
   const { t } = useLang();
-  const { users } = useAppState();
   const current = useCurrentUser();
+  const state = useAppState();
+  const users = current ? state.users : demoAccounts();
   const toast = useToast();
   const router = useRouter();
   const [group, setGroup] = useState<"merchant" | "driver" | "staff">();

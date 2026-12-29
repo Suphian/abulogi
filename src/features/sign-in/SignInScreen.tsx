@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { PersonSwitcher } from "@/components";
-import { signIn, useAppState } from "@/data";
+import { accountsFor, signIn, useAppState } from "@/data";
 import type { Text2 } from "@/domain";
 import { errorText, useLang } from "@/i18n";
 import {
@@ -13,7 +13,7 @@ import { EntryLayout } from "@/ui/identity";
 import { CodeForm } from "./CodeForm";
 import { requestCode } from "./codes";
 import { clearDraft, forgetKnown, keepContact, readDraft } from "@/features/sign-up/draft";
-import { identityFor, peopleFor, personFor } from "@/domain/identity";
+import { identityFor } from "@/domain/identity";
 import { TrackLink } from "@/features/tracking/TrackLink";
 import { demoPassword, help, words } from "./strings";
 
@@ -26,7 +26,6 @@ type Step =
 
 export function SignInScreen() {
   const { t } = useLang();
-  const { users } = useAppState();
   const [step, setStep] = useState<Step>({ kind: "details" });
   // A phone that turned out to have an account while signing up.
   const [known] = useState(() => readDraft().known);
@@ -41,17 +40,17 @@ export function SignInScreen() {
       return;
     }
     const code = result.error.code;
-    const suspended = users.some(user => user.id === userId && user.status === "suspended");
-    const message = suspended ? words.suspended : code === "not_found" ? words.failed : errorText[code];
+    const message = code === "not_found" ? words.failed : errorText[code];
     setStep({ kind: "problem", message });
   }
 
   function verified(identity: string, typed: string) {
-    const user = personFor(users, identity);
-    if (!user && !peopleFor(users, identity).length) {
+    const [user, second] = accountsFor(identity);
+    if (!user) {
       keepContact(typed);
       setStep({ kind: "new", typed });
-    } else if (!user) setStep({ kind: "problem", message: words.failed });
+    } else if (second) setStep({ kind: "problem", message: words.failed });
+    else if (user.status === "suspended") setStep({ kind: "problem", message: words.suspended });
     else if (user.status === "invited") setStep({ kind: "invite", userId: user.id });
     else finish(user.id);
   }

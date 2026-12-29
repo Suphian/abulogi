@@ -12,9 +12,10 @@ import { pickupCancellation } from "@/domain/dispatch";
 import { driverEarnings } from "@/domain/reads";
 import { dayOf, pickupOf, shopsFor, type Parcel } from "@/domain";
 import { errorText, failureOwner, failureReason, holdReason, formatBox, parcelStatus, useLang } from "@/i18n";
-import { Button, Dialog, Divider, Facts, IconButton, Ltr, Notice, PhoneNumber, QrCode, Row, Stack, Text, Workspace } from "@/ui";
+import { Button, Dialog, Divider, Facts, IconButton, Ltr, Notice, QrCode, Row, Stack, Text, Workspace } from "@/ui";
 import { useDesktop } from "@/ui/frame";
 import { Icon } from "@/ui/icons";
+import { ContactActions, recipientChat, RecipientRow } from "../contact/ContactActions";
 import { MissingStop, usePermission, useStop } from "./driver";
 import { Failure } from "./Failure";
 import { StopAction } from "./Move";
@@ -66,6 +67,7 @@ export function StopDetail({ parcel }: { parcel: Parcel }) {
   const actor = useActor();
   const pay = driverEarnings(state, actor, dayOf(useNow())).byParcel.get(parcel.id);
   const shop = shopsFor(state, actor).find(s => s.id === parcel.shopId);
+  const chat = recipientChat(state, actor, parcel.id);
   const target = assigned && destination(parcel);
   const place = target === "shop" ? pickupOf(state, parcel) : null;
   const allowed = usePermission();
@@ -89,9 +91,6 @@ export function StopDetail({ parcel }: { parcel: Parcel }) {
       { key: "invoice", label: t(words.invoice), value: <Ltr>{parcel.invoiceNumber}</Ltr> },
     ] : []),
     ...(pickup ? [
-      { key: "buyer", label: t(words.buyer), value: <Row gap={1}>
-        <bdi>{say(buyer.name)}</bdi>{buyer.phone && <PhoneNumber value={buyer.phone} />}
-      </Row> },
       { key: "destination", label: t(words.pickupDestination),
         value: <End name={t(buyer.locality)} landmark={buyer.landmark} /> },
     ] : []),
@@ -147,14 +146,16 @@ export function StopDetail({ parcel }: { parcel: Parcel }) {
             <Text as="h2" size="title" strong><bdi>{say(buyer.name)}</bdi></Text>
             <Text tone="muted">{t(buyer.locality)}</Text>
           </Row>
-          {target === "buyer" && <Row>
-            <PhoneLink phone={buyer.phone}>{t(words.call)}</PhoneLink>
-            <MapLink directions pin={buyer.mapPin} place={t(buyer.locality) + " " + say(buyer.landmark)}>
-              {t(words.navigate)}
-            </MapLink>
-          </Row>}
+          <Row>
+            <ContactActions chat={chat}>
+              {target === "buyer" && <MapLink directions pin={buyer.mapPin} place={t(buyer.locality) + " " + say(buyer.landmark)}>
+                {t(words.navigate)}
+              </MapLink>}
+            </ContactActions>
+          </Row>
         </Stack>
       )}
+      {chat && (target === "shop" || !buyer.name) && <RecipientRow chat={chat} />}
       <Facts items={fold ? facts.filter(item => !secondary(item)) : facts} />
       {!fold && place && <PlaceLook place={place} />}
       {assigned && (

@@ -70,26 +70,29 @@ export function Service({ view }: { view: BuyerView }) {
   const { t } = useLang();
   const run = useRun();
   const [error, setError] = useState<DomainError>();
-  return <Stack id="support" tabIndex={-1} className="ui-service">
-    <Text as="h2" strong size="lead">{t(w.feedback)}</Text>
-    <Row className="justify-between">
-      <Text tone="muted">{t(w.support)}</Text>
-      <PhoneLink phone={view.supportPhone} />
-    </Row>
-    <BuyerChat />
-    <Requests items={view.support} />
-    <Requests items={view.complaints} complaint />
-    <Divider />
-    <Text strong>{t(w.rating)}</Text>
-    <div className="ui-stars" role="group" aria-label={t(w.rating)}>
-      {[1, 2, 3, 4, 5].map(n => <button key={n} type="button" aria-label={t(w.score, { n })}
-        aria-pressed={view.stars === n} data-lit={n <= (view.stars ?? 0)}
-        onClick={() => {
-          const result = run({ type: "buyerRating", stars: n });
-          setError(result.ok ? undefined : result.error);
-        }}>{String.fromCharCode(9733)}</button>)}
-    </div>
-    {view.stars && <Text role="status">{t(w.thanks)} · {t(w.score, { n: view.stars })}</Text>}
-    {error && <Notice tone="bad" title={t(errorText[error.code])} />}
-  </Stack>;
+  const asked = view.support.length + view.complaints.length > 0;
+  return <details className="ui-alerts" open={asked}>
+    <summary>{t(w.feedback)}</summary>
+    <Stack>
+      <Row className="justify-between">
+        <Text tone="muted">{t(w.support)}</Text>
+        <PhoneLink phone={view.supportPhone} />
+      </Row>
+      <BuyerChat />
+      <Requests items={view.support} />
+      <Requests items={view.complaints} complaint />
+      <Divider />
+      <Text strong>{t(w.rating)}</Text>
+      <div className="ui-stars" role="group" aria-label={t(w.rating)}>
+        {[1, 2, 3, 4, 5].map(n => <button key={n} type="button" aria-label={t(w.score, { n })}
+          aria-pressed={view.stars === n} data-lit={n <= (view.stars ?? 0)}
+          onClick={() => {
+            const result = run({ type: "buyerRating", stars: n });
+            setError(result.ok ? undefined : result.error);
+          }}>{String.fromCharCode(9733)}</button>)}
+      </div>
+      {view.stars && <Text role="status">{t(w.thanks)} · {t(w.score, { n: view.stars })}</Text>}
+      {error && <Notice tone="bad" title={t(errorText[error.code])} />}
+    </Stack>
+  </details>;
 }

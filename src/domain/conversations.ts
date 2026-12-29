@@ -1,7 +1,8 @@
-import { active, assigned, currentBuyerIssue, dispatchScope, has, managesArea, seesShopMoney, shopOf } from "./access";
+import { active, assigned, currentBuyerIssue, dispatchScope, has, inArea, managesArea, seesParcel, seesShopMoney, shopOf } from "./access";
 import { boardNoticesFor } from "./board";
 import { buyerKey, buyerKeys, contactKey, identityFor, personFor } from "./identity";
-import { issuesFor, parcelsFor } from "./reads";
+import { issuesFor } from "./reads";
+import { privateText } from "./redaction";
 import type { Actor, AppState, Id, Issue, Message, Parcel, Text2, User } from "./types";
 
 type Participant = { kind: Message["to"]["kind"]; name?: Text2 | string };
@@ -40,7 +41,9 @@ export function conversationsFor(state: AppState, actor: Actor | null, now?: Dat
   if (!actor || !user) return [];
   const admin = has(user, "owner", "admin");
   const own = shopOf(state, user);
-  const parcels = new Map(parcelsFor(state, actor).map(p => [p.id, p]));
+  // Index only for joins. No parcel objects leave this read. Building the
+  // full driver history for each parcel here would repeat the snapshot work.
+  const parcels = new Map(state.parcels.filter(p => seesParcel(state, user, p)).map(p => [p.id, p]));
   const shops = new Map(state.shops.map(s => [s.id, s]));
   const threads = new Map<string, Participant & { entries: Entry[] }>();
 
@@ -66,10 +69,11 @@ export function conversationsFor(state: AppState, actor: Actor | null, now?: Dat
         const sentTo = contactKey(to.address);
         if (!sentTo || !buyerKeys(parcel.buyer).includes(sentTo)) break;
         // Only dispatch with access to this specific parcel can open its private link.
-        const link = parcel.buyerToken ? "/b/" + encodeURIComponent(parcel.buyerToken) : undefined;
+        const link = has(user, "dispatcher") && inArea(user, parcel.buyer.areaId) && parcel.buyerToken
+          ? "/b/" + encodeURIComponent(parcel.buyerToken) : undefined;
         add("buyer-" + buyerKey(parcel.buyer), { kind: "buyer", name: parcel.buyer.name }, {
           ...entry, message: { ...message, link,
-            values: values.tracking ? { ...values, tracking: parcel.trackingNumber } : values },
+            values: values.tracking ? { ...values, tracking: link ? parcel.trackingNumber : "" } : values },
         });
         break;
       }
@@ -151,9 +155,10 @@ export function conversationsFor(state: AppState, actor: Actor | null, now?: Dat
     }
   }
 
-  return Array.from(threads.values(), thread => {
+  const result = Array.from(threads.values(), thread => {
     thread.entries.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
     return { ...thread, last: thread.entries.at(-1)!,
       needsAnswer: thread.entries.some(entry => entry.type === "question" && entry.open) };
   }).sort((a, b) => Date.parse(b.last.at) - Date.parse(a.last.at));
+  return privateText(state, actor, result);
 }

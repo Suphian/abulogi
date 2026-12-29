@@ -65,3 +65,16 @@ it("does not forward a previous recipient's feedback or reply notifications afte
   expect(buyerView(f.s, token)).toBeNull();
   expect(buyerView(f.s, f.parcel().buyerToken)).toMatchObject({ alerts: [], support: [], stars: undefined });
 });
+
+it("splits what is due at the door into the item and the delivery, and never into more than that", () => {
+  const f = fixture();
+  const page = () => buyerView(f.s, f.parcel().buyerToken)!;
+  f.run(shop, create);
+  const { amountDueAgorot, feeAgorot } = f.parcel();
+  expect(feeAgorot).toBeGreaterThan(0);
+  expect(page()).toMatchObject({ amountDueAgorot, feeAgorot, itemAgorot: amountDueAgorot - feeAgorot, size: draft.size });
+  // A prepaid item still leaves the delivery fee at the door.
+  const prepaid = fixture();
+  prepaid.run(shop, { ...create, draft: { ...draft, payment: "prepaid", itemAgorot: 0, prepaidAgorot: 20000 } });
+  expect(buyerView(prepaid.s, prepaid.parcel().buyerToken)).toMatchObject({ amountDueAgorot: feeAgorot, feeAgorot, itemAgorot: 0 });
+});

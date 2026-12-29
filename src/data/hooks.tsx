@@ -6,7 +6,6 @@ import {
 } from "react";
 import { createSeedState, execute, type Actor, type AppState, type Command, type ParcelPhoto, type Text2 } from "@/domain";
 import { photosFor } from "@/domain/photos";
-import { scopeState } from "@/domain/scope";
 import { nextShopReminderAt } from "@/domain/shopNotices";
 import { errorText, useLang } from "@/i18n";
 import { Notice, Skeleton, useToast } from "@/ui";
@@ -34,6 +33,9 @@ const store = createStore({
 
 export const signIn = store.signIn;
 export const signUp = store.signUp;
+export const accountsFor = store.accountsFor;
+export const demoLink = store.demoLink;
+export const demoAccounts = store.demoAccounts;
 export const signOut = store.signOut;
 export const resetDemo = store.resetDemo;
 export const recipientCodes = store.recipientCodes;
@@ -107,11 +109,12 @@ export function useAppState() {
   const { state } = useData();
   const token = useContext(BuyerContext);
   // A buyer link stays private even in a tab signed in as dispatch.
-  return useMemo(() => token === null ? state : scopeState(state, null), [state, token]);
+  return useMemo(() => token === null ? state : store.buyerState(token), [state, token]);
 }
 
 export function useCurrentUser() {
-  return useData().user;
+  const { user } = useData();
+  return useContext(BuyerContext) === null ? user : null;
 }
 
 /** A driver who signed up and still waits, or was declined. Never the current user. */

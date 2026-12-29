@@ -1,4 +1,4 @@
-import { active, assigned, has, managesArea, managesRuns, seesDriver } from "./access";
+import { active, assigned, has, managesArea, managesRuns, seesDriver, shopOf } from "./access";
 import type { DayBoard, DomainApi, PlanStop, RunPoint, RunView } from "./api";
 import { defaultOrigin, estimate, openBy, pickupKey, project, routeTools, type Work } from "./routing";
 import { stopCollection } from "./money";
@@ -68,7 +68,7 @@ export const runFor: DomainApi["runFor"] = (s, actor, driverId, day, now) => {
     const current = assignedHere && (openBy(p, day) || (live && courier(p.holder) === id));
     const events = p.history.filter(e => e.by === id && onDay(e.at, day));
     if (!current && !events.length) continue;
-    const parcel = own ? forDriver(p, id) : visible(p, viewer);
+    const parcel = own ? forDriver(p, id) : visible(p, viewer, shopOf(s, viewer)?.id ?? "");
     const pickup = events.find(e => e.type === "picked_up");
     const outcome = events.findLast(e => ["returned", "delivered", "attempt_failed"].includes(e.type));
     for (const e of events) {

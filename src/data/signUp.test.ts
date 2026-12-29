@@ -166,8 +166,10 @@ describe("data already saved in a browser", () => {
     store.signUp({ phone: "0569000098" }, merchant);
     const later = browser(local);
     later.store.refresh();
-    expect(later.here().state.users.filter(u => u.phone === phone || u.phone === "0569000098").map(u => u.status))
+    expect(later.read().users.filter(u => u.phone === phone || u.phone === "0569000098").map(u => u.status))
       .toEqual(["pending", "active"]);
+    // Nobody is signed in here, so no screen receives them.
+    expect(later.here().state.users).toEqual([]);
     expect(seed).toHaveBeenCalledOnce();
     expect(later.seed).not.toHaveBeenCalled();
   });

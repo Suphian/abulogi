@@ -40,7 +40,9 @@ test("customers exchange messages with their merchant on a private link", async 
   await offlineTiles(page);
   await start(page, "Hala");
   const buyer = await context.newPage();
+  await offlineTiles(buyer);
   await buyer.goto(await buyerLink(page));
+  await buyer.getByText("Help & feedback").click();
   await buyer.getByRole("button", { name: "Chat with the shop" }).click();
   await send(buyer, "Is my charger included?");
   const merchant = await context.newPage();

@@ -12,7 +12,7 @@ These count as much as `spec.md`. Where they differ from the spec, these win.
 2. **Payments, part payments and refunds.** The app accounts for when a person paid, paid part, or got money back. The office has one place that shows everything.
    - A driver can take part of the amount, with a reason. Each payment covers any unpaid delivery fee first, then the item. The rest stays open as a balance until it is paid or waived. Admins can turn part payment off.
    - Finance records refunds, with a reason. Refunds come from the shop’s share, including its next payout if already paid. They do not reopen the buyer balance or reduce earned fees.
-3. **Live location from phones.** Drivers' phones only, to be confirmed. Dispatch sees where drivers are. Buyers only see how many stops come before theirs.
+3. **Live location from phones.** Drivers' phones only, to be confirmed. Dispatch sees where drivers are. A buyer sees their driver on a map once their own stop is next. Until then buyers only see how many stops come before theirs. Drivers are told this where they share their location.
    - Simulated here: there is no server, so a position stays in the browser it came from. A web page can only read the location while it is open on the screen. Following a driver with the phone in a pocket would need a native app.
 4. **Quick driver messages.** One tap: on my way, on time, running late, arriving soon, held at a checkpoint, road closed. The buyer and dispatch get it. The list is open.
 5. **Language follows the phone.** Arabic when the phone or laptop is set to Arabic, English otherwise. A person can switch by hand, and that choice is remembered on that device.
@@ -28,7 +28,7 @@ Reference for the functions, **not the look**: https://x.com/AdheebHameed/status
 - Dispatch sees each driver's trip, including completed and upcoming stops. Counts show where parcels wait. Maps and distance estimates start at the driver's last position or the middle of their stops.
 - Opening a driver shows their vehicle, their load, a way to call or message them, progress from start to end, whether they are on time, and the trip's history.
 - Drivers see their own trip and next stop.
-- Buyers and shops keep the tracking timeline. They never see other people's stops.
+- Buyers and shops keep the tracking timeline. A buyer also sees where the package is, and their driver once their own stop is next. They never see other people's stops.
 - Positions are simulated in the prototype, and the screen says so.
 - Real routing later must know which roads drivers can actually use. Ordinary map routing does not.
 
@@ -173,3 +173,14 @@ Suphian looked at the first full version and found too many side features, which
 - **Landmark or pin.** A landmark is needed only without a map pin. Printed papers then show the pin’s coordinates.
 - **Size and weight, not contents.** AbuLogi no longer asks or shows what is inside. Weight is stored in whole grams, up to 30 kg. Older parcels show “Not set”.
 - **Heavy boxes** over 7 kg need a car, taxi or van. The board suggests a fee based on weight, size and trip. The shop can change it.
+
+## Recipient and driver (Dec 28, 2026)
+
+Suphian asked for what Uber does: a recipient can message or call the driver who has their parcel, and neither gets the other's number.
+
+- **Who it is.** From the moment a driver has the job, the private page shows their first name, vehicle and plate. There is no card before that, or while the outside carrier has the parcel.
+- **Message.** Each parcel has its own chat, even when one driver has several for the same person. The driver has the same two buttons on the stop and on the next stop, sees new messages there and in the list of stops, and answers with a ready-made update or types. On the road, a ready-made answer is a normal driver update, so tracking and dispatch get it too.
+- **Call.** Both sides call a number that belongs to AbuLogi, each with their own code. The line is simulated, and the screen says so.
+- **A new driver starts fresh.** A driver who cancels the pickup loses the chat, and so does one whose pickup dispatch takes back. The card goes away until someone else has the job. The next driver cannot see the earlier chat. A new private link starts fresh too.
+- **It ends** when the parcel is delivered or returned, or when the shop cancels it. Both can still read it. The shop and support remain the way to get help.
+- **Private to those two.** Dispatch cannot read it, the same as the chat between a shop and its customer. Disputes go through support or a complaint. A shop does not see it on its own AbuLogi screens. Anyone who has the private link can open it.

@@ -2,9 +2,8 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { signIn, signUp, useAppState } from "@/data";
+import { accountsFor, signIn, signUp, useAppState } from "@/data";
 import type { NewAccount, Text2 } from "@/domain";
-import { peopleFor } from "@/domain/identity";
 import { mobile } from "@/domain/phone";
 import { CodeForm } from "@/features/sign-in/CodeForm";
 import { requestCode } from "@/features/sign-in/codes";
@@ -28,7 +27,7 @@ export function SignUpScreen() {
   const { t } = useLang();
   const router = useRouter();
   const toast = useToast();
-  const { users, areas } = useAppState();
+  const { areas } = useAppState();
   const asked = useSearchParams().get("step");
   const body = useRef<HTMLDivElement>(null);
   // Checked against the time the page opened, so nobody is sent back to the code while typing.
@@ -77,7 +76,7 @@ export function SignUpScreen() {
   // Only the holder of the phone learns here whether it has an account.
   function verified() {
     if (!phone) return;
-    const people = peopleFor(users, phone);
+    const people = accountsFor(phone);
     if (people.length === 1 && people[0].status === "invited") return setInvitation({ userId: people[0].id });
     if (people.length) {
       writeDraft({ ...draft, known: typed });
@@ -94,7 +93,7 @@ export function SignUpScreen() {
 
   function finish(account: NewAccount) {
     if (!phone) return problemFor("bad_phone");
-    const result = signUp({ phone: typed, ...(email && !peopleFor(users, email).length && { email }) },
+    const result = signUp({ phone: typed, ...(email && !accountsFor(email).length && { email }) },
       { name: draft.name ?? "", account });
     if (!result.ok) return problemFor(result.error.code, result.error.field);
     clearDraft();

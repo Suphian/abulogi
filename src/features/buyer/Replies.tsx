@@ -20,8 +20,8 @@ export function Replies({ view }: { view: BuyerView }) {
   const [error, setError] = useState<DomainError>();
   const [justConfirmed, setJustConfirmed] = useState(false);
   const { reply } = view;
-  const requested = reply.state === "reschedule_requested";
-  const confirmed = reply.state === "confirmed";
+  const requested = view.canReply && reply.state === "reschedule_requested";
+  const confirmed = view.canReply && reply.state === "confirmed";
   const refused = reply.state === "refused";
   const options = <>
     <div className="grid gap-2 min-[390px]:grid-cols-2">
@@ -43,6 +43,7 @@ export function Replies({ view }: { view: BuyerView }) {
     setJustConfirmed(result.ok);
   }
 
+  if (!view.canReply && !refused) return null;
   return (
     <Stack gap={2}>
       {confirmed && (
@@ -64,9 +65,7 @@ export function Replies({ view }: { view: BuyerView }) {
         </Stack>
       )}
       {error && <Notice tone="bad" title={t(errorText[error.code])} />}
-      {!view.canReply ? !refused && (
-        <Text tone="muted">{t(view.status === "submitted" ? words.waiting : words.closed)}</Text>
-      ) : (
+      {view.canReply && (
         <>
           {!confirmed && can(state, actor, "buyerConfirm") && (
             <Button full size="large" variant={form ? "secondary" : "primary"} onClick={confirm}>

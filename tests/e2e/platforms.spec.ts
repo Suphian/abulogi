@@ -56,7 +56,7 @@ test("find the COD order, and scan the merchant’s screen as the assigned drive
   }
   await expect(stop.getByText("Small · 1.2 kg", { exact: true })).toBeVisible();
   await expect(stop).toContainText("Sample Buyer");
-  await expect(stop).toContainText("+970 56 900 0999");
+  await expect(stop).not.toContainText(/56 ?900 ?0999/);
   await expect(stop).toContainText("Ground floor, next to the juice shop");
   await expect(stop.getByText("Deliver to", { exact: true }).locator("+ dd")).toContainText("Opposite the sample shop");
   await expect(stop).toContainText("₪200");

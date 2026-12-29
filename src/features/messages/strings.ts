@@ -9,6 +9,7 @@ export const words = {
   team: { en: "Team", ar: "الفريق" },
   driver: { en: "Driver", ar: "سائق" },
   customer: { en: "Customer", ar: "مستلم" },
+  recipient: { en: "Recipient", ar: "مستلم" },
   merchant: { en: "Merchant", ar: "تاجر" },
   contacts: { en: "Find a person or parcel", ar: "ابحث عن شخص أو طرد" },
   noContacts: { en: "No matching contacts", ar: "لا توجد نتائج" },
@@ -17,6 +18,7 @@ export const words = {
   chatShop: { en: "Chat with the shop", ar: "محادثة المتجر" },
   local: { en: "Demo chat · This browser only", ar: "محادثة تجريبية على هذا المتصفح فقط" },
   startChat: { en: "Start a conversation", ar: "ابدأ المحادثة" },
+  closed: { en: "This chat has ended", ar: "انتهت هذه المحادثة" },
   title: { en: "Messages", ar: "الرسائل" },
   pretend: { en: "Simulated messages", ar: "رسائل تجريبية" },
   signIn: { en: "Sign in to see your messages", ar: "سجّل الدخول لعرض رسائلك" },
@@ -149,6 +151,10 @@ export const copy: Record<MessageTemplate, Text2> = {
   driver_update_buyer: {
     en: "{update}. Your driver sent this for {id} from {shop}.",
     ar: "{update}. رسالة من السائق بخصوص طلبك {id} من {shop}.",
+  },
+  driver_message_buyer: {
+    en: "Your driver sent you a message about {id}. Open your tracking page to read it.",
+    ar: "أرسل لك السائق رسالة بخصوص الطرد {id}. افتح صفحة التتبّع لقراءتها.",
   },
   driver_update_dispatch: {
     en: "{id} · {update}. Delivery is scheduled for {window}.",

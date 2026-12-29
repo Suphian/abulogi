@@ -7,6 +7,7 @@ import { placeTitle } from "@/domain/pickups";
 import { useLang } from "@/i18n";
 import { Button, EmptyState, GroupedList, IconButton, Ltr, Row, StateIcon, type LineGroup, type StateShape } from "@/ui";
 import { Icon } from "@/ui/icons";
+import { useNewMessages } from "../contact/useNewMessages";
 import { usePermission, type DriverDay } from "./driver";
 import { Move } from "./Move";
 import { NextStop } from "./NextStop";
@@ -27,6 +28,7 @@ export function StopsList({ day, selected, parcelsView, map, open }: Props) {
   const { t, say } = useLang();
   const options = useParcelOptions();
   const allowed = usePermission();
+  const messages = useNewMessages();
   const [choice, setChoice] = useState<{ key: string; ids: string[] }>({ key: "", ids: [] });
   const groups: LineGroup[] = [];
   const visit = nextVisit(sections);
@@ -82,6 +84,7 @@ export function StopsList({ day, selected, parcelsView, map, open }: Props) {
           meta: line.meta?.map(column => ({ ...column, phone: !buyer.landmark })),
           end: paid ? t(words.paid) : line.end,
           endNote: pay !== undefined && <>{t(words.earn)} <Money agorot={pay} /></>,
+          action: messages.mark(id),
         };
       }),
     });
@@ -110,6 +113,7 @@ export function StopsList({ day, selected, parcelsView, map, open }: Props) {
         action={<Button href="/driver/shift" variant="secondary">{t(words.shift)}</Button>} />}
       <GroupedList label={t(parcelsView ? words.parcels : words.stops)} groups={groups}
         empty={parcelsView && <EmptyState title={t(words.noParcels)} />} />
+      {messages.sheet}
     </>
   );
 }

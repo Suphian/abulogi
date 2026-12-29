@@ -3,7 +3,7 @@ import { admin } from "./admin";
 import { raiseFee } from "./board";
 import { acceptOffer, passOffer } from "./offers";
 import { buyer } from "./buyer";
-import { sendChat } from "./chat";
+import { readChat, sendChat } from "./chat";
 import { carrier } from "./carrier";
 import { Context, fail, RuleError, type Handlers } from "./context";
 import { customers } from "./customers";
@@ -14,6 +14,8 @@ import { moneyStatus } from "./money";
 import { online } from "./online";
 import { photos } from "./photos";
 import { pickups } from "./pickups";
+import { updateCallCodes } from "./relay";
+import { maskOwnCodes } from "./redaction";
 import { shop } from "./shop";
 import { importOrders } from "./orders";
 import { shopSettings } from "./shopSettings";
@@ -22,7 +24,7 @@ import type { Actor, AppState, Command, Env, Result } from "./types";
 
 const handlers: Handlers = {
   ...shop, ...dispatch, ...driver, ...finance, ...carrier, ...admin, ...buyer, ...photos, ...shopSettings, ...pickups,
-  ...signup, ...customers, sendChat, importOrders, acceptOffer, passOffer, raiseFee, ...online,
+  ...signup, ...customers, sendChat, readChat, importOrders, acceptOffer, passOffer, raiseFee, ...online,
 };
 
 // Only execute's private copy and the fresh seed use this writer.
@@ -49,19 +51,33 @@ export function applyCommand(state: AppState, actor: Actor, command: Command, en
   const handle = handlers[command.type] as (ctx: Context, command: Command) => void;
   handle(ctx, command);
   if (ctx.ignored) return false;
+  updateCallCodes(state, ctx.changed, env);
   for (const p of ctx.changed) p.money = moneyStatus(p, state.payouts);
   // A plan records each changed assignment separately.
-  if (command.type !== "shareLocation" && command.type !== "stopSharingLocation" && command.type !== "setOnline" && command.type !== "applyPlan") {
+  if (command.type !== "shareLocation" && command.type !== "stopSharingLocation" && command.type !== "setOnline" && command.type !== "applyPlan" && command.type !== "readChat") {
     ctx.writeAudit();
   }
   return true;
+}
+
+// Free text may be forwarded to other people or copied into a report.
+const freeText = ["text", "note", "reason", "landmark", "receivedBy", "signedBy", "partReason"];
+function hideOwnCodes(state: AppState, actor: Actor, item: object) {
+  const fields = item as Record<string, unknown>;
+  for (const key of freeText) {
+    const value = fields[key];
+    if (typeof value === "string") fields[key] = maskOwnCodes(state, actor, value);
+  }
 }
 
 export function execute(state: AppState, actor: Actor, command: Command, env: Env): Result<AppState> {
   // Failed batches discard the draft, including messages, events and sequence numbers.
   const draft = structuredClone(state);
   try {
-    const changed = applyCommand(draft, actor, structuredClone(command), env);
+    const input = structuredClone(command);
+    hideOwnCodes(state, actor, input);
+    if (input.type === "endShift" && input.carry) hideOwnCodes(state, actor, input.carry);
+    const changed = applyCommand(draft, actor, input, env);
     return { ok: true, value: changed ? draft : state };
   } catch (error) {
     if (error instanceof RuleError) return { ok: false, error: error.detail };
