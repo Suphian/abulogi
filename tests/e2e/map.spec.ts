@@ -141,6 +141,7 @@ test("the map and its place names read in Arabic", async ({ page }) => {
 });
 
 test("a stop a driver fails in another tab changes the open map and panel", async ({ page, context }) => {
+  test.slow(); // Three tabs draw maps at once.
   await start(page, "Hala");
   await openMap(page);
   const map = dayMap(page);
