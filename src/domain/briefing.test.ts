@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { briefingFor } from "./briefing";
+import { pickupCancellation } from "./dispatch";
 import { conversationsFor } from "./conversations";
 import { roadReview } from "./disruptions";
 import { admin, create, dispatch, draft, driver, finance, fixture, owner, shop, user, window } from "./fixtures";
@@ -17,7 +18,7 @@ it("flags a new shipment for assignment and waits for the buyer only after accep
   expect(data().unconfirmed).toHaveLength(0);
   f.run(dispatch, { type: "assignParcels", parcelIds: [parcelId], assignee: { kind: "driver", userId: driver } });
   expect(data().checks).toMatchObject([{ parcel: { id: parcelId }, checks: ["reply"] }]);
-  f.run(driver, { type: "cancelPickup", parcelIds: [parcelId] });
+  f.run(driver, pickupCancellation(f.parcel(parcelId)));
   expect(data().checks).toMatchObject([{ parcel: { id: parcelId }, checks: ["driver"] }]);
 });
 
@@ -159,10 +160,10 @@ it("sends each revised window and confirmed retry to all three people and clears
     expect(thread.last).toMatchObject({ type: "message", message: { template: "delivery_revised" } });
     expect(lateSince(f.parcel(), f.now)).toBeNull();
   };
-  f.run(dispatch, { type: "changeWindow", parcelId, window: { ...window, to: "15:00" } });
+  f.run(dispatch, { type: "changeWindow", parcelId, window: { ...window, from: "12:30", to: "15:00" } });
   check("15:00");
   f.run(driver, { type: "reportFailure", parcelId, reason: "road_closed", owner: "dispatch" });
   expect(lateSince(f.parcel(), f.now)).toBeTruthy();
-  f.run(dispatch, { type: "scheduleRetry", parcelId, buyerAgreed: true, window: { ...window, to: "17:00" } });
+  f.run(dispatch, { type: "scheduleRetry", parcelId, buyerAgreed: true, window: { ...window, from: "13:00", to: "17:00" } });
   check("17:00");
 });

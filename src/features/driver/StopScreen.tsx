@@ -8,6 +8,7 @@ import {
 import { PackagePhoto } from "@/components/PackagePhoto";
 import { placeLine, placeLabel, PlaceLook, placeMap } from "@/components/PickupPlace";
 import { useActor, useAppState, useCurrentUser, useNow, useRun } from "@/data";
+import { pickupCancellation } from "@/domain/dispatch";
 import { driverEarnings } from "@/domain/reads";
 import { dayOf, pickupOf, shopsFor, type Parcel } from "@/domain";
 import { errorText, failureOwner, failureReason, holdReason, parcelSize, parcelStatus, useLang } from "@/i18n";
@@ -141,32 +142,33 @@ export function StopDetail({ parcel }: { parcel: Parcel }) {
             <StopAction parcel={parcel} />
             <Failure parcel={parcel} />
           </Stack>
-          {status === "confirmed" && allowed("cancelPickup") && <CancelPickup id={parcel.id} />}
+          {status === "confirmed" && allowed("cancelPickup") && <CancelPickup parcel={parcel} />}
         </>
       )}
     </Stack>
   );
 }
 
-function CancelPickup({ id }: { id: string }) {
+function CancelPickup({ parcel }: { parcel: Parcel }) {
   const { t } = useLang();
   const router = useRouter();
   const run = useRun();
-  const [open, setOpen] = useState(false);
+  const [pending, setPending] = useState<ReturnType<typeof pickupCancellation>>();
   const [error, setError] = useState("");
   function cancel() {
-    const result = run({ type: "cancelPickup", parcelIds: [id] });
+    if (!pending) return;
+    const result = run(pending);
     if (!result.ok) return setError(t(errorText[result.error.code]));
     router.replace("/driver");
   }
   return <>
     <Divider />
-    <Button variant="quiet" onClick={() => { setError(""); setOpen(true); }}>{t(words.cancelPickup)}</Button>
-    {open && <Dialog open title={t(words.cancelQuestion)} onClose={() => setOpen(false)} closeLabel={t(words.close)}>
+    <Button variant="quiet" onClick={() => { setError(""); setPending(pickupCancellation(parcel)); }}>{t(words.cancelPickup)}</Button>
+    {pending && <Dialog open title={t(words.cancelQuestion)} onClose={() => setPending(undefined)} closeLabel={t(words.close)}>
       <Stack>
-        <Row><Ltr>{id}</Ltr><Text>{t(words.backOnBoard)}</Text></Row>
+        <Row><Ltr>{parcel.id}</Ltr><Text>{t(words.backOnBoard)}</Text></Row>
         {error && <Notice tone="bad" title={error} />}
-        <Button onClick={() => setOpen(false)}>{t(words.keepPickup)}</Button>
+        <Button onClick={() => setPending(undefined)}>{t(words.keepPickup)}</Button>
         <Button variant="secondary" onClick={cancel}>{t(words.cancelPickup)}</Button>
       </Stack>
     </Dialog>}

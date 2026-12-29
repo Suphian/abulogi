@@ -43,10 +43,16 @@ test("an old pickup bookmark opens the day board", async ({ page }) => {
   await expect(page.getByText("Finding a driver", { exact: true }).first()).toBeVisible();
 });
 
-test("a driver confirms cancellation and dispatch can accept again", async ({ page }) => {
+test("a driver confirms cancellation and an old dialog cannot cancel the replacement", async ({ page, context }) => {
   const id = "ABU-1023";
   await start(page, "Dana");
   await stop(page, id);
+  const office = await context.newPage();
+  await start(office, "Nour");
+  await office.goto("/dispatch/parcels/" + id);
+  await button(office, "Cancel pickup").click();
+  const original = office.getByRole("dialog");
+  await expect(original).toBeVisible();
   await button(page, "Cancel pickup").click();
   const dialog = page.getByRole("dialog", { name: "Cancel pickup?" });
   await button(dialog, "Keep pickup").click();
@@ -57,6 +63,9 @@ test("a driver confirms cancellation and dispatch can accept again", async ({ pa
   await switchPerson(page, "Hala");
   await page.goto("/dispatch/parcels/" + id);
   await assign(page, "Karam");
+  await button(original, "Cancel pickup").click();
+  await expect(original).toContainText("Pickup assignment changed. Nothing was cancelled.");
+  await expect(page.getByRole("link", { name: /^Driver Karam/ })).toBeVisible();
   await button(page, "Cancel pickup").click();
   await button(page.getByRole("dialog"), "Cancel pickup").click();
   await expect(page.getByRole("main")).toContainText("Finding a driver");

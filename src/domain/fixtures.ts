@@ -1,6 +1,6 @@
 import { expect } from "vitest";
 import {
-  createSeedState, execute, moneyLedger, overview, shopTotals, type Actor, type AppState,
+  createSeedState, execute, moneyLedger, offersFor, overview, shopTotals, type Actor, type AppState,
   type Command, type Env, type ErrorCode, type ParcelDraft, type ReceiptInput,
 } from "./index";
 import { moneyStatus, outstanding, sharesFor } from "./money";
@@ -53,7 +53,13 @@ export function fixture(seeded = false) {
     run(driver, { type: "startDelivery", parcelIds: [id] });
     return id;
   }
-  return { get s() { return state; }, env, now, run, blocked, out,
+  function offer(who: string, ...ids: string[]) {
+    const card = offersFor(state, user(who), now)
+      .find(o => o.parcelIds.length === ids.length && ids.every(id => o.parcelIds.includes(id)));
+    if (!card) throw new Error("No offer for " + ids.join());
+    return { parcelIds: card.parcelIds, terms: card.terms };
+  }
+  return { get s() { return state; }, env, now, run, blocked, out, offer,
     parcel: (id = "ABU-1") => state.parcels.find(p => p.id === id)! };
 }
 

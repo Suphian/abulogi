@@ -118,6 +118,9 @@ export const raiseFee: Handlers["raiseFee"] = (ctx, { parcelId, feeAgorot }) => 
   ctx.audit("parcel", p.id, String(p.feeAgorot), String(feeAgorot));
   Object.assign(p, prices);
   p.boardSince = p.raisedAt = ctx.at;
+  for (const answer of ctx.state.offerAnswers ?? []) {
+    if (!answer.accepted && answer.parcelIds.includes(p.id)) answer.superseded = true;
+  }
   ctx.event(p, "edited");
   feeChanged(ctx, p);
 };

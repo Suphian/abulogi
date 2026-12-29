@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { type Command, type HoldReason, type Issue, type Parcel } from "@/domain";
+import { pickupCancellation } from "@/domain/dispatch";
 import { holdReason, issueTopic, useLang, useStoredField } from "@/i18n";
 import {
   Button, Checkbox, DayInput, Dialog, Field, Ltr, Row, Select, Stack, Text, TextArea, TimeInput,
@@ -87,7 +88,7 @@ function ParcelForm({ parcel, action, issue, onClose }: {
     const value = (key: string) => String(data.get(key) ?? "").trim();
     const window = { day: value("day"), from: value("from"), to: value("to") };
     switch (action) {
-      case "cancelPickup": return save({ type: action, parcelIds: [parcelId] });
+      case "cancelPickup": return save(pickupCancellation(parcel));
       case "changeWindow": return save({ type: action, parcelId, window });
       case "scheduleRetry": return save({ type: action, parcelId, window, buyerAgreed: data.has("agreed") });
       case "placeHold": return save({ type: action, parcelId, reason: value("reason") as HoldReason, note });

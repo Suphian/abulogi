@@ -3,9 +3,10 @@ import type { DomainApi, DriverOffer } from "./api";
 import { fail, uniqueIds, type Context, type Handlers } from "./context";
 import { acceptPickup } from "./dispatch";
 import { driverPayFor } from "./money";
+import { townCentre } from "./places";
 import { blocked, byOrder, destination, distance, estimate, insertions, MINUTE, pickupKey, project, routeTools, sameRound, startPoint, type Work } from "./routing";
 import { isOpen } from "./rules";
-import type { AppState, Id, Parcel, User } from "./types";
+import type { AppState, Id, Parcel, Text2, User } from "./types";
 import { fits } from "./vehicles";
 
 export const matching = { waitMinutes: 5, leadMinutes: 120, maxBundle: 3, kmCost: 80, minuteCost: 50 };
@@ -23,8 +24,10 @@ function key(ids: Id[], pay: number) {
   return JSON.stringify([pay, ...ids.slice().sort()]);
 }
 
+type Offered = Work & { town: Text2 };
+
 type Candidate = {
-  items: Work[];
+  items: Offered[];
   order: Work[];
   addedKm: number;
   addedMinutes: number;
@@ -42,29 +45,44 @@ export function prepareMarket(state: AppState, now: Date) {
   const { workFor } = routeTools(state.areas);
   const areas = new Map(state.areas.map(a => [a.id, a]));
   const shops = new Map(state.shops.map(s => [s.id, s]));
-  const waiting: Work[] = [];
+  const waiting: Offered[] = [];
   const held = new Map<Id, Work[]>();
   const loads = new Map<Id, number>();
   for (const p of state.parcels) {
     if (!isOpen(p)) continue;
     const area = areas.get(p.buyer.areaId), shop = shops.get(p.shopId);
+    // A saved pickup already on the route needs no second visit. Compare
+    // its shop and saved id here, without consulting the waiting parcel's pin.
+    const saved = !p.pickup || p.pickup.id === p.shopId || shop?.pickupPlaces?.some(place => place.id === p.pickup?.id);
+    const savedKey = saved && JSON.stringify([p.shopId, p.pickup?.id ?? p.shopId]);
     if (p.assignee?.kind === "driver") {
       const id = p.assignee.userId;
       loads.set(id, (loads.get(id) ?? 0) + 1);
       if (!area || !shop || p.hold || p.status === "attempt_failed") continue;
       if (!held.has(id)) held.set(id, []);
-      held.get(id)!.push(workFor(p, shop, area));
+      const w = workFor(p, shop, area);
+      if (savedKey) w.spot.key = savedKey;
+      held.get(id)!.push(w);
     } else if (p.status === "submitted" && !p.assignee && p.holder.kind === "shop" &&
       area && shop?.status === "active" && !blocked(p, area)) {
-      // Only the town, never the address. Otherwise a driver could move around, watch the distance,
-      // the order or the list itself change, and work out where someone lives without accepting.
-      waiting.push({ ...workFor(p, shop, area), end: project(destination({ locality: p.buyer.locality }, area)) });
+      // Match at town level too. Even a change in rank or eligibility could reveal a door.
+      // A one-time pin without a named town uses the nearest service area.
+      const w = workFor(p, shop, area);
+      const locality = p.pickup ? p.pickup.locality : shop.address;
+      const centre = townCentre(locality, state.areas);
+      const nearest = !centre && w.pickup ? state.areas.reduce((a, b) =>
+        distance(w.pickup!, project(a.center)) <= distance(w.pickup!, project(b.center)) ? a : b) : undefined;
+      const town = nearest?.name ?? locality;
+      if (!town || (!centre && !nearest)) continue;
+      const at = centre ?? nearest!.center;
+      const spot = { name: shop.name, at, id: shop.id, key: savedKey || JSON.stringify([shop.id, "once", town.en]) };
+      waiting.push({ ...w, spot, town, pickup: project(at), end: project(destination({ locality: p.buyer.locality }, area)) });
     }
   }
   const passes = new Map<Id, Set<string>>();
   const live = new Set(state.users.filter(online).map(d => d.id));
   for (const a of state.offerAnswers ?? []) {
-    if (a.accepted || !live.has(a.driverId)) continue;
+    if (a.accepted || a.superseded || !live.has(a.driverId)) continue;
     if (!passes.has(a.driverId)) passes.set(a.driverId, new Set());
     passes.get(a.driverId)!.add(key(a.parcelIds, a.feeAgorot));
   }
@@ -78,7 +96,7 @@ export function prepareMarket(state: AppState, now: Date) {
     const passed = (items: Work[], pay: number) => rejected?.has(key(items.map(w => w.parcel.id), pay)) ?? false;
 
     // Try every insertion gap. Existing commitments keep their relative order.
-    function insert(items: Work[]): Candidate | undefined {
+    function insert(items: Offered[]): Candidate | undefined {
       let best: Candidate | undefined;
       const pay = items.reduce((sum, w) => sum + driverPayFor(w.parcel, state.settings), 0);
       for (const { order, after } of insertions(original, items, start, +now, before)) {
@@ -94,7 +112,7 @@ export function prepareMarket(state: AppState, now: Date) {
       return best;
     }
 
-    function single(w: Work) {
+    function single(w: Offered) {
       const p = w.parcel;
       if (room < 1 || !inArea(driver, p.buyer.areaId) || !fits(driver, p) || p.cancelledDrivers?.includes(driver.id)) return;
       return insert([w]);
@@ -151,6 +169,19 @@ export function prepareMarket(state: AppState, now: Date) {
   return { waiting, forDriver };
 }
 
+// No pins, address text or customer information in a card, including its version.
+// The edit event also distinguishes a corrected pickup in the same town.
+function termsFor(items: Offered[]) {
+  return JSON.stringify(items.map(({ parcel: p, spot, town }) => [
+    p.id, p.feeAgorot, spot.name, town, p.buyer.areaId, p.buyer.locality, p.pickupAt, p.window, p.size,
+    p.weightGrams, p.fragile, p.vehicles, p.history.findLast(e => e.type === "pickup_changed" || e.type === "edited")?.id,
+  ]));
+}
+
+function tripKm(items: Offered[]) {
+  return Math.round(estimate(items, items[0].pickup!, 0).distanceKm);
+}
+
 function card(c: Candidate, driver: User): DriverOffer {
   const pickups = new Map<string, DriverOffer["pickups"][number]>();
   const dropoffs: DriverOffer["dropoffs"] = [];
@@ -160,16 +191,17 @@ function card(c: Candidate, driver: User): DriverOffer {
     const { parcel: p, spot, scheduled } = w;
     parcelIds.push(p.id);
     const place = pickupKey(w);
-    if (!pickups.has(place)) pickups.set(place, { name: spot.name, at: spot.at, parcelIds: [] });
+    if (!pickups.has(place)) pickups.set(place, { name: spot.name, town: w.town, parcelIds: [] });
     pickups.get(place)!.parcelIds.push(p.id);
     const { en, ar } = p.buyer.locality;
     if (dropoffs.at(-1)?.town.en !== en) dropoffs.push({ town: { en, ar }, parcelIds: [] });
     dropoffs.at(-1)!.parcelIds.push(p.id);
     earliest = Math.min(earliest, scheduled);
   }
+  const terms = termsFor(c.items);
   return {
-    id: JSON.stringify([driver.id, key(parcelIds, c.pay)]), parcelIds,
-    pickups: [...pickups.values()], dropoffs, payAgorot: c.pay, addedKm: c.addedKm,
+    id: driver.id + ":" + terms, parcelIds, terms, sizes: c.items.map(w => w.parcel.size),
+    pickups: [...pickups.values()], dropoffs, payAgorot: c.pay, addedKm: tripKm(c.items),
     ...(earliest && { pickupAt: new Date(earliest).toISOString() }), finishAt: new Date(c.finish).toISOString(),
   };
 }
@@ -204,23 +236,26 @@ export const unclaimedFor: DomainApi["unclaimedFor"] = (state, actor, now) => {
     .sort((a, b) => Date.parse(a.since) - Date.parse(b.since));
 };
 
-function answer(ctx: Context, ids: Id[], accepted: boolean) {
+function answer(ctx: Context, { parcelIds: ids, terms }: Pick<DriverOffer, "parcelIds" | "terms">, accepted: boolean) {
   if (!online(ctx.user)) fail("not_allowed");
   uniqueIds(ids);
-  const run = prepareMarket(ctx.state, new Date(ctx.at)).forDriver(ctx.user);
+  const market = prepareMarket(ctx.state, new Date(ctx.at));
+  const items = ids.map(id => market.waiting.find(w => w.parcel.id === id) ?? fail("wrong_status", "offer_unavailable"));
+  if (terms !== termsFor(items)) fail("wrong_status", "offer_changed");
+  const run = market.forDriver(ctx.user);
   const current = run.choices().find(c => c.items.length === ids.length && c.items.every(w => ids.includes(w.parcel.id)))
     ?? fail("wrong_status", "offer_unavailable");
   const first = current.items[0];
   (ctx.state.offerAnswers ??= []).push({
     driverId: ctx.by, at: ctx.at, accepted, parcelIds: ids.slice(), feeAgorot: current.pay,
-    addedKm: current.addedKm, areaId: first.parcel.buyer.areaId, size: first.parcel.size,
-    tripKm: distance(first.pickup!, first.end),
+    addedKm: tripKm(items), areaId: first.parcel.buyer.areaId, size: first.parcel.size,
+    tripKm: tripKm([first]),
   });
   return current;
 }
 
-export const acceptOffer: Handlers["acceptOffer"] = (ctx, { parcelIds }) => {
-  const choice = answer(ctx, parcelIds, true);
+export const acceptOffer: Handlers["acceptOffer"] = (ctx, command) => {
+  const choice = answer(ctx, command, true);
   const parcels = choice.items.map(w => w.parcel);
   let order = Math.max(0, ...ctx.state.parcels.filter(p => assigned(p, ctx.by) && isOpen(p))
     .map(p => p.stopOrder ?? 0));
@@ -230,6 +265,6 @@ export const acceptOffer: Handlers["acceptOffer"] = (ctx, { parcelIds }) => {
   for (const p of parcels) ctx.event(p, "assigned");
 };
 
-export const passOffer: Handlers["passOffer"] = (ctx, { parcelIds }) => {
-  answer(ctx, parcelIds, false);
+export const passOffer: Handlers["passOffer"] = (ctx, command) => {
+  answer(ctx, command, false);
 };

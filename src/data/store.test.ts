@@ -3,7 +3,7 @@ import {
   createSeedState as demo, execute as executeCommand, offersFor, SCHEMA_VERSION,
   type Actor, type AppState, type Env, type User,
 } from "@/domain";
-import { create, draft } from "@/domain/fixtures";
+import { create, draft, driver, finance, fixture, proof, receipt } from "@/domain/fixtures";
 import { customersFor, nextInvoiceFor } from "@/domain/merchant";
 import { offerTaken } from "@/domain/online";
 import { scopeState } from "@/domain/scope";
@@ -46,7 +46,7 @@ const createSeedState = vi.fn(seed);
 
 function browser(local = storage(), session = storage()) {
   const store = createStore({ local: () => local, session: () => session, execute, createSeedState, env });
-  const read = () => JSON.parse(local.getItem(stateKey)!) as AppState;
+  const read = () => JSON.parse(local.getItem(stateKey)!) as AppState & { revision: number };
   const write = (state: AppState) => local.setItem(stateKey, JSON.stringify(state));
   return { store, local, session, read, write };
 }
@@ -54,7 +54,46 @@ function browser(local = storage(), session = storage()) {
 beforeEach(() => { vi.clearAllMocks(); });
 
 describe("the shared demo", () => {
-  it("rechecks a driver's offer against the other tab's acceptance before the storage event", () => {
+  it("rechecks the balance when another tab saves a receipt during collection", () => {
+    const f = fixture();
+    const parcelId = f.out();
+    f.run(driver, { type: "completeDelivery", parcelId, ...proof, partReason: "Collect later",
+      receipt: { ...receipt, amountAgorot: 9000 } });
+    const { store, local, write, read } = browser();
+    write(f.s);
+    const office = browser(local).store;
+    store.signIn(driver);
+    office.signIn(finance);
+    const before = read().revision;
+    const payment = (number: string) => ({ type: "recordPayment" as const, parcelId,
+      receipt: { ...receipt, amountAgorot: 6000, number } });
+    execute.mockImplementationOnce((...args) => {
+      const result = executeCommand(...args);
+      expect(result.ok).toBe(true);
+      expect(office.run({ kind: "user", userId: finance }, payment("Office")).ok).toBe(true);
+      return result;
+    });
+    expect(store.run({ kind: "user", userId: driver }, payment("Driver")))
+      .toMatchObject({ ok: false, error: { code: "nothing_owed" } });
+    expect(read().revision).toBe(before + 1);
+    expect(read().parcels[0].entries.map(entry => entry.number)).toEqual([receipt.number, "Office"]);
+    expect(store.getSnapshot()!.state.parcels[0].entries.at(-1)?.number).toBe("Office");
+  });
+
+  it("keeps a version 2 tab's state separate, even after either tab writes", () => {
+    const { store, local, read } = browser();
+    const old = JSON.stringify({ ...seed(), schemaVersion: 2 });
+    local.setItem("abulogi.state", old);
+    store.signIn("owner");
+    expect(local.getItem("abulogi.state")).toBe(old);
+    const saved = read();
+    local.setItem("abulogi.state", JSON.stringify({ ...seed(), schemaVersion: 2, nextParcelNumber: 12 }));
+    store.refresh();
+    expect(read()).toEqual(saved);
+    expect(store.getSnapshot()?.user?.id).toBe("owner");
+  });
+
+  it("rechecks the job when another driver accepts during the same command", () => {
     const first = browser();
     const second = browser(first.local);
     const saved = demo(env);
@@ -66,21 +105,26 @@ describe("the shared demo", () => {
     first.write(saved);
     first.store.signIn(a.userId);
     second.store.signIn(b.userId);
-    const command = { type: "acceptOffer" as const, parcelIds: [p.id] };
-    expect(offersFor(first.store.getSnapshot()!.state, a, env.now())).toHaveLength(1);
-    expect(first.store.run(a, command).ok).toBe(true);
-    expect(offersFor(second.store.getSnapshot()!.state, b, env.now())).toHaveLength(1);
-    expect(second.store.run(b, command)).toMatchObject({ ok: false, error: { field: "offer_unavailable" } });
+    const [one] = offersFor(first.store.getSnapshot()!.state, a, env.now());
+    const [two] = offersFor(second.store.getSnapshot()!.state, b, env.now());
+    execute.mockImplementationOnce((...args) => {
+      const result = executeCommand(...args);
+      expect(result.ok).toBe(true);
+      expect(first.store.run(a, { type: "acceptOffer", parcelIds: one.parcelIds, terms: one.terms }).ok).toBe(true);
+      return result;
+    });
+    expect(second.store.run(b, { type: "acceptOffer", parcelIds: two.parcelIds, terms: two.terms }))
+      .toMatchObject({ ok: false, error: { field: "offer_unavailable" } });
     expect(second.read().parcels[0].assignee).toEqual({ kind: "driver", userId: a.userId });
   });
 
-  it("replaces a version 2 demo and clears its signed-in tab once", () => {
+  it("resets a mismatched schema under the current key and clears its signed-in tab once", () => {
     const { store, session, write, read } = browser();
     write(demo(env));
     expect(store.signIn("u-shop-shoes").ok).toBe(true);
     write({ ...read(), schemaVersion: 2 });
     store.refresh();
-    expect(read()).toEqual(seed());
+    expect(read()).toEqual({ ...seed(), revision: 1 });
     expect(read().schemaVersion).toBe(3);
     expect(store.getSnapshot()?.user).toBeNull();
     expect(session.getItem(sessionKey)).toBeNull();
@@ -119,6 +163,7 @@ describe("the shared demo", () => {
   it.each([
     "not JSON", "null", "[]", "{}",
     JSON.stringify({ ...seed(), users: [null] }),
+    JSON.stringify({ ...seed(), revision: "invalid" }),
     JSON.stringify({ ...seed(), users: [{ ...user, roles: ["unknown"] }] }),
     JSON.stringify({ ...seed(), users: [{ ...user, online: "false" }] }),
     JSON.stringify({ ...seed(), offerAnswers: [null] }),
@@ -130,7 +175,7 @@ describe("the shared demo", () => {
     local.setItem(stateKey, raw);
     store.refresh();
     expect(createSeedState).toHaveBeenCalledOnce();
-    expect(read()).toEqual(seed());
+    expect(read()).toEqual({ ...seed(), revision: 1 });
     expect(store.getSnapshot()?.memoryOnly).toBe(false);
   });
 
@@ -444,9 +489,10 @@ describe("the current tab", () => {
   it("resets the data, signed-in person and sign-in challenge", () => {
     const { store, session, local, read } = browser();
     store.signIn("owner");
+    const before = read().revision;
     local.setItem(codesKey, "{}");
     store.resetDemo();
-    expect(read()).toEqual(seed());
+    expect(read()).toEqual({ ...seed(), revision: before + 1 });
     expect(local.getItem(codesKey)).toBeNull();
     expect(session.getItem(sessionKey)).toBeNull();
     expect(store.getSnapshot()?.user).toBeNull();
@@ -488,10 +534,10 @@ describe("a driver's switch across tabs", () => {
     store.signIn(karam.userId);
     other.signIn(dana.userId);
     store.run(karam, { type: "setOnline", online: true });
-    const [{ parcelIds }] = offersFor(store.getSnapshot()!.state, karam, env.now());
-    expect(store.run(karam, { type: "acceptOffer", parcelIds }).ok).toBe(true);
+    const [{ parcelIds, terms }] = offersFor(store.getSnapshot()!.state, karam, env.now());
+    expect(store.run(karam, { type: "acceptOffer", parcelIds, terms }).ok).toBe(true);
     expect(offerTaken(other.getSnapshot()!.state, dana, parcelIds)).toBe(false);
-    expect(other.run(dana, { type: "acceptOffer", parcelIds }).ok).toBe(false);
+    expect(other.run(dana, { type: "acceptOffer", parcelIds, terms }).ok).toBe(false);
     expect(offerTaken(other.getSnapshot()!.state, dana, parcelIds)).toBe(true);
   });
 });

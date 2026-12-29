@@ -592,7 +592,10 @@ export interface Message {
   at: IsoTime;
   template: MessageTemplate;
   channel: "whatsapp" | "sms" | "email" | "app";
-  to: { kind: "buyer" | "shop" | "driver" | "dispatch" | "finance" | "user"; name: string; address: string };
+  to: { name: string; address: string } & (
+    | { kind: "driver"; userId: Id }
+    | { kind: "buyer" | "shop" | "dispatch" | "finance" | "user" }
+  );
   parcelId?: Id;
   payoutId?: Id;
   /** Values for the wording, e.g. window, amount, reason, support number. */
@@ -618,6 +621,8 @@ export interface OfferAnswer {
   driverId: Id;
   at: IsoTime;
   accepted: boolean;
+  /** A raise reopens the job, but the old response still informs price suggestions. */
+  superseded?: boolean;
   parcelIds: Id[];
   feeAgorot: Agorot;
   addedKm: number;
@@ -726,10 +731,10 @@ export type Command =
   | { type: "importCarrierReport"; rows: CarrierRow[] }
   // Driver (dispatch may also record these for the carrier)
   | { type: "markPickedUp"; parcelId: Id }
-  | { type: "acceptOffer"; parcelIds: Id[] }
-  | { type: "passOffer"; parcelIds: Id[] }
+  | { type: "acceptOffer"; parcelIds: Id[]; terms: string }
+  | { type: "passOffer"; parcelIds: Id[]; terms: string }
   | { type: "raiseFee"; parcelId: Id; feeAgorot: Agorot }
-  | { type: "cancelPickup"; parcelIds: Id[]; reason?: string }
+  | { type: "cancelPickup"; parcelIds: Id[]; assignmentIds: Record<Id, Id>; reason?: string }
   | { type: "startDelivery"; parcelIds: Id[] }
   | { type: "sendDriverUpdate"; parcelIds: Id[]; update: DriverUpdate }
   | { type: "shareLocation"; at: LatLng; source: DriverLocation["source"] }
@@ -807,6 +812,7 @@ export type ErrorCode =
   | "not_allowed" // the role or scope does not permit it
   | "not_found" // missing, or not yours to see
   | "wrong_status"
+  | "assignment_changed"
   | "on_hold"
   | "missing_field"
   | "bad_phone"

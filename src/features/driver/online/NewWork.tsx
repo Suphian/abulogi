@@ -64,11 +64,13 @@ export function NewWork({ busy, main, onOnline }: {
   const section = useRef<HTMLElement>(null);
   const note = useId();
 
-  function answer({ parcelIds }: DriverOffer, type: "acceptOffer" | "passOffer") {
-    run({ type, parcelIds }, {
+  function answer({ parcelIds, terms }: DriverOffer, type: "acceptOffer" | "passOffer") {
+    const result = run({ type, parcelIds, terms }, {
       success: type === "acceptOffer" ? words.added : undefined,
-      failure: latest => offerTaken(latest, actor, parcelIds) ? words.taken : words.gone,
+      failure: (latest, field) => field === "offer_changed" ? words.changed
+        : offerTaken(latest, actor, parcelIds) ? words.taken : words.gone,
     });
+    if (!result.ok && result.error.field === "offer_changed") setAll(true);
     section.current?.focus({ preventScroll: true });
   }
 

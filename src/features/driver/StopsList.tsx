@@ -36,7 +36,7 @@ export function StopsList({ day, selected, parcelsView, map, open }: Props) {
   function group(key: string, title: string, shape: StateShape, parcels: Parcel[]) {
     if (!parcels.length) return;
     const pickup = key.startsWith("shop-");
-    const route = pickup || key === "stops";
+    const route = pickup || key.startsWith("stops-");
     const action = pickup ? "markPickedUp" : "startDelivery";
     const eligible = allowed(action) && route ? parcels.filter(p => pickup || startable(p)) : [];
     const checked = key === choice.key ? eligible.filter(p => choice.ids.includes(p.id)) : [];
@@ -87,11 +87,12 @@ export function StopsList({ day, selected, parcelsView, map, open }: Props) {
     });
   }
 
-  for (const { shop, place, parcels } of sections.pickups) {
-    group("shop-" + parcels[0].id, t(placeTitle(shop, place)), "empty", parcels);
+  for (const visit of sections.route) {
+    const { parcels } = visit;
+    if ("shop" in visit) group("shop-" + parcels[0].id, t(placeTitle(visit.shop, visit.place)), "empty", parcels);
+    else group("stops-" + parcels[0].id, t(words.stops),
+      parcels.some(p => p.status === "out_for_delivery") ? "moving" : "third", parcels);
   }
-  group("stops", t(words.stops), sections.stops.some(p => p.status === "out_for_delivery")
-    ? "moving" : "third", sections.stops);
   group("holds", t(words.onHold), "stopped", sections.holds);
   // Work accepted ahead of time, by when to pick it up.
   const later = sections.other.filter(p => p.status === "confirmed");

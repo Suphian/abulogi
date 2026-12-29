@@ -85,9 +85,7 @@ export function conversationsFor(state: AppState, actor: Actor | null, now?: Dat
         break;
       }
       case "driver": {
-        const identity = identityFor(to.address);
-        const driver = identity ? personFor(state.users, identity)
-          : state.users.find(u => !u.phone && u.id === to.address);
+        const driver = state.users.find(u => u.id === to.userId);
         if (!driver || !has(driver, "driver")) break;
         // A cancellation is still addressed to the former driver, who no longer has a stop to open.
         if (message.template === "pickup_cancelled_driver") {

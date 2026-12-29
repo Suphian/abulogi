@@ -35,9 +35,10 @@ function person(user: Record<string, unknown>) {
 }
 
 // Check the persisted structure here. Permissions and business rules stay in the domain.
-export function isAppState(value: unknown): value is AppState {
+export function isAppState(value: unknown): value is AppState & { revision?: number } {
   return record(value) &&
     value.schemaVersion === SCHEMA_VERSION &&
+    (value.revision === undefined || Number.isSafeInteger(value.revision)) &&
     Number.isSafeInteger(value.nextParcelNumber) &&
     record(value.settings) && text(value.settings.companyName) &&
     text(value.settings.carrierName) && typeof value.settings.supportPhone === "string" &&

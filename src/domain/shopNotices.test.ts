@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { conversationsFor } from "./conversations";
+import { pickupCancellation } from "./dispatch";
 import { create, driver, fixture, other, proof, receipt, shop, user } from "./fixtures";
 import { boardStatusFor, offersFor, parcelFor, shopLabel, type MessageTemplate, type ShopLabel } from "./index";
 import { nextShopReminderAt, shopNoticesFor } from "./shopNotices";
@@ -52,18 +53,18 @@ it("shows one current shop notice through a fee raise, two drivers and delivery"
   expect(parcelFor(f.s, user(driver), parcelId)).toBeNull();
 
   advance(1000);
-  f.run(driver, { type: "acceptOffer", parcelIds });
+  f.run(driver, { type: "acceptOffer", ...f.offer(driver, parcelId) });
   check("confirmed", "pickup_accepted");
   expect(board()).toMatchObject({ state: "accepted", driver: { name: { en: "Karam" } } });
   expect(parcelFor(f.s, user(driver), parcelId)).toMatchObject({ serviceFeeAgorot: 0, serviceFeeBps: 0 });
   advance(1000);
-  f.run(driver, { type: "cancelPickup", parcelIds });
+  f.run(driver, pickupCancellation(f.parcel(parcelId)));
   check("submitted", "pickup_cancelled_shop");
   expect(board()).toMatchObject({ state: "finding", drivers: 1 });
   expect(offersFor(f.s, user(driver), f.now)).toEqual([]);
   expect(offersFor(f.s, user(other), f.now)).toMatchObject([{ parcelIds }]);
   advance(1000);
-  f.run(other, { type: "acceptOffer", parcelIds });
+  f.run(other, { type: "acceptOffer", ...f.offer(other, parcelId) });
   check("confirmed", "pickup_accepted");
   expect(board()).toMatchObject({ state: "accepted", driver: { name: { en: "Dana" } } });
   advance(1000);

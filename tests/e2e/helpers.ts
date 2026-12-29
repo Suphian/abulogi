@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { stateKey } from "../../src/data/storage";
 
 export type Language = "en" | "ar";
 
@@ -15,6 +16,16 @@ const people = {
 } as const;
 
 export type Person = keyof typeof people;
+
+/** Give the sample drivers enough time to take new jobs around their existing stops. */
+export async function wholeDay(page: Page) {
+  await page.evaluate(key => {
+    const state = JSON.parse(localStorage.getItem(key)!);
+    for (const p of state.parcels) if (p.window) p.window.to = "22:00";
+    localStorage.setItem(key, JSON.stringify(state));
+  }, stateKey);
+  await page.reload();
+}
 
 // WebKit on Windows cannot verify the public tile server's certificate.
 // Give MapLibre empty vector tiles so the app can draw its own route fallback.

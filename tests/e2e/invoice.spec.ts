@@ -1,9 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 import { button, createOrder, field, fillOrder, start, unfold } from "./helpers";
+import { stateKey } from "../../src/data/storage";
 
 // Sameer's shop has used INV-237 in the sample data.
 const next = "INV-238";
-const stateKey = "abulogi.state", draftKey = "abulogi.draft.shop-shoes.u-shop-shoes.new";
+const draftKey = "abulogi.draft.shop-shoes.u-shop-shoes.new";
 
 const invoiceField = (page: Page) => field(page, "Invoice number");
 const submit = (page: Page) => button(page, "Create parcel").click();

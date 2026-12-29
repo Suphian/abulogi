@@ -1,7 +1,8 @@
 import { expect, it } from "vitest";
+import { pickupCancellation } from "./dispatch";
 import { create, dispatch, driver, fixture, other, proof, receipt, shop, user, window } from "./fixtures";
 import {
-  execute, nextStep, parcelFor, runFor, type Command, type Holder, type Parcel,
+  execute, nextStep, offersFor, parcelFor, runFor, type Command, type Holder, type Parcel,
 } from "./index";
 
 const parcelId = "ABU-1", parcelIds = [parcelId];
@@ -11,7 +12,7 @@ const failure = { type: "reportFailure", parcelId, reason: "no_answer", owner: "
 const assign = (userId: string) => ({ type: "assignParcels", parcelIds, assignee: { kind: "driver", userId } } as const);
 const carrier = { type: "assignParcels", parcelIds, assignee: { kind: "carrier" } } as const;
 const complete = { type: "completeDelivery", parcelId, ...proof, receipt } as const;
-const retry = { type: "scheduleRetry", parcelId, window: { ...window, to: "14:00" }, buyerAgreed: true } as const;
+const retry = { type: "scheduleRetry", parcelId, window: { ...window, from: "13:00", to: "14:00" }, buyerAgreed: true } as const;
 const back = { type: "startReturn", parcelId, reason: "Changed size" } as const;
 const hand = { type: "handBackReturn", parcelId, receivedBy: "Samar" } as const;
 
@@ -40,10 +41,10 @@ it("rejects a retry that ended last week even when the order predates it", () =>
 
 it.each([driver, dispatch])("allows %s to cancel only before pickup, in scope, and returns it to the board", who => {
   const f = fixture();
-  const cancel = { type: "cancelPickup", parcelIds, reason: "Flat tyre" } as const;
   f.run(shop, create);
-  f.blocked(dispatch, cancel, "wrong_status");
+  f.blocked(dispatch, pickupCancellation(f.parcel()), "wrong_status");
   f.run(dispatch, assign(driver));
+  const cancel = { ...pickupCancellation(f.parcel()), reason: "Flat tyre" };
   expect(f.parcel()).toMatchObject({ status: "confirmed", assignee: assign(driver).assignee });
   f.blocked(dispatch, pickup, "not_found");
   f.blocked(other, cancel, "not_found");
@@ -67,10 +68,40 @@ it.each([driver, dispatch])("allows %s to cancel only before pickup, in scope, a
   f.blocked(dispatch, cancel, "wrong_status");
 });
 
-it("accepts the exact end of a Hebron window but rejects a past end for edits", () => {
+it("refuses a repeated dispatch cancellation after another driver accepts", () => {
   const f = fixture();
   f.run(shop, create);
   f.run(dispatch, assign(driver));
+  const cancel = pickupCancellation(f.parcel());
+  f.run(dispatch, cancel);
+  f.run(other, { type: "setOnline", online: true });
+  const [offer] = offersFor(f.s, user(other), f.now);
+  f.run(other, { type: "acceptOffer", parcelIds: offer.parcelIds, terms: offer.terms });
+  f.blocked(dispatch, cancel, "assignment_changed");
+  expect(f.parcel()).toMatchObject({ status: "confirmed", assignee: assign(other).assignee, cancelledDrivers: [driver] });
+});
+
+it("rejects stale cancellations as a batch even if the same driver has the stop again", () => {
+  const f = fixture();
+  f.run(shop, create);
+  f.run(shop, { ...create, submitKey: "two", draft: { ...create.draft, invoiceNumber: "2" } });
+  f.run(dispatch, { ...assign(driver), parcelIds: [parcelId, "ABU-2"] });
+  const both = pickupCancellation(f.parcel("ABU-2"), f.parcel());
+  f.run(dispatch, assign(other));
+  f.run(dispatch, assign(driver));
+  f.blocked(dispatch, both, "assignment_changed");
+  f.blocked(driver, both, "assignment_changed");
+  f.blocked(dispatch, { ...both, assignmentIds: {} }, "assignment_changed");
+  f.run(driver, pickupCancellation(f.parcel("ABU-2"), f.parcel()));
+  expect(f.s.parcels.map(p => p.status)).toEqual(["submitted", "submitted"]);
+});
+
+it("accepts the exact end of a Hebron window but rejects a past end for edits", () => {
+  const f = fixture();
+  f.now.setUTCHours(8);
+  f.run(shop, create);
+  f.run(dispatch, assign(driver));
+  f.now.setUTCHours(10);
   const confirm = { type: "changeWindow", parcelId } as const;
   const expired = { ...window, to: "11:59" };
   f.blocked(dispatch, { ...confirm, window: expired }, "wrong_status");
@@ -148,7 +179,7 @@ it("rolls back a mixed batch if a parcel has already left the shop", () => {
   f.run(dispatch, assign(driver));
   const second = f.out({ ...create.draft, invoiceNumber: "2" });
   for (const who of [driver, dispatch]) {
-    f.blocked(who, { type: "cancelPickup", parcelIds: [parcelId, second] }, "wrong_status");
+    f.blocked(who, pickupCancellation(f.parcel(), f.parcel(second)), "wrong_status");
   }
   f.blocked(dispatch, { ...carrier, parcelIds: [parcelId, second] }, "wrong_status");
   expect(f.s.parcels.every(p => p.assignee?.kind === "driver" && p.assignee.userId === driver)).toBe(true);

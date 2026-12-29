@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { conversationsFor } from "./conversations";
+import { pickupCancellation } from "./dispatch";
 import { admin, create, dispatch, draft, driver, fixture, freeze, other, owner, shop, user, window } from "./fixtures";
 import { buyerKey, contactText, identityFor, personFor } from "./identity";
 import { buyerView, execute, manifestCsv, parcelFor, parcelsFor, searchParcels, usersFor, type AppState, type Buyer, type Command } from "./index";
@@ -101,7 +102,7 @@ describe("one person, whichever code was typed", () => {
     for (const query of [...forms, "00972599000001", "059-900-0001", "٠٥٩٩٠٠٠٠٠١", "9000001", "59 900 0001", "+970 59 900"]) {
       expect(searchParcels(f.s, user(dispatch), query), query).toHaveLength(3);
     }
-    f.run(dispatch, { type: "changeWindow", parcelId: "ABU-3", window: { ...window, from: "11:00" } });
+    f.run(dispatch, { type: "changeWindow", parcelId: "ABU-3", window: { ...window, from: "12:00" } });
     const buyers = conversationsFor(f.s, user(dispatch)).filter(t => t.kind === "buyer");
     expect(buyers).toHaveLength(1);
   });
@@ -110,12 +111,25 @@ describe("one person, whichever code was typed", () => {
     const f = parcels({ phone });
     const parcelIds = ["ABU-1"];
     f.run(dispatch, { type: "assignParcels", parcelIds, assignee: { kind: "driver", userId: driver } });
-    f.run(dispatch, { type: "cancelPickup", parcelIds });
+    f.run(dispatch, pickupCancellation(f.parcel()));
     const notice = f.s.messages.find(m => m.template === "pickup_cancelled_driver")!;
     notice.to.address = "+972 " + notice.to.address.slice(1);
     const inbox = (id: string) => conversationsFor(f.s, user(id)).flatMap(t => t.entries.map(e => e.id));
     expect(inbox(driver)).toContain(notice.id);
     expect(inbox(other)).not.toContain(notice.id);
+  });
+
+  it("keeps cancellation notices with the original driver after their number is reassigned", () => {
+    const f = parcels({ phone });
+    const old = f.s.users.find(u => u.id === driver)!.phone!;
+    f.run(dispatch, { type: "assignParcels", parcelIds: ["ABU-1"], assignee: { kind: "driver", userId: driver } });
+    f.run(shop, { type: "cancelParcel", parcelId: "ABU-1", reason: "Duplicate" });
+    const notice = f.s.messages.find(m => m.template === "pickup_cancelled_driver")!;
+    f.run(admin, { type: "changePhone", userId: driver, phone: "0599000089", verifiedWith: "Call" });
+    f.run(admin, { type: "changePhone", userId: other, phone: old, verifiedWith: "Call" });
+    const inbox = (id: string) => conversationsFor(f.s, user(id)).flatMap(t => t.entries.map(e => e.id));
+    expect(inbox(other)).not.toContain(notice.id);
+    expect(inbox(driver)).toContain(notice.id);
   });
 
   it("signs in the same account, and will not invite it twice", () => {
@@ -154,7 +168,7 @@ describe("buyers without a phone", () => {
     for (const query of queries) {
       expect(searchParcels(f.s, user(shop), query).map(p => p.id).sort(), query).toEqual(ids);
     }
-    f.run(dispatch, { type: "changeWindow", parcelId: "ABU-1", window: { ...window, from: "11:00" } });
+    f.run(dispatch, { type: "changeWindow", parcelId: "ABU-1", window: { ...window, from: "12:00" } });
     f.run({ kind: "buyer", token: f.parcel().buyerToken }, { type: "buyerSupport", note: "When?" });
     const address = contact.whatsapp ?? contact.email;
     expect(f.s.messages.find(m => m.to.kind === "buyer")).toMatchObject({
@@ -200,7 +214,7 @@ describe("the buyer's private link", () => {
     f.run(shop, { type: "editParcel", parcelId: "ABU-1", draft: order(start) });
     expect(f.parcel().buyerToken).toBe(buyerToken);
     f.run(dispatch, { type: "assignParcels", parcelIds: ["ABU-1"], assignee: { kind: "driver", userId: driver } });
-    f.run(dispatch, { type: "changeWindow", parcelId: "ABU-1", window: { ...window, from: "11:00" } });
+    f.run(dispatch, { type: "changeWindow", parcelId: "ABU-1", window: { ...window, from: "12:00" } });
     expect(f.s.messages.findLast(m => m.to.kind === "buyer")).toMatchObject({ to: { address: "+970569000002" }, channel: "whatsapp" });
     expect(conversationsFor(f.s, user(dispatch)).filter(t => t.kind === "buyer")).toHaveLength(1);
   });

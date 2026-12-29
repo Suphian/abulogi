@@ -55,16 +55,24 @@ export function createStore({ local, session, env, createSeedState, execute }: S
   let pickupDrafts: PickupDraft[] = [];
   let photoResetFailed = false;
 
-  function latest() {
-    const state = app.read();
-    if (state) {
-      const updated = withCustomers(state);
-      if (updated !== state) app.write(updated);
-      return updated;
+  // A storage event can still be queued. Repeat the entire operation, including
+  // permission checks, if another tab saved while we were working.
+  function update<T>(apply: (state: AppState) => { state: AppState; result: T }, requireStorage = false) {
+    for (;;) {
+      const saved = app.read();
+      const state = saved ? withCustomers(saved) : createSeedState(env);
+      const change = apply(state);
+      if (change.state === saved) return { ...change, failed: false };
+      const next = { ...change.state, revision: (saved?.revision ?? 0) + 1 };
+      const written = app.save(next, current => current?.revision === saved?.revision, requireStorage);
+      if (written === "stale") continue;
+      const failed = requireStorage && !written;
+      return { state: failed ? state : next, result: change.result, failed };
     }
-    const seed = createSeedState(env);
-    app.write(seed);
-    return seed;
+  }
+
+  function latest() {
+    return update(state => ({ state, result: null })).state;
   }
 
   function publish(state: AppState) {
@@ -108,22 +116,16 @@ export function createStore({ local, session, env, createSeedState, execute }: S
   }
 
   function run(actor: Actor | null, command: Command): Result<AppState> {
-    // A storage event from another tab can still be in the event queue.
-    const state = latest();
-    const result = actor && (actor.kind === "buyer" ||
-        (actor.kind === "user" && sessionUser(state, tab.read())?.id === actor.userId))
-      ? execute(state, actor, command, env)
-      : denied;
-    if (result.ok && result.value !== state) {
-      if (command.type === "addParcelPhoto") {
-        if (!app.persist(result.value)) {
-          publish(state);
-          return { ok: false, error: { code: "not_allowed", field: "photoStorage" } };
-        }
-      } else app.write(result.value);
-    }
-    publish(result.ok ? result.value : state);
-    return result.ok ? { ok: true, value: scopeState(result.value, actor) } : result;
+    const { state, result, failed } = update(state => {
+      const result = actor && (actor.kind === "buyer" ||
+          (actor.kind === "user" && sessionUser(state, tab.read())?.id === actor.userId))
+        ? execute(state, actor, command, env)
+        : denied;
+      return { state: result.ok ? result.value : state, result };
+    }, command.type === "addParcelPhoto");
+    publish(state);
+    if (failed) return { ok: false, error: { code: "not_allowed", field: "photoStorage" } };
+    return result.ok ? { ok: true, value: scopeState(state, actor) } : result;
   }
 
   // Not commands: nobody is signed in, and a wrong code has to be saved too. No screen holds any
@@ -135,17 +137,18 @@ export function createStore({ local, session, env, createSeedState, execute }: S
         stored: !app.memoryOnly && !sentCode.memoryOnly };
     },
     request(number: string) {
-      const { state, sent } = askForCode(latest(), number, env);
-      if (sent) {
-        app.write(state);
-        sentCode.write(sent);
-      }
+      const { result: sent } = update(before => {
+        const { state, sent } = askForCode(before, number, env);
+        return { state, result: sent };
+      });
+      if (sent) sentCode.write(sent);
       return recipientCodes.current(number);
     },
     check(number: string, input: string) {
-      const before = latest();
-      const { state, status, path } = checkCode(before, number, sentCode.read()?.key ?? "", input, env.now());
-      if (state !== before) app.write(state);
+      const { result: { status, path } } = update(before => {
+        const { state, status, path } = checkCode(before, number, sentCode.read()?.key ?? "", input, env.now());
+        return { state, result: { status, path } };
+      });
       if (status === "valid") sentCode.write(null);
       return { ...recipientCodes.current(number), status, path };
     },
@@ -164,26 +167,19 @@ export function createStore({ local, session, env, createSeedState, execute }: S
   }
 
   function signOut() {
-    const state = latest();
-    const next = endSession(state);
-    if (next !== state) app.write(next);
+    const { state } = update(state => ({ state: endSession(state), result: null }));
     tab.write(null);
-    publish(next);
+    publish(state);
   }
 
-  function signIn(userId: string): Result<User> {
-    let state = latest();
+  function startSession(state: AppState, userId: string): { state: AppState; result: Result<User> } {
     const user = state.users.find((user) => user.id === userId);
     if (!user || user.status === "suspended") {
-      publish(state);
-      return user ? denied : { ok: false, error: { code: "not_found" } };
+      return { state, result: user ? denied : { ok: false, error: { code: "not_found" } } };
     }
     if (user.status === "invited") {
       const invitation = execute(state, { kind: "user", userId }, { type: "acceptInvite", userId }, env);
-      if (!invitation.ok) {
-        publish(state);
-        return invitation;
-      }
+      if (!invitation.ok) return { state, result: invitation };
       state = invitation.value;
     }
 
@@ -194,24 +190,29 @@ export function createStore({ local, session, env, createSeedState, execute }: S
     const signedIn = state.users.find((user) => user.id === userId)!;
     const account = { ...signedIn, sessions: [...signedIn.sessions, device] };
     const next = { ...state, users: state.users.map((entry) => entry.id === userId ? account : entry) };
-    app.write(next);
-    tab.write({ userId, sessionId: device.id });
-    publish(next);
-    return { ok: true, value: account };
+    return { state: next, result: { ok: true, value: account } };
+  }
+
+  function signIn(userId: string): Result<User> {
+    const { state, result } = update(state => startSession(state, userId));
+    if (result.ok) tab.write({ userId, sessionId: result.value.sessions.at(-1)!.id });
+    publish(state);
+    return result;
   }
 
   // Only for a phone, and an email if there is one, that a code has just confirmed.
   function signUp(contact: { phone: string; email?: string },
       details: Omit<Extract<Command, { type: "signUp" }>, "type">): Result<User> {
-    const state = latest();
-    const result = execute(state, { kind: "visitor", ...contact }, { type: "signUp", ...details }, env);
-    if (!result.ok) {
-      publish(state);
-      return result;
-    }
-    app.write(result.value);
-    const known = new Set(state.users.map((user) => user.id));
-    return signIn(result.value.users.find((user) => !known.has(user.id))!.id);
+    const { state, result } = update<Result<string>>(state => {
+      const created = execute(state, { kind: "visitor", ...contact }, { type: "signUp", ...details }, env);
+      if (!created.ok) return { state, result: created };
+      const known = new Set(state.users.map((user) => user.id));
+      const userId = created.value.users.find((user) => !known.has(user.id))!.id;
+      return { state: created.value, result: { ok: true, value: userId } };
+    });
+    if (result.ok) return signIn(result.value);
+    publish(state);
+    return result;
   }
 
   function resetDemo() {
@@ -221,8 +222,7 @@ export function createStore({ local, session, env, createSeedState, execute }: S
       photoResetFailed = true;
       refresh();
     });
-    const seed = createSeedState(env);
-    app.write(seed);
+    const { state: seed } = update(() => ({ state: createSeedState(env), result: null }));
     tab.write(null);
     sentCode.write(null);
     try {

@@ -113,6 +113,10 @@ test("a new driver sees only a waiting screen until staff approve", async ({ pag
   // The waiting page opens by itself.
   await expect(page).toHaveURL("/driver");
   await expect(heading(page)).toHaveText("My stops");
+  const online = page.getByRole("switch", { name: "Online", exact: true });
+  await expect(online).not.toBeChecked();
+  await online.check();
+  await expect(online).toBeChecked();
 });
 
 test("a declined driver is told, and staff can still approve", async ({ page, context }) => {

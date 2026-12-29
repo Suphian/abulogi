@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { stateKey } from "../../src/data/storage";
 import {
   assign, button, buyerLink, createOrder, deliver, field, start, stop, switchPerson, trackingNumber, type Person,
 } from "./helpers";
@@ -12,8 +13,8 @@ const status = (page: Page, name: string) => page.getByRole("heading", { level: 
 
 /** A sample parcel's number, as its recipient would have it. */
 async function sampleNumber(page: Page, id: string) {
-  return page.evaluate(id => JSON.parse(localStorage.getItem("abulogi.state")!)
-    .parcels.find((p: { id: string }) => p.id === id).trackingNumber as string, id);
+  return page.evaluate(({ id, stateKey }) => JSON.parse(localStorage.getItem(stateKey)!)
+    .parcels.find((p: { id: string }) => p.id === id).trackingNumber as string, { id, stateKey });
 }
 
 /** Someone with no account, in their own tab. Sign-in is per tab, the sample data is shared. */

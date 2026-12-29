@@ -17,6 +17,10 @@ These count as much as `spec.md`. Where they differ from the spec, these win.
 4. **Quick driver messages.** One tap: on my way, on time, running late, arriving soon, held at a checkpoint, road closed. The buyer and dispatch get it. The list is open.
 5. **Language follows the phone.** Arabic when the phone or laptop is set to Arabic, English otherwise. A person can switch by hand, and that choice is remembered on that device.
 
+## Saving changes across tabs
+
+Version 3 uses its own storage key so older tabs leave its data alone. The demo checks the saved revision just before writing. If another tab saved first, it repeats the command on the newer data. A tab can still write between that check and the save. The server must check and save in one database transaction so two drivers cannot take the same job and two people cannot collect the same balance.
+
 ## Live map (Dec 25, 2026)
 
 Reference for the functions, **not the look**: https://x.com/AdheebHameed/status/2136137892682735864. The look is in `design.md` and lives only in `src/ui`.
@@ -156,5 +160,6 @@ Suphian looked at the first full version and found too many side features, which
 ## Drivers choose when to work (Dec 29, 2026)
 
 - **Online or Offline** is one switch at the top of My stops. Suphian: drivers “might have that app open but they might not want to accept any opportunities.” Only the driver turns it on. Ending the shift, signing out or a suspension turns it off. Offline means no new offers. It never hides or drops a shipment the driver already accepted, and dispatch can still assign anyone.
-- **A card** shows what the driver earns, from where to where, about how many extra kilometers, and ASAP or the pickup time. One card can hold several shipments. Before accepting, a driver sees the pickup place and the town. Distances are measured to the middle of the town, never to the customer’s pin, so nobody can work out an address by moving around. With a stop waiting, only the best card shows above it. Work accepted for another day waits in the list under its own time, such as “Tomorrow, 10:00”.
+- **A card** shows pay, parcel sizes, the shop, pickup and delivery towns, whole kilometres between towns and ASAP or the pickup time. One card can hold several shipments. A pin without a town uses the nearest service area. The board uses town centres for both ends, including when ranking cards. The driver gets directions and exact pickup details after accepting.
+- **Answering a card** checks the terms again. A changed job needs a fresh answer. Raising the fee brings it back for drivers who declined. With a stop waiting, only the best card shows above it. Work accepted for another day waits in the list under its own time, such as “Tomorrow, 10:00”.
 - **Dispatch** sees who is online wherever drivers are listed or chosen, and how many shipments still need a driver.

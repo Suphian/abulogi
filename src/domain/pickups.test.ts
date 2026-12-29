@@ -243,10 +243,13 @@ describe("driver stops", () => {
     expect(new Set(points.map(p => p.key)).size).toBe(points.length);
   });
 
-  it("gives every one-time spot its own stop", () => {
+  it("visits a repeated one-time pin once, keeping other pins and later bookings separate", () => {
     const f = fixture();
     const a = ready(f, once), b = ready(f, once);
-    expect(run(f).pickups.map(group => group.parcels.map(p => p.id))).toEqual([[a], [b]]);
+    const c = ready(f, { once: garage });
+    const d = accept(f, order(f, once, shop, { pickupAt: "2026-12-25T14:00:00Z" }));
+    expect(run(f).pickups.map(group => group.parcels.map(p => p.id))).toEqual([[a, b], [c], [d]]);
+    expect(run(f).points.filter(point => point.kind === "shop")).toHaveLength(3);
   });
 
   it("keeps a place without a pin in the list, with its words", () => {

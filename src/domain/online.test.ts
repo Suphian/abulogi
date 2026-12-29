@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { pickupCancellation } from "./dispatch";
 import {
   admin, dispatch, draft, driver, finance, fixture, other, owner, proof, receipt, shop, user, waiting, window,
 } from "./fixtures";
@@ -76,15 +77,15 @@ it("stays online through a delivery and a change of person elsewhere", () => {
 it("offers nothing offline, while the driver keeps and finishes the shipments already accepted", () => {
   const f = working();
   const mine = waiting(f);
-  f.run(driver, { type: "acceptOffer", parcelIds: [mine] });
+  f.run(driver, { type: "acceptOffer", ...f.offer(driver, mine) });
   const open = waiting(f);
   expect(offers(f, driver).map(o => o.parcelIds)).toEqual([[open]]);
 
-  const accepted = f.parcel(mine);
+  const accepted = f.parcel(mine), last = f.offer(driver, open);
   f.run(driver, { type: "setOnline", online: false });
   expect(offers(f, driver)).toEqual([]);
-  f.blocked(driver, { type: "acceptOffer", parcelIds: [open] }, "not_allowed");
-  f.blocked(driver, { type: "passOffer", parcelIds: [open] }, "not_allowed");
+  f.blocked(driver, { type: "acceptOffer", ...last }, "not_allowed");
+  f.blocked(driver, { type: "passOffer", ...last }, "not_allowed");
   expect(f.parcel(mine)).toEqual(accepted);
   expect(pickups(f)).toEqual([mine]);
   // It is not back on the board for anyone else.
@@ -130,17 +131,17 @@ it("measures a card to the town, never to the customer's door", () => {
     // The shared trip too, down to its place in the list.
     expect(offers(f, driver)).toEqual(offers(f, driver, { ...unpinned, driverLocations: f.s.driverLocations }));
   }
-  for (const id of ids) f.run(driver, { type: "passOffer", parcelIds: [id] });
+  for (const id of ids) f.run(driver, { type: "passOffer", ...f.offer(driver, id) });
   const [first, second] = f.s.offerAnswers!.map(answer => ({ ...answer, parcelIds: [] }));
   expect(first).toEqual(second);
-  expect(Math.min(first.addedKm, first.tripKm)).toBeGreaterThan(0);
+  expect(first).toMatchObject({ addedKm: 0, tripKm: 0 });
 });
 
 it("puts accepted work in the driver's stops and tells the shop, like work dispatch assigned", () => {
   const f = working();
   const first = f.out();
   const id = waiting(f);
-  f.run(driver, { type: "acceptOffer", parcelIds: [id] });
+  f.run(driver, { type: "acceptOffer", ...f.offer(driver, id) });
   expect(f.parcel(id)).toMatchObject({ status: "confirmed", assignee: { kind: "driver", userId: driver } });
   expect([first, id].map(p => f.parcel(p).stopOrder).sort()).toEqual([1, 2]);
   expect(f.parcel(id).history.at(-1)).toMatchObject({ type: "assigned", by: driver });
@@ -156,8 +157,8 @@ it("puts accepted work in the driver's stops and tells the shop, like work dispa
 it("puts a cancelled pickup back on the board for everyone else", () => {
   const f = working();
   const id = waiting(f);
-  f.run(driver, { type: "acceptOffer", parcelIds: [id] });
-  f.run(driver, { type: "cancelPickup", parcelIds: [id] });
+  f.run(driver, { type: "acceptOffer", ...f.offer(driver, id) });
+  f.run(driver, pickupCancellation(f.parcel(id)));
   expect(f.parcel(id)).toMatchObject({ status: "submitted", assignee: null });
   expect(pickups(f)).toEqual([]);
   expect(offers(f, driver)).toEqual([]);
@@ -168,7 +169,7 @@ it("puts a cancelled pickup back on the board for everyone else", () => {
 it("counts one stop for each pickup place and each customer", () => {
   const f = working();
   const parcelIds = [shop, "u-shop-home", "u-shop-phones"].map(who => waiting(f, who));
-  const card = { parcelIds, pickups: parcelIds.map(id => ({ name: draft.buyer.locality, at: null, parcelIds: [id] })) };
+  const card = { parcelIds, pickups: parcelIds.map(id => ({ name: draft.buyer.locality, town: draft.buyer.locality, parcelIds: [id] })) };
   // Three shops send something to one customer, then to three customers in the same town.
   expect(stopsOn(f.s, card)).toBe(4);
   const parcels = f.s.parcels.map((p, i) => ({ ...p, buyer: { ...p.buyer, phone: "", email: `buyer${i}@example.test` } }));
@@ -180,7 +181,7 @@ it("lets a driver take tomorrow's work today", () => {
   const pickupAt = "2026-12-26T08:00:00.000Z";
   const id = waiting(f, shop, { pickupAt });
   expect(offers(f, driver)).toMatchObject([{ parcelIds: [id], pickupAt }]);
-  f.run(driver, { type: "acceptOffer", parcelIds: [id] });
+  f.run(driver, { type: "acceptOffer", ...f.offer(driver, id) });
   expect(f.parcel(id)).toMatchObject({ status: "confirmed", window: { day: "2026-12-26" } });
   expect(offers(f, driver)).toEqual([]);
 });
@@ -189,9 +190,10 @@ it("never hands the same work to a second driver, and can say who was late", () 
   const f = working();
   const id = waiting(f);
   expect(offerTaken(f.s, user(other), [id])).toBe(false);
-  f.run(driver, { type: "acceptOffer", parcelIds: [id] });
   f.run(other, { type: "setOnline", online: true });
-  f.blocked(other, { type: "acceptOffer", parcelIds: [id] }, "wrong_status");
+  const old = f.offer(other, id);
+  f.run(driver, { type: "acceptOffer", ...f.offer(driver, id) });
+  f.blocked(other, { type: "acceptOffer", ...old }, "wrong_status");
   expect(f.parcel(id).assignee).toEqual({ kind: "driver", userId: driver });
   expect(offerTaken(f.s, user(other), [id])).toBe(true);
   expect(offerTaken(f.s, user(driver), [id])).toBe(false);
@@ -203,7 +205,7 @@ it("refuses work the driver was not offered", () => {
   const f = working();
   const id = waiting(f), taken = f.out();
   for (const parcelIds of [[], [taken], [id, taken], [id, id], ["ABU-9999"]]) {
-    expect(execute(f.s, user(driver), { type: "acceptOffer", parcelIds }, f.env).ok, parcelIds.join()).toBe(false);
+    expect(execute(f.s, user(driver), { type: "acceptOffer", parcelIds, terms: "" }, f.env).ok, parcelIds.join()).toBe(false);
   }
   expect(f.parcel(id).assignee).toBeNull();
 });
@@ -212,7 +214,7 @@ it("removes a rejected offer for that driver only", () => {
   const f = working();
   const id = waiting(f);
   expect(unclaimed(f)).toMatchObject([{ parcelId: id, drivers: 1 }]);
-  f.run(driver, { type: "passOffer", parcelIds: [id] });
+  f.run(driver, { type: "passOffer", ...f.offer(driver, id) });
   expect(offers(f, driver)).toEqual([]);
   expect(unclaimed(f)).toMatchObject([{ parcelId: id, drivers: 0 }]);
   f.run(other, { type: "setOnline", online: true });

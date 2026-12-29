@@ -48,25 +48,32 @@ export function runSections(run: RunView, assigned: Parcel[]) {
   });
   const { deliveries, returns, doneToday: done } = run;
   const dropoffs = new Map([...deliveries, ...returns].map(p => [p.id, p]));
-  const stops = run.points.flatMap(point => {
-    if (point.kind === "shop" || point.doneAt) return [];
+  // Keep consecutive deliveries selectable together, without moving a later pickup ahead of them.
+  const route: (typeof pickups[number] | { parcels: Parcel[] })[] = [];
+  let pickup = 0;
+  for (const point of run.points) {
+    if (point.doneAt) continue;
+    if (point.kind === "shop") {
+      route.push(pickups[pickup++]);
+      continue;
+    }
     const parcel = dropoffs.get(point.parcelIds[0]);
-    return parcel ? [parcel] : [];
-  });
-  const grouped = new Set([
-    ...pickups.flatMap(group => group.parcels), ...stops, ...done,
-  ].map(p => p.id));
+    if (!parcel) continue;
+    const last = route.at(-1);
+    if (last && !("shop" in last)) last.parcels.push(parcel);
+    else route.push({ parcels: [parcel] });
+  }
+  const grouped = new Set([...route.flatMap(group => group.parcels), ...done].map(p => p.id));
   const holds = assigned.filter(p => !grouped.has(p.id) && (p.hold || nextStep(p) === "decide"));
   const other = assigned.filter(p => !grouped.has(p.id) && !holds.includes(p));
-  const current = run.points.find(p => p.state === "current");
-  return { pickups, deliveries, returns, stops, done, holds, other, current };
+  return { pickups, deliveries, returns, route, done, holds, other };
 }
 
 export type Sections = ReturnType<typeof runSections>;
 
 export function nextVisit(sections: Sections) {
-  const { pickups, stops } = sections;
-  if (sections.current?.kind === "shop" && pickups.length) return { kind: "shop", parcels: pickups[0].parcels } as const;
-  const parcel = stops[0];
-  return parcel ? { kind: "stop", parcels: [parcel] } as const : null;
+  const first = sections.route[0];
+  if (!first) return null;
+  if ("shop" in first) return { kind: "shop", parcels: first.parcels } as const;
+  return { kind: "stop", parcels: [first.parcels[0]] } as const;
 }
