@@ -7,9 +7,7 @@ import { placeWords } from "@/components/PickupPlace/strings";
 import { manifestCsv, shopsFor, type Parcel } from "@/domain";
 import { windowText } from "@/domain/context";
 import { manifestRow } from "@/domain/contacts";
-import { stopCollection } from "@/domain/money";
 import { pickupOf, placeTitle } from "@/domain/pickups";
-import { coordinates } from "@/domain/rules";
 import { csv } from "@/i18n/csv";
 import { formatDay, parcelStatus, shopLabelText } from "@/i18n";
 import { Button, DataTable, EmptyState, Ltr, Row, Skeleton, Text, Workspace, type Column } from "@/ui";
@@ -40,14 +38,12 @@ function Manifest({ driverId }: { driverId: string }) {
     const place = pickupOf(state, p);
     return placeText({ ...place, name: placeTitle(shop, place) }, { t, say });
   }
-  // Paper has no map to tap, so a stop with only a pin shows its coordinates.
-  const door = ({ buyer }: Parcel) => say(buyer.landmark) || (buyer.mapPin ? coordinates(buyer.mapPin) : "");
-  const stops = manifestStops(boardParcels(board), driverId, day).map(p => ({ ...manifestRow(p), amountDueAgorot: stopCollection(p), door: door(p), place: shopEnd(p), label: placeLabel(p) }));
+  const stops = manifestStops(boardParcels(board), driverId, day).map(p => ({ ...manifestRow(p), place: shopEnd(p), label: placeLabel(p) }));
   // Only active deliveries and pickups need collection.
   const download = csv([
     [s.stop, s.parcel, s.window, s.buyer, s.town, s.landmark, fileWords.due, placeWords.place].map(text => t(text)),
     ...stops.map(p => [p.stopOrder ?? "", p.id, windowText(p.window), say(p.buyer.name),
-      t(p.buyer.locality), p.door, (p.amountDueAgorot / 100).toFixed(2), p.place]),
+      t(p.buyer.locality), say(p.buyer.landmark), (p.amountDueAgorot / 100).toFixed(2), p.place]),
   ]);
   const total = stops.reduce((sum, p) => sum + p.amountDueAgorot, 0);
   const columns: Column<(typeof stops)[number]>[] = [
@@ -60,7 +56,7 @@ function Manifest({ driverId }: { driverId: string }) {
     } },
     { key: "buyer", header: t(s.buyer), cell: p => <bdi>{say(p.buyer.name)}</bdi> },
     { key: "town", header: t(s.town), cell: p => t(p.buyer.locality) },
-    { key: "landmark", header: t(s.landmark), cell: p => <bdi>{p.door}</bdi> },
+    { key: "landmark", header: t(s.landmark), cell: p => <bdi>{say(p.buyer.landmark)}</bdi> },
     { key: "collect", header: t(s.collect), cell: p => p.amountDueAgorot ? <Money agorot={p.amountDueAgorot} />
       : t(p.hold ? shopLabelText.on_hold : parcelStatus[p.status]) },
     { key: "sign", header: t(s.signature), cell: () => <Ltr>{"__________"}</Ltr> },

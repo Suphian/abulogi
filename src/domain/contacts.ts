@@ -1,7 +1,8 @@
 import { active, assigned, currentBuyerIssue, currentDriver, has, managesArea, shopOf } from "./access";
 import { scopeCustomers } from "./customers";
 import { whereabouts, type Whereabouts } from "./whereabouts";
-import { balanceOf } from "./money";
+import { balanceOf, stopCollection } from "./money";
+import { coordinates } from "./rules";
 import { sentTracking, type TrackingState } from "./trackingMessage";
 import { chatsFor, scopeChats } from "./chat";
 import { conversationsFor } from "./conversations";
@@ -28,8 +29,10 @@ export const codeText = (code: string) => code.slice(0, 5) + " " + code.slice(5)
 
 export function manifestRow(p: Parcel) {
   const { id, stopOrder, window, status } = p;
-  return { id, stopOrder, window, status, amountDueAgorot: balanceOf(p).balanceAgorot,
-    hold: !!p.hold, buyer: paperBuyer(p) };
+  const buyer = paperBuyer(p);
+  // Paper has no map to tap. A pin-only address needs its coordinates.
+  if (!buyer.landmark && p.buyer.mapPin) buyer.landmark = coordinates(p.buyer.mapPin);
+  return { id, stopOrder, window, status, amountDueAgorot: stopCollection(p), hold: !!p.hold, buyer };
 }
 
 const blank = { en: "", ar: "" };

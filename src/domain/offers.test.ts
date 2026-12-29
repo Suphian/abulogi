@@ -52,6 +52,30 @@ it("rejects an outdated bundle answer without passing on the higher price", () =
   expect(f.s.offerAnswers ?? []).toHaveLength(0);
 });
 
+it("requires a new answer if the same bundle would visit the towns in reverse", () => {
+  const { f, post, cards } = market();
+  const buyer = { ...draft.buyer, locality: { en: "Taffuh", ar: "تفوح" } };
+  post({ buyer });
+  post({ buyer }, "u-shop-home");
+  f.run(driver, { type: "shareLocation", at: f.s.areas[0].center, source: "pretend" });
+  const [old] = cards();
+  expect(old.parcelIds).toHaveLength(2);
+  f.run(driver, { type: "shareLocation", at: f.s.areas[2].center, source: "pretend" });
+  expect(cards()[0].parcelIds).toEqual(old.parcelIds.toReversed());
+  expect(cards()[0].addedKm).not.toBe(old.addedKm);
+  f.blocked(driver, { type: "acceptOffer", parcelIds: old.parcelIds, terms: old.terms }, "wrong_status");
+});
+
+it("requires a new answer when the office moves the shop's default door in the same town", () => {
+  const { f, post } = market();
+  const id = post({}, "u-shop-home");
+  const old = f.offer(driver, id);
+  const home = f.s.shops.find(s => s.id === "shop-home")!;
+  f.run(admin, { type: "saveShop", shop: { ...home, at: { lat: 31.5081, lng: 35.0302 } } });
+  f.blocked(driver, { type: "passOffer", ...old }, "wrong_status");
+  expect(f.offer(driver, id).terms).not.toBe(old.terms);
+});
+
 it.each(["raiseFee", "editParcel"])("reopens a declined price when %s returns to that amount", command => {
   const { f, post, cards, status } = market();
   const parcelId = post();

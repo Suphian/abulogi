@@ -185,11 +185,11 @@ export function prepareMarket(state: AppState, now: Date) {
 
 // No pins, address text or customer information in a card, including its version.
 // The edit event also distinguishes a corrected pickup in the same town.
-function termsFor(items: Offered[]) {
-  return JSON.stringify(items.map(({ parcel: p, spot, town }) => [
+function termsFor(items: Offered[], km: number) {
+  return JSON.stringify([km, ...items.map(({ parcel: p, spot, town }) => [
     p.id, p.feeAgorot, spot.name, town, p.buyer.areaId, p.buyer.locality, p.pickupAt, p.window, p.size,
     p.weightGrams, p.fragile, p.vehicles, p.history.findLast(e => e.type === "pickup_changed" || e.type === "edited")?.id,
-  ]));
+  ])]);
 }
 
 function tripKm(items: Offered[]) {
@@ -212,11 +212,12 @@ function card(c: Candidate, driver: User): DriverOffer {
     dropoffs.at(-1)!.parcelIds.push(p.id);
     earliest = Math.min(earliest, scheduled);
   }
-  const terms = termsFor(c.items);
+  const addedKm = tripKm(c.items);
+  const terms = termsFor(c.items, addedKm);
   const customers = new Set(c.items.map(({ parcel: p }) => [buyerKey(p.buyer) ?? p.id, p.buyer.locality.en].join()));
   return {
     id: driver.id + ":" + terms, parcelIds, terms, sizes: c.items.map(w => w.parcel.size),
-    stopCount: pickups.size + customers.size, pickups: [...pickups.values()], dropoffs, payAgorot: c.pay, addedKm: tripKm(c.items),
+    stopCount: pickups.size + customers.size, pickups: [...pickups.values()], dropoffs, payAgorot: c.pay, addedKm,
     ...(earliest && { pickupAt: new Date(earliest).toISOString() }), finishAt: new Date(c.finish).toISOString(),
   };
 }
@@ -263,15 +264,18 @@ function answer(ctx: Context, { parcelIds: ids, terms }: Pick<DriverOffer, "parc
   if (!online(ctx.user)) fail("not_allowed");
   uniqueIds(ids);
   const market = prepareMarket(ctx.state, new Date(ctx.at));
-  const items = ids.map(id => market.waiting.find(w => w.parcel.id === id) ?? fail("wrong_status", "offer_unavailable"));
-  if (terms !== termsFor(items)) fail("wrong_status", "offer_changed");
   const run = market.forDriver(ctx.user);
-  const current = run.choices().find(c => c.items.length === ids.length && c.items.every(w => ids.includes(w.parcel.id)))
-    ?? fail("wrong_status", "offer_unavailable");
+  const current = run.choices().find(c => c.items.length === ids.length && c.items.every(w => ids.includes(w.parcel.id)));
+  // Compare in today's driving order. An edit can also split a bundle entirely.
+  const items = current?.items ?? ids.map(id =>
+    market.waiting.find(w => w.parcel.id === id) ?? fail("wrong_status", "offer_unavailable"));
+  const addedKm = tripKm(items);
+  if (terms !== termsFor(items, addedKm)) fail("wrong_status", "offer_changed");
+  if (!current) fail("wrong_status", "offer_unavailable");
   const first = current.items[0];
   (ctx.state.offerAnswers ??= []).push({
     driverId: ctx.by, at: ctx.at, accepted, parcelIds: ids.slice(), feeAgorot: current.pay,
-    addedKm: tripKm(items), areaId: first.parcel.buyer.areaId, size: first.parcel.size,
+    addedKm, areaId: first.parcel.buyer.areaId, size: first.parcel.size,
     tripKm: tripKm([first]),
   });
   return current;

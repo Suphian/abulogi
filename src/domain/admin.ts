@@ -155,8 +155,15 @@ export const admin = {
       pickupPlaces: current?.pickupPlaces };
     ctx.audit("shop", id, old ? [numbers(current), old.bank, old.last4].filter(Boolean).join(" ") : "",
       [numbers(next), bank, last4].filter(Boolean).join(" "));
-    if (current) Object.assign(current, next);
-    else ctx.state.shops.push(next);
+    if (current) {
+      const moved = current.address.en !== next.address.en || current.address.ar !== next.address.ar ||
+        ("at" in next && (current.at?.lat !== next.at?.lat || current.at?.lng !== next.at?.lng));
+      Object.assign(current, next);
+      // Only waiting shipments still using the shop's address follow this correction.
+      if (moved) for (const p of ctx.state.parcels) {
+        if (p.shopId === id && p.status === "submitted" && !p.pickup) ctx.event(p, "pickup_changed");
+      }
+    } else ctx.state.shops.push(next);
   },
   saveArea(ctx, { area }) {
     const current = ctx.state.areas.find(a => a.id === area.id);
