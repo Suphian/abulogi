@@ -6,13 +6,11 @@ import { dropOffAt } from "./places/dropOff";
 /** `filled` stays among the fields, so a draft that comes back shows it is one, whatever someone picked. */
 type Draft = { fields: DraftFields & { filled?: boolean }; submitKey: string };
 
-/** What a saved customer fills in. Without a town, their pin says where it is. Someone saved with
- * neither starts in the shop's usual town, like anyone new. */
-export function customerFields(customer: Customer, areas: Area[], { town }: ParcelDefaults) {
-  const { areaId, mapPin } = customer;
+/** A saved pin determines the service area. Never assign the shop's old default to a new buyer. */
+export function customerFields(customer: Customer, areas: Area[]) {
   return {
     ...buyerFields(customer, areas), customerId: customer.id,
-    ...(!areaId && (mapPin ? dropOffAt(areas, mapPin) : town && { areaId: town.areaId, locality: town.locality.en })),
+    ...(customer.mapPin && dropOffAt(areas, customer.mapPin)),
   };
 }
 
@@ -33,12 +31,12 @@ export function pinnedPlace(fields: DraftFields, earlier?: ContactDetails) {
 /** What choosing a saved customer changes on the form. An address typed before anyone was chosen is meant
  * for this parcel too, so it stays. */
 export function chosenFields(
-  customer: Customer, fields: DraftFields, areas: Area[], usual: ParcelDefaults, earlier?: ContactDetails,
+  customer: Customer, fields: DraftFields, areas: Area[], earlier?: ContactDetails,
 ) {
   const { areaId, locality, landmark, mapPin } = fields;
   const typed = !earlier && (landmark || !(customer.areaId || customer.mapPin || customer.landmark));
   return {
-    ...customerFields(customer, areas, usual),
+    ...customerFields(customer, areas),
     ...(typed ? { areaId, locality, landmark, mapPin } : pinnedPlace(fields, earlier)),
   };
 }
@@ -51,9 +49,9 @@ export function fillUsual(draft: Draft, usual: ParcelDefaults, parcel?: Parcel, 
   // A draft from before settings existed has no mark, only what someone typed.
   const saved = fields.filled || (Object.keys(empty) as (keyof DraftFields)[]).some(key => fields[key] !== empty[key]);
   if (parcel || saved) return draft;
-  const { size = empty.size, vehicles = [], fragile, payment = empty.payment, town } = usual;
+  const { size = empty.size, vehicles = [], fragile, payment = empty.payment } = usual;
   return { ...draft, fields: {
     ...fields, size, vehicles: vehicles.join(","), fragile: fragile ? "yes" : "", payment,
-    areaId: town?.areaId ?? "", locality: town?.locality.en ?? "", ...customer, filled: true,
+    ...customer, filled: true,
   } };
 }

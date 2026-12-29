@@ -24,11 +24,11 @@ import { VehicleLine } from "./carry/VehicleLine";
 import { CustomerInput } from "./customers/CustomerInput";
 import { CustomerUpdate } from "./customers/CustomerUpdate";
 import { fieldsFor, parseMapPin, toDraft, westernDigits, type DraftFields } from "./draft";
-import { chosenPlace, pickupChoice, pinText } from "./places/choice";
-import { holdsDropOff } from "./places/dropOff";
+import { chosenPlace, pickupChoice } from "./places/choice";
+import { dropOffAt, holdsDropOff, resolvedDropOff } from "./places/dropOff";
 import { DropOffPlace } from "./places/DropOffPlace";
 import { PickupField } from "./places/PickupMenu";
-import { chosenFields, customerFields, fillUsual, ownPin, pinnedPlace } from "./prefill";
+import { chosenFields, customerFields, fillUsual, pinnedPlace } from "./prefill";
 import { shipmentPath, useShop } from "./shop";
 import { words } from "./strings";
 
@@ -97,8 +97,9 @@ export function ParcelForm({ parcel, customer }: { parcel?: Parcel; customer?: C
   const [expectedFeeAgorot] = useState(parcel?.feeAgorot);
   const [initial] = useState(() => fillUsual(
     loadDraft(storageKey, parcel, !!parcel && isHeavy(parcel)), usual, parcel,
-    customer && customerFields(customer, state.areas, usual)));
-  const [fields, setFields] = useState<WorkingFields>(initial.fields);
+    customer && customerFields(customer, state.areas)));
+  const [stored, setFields] = useState<WorkingFields>(initial.fields);
+  const fields = resolvedDropOff(state.areas, stored);
   const [customFee, setCustomFee] = useState(!!initial.fields.feeAgorot);
   const [source, setSource] = useState<WorkingFields>(initial.fields);
   const [error, setError] = useState<Problem>();
@@ -118,7 +119,7 @@ export function ParcelForm({ parcel, customer }: { parcel?: Parcel; customer?: C
   const chosen = open ? chosenPlace(fields.pickup, places) : undefined;
   const pickup = chosen ?? (parcel ? pickupOf(state, parcel) : places[0]);
   const details = { ...toDraft(fields, area, parcel), pickup: chosen && pickupChoice(fields.pickup) };
-  const suggestion = customFee ? null : suggestFee(state, actor,
+  const suggestion = customFee || !fields.locality ? null : suggestFee(state, actor,
     fields.weight ? details : { ...details, weightGrams: undefined }, now);
   const fee = suggestion ? String(suggestion.feeAgorot / 100) : fields.feeAgorot;
   const draft = suggestion ? { ...details, feeAgorot: suggestion.feeAgorot } : details;
@@ -141,14 +142,14 @@ export function ParcelForm({ parcel, customer }: { parcel?: Parcel; customer?: C
   }, [destination, router]);
 
   useEffect(() => {
-    if (sent.current || fields === initial.fields) return;
+    if (sent.current || stored === initial.fields) return;
     try {
-      sessionStorage.setItem(storageKey, JSON.stringify({ fields, submitKey: initial.submitKey, expectedFeeAgorot }));
+      sessionStorage.setItem(storageKey, JSON.stringify({ fields: stored, submitKey: initial.submitKey, expectedFeeAgorot }));
     } catch {
       if (!warned.current) toast(t(words.notSaved), "warn");
       warned.current = true;
     }
-  }, [storageKey, fields, initial, expectedFeeAgorot, t, toast]);
+  }, [storageKey, stored, initial, expectedFeeAgorot, t, toast]);
 
   if (!allowed(parcel ? "editParcel" : "createParcel")) return <EmptyState title={t(errorText.not_allowed)} />;
   if (!servedTowns(state.areas).some(town => town.open)) return <EmptyState title={t(words.noAreas)} />;
@@ -167,7 +168,7 @@ export function ParcelForm({ parcel, customer }: { parcel?: Parcel; customer?: C
   }
 
   function choose(person: Customer) {
-    const theirs = chosenFields(person, fields, state.areas, usual, earlier);
+    const theirs = chosenFields(person, fields, state.areas, earlier);
     setSource(previous => ({ ...previous, ...theirs }));
     change({ ...theirs, addressPhone: undefined });
   }
@@ -208,6 +209,12 @@ export function ParcelForm({ parcel, customer }: { parcel?: Parcel; customer?: C
     }
 
     for (const control of form.elements) {
+      if (control instanceof HTMLButtonElement && control.name === "mapPin") {
+        if (!fields.areaId) return show({ field: "mapPin", message: pinned ? words.outside : words.pinDelivery });
+        if (!area?.active || area.paused || !details.buyer.locality.en) {
+          return show({ field: "mapPin", message: errorText.area_unavailable });
+        }
+      }
       if ((control instanceof HTMLInputElement || control instanceof HTMLSelectElement) &&
         control.required && !control.disabled && !control.value.trim()) {
         return show({ field: control.name, message: words.required });
@@ -220,8 +227,7 @@ export function ParcelForm({ parcel, customer }: { parcel?: Parcel; customer?: C
     { success: parcel && words.saved });
     if (!result.ok) {
       const { field, code } = result.error;
-      // The area has no field of its own. It comes with the town.
-      return show({ field: field === "areaId" ? "locality" : field, message: errorText[code] });
+      return show({ field: field === "areaId" || field === "locality" ? "mapPin" : field, message: errorText[code] });
     }
     const saved = parcel ?? parcelsFor(result.value, actor).find(
       item => item.shopId === shopId && item.submitKey === initial.submitKey,
@@ -263,7 +269,7 @@ export function ParcelForm({ parcel, customer }: { parcel?: Parcel; customer?: C
               </Field>
             )}
           </Stack>
-          <DropOffPlace areas={state.areas} near={pickup} fields={fields} saved={parcel?.buyer.locality}
+          <DropOffPlace areas={state.areas} near={pickup} fields={fields}
             landmark={input("landmark")} problem={problem} onChange={change} />
         </Grid>
         <Divider />
@@ -285,8 +291,9 @@ export function ParcelForm({ parcel, customer }: { parcel?: Parcel; customer?: C
               <Text>{t(last.locality)}{last.landmark && <>{t(address.separator)}<bdi>{say(last.landmark)}</bdi></>}</Text>
             </Stack>
             <Button variant="secondary" onClick={() => change({
-              addressPhone: last.phone, areaId: last.areaId, locality: last.locality.en,
-              landmark: last.landmark, mapPin: last.mapPin ? pinText(last.mapPin) : ownPin(fields, earlier),
+              addressPhone: last.phone, landmark: last.landmark,
+              ...(last.mapPin ? dropOffAt(state.areas, last.mapPin) :
+                pinnedPlace(fields, earlier) ?? { areaId: last.areaId, locality: last.locality.en, mapPin: "" }),
             })}>{t(address.reuse)}</Button>
           </>}
         </Row>}

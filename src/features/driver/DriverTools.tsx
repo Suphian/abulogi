@@ -5,11 +5,10 @@ import { useRun } from "@/data";
 import type { RunView } from "@/domain";
 import { deliveryPlan } from "@/domain/optimize";
 import { errorText, useLang } from "@/i18n";
-import { Button, Dialog, IconButton, Ltr, Menu, Notice, Row, Stack, Text } from "@/ui";
-import { useDesktop } from "@/ui/frame";
+import { Button, Dialog, IconButton, Ltr, Menu, Notice, Row, SearchInput, Stack, Text } from "@/ui";
 import { Icon } from "@/ui/icons";
 import { usePermission } from "./driver";
-import { Location } from "./Location";
+import { scanId } from "./route";
 import { Scanner } from "./Scanner";
 import { visit, words as w } from "./strings";
 
@@ -57,38 +56,42 @@ function Plan({ route, close }: { route: RunView; close: () => void }) {
   </Stack>;
 }
 
-export function DriverTools({ route, open, parcelsView, locationOpen, setLocationOpen, locationHint }: {
-  locationOpen: boolean; setLocationOpen(value: boolean): void; locationHint?: string;
-  route: RunView; open: (id: string) => void; parcelsView: boolean;
+export function DriverTools({ route, open, parcelsView, setLocationOpen, map, setMap }: {
+  setLocationOpen(value: boolean): void;
+  map: boolean; setMap(value: boolean): void;
+  route: RunView; open: (id: string) => void; parcelsView?: boolean;
 }) {
   const { t } = useLang();
-  const desktop = useDesktop();
   const router = useRouter();
   const allowed = usePermission();
-  const location = !parcelsView && allowed("shareLocation") && allowed("stopSharingLocation");
-  const [mode, setMode] = useState<"camera" | "optimize">();
-  const close = () => setMode(undefined);
+  const location = allowed("shareLocation") && allowed("stopSharingLocation");
+  const [mode, setMode] = useState<"camera" | "optimize" | "find">();
+  const [query, setQuery] = useState("");
+  const close = () => { setMode(undefined); setQuery(""); };
   return <>
-    {location && <Location route={route} open={locationOpen} setOpen={setLocationOpen} why={locationHint} />}
-    {desktop ? <>
-      {location && <IconButton label={t(w.location)} icon={<Icon name="locate" />} onClick={() => setLocationOpen(true)} />}
-      <Row gap={1}>
-        <Button variant="secondary" icon={<Icon name="scan" />} onClick={() => setMode("camera")}>{t(w.camera)}</Button>
-        {!parcelsView && <Button variant="secondary" icon={<Icon name="map" />}
-          onClick={() => setMode("optimize")}>{t(w.optimize)}</Button>}
-      </Row>
-    </> : <>
-      <IconButton label={t(w.camera)} icon={<Icon name="scan" />} onClick={() => setMode("camera")} />
-      {!parcelsView && <Menu trigger={<Icon name="more" />} label={t(w.tripOptions)} items={[
+    {parcelsView
+      ? <IconButton label={t(w.camera)} icon={<Icon name="scan" />} onClick={() => setMode("camera")} />
+      : <Menu trigger={<Icon name="more" />} label={t(w.tripOptions)} items={[
+        { key: "camera", title: t(w.camera), icon: <Icon name="scan" />, onChoose: () => setMode("camera") },
+        { key: "search", title: t(w.find), icon: <Icon name="search" />, onChoose: () => setMode("find") },
+        ...(route.left ? [{ key: "map", title: t(map ? w.hideMap : w.map), icon: <Icon name="map" />,
+          onChoose: () => setMap(!map) }] : []),
         { key: "optimize", title: t(w.optimize), icon: <Icon name="route" />, onChoose: () => setMode("optimize") },
         ...(location ? [{ key: "location", title: t(w.location), icon: <Icon name="locate" />,
           onChoose: () => setLocationOpen(true) }] : []),
         { key: "cash", title: <>{t(w.cashInHand)} <Money agorot={route.inHandAgorot} /></>,
           icon: <Icon name="wallet" />, onChoose: () => router.push("/driver/shift") },
       ]} />}
-    </>}
     {mode && <Dialog open title={t(w[mode])} closeLabel={t(w.close)} onClose={close}>
-      {mode === "camera" ? <Scanner found={id => { close(); open(id); }} /> : <Plan route={route} close={close} />}
+      {mode === "find" ? (
+        <form onSubmit={event => { event.preventDefault(); if (query.trim()) open(scanId(query)); }}>
+          <Stack gap={3}>
+            <SearchInput label={t(w.scan)} placeholder={t(w.scan)} autoComplete="off" value={query}
+              onChange={event => setQuery(event.currentTarget.value)} enterKeyHint="search" />
+            <Button type="submit" disabled={!query.trim()}>{t(w.find)}</Button>
+          </Stack>
+        </form>
+      ) : mode === "camera" ? <Scanner found={id => { close(); open(id); }} /> : <Plan route={route} close={close} />}
     </Dialog>}
   </>;
 }

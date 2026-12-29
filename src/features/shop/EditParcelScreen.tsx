@@ -11,6 +11,8 @@ import { pickupOf } from "@/domain/pickups";
 import { chosenVehicles } from "@/domain/vehicles";
 import { errorText, useLang } from "@/i18n";
 import { Button, EmptyState, Field, Grid, Notice, PhoneInput, Stack, TextInput, Workspace } from "@/ui";
+import { matchesAcceptedStop } from "./address/acceptedPin";
+import { address } from "./address/strings";
 import { FragileSwitch } from "./carry/FragileSwitch";
 import { VehicleLine } from "./carry/VehicleLine";
 import { CustomerUpdate } from "./customers/CustomerUpdate";
@@ -46,6 +48,7 @@ function ContactForm({ parcel }: { parcel: Parcel }) {
   const { state } = useShop();
   const [buyer, setBuyer] = useState(() => ({ ...parcel.buyer, ...contactFields(parcel.buyer) }));
   const [updateCustomer, setUpdateCustomer] = useState("");
+  const sameStop = matchesAcceptedStop(state.areas, parcel.buyer, buyer.mapPin);
 
   function input(key: "name" | "phone" | "whatsapp" | "email" | "landmark") {
     const original = key === "name" || key === "landmark" ? parcel.buyer[key] : undefined;
@@ -63,17 +66,21 @@ function ContactForm({ parcel }: { parcel: Parcel }) {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
-    function show(message: Text2, field?: string) {
+    function focus(field?: string) {
       const control = field && form.elements.namedItem(field);
       if (control instanceof HTMLElement) control.focus();
-      setError({ field: control ? field : undefined, message });
+      return control ? field : undefined;
+    }
+    if (!sameStop) {
+      focus("mapPin");
+      return;
     }
     const { invoiceNumber, size, payment, prepaidAgorot, feeAgorot, pickupAt, weightGrams } = parcel;
     const result = run({ type: "editParcel", parcelId: parcel.id, updateCustomer, draft: {
       invoiceNumber, size, payment, prepaidAgorot, feeAgorot, pickupAt, weightGrams,
       itemAgorot: itemDue(parcel), buyer, vehicles, fragile,
     } }, { success: words.saved });
-    if (!result.ok) return show(errorText[result.error.code], result.error.field);
+    if (!result.ok) return setError({ field: focus(result.error.field), message: errorText[result.error.code] });
     router.replace(shipmentPath(parcel.id));
   }
   function problem(key: string) {
@@ -87,9 +94,14 @@ function ContactForm({ parcel }: { parcel: Parcel }) {
       <Stack gap={4}>
         <Grid gap={3} className="items-start">
           <PickupField place={pickupOf(state, parcel)} />
-          <PinField name="mapPin" label={t(placesWords.to)} value={buyer.mapPin} error={problem("mapPin")}
+          <PinField name="mapPin" label={t(placesWords.to)} value={buyer.mapPin}
+            location={sameStop ? t(parcel.buyer.locality) : undefined}
+            error={sameStop ? problem("mapPin") : t(address.keepPin, { place: t(parcel.buyer.locality) })}
             start={mapStart(state.areas, buyer)}
-            onChange={at => setBuyer(previous => ({ ...previous, mapPin: at ?? undefined }))} />
+            onChange={at => {
+              setBuyer(previous => ({ ...previous, mapPin: at ?? undefined }));
+              setError(undefined);
+            }} />
         </Grid>
         <Field {...label("name")}><TextInput {...input("name")} required dir="auto" /></Field>
         <Stack gap={2}>

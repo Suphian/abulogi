@@ -99,9 +99,9 @@ export function PinDialog({ title, value, start, onChange, onClose }: {
 
 /** One button for either end of a trip. onChange reports the point, or null when it is removed.
  * children: what else there is to choose or see, under the button. */
-export function PinField({ name, label, value, start, error, onChange, children }: {
+export function PinField({ name, label, value, start, error, onChange, children, location }: {
   name?: string; label: string; value?: LatLng | null; start: LatLng; error?: string | false;
-  onChange(at: LatLng | null): void; children?: ReactNode;
+  onChange(at: LatLng | null): void; children?: ReactNode; location?: string;
 }) {
   const { t } = useLang();
   const [open, setOpen] = useState(false);
@@ -114,8 +114,11 @@ export function PinField({ name, label, value, start, error, onChange, children 
             className={value ? undefined : "grow"} onClick={() => setOpen(true)}>
             {t(value ? w.change : w.pin)}
           </Button>
-          <span role="status" className="order-first">
-            {value && <span className="me-3 inline-flex items-center gap-1"><Icon name="check" /><Text>{t(w.pinned)}</Text></span>}
+          <span role="status" className="order-first min-w-0">
+            {(value || location) && <span className="me-3 inline-flex items-center gap-1">
+              {value && <><Icon name="check" /><Text className={location ? "sr-only" : undefined}>{t(w.pinned)}</Text></>}
+              {location && <Text><bdi>{location}</bdi></Text>}
+            </span>}
           </span>
           {value && <IconButton label={t(w.remove)} icon={<Icon name="close" />} onClick={() => {
             button.current?.focus();

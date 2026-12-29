@@ -55,10 +55,8 @@ test("a driver confirms cancellation and an old dialog cannot cancel the replace
   await button(office, "Cancel pickup").click();
   const original = office.getByRole("dialog");
   await expect(original).toBeVisible();
-  if (await page.evaluate(() => matchMedia("(width < 64rem)").matches)) {
-    await expect(button(page, "Cancel pickup")).toBeHidden();
-    await page.getByText("More actions", { exact: true }).click();
-  }
+  await expect(button(page, "Cancel pickup")).toBeHidden();
+  await page.getByText("More actions", { exact: true }).click();
   await button(page, "Cancel pickup").click();
   const dialog = page.getByRole("dialog", { name: "Cancel pickup?" });
   await button(dialog, "Keep pickup").click();

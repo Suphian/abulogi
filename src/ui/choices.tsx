@@ -68,14 +68,15 @@ export function Chips<T extends string>({ options, value, onChange, label }: Chi
 }
 
 /** Two or three ways to look at the same thing, such as a list and a map. */
-export function Segments<T extends string>({ options, value, onChange, label }: SegmentsProps<T>) {
+export function Segments<T extends string>({ options, value, onChange, label, full }: SegmentsProps<T>) {
   return (
-    <div className="ui-segments" role="group" aria-label={label}>
+    <div className="ui-segments" data-full={full || undefined} role="group" aria-label={label}>
       {options.map((item) => (
         <button type="button" key={item.value} aria-pressed={value === item.value}
           onClick={() => { if (value !== item.value) onChange(item.value); }}>
           {item.icon}
           <span>{item.label}</span>
+          {item.count !== undefined && <span className="ui-segment-count">{item.count}</span>}
         </button>
       ))}
     </div>

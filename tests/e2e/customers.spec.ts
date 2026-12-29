@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { button, createOrder, field, start, switchPerson } from "./helpers";
+import { button, createOrder, field, offlineTiles, start, switchPerson } from "./helpers";
 
 const suggestions = (page: Page, list = "Customers") => page.getByRole("listbox", { name: list }).getByRole("option");
 const rows = (page: Page) => page.getByRole("main").locator("summary");
@@ -54,15 +54,16 @@ test("someone new is saved, reused, updated and removed", async ({ page }) => {
   await page.getByRole("main").getByRole("link", { name: "New parcel" }).click();
   await expect(field(page, "Buyer name")).toHaveValue("Test Buyer");
   await expect(field(page, "Buyer phone")).toHaveValue("56 900 0999");
-  await expect(page.getByRole("combobox", { name: "Town or neighborhood" })).toHaveValue("hebron/Hebron");
-  await expect(field(page, "Landmark")).toHaveValue("Opposite the sample shop");
+  await expect(page.getByRole("combobox", { name: "Town or neighborhood" })).toHaveCount(0);
+  await expect(page.getByRole("group", { name: "Deliver to" })).toContainText("Hebron");
+  await expect(field(page, "Landmark Optional")).toHaveValue("Opposite the sample shop");
   // Their last address is already there, so there is nothing to offer.
   await expect(button(page, "Use this address")).toHaveCount(0);
 
   // Something different needs one tick to reach the saved customer.
   const update = page.getByRole("checkbox", { name: "Update Test Buyer in Customers" });
   await expect(update).toHaveCount(0);
-  await field(page, "Landmark").fill("Behind the school");
+  await field(page, "Landmark Optional").fill("Behind the school");
   await expect(update).not.toBeChecked();
   await update.check();
   await field(page, "Weight").fill("0.5");
@@ -94,6 +95,59 @@ test("someone new is saved, reused, updated and removed", async ({ page }) => {
   await expect(page.getByText("No matches")).toBeVisible();
   await page.goto("/shop/shipments/" + first);
   await expect(page.getByRole("main").getByText("Test Buyer", { exact: true }).first()).toBeVisible();
+});
+
+test("a saved address follows the pin, and removing the pin keeps the customer and directions", async ({ page }) => {
+  test.setTimeout(60000);
+  await offlineTiles(page);
+  await start(page, "Sameer");
+  await page.goto("/shop/customers");
+  await button(page, "Add customer").click();
+  const form = page.getByRole("dialog", { name: /^(Add|Edit) customer$/ });
+  const row = rows(page).filter({ hasText: "Sample Pin Buyer" });
+  await field(form, "Name").fill("Sample Pin Buyer");
+  await field(form, "Phone").fill("0569000996");
+  await form.getByText("Address", { exact: true }).click();
+  await expect(form.getByRole("combobox", { name: "Town" })).toHaveCount(0);
+  await field(form, "Landmark").fill("Blue gate");
+
+  async function pin(coordinates: string) {
+    await button(form, /^(Pin this location|Change)$/).click();
+    const map = page.getByRole("dialog", { name: "Map pin" });
+    await field(map, "Or paste a map link").fill(coordinates);
+    await button(map, "Confirm location").click();
+    await expect(map).toHaveCount(0);
+  }
+  async function save() {
+    await button(form, "Save").click();
+    await expect(form).toHaveCount(0);
+  }
+  await pin("31.5326, 35.0998");
+  await expect(form).toContainText("Hebron");
+  await save();
+  await expect(row).toContainText("Hebron");
+
+  await button(page, "Edit").click();
+  await pin("31.507, 35.027");
+  await save();
+  await expect(row).toContainText("Dura");
+  await expect(row).not.toContainText("Hebron");
+
+  await button(page, "Edit").click();
+  await pin("31.903, 35.204");
+  await expect(form).toContainText("Outside the delivery area");
+  await save();
+  await expect(row).not.toContainText(/Dura|Hebron/);
+  await button(page, "Edit").click();
+  await expect(button(form, "Remove pin")).toBeVisible();
+  await button(form, "Remove pin").click();
+  await save();
+  await page.getByRole("main").getByRole("link", { name: "New parcel" }).click();
+  await expect(field(page, "Buyer name")).toHaveValue("Sample Pin Buyer");
+  await expect(page.getByRole("textbox", { name: /^Landmark/ })).toHaveValue("Blue gate");
+  const destination = page.getByRole("group", { name: "Deliver to" });
+  await expect(button(destination, "Pin this location")).toBeVisible();
+  await expect(destination).not.toContainText(/Dura|Hebron/);
 });
 
 test("a customer needs a name and one way to reach them, and each shop has its own list", async ({ page, context }) => {

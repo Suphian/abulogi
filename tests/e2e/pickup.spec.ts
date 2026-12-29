@@ -1,6 +1,6 @@
 import { expect, test as base, type Locator, type Page } from "@playwright/test";
 import { stateKey } from "../../src/data/storage";
-import { assign, button, chooseLanguage, createOrder, field, fillOrder, offlineTiles, start, stop, switchPerson, trackingNumber } from "./helpers";
+import { assign, button, chooseLanguage, createOrder, field, fillOrder, offlineTiles, pinAddress, start, stop, switchPerson, trackingNumber } from "./helpers";
 
 // Chrome only draws the map without a graphics card when it is told to.
 const test = base.extend<object, { launchOptions: object }>({
@@ -10,7 +10,6 @@ const test = base.extend<object, { launchOptions: object }>({
 });
 
 const draftKey = "abulogi.draft.shop-shoes.u-shop-shoes.new";
-const town = "Town or neighborhood";
 const dialog = (page: Page, name: string) => page.getByRole("dialog", { name, exact: true });
 const facts = (page: Page) => page.getByRole("main").getByRole("definition");
 /** What stands beside a label. */
@@ -69,7 +68,8 @@ test("a location added inside the form reaches dispatch and the driver, never th
   await button(add, "Home").click();
   await expect(add.getByText("This field is required.")).toHaveCount(0);
   await pin(page, add, "Map pin", "https://www.google.com/maps?q=31.5297,35.0533");
-  await add.getByRole("combobox", { name: town }).selectOption({ label: "Taffuh" });
+  await expect(add.getByRole("combobox", { name: "Town or neighborhood" })).toHaveCount(0);
+  await expect(add.getByText("Taffuh", { exact: true })).toBeVisible();
   await field(add, "Landmark Optional").fill("Opposite the park");
   await button(add, "Save location").click();
   await expect(add).toHaveCount(0);
@@ -98,9 +98,7 @@ test("a location added inside the form reaches dispatch and the driver, never th
   // Two landmarks, each at its own end of the trip.
   await expect(fact(page, "Pick up from")).toHaveText(/^Home · Taffuh\s*Opposite the park$/);
   await expect(page.getByRole("link", { name: "Navigate" })).toHaveAttribute("href", /destination=31\.5297%2C35\.0533/);
-  if (await page.evaluate(() => matchMedia("(width < 64rem)").matches)) {
-    await page.getByText("More actions", { exact: true }).click();
-  }
+  await page.getByText("More actions", { exact: true }).click();
   await expect(fact(page, "Deliver to")).toHaveText(/^Hebron\s*Opposite the sample shop$/);
   await expect(page.getByRole("link", { name: "Street View" }))
     .toHaveAttribute("href", /map_action=pano&viewpoint=31\.5297%2C35\.0533/);
@@ -126,7 +124,8 @@ test("both ends can be pinned for one parcel, and a pinned pickup joins the list
   await offlineTiles(page);
   await start(page, "Sameer");
   await fillOrder(page);
-  // Pinning is the first thing on the form, at both ends.
+  // Clear the sample delivery pin to check both controls before either end has a pin.
+  await button(end(page, "Deliver to"), "Remove pin").click();
   const first = page.locator("form").getByRole("button", { name: "Pin this location" });
   await expect(first).toHaveCount(2);
   const name = (await field(page, "Buyer name").boundingBox())!;
@@ -149,7 +148,8 @@ test("both ends can be pinned for one parcel, and a pinned pickup joins the list
   const add = dialog(page, "Add a location");
   await expect(add.getByText("Pinned", { exact: true })).toBeVisible();
   await field(add, "Name").fill("Taxi stand");
-  await add.getByRole("combobox", { name: town }).selectOption({ label: "Taffuh" });
+  await expect(add.getByRole("combobox", { name: "Town or neighborhood" })).toHaveCount(0);
+  await expect(add.getByText("Taffuh", { exact: true })).toBeVisible();
   await button(add, "Save location").click();
   await expect(chosen(page)).toHaveAccessibleName("Pick up from Taxi stand · Taffuh");
   await page.goto("/shop/new");
@@ -256,16 +256,21 @@ test("Shop settings keeps the locations, and parcels already created keep theirs
   await button(page, "Add a location").click();
   const add = dialog(page, "Add a location");
   await button(add, "Home").click();
-  await add.getByRole("combobox", { name: town }).selectOption({ label: "Dura" });
-  // Without a pin, the driver needs a landmark.
   await button(add, "Save location").click();
-  await expect(field(add, "Landmark")).toBeFocused();
-  await field(add, "Landmark").fill("Blue door by the school");
+  await expect(button(add, "Pin this location")).toBeFocused();
+  await expect(add.getByText("Pin the pickup location.")).toBeVisible();
+  await pin(page, add, "Map pin", "31.778, 35.23");
+  await expect(add.getByText("We don’t pick up here. Move the pin.")).toBeVisible();
+  await button(add, "Save location").click();
+  await expect(button(add, "Change")).toBeFocused();
+  await pin(page, add, "Map pin", "31.507, 35.027");
+  await expect(add.getByText("Dura", { exact: true })).toBeVisible();
+  await field(add, "Landmark Optional").fill("Blue door by the school");
   await button(add, "Save location").click();
   await expect(add).toHaveCount(0);
   const main = page.getByRole("main");
   await expect(main.getByText("Dura · Blue door by the school", { exact: true })).toBeVisible();
-  await expect(main.getByText("Not pinned", { exact: true })).toHaveCount(1);
+  await expect(main.getByText("Not pinned", { exact: true })).toHaveCount(0);
   await choose(page, "Home", "Make default");
   await page.goto("/shop/new");
   await expect(chosen(page)).toHaveAccessibleName("Pick up from Home · Dura");
@@ -313,6 +318,31 @@ test("one shop's two locations are two stops, for dispatch and for the driver", 
   await expect(fact(page, "Pick up from")).toContainText("Store · Bethlehem");
 });
 
+test("an older pickup without a pin keeps its locality while the shop corrects its landmark", async ({ page }) => {
+  await offlineTiles(page);
+  await start(page, "Sameer");
+  await openList(page);
+  await page.evaluate(key => {
+    const state = JSON.parse(localStorage.getItem(key)!);
+    const shop = state.shops.find((s: { id: string }) => s.id === "shop-shoes");
+    delete shop.pickupPlaces[0].at;
+    localStorage.setItem(key, JSON.stringify(state));
+  }, stateKey);
+  await page.reload();
+  await expect(page.getByText("Not pinned", { exact: true })).toBeVisible();
+  await choose(page, "Store", "Edit");
+  const edit = dialog(page, "Edit location");
+  await expect(edit.getByText("Hebron", { exact: true })).toBeVisible();
+  await field(edit, "Landmark").clear();
+  await button(edit, "Save location").click();
+  await expect(field(edit, "Landmark")).toBeFocused();
+  await field(edit, "Landmark").fill("Beside the library");
+  await button(edit, "Save location").click();
+  await expect(edit).toHaveCount(0);
+  await expect(page.getByText("Hebron · Beside the library", { exact: true })).toBeVisible();
+  await expect(page.getByText("Not pinned", { exact: true })).toBeVisible();
+});
+
 test("parcels and a draft saved before pickup locations still open", async ({ page }) => {
   await offlineTiles(page);
   await start(page, "Sameer");
@@ -334,6 +364,7 @@ test("parcels and a draft saved before pickup locations still open", async ({ pa
   // The shop's address is its first location. A half-typed link leaves the pin to be set.
   await expect(chosen(page)).toHaveAccessibleName("Pick up from Khutwa Shoes · Hebron");
   await expect(button(end(page, "Deliver to"), "Pin this location")).toBeVisible();
+  await pinAddress(page);
   // It is from before the weight, too.
   await field(page, "Weight").fill("0.9");
   await create(page);
@@ -341,7 +372,7 @@ test("parcels and a draft saved before pickup locations still open", async ({ pa
   await openList(page);
   await expect(button(page, "Options for Khutwa Shoes")).toBeVisible();
   await switchPerson(page, "Dana");
-  await expect(page.getByRole("main").getByText("Wasla Phone Accessories", { exact: true })).toBeVisible();
+  await expect(page.locator(".ui-next-task").getByText("Wasla Phone Accessories", { exact: true })).toBeVisible();
 });
 
 test("pinning and saving read in Arabic and fit a small phone", async ({ page }) => {
@@ -361,12 +392,17 @@ test("pinning and saving read in Arabic and fit a small phone", async ({ page })
   const add = dialog(page, "إضافة موقع استلام");
   await check(add);
   await button(add, "البيت").click();
+  await button(add, "حفظ الموقع").click();
+  await expect(button(add, "تحديد الموقع على الخريطة")).toBeFocused();
+  await expect(add.getByText("حدّد موقع الاستلام على الخريطة.")).toBeVisible();
   await button(add, "تحديد الموقع على الخريطة").click();
   const map = dialog(page, "الموقع على الخريطة");
   await expect(map.getByText("الخريطة غير متاحة")).toBeVisible({ timeout: 20_000 });
   await field(map, "أو الصق رابط خريطة").fill("٣١٫٥٣٩١، ٣٥٫٠٤٩٢");
   await button(map, "تأكيد الموقع").click();
-  await add.getByRole("combobox", { name: "البلدة أو الحي" }).selectOption({ label: "تفوح" });
+  await expect(add.getByRole("combobox", { name: "البلدة أو الحي" })).toHaveCount(0);
+  await expect(add.getByText("تفوح", { exact: true })).toBeVisible();
+  await check(add);
   await button(add, "حفظ الموقع").click();
   await expect(from).toHaveAccessibleName("الاستلام من البيت · تفوح");
   await chooseLanguage(page, "en");

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { assign, button, field, offlineTiles, start, switchPerson } from "./helpers";
+import { assign, button, field, offlineTiles, pinAddress, start, switchPerson } from "./helpers";
 
 test("find the COD order, and scan the merchant’s screen as the assigned driver", async ({ page, context }) => {
   test.setTimeout(80_000);
@@ -10,10 +10,10 @@ test("find the COD order, and scan the merchant’s screen as the assigned drive
   await page.goto("/shop/new");
   await field(page, "Buyer name").fill("Sample Buyer");
   await field(page, "Buyer phone").fill("0569000999");
-  await page.getByRole("combobox", { name: "Town or neighborhood" }).selectOption({ label: "Hebron" });
-  await field(page, "Landmark").fill("Opposite the sample shop");
+  await pinAddress(page);
+  await field(page, "Landmark Optional").fill("Opposite the sample shop");
   await field(page, "Weight").fill("1.2");
-  await button(page, "Change").click();
+  await button(page.getByRole("group", { name: "Invoice number", exact: true }), "Change").click();
   await field(page, "Invoice number").fill("TEST-BLUE");
   await field(page, "Item price").fill("180");
   await button(page, "Create parcel").click();
@@ -39,23 +39,24 @@ test("find the COD order, and scan the merchant’s screen as the assigned drive
   await page.goto("/dispatch/parcels/" + id);
   await assign(page, "Karam");
   await switchPerson(page, "Karam");
-  await button(page, "Scan QR code").click();
+  await button(page, "Trip options").click();
+  await page.getByRole("menuitem", { name: "Scan QR code" }).click();
   await dialog.locator('input[type="file"]').setInputFiles({ name: "pickup.png", mimeType: "image/png", buffer: screenshot });
-  await expect(page).toHaveURL(new RegExp("stop=" + id));
-  const stop = page.getByRole("complementary", { name: "Stop details" })
-    .or(page.getByRole("dialog", { name: "Stop details" }));
+  await expect(page).toHaveURL("/driver/stops/" + id);
+  const stop = page.getByRole("main");
+  await expect(stop.getByRole("heading", { name: "Stop details" })).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Stop details" })).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "Stop details" })).toHaveCount(0);
   await expect(stop.getByText(id, { exact: true })).toBeVisible();
-  if (await page.evaluate(() => matchMedia("(width < 64rem)").matches)) {
-    await expect(stop.getByText("TEST-BLUE", { exact: true })).toBeVisible();
-    await expect(stop.getByText("Ground floor, next to the juice shop")).toBeVisible();
-    // A pickup shows the contact row, but the delivery address and amount stay folded.
-    await expect(stop.getByText("Sample Buyer")).toBeVisible();
-    await expect(stop.getByText("Opposite the sample shop")).toBeHidden();
-    await expect(stop.getByText("₪200", { exact: true })).toBeHidden();
-    await stop.getByText("More actions", { exact: true }).click();
-    await expect(stop.getByText("Opposite the sample shop")).toBeVisible();
-    await expect(stop.getByText("₪200", { exact: true })).toBeVisible();
-  }
+  await expect(stop.getByText("TEST-BLUE", { exact: true })).toBeVisible();
+  await expect(stop.getByText("Ground floor, next to the juice shop")).toBeVisible();
+  // A pickup shows the contact row, but the delivery address and amount stay folded.
+  await expect(stop.getByText("Sample Buyer")).toBeVisible();
+  await expect(stop.getByText("Opposite the sample shop")).toBeHidden();
+  await expect(stop.getByText("₪200", { exact: true })).toBeHidden();
+  await stop.getByText("More actions", { exact: true }).click();
+  await expect(stop.getByText("Opposite the sample shop")).toBeVisible();
+  await expect(stop.getByText("₪200", { exact: true })).toBeVisible();
   await expect(stop.getByText("Small · 1.2 kg", { exact: true })).toBeVisible();
   await expect(stop).toContainText("Sample Buyer");
   await expect(stop).not.toContainText(/56 ?900 ?0999/);
@@ -84,12 +85,10 @@ test("find the COD order, and scan the merchant’s screen as the assigned drive
 test("a driver's trip preview has directions and leaves stop order untouched on close", async ({ page }) => {
   await offlineTiles(page);
   await start(page, "Karam");
-  if (await page.evaluate(() => matchMedia("(width < 64rem)").matches)) {
-    await button(page, "Trip options").click();
-    await expect(page.getByRole("menuitem", { name: "Location" })).toBeVisible();
-    await expect(page.getByRole("menuitem", { name: /Cash in hand/ })).toBeVisible();
-    await page.getByRole("menuitem", { name: "Optimize stops" }).click();
-  } else await button(page, "Optimize stops").click();
+  await button(page, "Trip options").click();
+  await expect(page.getByRole("menuitem", { name: "Location" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: /Cash in hand/ })).toBeVisible();
+  await page.getByRole("menuitem", { name: "Optimize stops" }).click();
   const dialog = page.getByRole("dialog", { name: "Optimize stops" });
   await expect(dialog.getByText("Current stop order")).toBeVisible();
   await expect(button(dialog, "Use this order")).toHaveCount(0);
@@ -98,4 +97,12 @@ test("a driver's trip preview has directions and leaves stop order untouched on 
   await button(dialog, "Close").click();
   await expect(dialog).toBeHidden();
   await expect(page).toHaveURL("/driver");
+  const map = page.getByRole("group", { name: "Driver trips" });
+  await expect(map).toHaveCount(0);
+  await button(page, "Trip options").click();
+  await page.getByRole("menuitem", { name: "Show map" }).click();
+  await expect(map.getByText("Map unavailable")).toBeVisible({ timeout: 20_000 });
+  await button(page, "Trip options").click();
+  await page.getByRole("menuitem", { name: "Hide map" }).click();
+  await expect(map).toHaveCount(0);
 });

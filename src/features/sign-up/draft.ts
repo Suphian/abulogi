@@ -1,9 +1,10 @@
 import { signUpKey, storedItem } from "@/data/storage";
-import type { NewAccount, PickupPlace, VehicleKind } from "@/domain";
+import type { Area, NewAccount, PickupPlace, VehicleKind } from "@/domain";
 import { identityFor } from "@/domain/identity";
 import { mobile } from "@/domain/phone";
 import { validPoint } from "@/domain/rules";
 import { vehicleKinds } from "@/domain/vehicles";
+import { pickupAddress } from "@/features/shop/places/choice";
 import { placesWords } from "@/features/shop/places/strings";
 
 export type Step = "who" | "phone" | "code" | "shop" | "vehicle" | "areas";
@@ -53,10 +54,12 @@ function valid(value: unknown): value is Draft {
 
 const drafts = storedItem(() => window.localStorage, signUpKey, valid);
 
-/** The shop's first pickup location, called Store until they rename it in Shop settings.
- * The step hides the landmark once there is a pin, so it isn't saved then either. */
-export function pickupFor({ place: { locality, landmark = "", at } = {} }: Draft): Omit<PickupPlace, "id"> {
-  return { name: placesWords.store, locality, landmark: at ? "" : landmark, at };
+/** Resolve the pin again when saving, including after reopening an old draft. */
+export function pickupFor({ place }: Draft, areas: readonly Area[]) {
+  const at = place?.at;
+  const { locality, error } = pickupAddress(areas, at);
+  if (error) return { field: "at", message: error };
+  return { name: placesWords.store, locality, landmark: "", at };
 }
 
 export const readDraft = (): Draft => drafts.read() ?? {};

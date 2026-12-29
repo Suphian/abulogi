@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { button, chooseLanguage, createOrder, field, offlineTiles, start } from "./helpers";
 
 // Made-up numbers that no sample person has.
@@ -53,7 +53,15 @@ async function openRequest(page: Page) {
   await expect(page.getByRole("definition").filter({ hasText: /^Car$/ })).toBeVisible();
 }
 
-const pickupTown = (scope: Page | Locator) => scope.getByRole("combobox", { name: "Town or neighborhood" });
+async function pinShop(page: Page, point: string) {
+  const group = page.getByRole("group", { name: "Pickup location", exact: true });
+  await button(group, /^(Pin this location|Change)$/).click();
+  const map = page.getByRole("dialog", { name: "Pickup location" });
+  await field(map, "Or paste a map link").fill(point);
+  await button(map, "Confirm location").click();
+  await expect(map).toHaveCount(0);
+}
+
 const pickup = (page: Page) => button(page, /^Pick up from ./);
 
 test("a merchant signs up, sends a parcel and adds bank details later", async ({ page }) => {
@@ -64,18 +72,13 @@ test("a merchant signs up, sends a parcel and adds bank details later", async ({
   await expect(page.getByText("This field is required.")).toBeVisible();
   await field(page, "Shop name").fill("Test Shop");
   await field(page, "Your name").fill("Test Merchant");
-  // A pin comes first. With one, there is nothing to type about the place.
-  const landmark = field(page, "Landmark"), pin = button(page, "Pin this location");
-  expect((await pin.boundingBox())!.y).toBeLessThan((await pickupTown(page).boundingBox())!.y);
-  await expect(landmark).toBeVisible();
-  await pin.click();
-  const map = page.getByRole("dialog", { name: "Pickup location" });
-  await field(map, "Or paste a map link").fill("31.5801, 35.1002");
-  await button(map, "Confirm location").click();
-  await expect(landmark).toHaveCount(0);
+  await expect(page.getByRole("combobox", { name: "Town or neighborhood" })).toHaveCount(0);
+  await expect(field(page, "Landmark")).toHaveCount(0);
   await button(page, "Create account").click();
-  await expect(pickupTown(page)).toBeFocused();
-  await pickupTown(page).selectOption({ label: "Halhul" });
+  await expect(button(page, "Pin this location")).toBeFocused();
+  await expect(page.getByText("Pin the pickup location.")).toBeVisible();
+  await pinShop(page, "31.5801, 35.1002");
+  await expect(page.getByText("Halhul", { exact: true })).toBeVisible();
   await button(page, "Create account").click();
   await expect(page).toHaveURL("/shop");
   await expect(page.getByRole("main")).toContainText("Test Shop");
@@ -112,7 +115,7 @@ test("a new driver sees only a waiting screen until staff approve", async ({ pag
   await button(staff, "Approve driver").click();
   // The waiting page opens by itself.
   await expect(page).toHaveURL("/driver");
-  await expect(heading(page)).toHaveText("My stops");
+  await expect(heading(page)).toHaveText("Deliveries");
   const online = page.getByRole("switch", { name: "Online", exact: true });
   await expect(online).not.toBeChecked();
   await online.check();
@@ -128,7 +131,7 @@ test("a declined driver is told, and staff can still approve", async ({ page, co
   await page.goto("/driver");
   await expect(heading(page)).toHaveText("Request declined");
   await button(staff, "Approve driver").click();
-  await expect(heading(page)).toHaveText("My stops");
+  await expect(heading(page)).toHaveText("Deliveries");
 });
 
 test("an unknown phone at sign-in leads to sign-up and is not asked for again", async ({ page }) => {
@@ -144,6 +147,7 @@ test("an unknown phone at sign-in leads to sign-up and is not asked for again", 
 });
 
 test("an unknown email at sign-in belongs to the new account", async ({ page }) => {
+  await offlineTiles(page);
   const email = "new@abulogi.example";
   await start(page);
   await signIn(page, email);
@@ -154,11 +158,12 @@ test("an unknown email at sign-in belongs to the new account", async ({ page }) 
   await enterCode(page);
   await field(page, "Shop name").fill("Test Shop");
   await field(page, "Your name").fill("Test Merchant");
-  await pickupTown(page).selectOption({ label: "Halhul" });
-  // A town alone would not lead a driver to the door.
+  await pinShop(page, "31.778, 35.23");
+  await expect(page.getByText("We don’t pick up here. Move the pin.")).toBeVisible();
   await button(page, "Create account").click();
-  await expect(field(page, "Landmark")).toBeFocused();
-  await field(page, "Landmark").fill("Next to the bakery");
+  await expect(button(page, "Change")).toBeFocused();
+  await pinShop(page, "31.5801, 35.1002");
+  await expect(page.getByText("Halhul", { exact: true })).toBeVisible();
   await button(page, "Create account").click();
   await expect(page).toHaveURL("/shop");
 

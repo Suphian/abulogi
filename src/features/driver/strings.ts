@@ -24,6 +24,7 @@ export const words = {
   checkId: { en: "Check the ID or your assigned parcels.", ar: "تأكد من الرقم أو راجع الطرود المسندة إليك." },
   empty: { en: "No stops left", ar: "أنهيت كل المحطات" },
   noParcels: { en: "No parcels assigned", ar: "لا توجد طرود مسندة إليك" },
+  idHint: { en: "Parcel ID", ar: "رقم الطرد" },
   scan: { en: "Enter parcel ID", ar: "أدخل رقم الطرد" },
   camera: { en: "Scan QR code", ar: "مسح رمز الاستلام" },
   aim: { en: "Keep one parcel QR code in view.", ar: "أظهر رمز طرد واحد فقط." },

@@ -33,7 +33,6 @@ export const business = {
 
 export const settings = {
   parcels: { en: "Usual delivery", ar: "التوصيل المعتاد" },
-  eachTime: { en: "Choose each time", ar: "تُحدد مع كل طرد" },
   look: { en: "Appearance", ar: "المظهر" },
 };
 
@@ -112,8 +111,8 @@ export const words = {
   name: { en: "Buyer name", ar: "اسم المستلم" },
   phone: { en: "Buyer phone", ar: "جوال المستلم" },
   areaId: { en: "Area", ar: "المنطقة" },
-  locality: { en: "Town or neighborhood", ar: "البلدة أو الحي" },
-  outside: { en: "Outside our delivery towns", ar: "خارج البلدات التي نوصل إليها" },
+  outside: { en: "Outside the delivery area. Move the pin.", ar: "الموقع خارج منطقة التوصيل. حرّك الدبوس." },
+  pinDelivery: { en: "Pin the delivery location.", ar: "حدّد موقع التوصيل على الخريطة." },
   landmark: { en: "Landmark", ar: "أقرب معلم" },
   choose: { en: "Select", ar: "اختر" },
   noAreas: { en: "No delivery areas available", ar: "لا توجد مناطق متاحة للتوصيل حاليًا" },

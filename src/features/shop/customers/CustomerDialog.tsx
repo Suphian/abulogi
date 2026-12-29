@@ -3,22 +3,18 @@
 import { useId, useState, type ChangeEvent, type FormEvent } from "react";
 import { ContactFields, Disclosure } from "@/components";
 import { useRun } from "@/data";
-import type { AppState, Customer, Text2 } from "@/domain";
-import type { ContactDetails } from "@/domain/customers";
+import { nearestTown, servedTowns, type AppState, type Customer, type Text2 } from "@/domain";
 import { storedText } from "@/domain/demoText";
 import { customersFor } from "@/domain/merchant";
 import { pickupPlacesFor } from "@/domain/pickups";
 import { errorText, useLang } from "@/i18n";
-import { Button, Dialog, Field, PhoneInput, Select, Stack, TextInput } from "@/ui";
+import { Button, Dialog, Field, PhoneInput, Stack, Text, TextInput } from "@/ui";
 import { buyerFields, parseMapPin, westernDigits } from "../draft";
 import { mapStart, pinText } from "../places/choice";
 import { PinField } from "../places/PinPicker";
 import { useShop } from "../shop";
 import { words } from "../strings";
 import { customers } from "./strings";
-
-type Town = Required<Pick<ContactDetails, "areaId" | "locality">>;
-const townKey = ({ areaId, locality }: Town) => areaId + "/" + locality.en;
 
 /** Adds a customer, or edits the one it is given. */
 export function CustomerDialog({ customer, onClose, onSaved }: {
@@ -28,25 +24,21 @@ export function CustomerDialog({ customer, onClose, onSaved }: {
   const { state, actor } = useShop();
   const { t, say } = useLang();
   const run = useRun();
-  const towns: Town[] = state.areas.filter(area => area.active)
-    .flatMap(area => area.localities.map(locality => ({ areaId: area.id, locality })));
-  const { areaId, locality } = customer ?? {};
-  const usual = areaId && locality && { areaId, locality };
-  // Their own town stays, even if parcels no longer go there.
-  if (usual && !towns.some(town => townKey(town) === townKey(usual))) towns.unshift(usual);
-
-  const [initial] = useState(() => ({ ...buyerFields(customer), town: usual ? townKey(usual) : "" }));
+  const [initial] = useState(() => buyerFields(customer));
   const [fields, setFields] = useState(initial);
   const [error, setError] = useState<{ field: string; message: Text2 }>();
 
-  const town = towns.find(town => townKey(town) === fields.town);
+  const pin = parseMapPin(fields.mapPin);
+  // An old address can have a locality without a pin. Keep it until the pin changes.
+  const place = pin ? nearestTown(state.areas, pin) : servedTowns(state.areas)
+    .find(({ area, town }) => area.id === fields.areaId && town.en === fields.locality);
 
-  function input(key: "name" | "phone" | "whatsapp" | "email" | "town" | "landmark") {
+  function input(key: "name" | "phone" | "whatsapp" | "email" | "landmark") {
     // A sample name or place follows the language until someone changes it.
     const original = key === "name" || key === "landmark" ? initial[key] : undefined;
     return {
       name: key, value: fields[key] === original ? say(original) : fields[key],
-      onChange: (event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+      onChange: (event: ChangeEvent<HTMLInputElement>) => {
         const value = storedText(westernDigits(event.currentTarget.value), original);
         setFields(previous => ({ ...previous, [key]: value }));
         setError(undefined);
@@ -58,7 +50,7 @@ export function CustomerDialog({ customer, onClose, onSaved }: {
 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const { name, phone, whatsapp, email, landmark, mapPin } = fields;
+    const { name, phone, whatsapp, email, landmark } = fields;
     const form = event.currentTarget;
     function show(field: string, message: Text2) {
       const control = form.elements.namedItem(field);
@@ -71,7 +63,8 @@ export function CustomerDialog({ customer, onClose, onSaved }: {
     if (!name.trim()) return show("name", words.required);
     if (!phone.trim() && !whatsapp.trim() && !email.trim()) return show("phone", words.required);
     const result = run({ type: "saveCustomer", customer: {
-      id: customer?.id, name, phone, whatsapp, email, landmark, mapPin: parseMapPin(mapPin) ?? undefined, ...town,
+      id: customer?.id, name, phone, whatsapp, email, landmark, mapPin: pin ?? undefined,
+      areaId: place?.area.id, locality: place?.town,
     } }, { success: customers.saved });
     if (!result.ok) {
       // Without a field, the toast already says what went wrong.
@@ -96,15 +89,16 @@ export function CustomerDialog({ customer, onClose, onSaved }: {
             <ContactFields whatsapp={{ ...input("whatsapp"), error: problem("whatsapp") }}
               email={{ ...input("email"), error: problem("email") }} />
           </Stack>
-          <Disclosure title={t(customers.place)} open={!!usual || !!initial.landmark || !!initial.mapPin}>
-            <Field label={t(customers.town)}>
-              <Select {...input("town")} options={[{ value: "", label: t(words.choose) },
-                ...towns.map(town => ({ value: townKey(town), label: t(town.locality) }))]} />
-            </Field>
+          <Disclosure title={t(customers.place)} open={!!initial.locality || !!initial.landmark || !!initial.mapPin}>
+            <PinField name="mapPin" label={t(words.mapPin)} value={pin} error={problem("mapPin")}
+              location={place ? t(place.town) : undefined}
+              start={mapStart(state.areas, place ? { locality: place.town } : pickupPlacesFor(state, actor)[0])}
+              onChange={at => {
+                setFields(previous => ({ ...previous, mapPin: at ? pinText(at) : "", areaId: "", locality: "" }));
+                setError(undefined);
+              }} />
+            {pin && !place && <Text tone="warn">{t(customers.outside)}</Text>}
             <Field label={t(words.landmark)}><TextInput {...input("landmark")} dir="auto" /></Field>
-            <PinField name="mapPin" label={t(words.mapPin)} value={parseMapPin(fields.mapPin)} error={problem("mapPin")}
-              start={mapStart(state.areas, town ?? pickupPlacesFor(state, actor)[0])}
-              onChange={at => setFields(previous => ({ ...previous, mapPin: at ? pinText(at) : "" }))} />
           </Disclosure>
         </Stack>
       </form>

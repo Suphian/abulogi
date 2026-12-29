@@ -10,6 +10,7 @@
 @import "./identity.css" layer(components);
 @import "./choice-list.css" layer(components);
 @import "./overview.css" layer(components);
+@import "./tasks.css" layer(components);
 @import "./print.css";
 
 /* Keep even the tokens used only by the WebGL renderer in the compiled CSS. */

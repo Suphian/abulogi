@@ -12,7 +12,7 @@ const menuFor = (name: string, path: string) => workspaceFor(state, user(name), 
 const grants = (...commands: Command["type"][]) => (name: Command["type"]) => commands.includes(name);
 
 const dispatch = ["Today", "Parcels", "Problems", "Karam", "Dana"];
-const driver = ["My stops", "Parcels", "End shift"];
+const driver = ["Deliveries", "Parcels", "End shift"];
 const shop = ["Overview", "Shipments", "Services", "Customers", "Sales reports", "Payouts"];
 const money = ["/office/money", "/office/close", "/office/settlements"];
 const settings = ["/office/users", "/office/shops", "/office/rates", "/office/history"];
@@ -86,11 +86,12 @@ const addresses: [string, string, string[]][] = [
   ["/office/shops", "Settings", administrators],
   ["/office/rates", "Settings", administrators],
   ["/office/history", "Settings", administrators],
-  ["/driver", "My stops", drivers],
+  ["/driver", "Deliveries", drivers],
+  ["/driver?view=available", "Deliveries", drivers],
   ["/driver?view=parcels", "Parcels", drivers],
   ["/driver/shift", "End shift", drivers],
-  ["/driver/stops/ABU-1020", "My stops", drivers],
-  ["/driver/stops/ABU-1020/complete", "My stops", drivers],
+  ["/driver/stops/ABU-1020", "Deliveries", drivers],
+  ["/driver/stops/ABU-1020/complete", "Deliveries", drivers],
   ["/shop", "Overview", merchants],
   ["/shop/customers", "Customers", merchants],
   ["/shop/reports", "Sales reports", merchants],

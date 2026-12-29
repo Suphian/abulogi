@@ -1,4 +1,5 @@
-import type { Area, LatLng, PickupChoice, PickupPlace } from "@/domain";
+import { placeWords } from "@/components/PickupPlace/strings";
+import { nearestTown, type Area, type LatLng, type PickupChoice, type PickupPlace } from "@/domain";
 import { townCentre } from "@/domain/places";
 import { parseMapPin } from "../draft";
 import { placesWords } from "./strings";
@@ -21,6 +22,17 @@ export function pinnedOnce(place: PickupPlace, places: readonly PickupPlace[]) {
 /** Where a map opens while nothing is pinned yet: at the place, or in the middle of its town. */
 export function mapStart(areas: readonly Area[], place?: Partial<Pick<PickupPlace, "at" | "locality">>) {
   return place?.at ?? townCentre(place?.locality, areas) ?? areas[0].center;
+}
+
+/** Only an existing unpinned pickup can keep its old address. A new pin always decides
+ * the locality, even if a draft or saved location had a different one. */
+export function pickupAddress(areas: readonly Area[], at?: LatLng | null, saved?: PickupPlace) {
+  if (!at) {
+    if (saved?.locality && !saved.at) return { locality: saved.locality };
+    return { error: placeWords.needPin };
+  }
+  const found = nearestTown(areas, at);
+  return found ? { locality: found.town } : { error: placeWords.outside };
 }
 
 /** The place behind that text. Nothing when it was removed since. */

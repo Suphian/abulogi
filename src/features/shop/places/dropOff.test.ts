@@ -5,7 +5,7 @@ import { createSeedState, type Area } from "@/domain";
 import { townPins } from "@/domain/places";
 import { LanguageProvider } from "@/i18n";
 import { fieldsFor, parseMapPin, type DraftFields } from "../draft";
-import { dropOffAt, dropOffStart, holdsDropOff, type Near } from "./dropOff";
+import { dropOffAt, dropOffStart, holdsDropOff, resolvedDropOff, type Near } from "./dropOff";
 import { DropOffPlace } from "./DropOffPlace";
 
 let id = 0;
@@ -35,8 +35,18 @@ describe("pinning the drop-off", () => {
     expect(dropOffAt(areas, ramallah)).toEqual({ mapPin: "31.903, 35.204", areaId: "", locality: "" });
   });
 
-  it("keeps the town when the pin is removed", () => {
-    expect(dropOffAt(areas, null)).toEqual({ mapPin: "" });
+  it("recovers a saved pin and never quotes a stale area from a legacy draft", () => {
+    const place = { areaId: "", locality: "", mapPin: "31.539, 35.049" };
+    const restored = resolvedDropOff(areas, place);
+    expect(restored).toMatchObject({ areaId: "hebron", locality: "Taffuh" });
+    expect(resolvedDropOff(areas, restored)).toBe(restored);
+    expect(resolvedDropOff(areas, { ...restored, mapPin: "31.903, 35.204" }).locality).toBe("");
+    expect(resolvedDropOff(areas, { ...restored, mapPin: "31.507, 35.027" }).locality).toBe("");
+    expect(resolvedDropOff(areas, { ...restored, mapPin: "" }).locality).toBe("Taffuh");
+  });
+
+  it("clears the service area when the pin is removed", () => {
+    expect(dropOffAt(areas, null)).toEqual({ mapPin: "", areaId: "", locality: "" });
   });
 });
 
@@ -91,9 +101,11 @@ describe("the drop-off part of the form", () => {
     })));
   }
 
-  it("starts with the pin. The town and the landmark are the second way", () => {
+  it("asks for a pin without a separate town or area selector", () => {
     const markup = html({});
-    const places = ["Deliver to", 'name="mapPin"', "Pin this location", 'name="locality"', 'name="landmark"'].map(text => markup.indexOf(text));
+    const places = ["Deliver to", 'name="mapPin"', "Pin this location", 'name="landmark"'].map(text => markup.indexOf(text));
+    expect(markup).not.toContain("<select");
+    expect(markup).not.toContain("Town or neighborhood");
     expect(places).not.toContain(-1);
     expect(places).toEqual([...places].sort((a, b) => a - b));
     expect(markup).not.toContain("Optional");
@@ -103,20 +115,26 @@ describe("the drop-off part of the form", () => {
     const markup = html({ mapPin: "31.539, 35.049", areaId: "hebron", locality: "Taffuh" });
     expect(markup).toContain("Pinned");
     expect(markup).toContain('aria-label="Remove pin"');
-    expect(markup).toContain('<option value="hebron/Taffuh" selected="">Taffuh</option>');
+    expect(markup).toContain("Taffuh");
+    expect(markup).not.toContain("<select");
     expect(markup).toMatch(/Landmark<span[^>]*> Optional/);
   });
 
-  it("says when a pin is outside our towns, until the shop picks one", () => {
-    const mapPin = "31.903, 35.204";
-    expect(html({ mapPin })).toContain("Outside our delivery towns");
-    expect(html({ mapPin, areaId: "hebron", locality: "Hebron" })).not.toContain("Outside our delivery towns");
-    // A draft from before the pin filled in the town.
-    expect(html({ mapPin: "31.539, 35.049" })).not.toContain("Outside our delivery towns");
+  it("shows the location of a saved landmark without asking for it again", () => {
+    const markup = html({ areaId: "hebron", locality: "Taffuh", landmark: "Bakery" });
+    expect(markup).toContain("Taffuh");
+    expect(markup).toContain("Bakery");
+    expect(markup).not.toContain("Optional");
   });
 
-  it("shows a pinned town as unavailable while its area is paused", () => {
-    expect(html({ mapPin: "31.397, 35.066", areaId: "yatta", locality: "As-Samu" }, change("yatta", { paused })))
-      .toContain('<option value="yatta/As-Samu" disabled="" selected="">As-Samu · unavailable</option>');
+  it("reports an unsupported pin at the location control", () => {
+    expect(html(dropOffAt(areas, ramallah))).toContain("Outside the delivery area. Move the pin.");
+  });
+
+  it("shows the location and explains a pause without offering another area", () => {
+    const markup = html(dropOffAt(areas, townPins["As-Samu"]), change("yatta", { paused }));
+    expect(markup).toContain("As-Samu");
+    expect(markup).toContain("Delivery is unavailable in this area");
+    expect(markup).not.toContain("<select");
   });
 });

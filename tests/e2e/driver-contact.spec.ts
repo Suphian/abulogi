@@ -67,9 +67,7 @@ test("a recipient reaches their driver, and starts fresh with the next one after
   await hides(page, kareem);
 
   // Dana cancels while the recipient still has the chat open. It ends for both of them.
-  if (await page.evaluate(() => matchMedia("(width < 64rem)").matches)) {
-    await page.getByText("More actions", { exact: true }).click();
-  }
+  await page.getByText("More actions", { exact: true }).click();
   await button(page, "Cancel pickup").click();
   await button(page.getByRole("dialog", { name: "Cancel pickup?" }), "Cancel pickup").click();
   await expect(page).toHaveURL("/driver");

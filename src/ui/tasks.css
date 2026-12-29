@@ -1,0 +1,59 @@
+/* Make frequent, in-the-field actions easy to read and tap at arm's length. */
+.ui-work-column:has(.ui-task-view, .ui-driver-detail) {
+  --text-small: 15px;
+  --text-body: 17px;
+  --text-lead: 18px;
+  --text-title: 22px;
+  --text-display: 26px;
+  --target-size: 48px;
+  --target-large: 56px;
+  --group-height: 48px;
+  font-size: var(--text-body);
+}
+.ui-work-column:has(.ui-task-view, .ui-driver-detail) .ui-work-title {
+  padding-block: 12px;
+  border: none;
+}
+.ui-work-column:has(.ui-task-view, .ui-driver-detail) .ui-work-title h1 {
+  font-size: var(--text-title);
+  font-weight: 650;
+}
+.ui-work-column:has(.ui-task-view, .ui-driver-detail) .ui-button[data-size="large"] {
+  font-size: var(--text-lead);
+  font-weight: 650;
+  padding-inline: 12px;
+}
+.ui-task-view .ui-segments > button { font-size: 16px; font-weight: 600; }
+.ui-task-view .ui-group-head { font-size: 16px; }
+.ui-task-view .ui-line { padding-block: 14px; min-block-size: 74px; }
+.ui-task-view .ui-line-title { font-size: var(--text-body); font-weight: 600; }
+.ui-task-view .ui-line-note { font-size: var(--text-small); white-space: normal; overflow-wrap: anywhere; }
+.ui-task-view .ui-line-tail { font-size: var(--text-small); color: var(--color-secondary); }
+.ui-task-view .ui-line-time { font-size: var(--text-small); }
+.ui-next-task, .ui-offer-list > li {
+  margin-inline: 12px;
+  background: var(--color-surface);
+  border: var(--border-ui);
+  border-radius: var(--radius-panel);
+}
+.ui-next-task { margin-block-end: 6px; }
+.ui-offer-list { display: grid; gap: 14px; padding-block-end: 18px; }
+.ui-offer-list > li > .ui-card { margin: 0; border: 0; border-radius: inherit; padding: 16px; }
+.ui-task-view summary, .ui-driver-detail summary { font-size: 16px; }
+.ui-driver-detail { padding: 16px; border: var(--border-ui); border-radius: var(--radius-panel); background: var(--color-surface); }
+@media (min-width: 48rem) {
+  .ui-work-column:has(.ui-task-view, .ui-driver-detail) > .ui-work-title,
+  .ui-task-view {
+    width: 100%;
+    max-inline-size: 720px;
+    margin-inline: auto;
+  }
+  .ui-task-view .ui-line { padding-inline: 20px; }
+  .ui-task-view .ui-grouped { margin-inline: 12px; border-radius: var(--radius-panel); }
+  .ui-driver-detail { padding: 24px; }
+}
+@media (max-width: 24rem) {
+  .ui-task-view .ui-line { gap: 8px; }
+  .ui-work-column:has(.ui-driver-detail) .ui-work-content { padding-inline: 10px; }
+  .ui-driver-detail { padding-inline: 12px; }
+}

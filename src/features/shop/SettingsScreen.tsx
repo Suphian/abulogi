@@ -27,11 +27,9 @@ import { settings, words } from "./strings";
 
 type Saved = NonNullable<ReturnType<typeof shopSettingsFor>>;
 type Values = {
-  contactName: string; phone: string; whatsapp: string; town: string; size: ParcelSize; vehicles: VehicleKind[];
+  contactName: string; phone: string; whatsapp: string; size: ParcelSize; vehicles: VehicleKind[];
   fragile: boolean; payment: PaymentType;
 };
-
-const townKey = (town: { areaId: string; locality: Text2 }) => town.areaId + "/" + town.locality.en;
 
 function Group({ title, children }: { title: Text2; children: ReactNode }) {
   const { t } = useLang();
@@ -60,7 +58,6 @@ export function SettingsScreen() {
 }
 
 function SettingsForm({ saved }: { saved: Saved }) {
-  const { state } = useShop();
   const { t, say } = useLang();
   const run = useRun();
   const form = useRef<HTMLFormElement>(null);
@@ -72,16 +69,10 @@ function SettingsForm({ saved }: { saved: Saved }) {
   const { contactName, defaults } = saved;
   const { size, payment } = { ...fieldsFor(), ...defaults };
   const values: Values = {
-    contactName: say(contactName), ...contactFields(saved), size, payment, town: defaults.town ? townKey(defaults.town) : "",
+    contactName: say(contactName), ...contactFields(saved), size, payment,
     vehicles: defaults.vehicles ?? [], fragile: !!defaults.fragile,
     ...touched,
   };
-  const towns = state.areas.filter(area => area.active).flatMap(area => area.localities.map(locality => {
-    const town = { areaId: area.id, locality };
-    const label = locality.en === area.name.en ? t(locality) : t(locality) + " · " + t(area.name);
-    return { town, value: townKey(town), disabled: !!area.paused,
-      label: area.paused ? t(words.unavailableArea, { area: label }) : label };
-  }));
 
   function change(next: Partial<Values>) {
     setTouched(previous => ({ ...previous, ...next }));
@@ -124,7 +115,6 @@ function SettingsForm({ saved }: { saved: Saved }) {
         // A choice nobody touched stays unset, so it keeps following the app's own default.
         size: touched.size ?? defaults.size, payment: touched.payment ?? defaults.payment,
         vehicles: values.vehicles, fragile: values.fragile,
-        town: towns.find(item => item.value === values.town)?.town,
       },
     };
     // Payout notices go to the phone and staff write to the WhatsApp number, so a new one needs a code, as it
@@ -153,17 +143,11 @@ function SettingsForm({ saved }: { saved: Saved }) {
           </Stack>
         </Grid>
         <Group title={settings.parcels}>
-          <Grid gap={3} className="items-start">
-            <Field {...field("town", words.locality)}>
-              <Select name="town" value={values.town} onChange={event => change({ town: event.currentTarget.value })}
-                options={[{ value: "", label: t(settings.eachTime) }, ...towns]} />
-            </Field>
-            <Field {...field("size", words.size)}>
-              <Select name="size" value={values.size}
-                onChange={event => change({ size: event.currentTarget.value as ParcelSize })}
-                options={(["small", "medium", "large"] as const).map(value => ({ value, label: t(parcelSize[value]) }))} />
-            </Field>
-          </Grid>
+          <Field {...field("size", words.size)}>
+            <Select name="size" value={values.size}
+              onChange={event => change({ size: event.currentTarget.value as ParcelSize })}
+              options={(["small", "medium", "large"] as const).map(value => ({ value, label: t(parcelSize[value]) }))} />
+          </Field>
           <Grid gap={3}>
             <VehicleLine value={values.vehicles} size={values.size} heavy={false}
               onChange={vehicles => change({ vehicles })} />

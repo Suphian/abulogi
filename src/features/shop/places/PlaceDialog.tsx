@@ -10,11 +10,11 @@ import { dataStrings } from "@/data/strings";
 import type { LatLng, PickupPlace, Text2 } from "@/domain";
 import { pickupPlacesFor } from "@/domain/pickups";
 import { errorText, useLang, useStoredField } from "@/i18n";
-import { Button, Chips, Dialog, Field, IconButton, Notice, PhotoPicker, Select, Stack, TextInput } from "@/ui";
+import { Button, Chips, Dialog, Field, IconButton, Notice, PhotoPicker, Stack, TextInput } from "@/ui";
 import { Icon } from "@/ui/icons";
 import { useShop } from "../shop";
 import { words } from "../strings";
-import { mapStart } from "./choice";
+import { mapStart, pickupAddress } from "./choice";
 import { PinField } from "./PinPicker";
 import { placesWords as w } from "./strings";
 
@@ -29,15 +29,13 @@ export function PlaceDialog({ place, at: pinned, onSaved, onClose }: {
   const run = useRun();
   const [name, setName] = useState(place?.name ?? { en: "", ar: "" });
   const [at, setAt] = useState(place?.at ?? pinned ?? null);
-  const [town, setTown] = useState(place?.locality?.en ?? "");
   const landmark = useStoredField(place?.landmark);
   const [picture, setPicture] = useState<{ id: string; blob?: Blob } | null>(place?.photoId ? { id: place.photoId } : null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<{ field?: string; message: Text2 }>();
   const content = useRef<HTMLDivElement>(null);
-  const towns = new Map([...state.areas.filter(area => area.active).flatMap(area => area.localities),
-    ...(place?.locality ? [place.locality] : [])].map(item => [item.en, item]));
-  const locality = towns.get(town);
+  const { locality, error: pinError } = pickupAddress(state.areas, at, place);
+  const needsLandmark = !at && !!locality;
   const error = (field: string) => problem?.field === field && t(problem.message);
   const clear = () => setProblem(undefined);
   const known = [...(place ? [place.name] : []), ...quickNames];
@@ -63,7 +61,8 @@ export function PlaceDialog({ place, at: pinned, onSaved, onClose }: {
       id: place?.id, name: named(t(name).trim()), locality, landmark: landmark.raw, at: at ?? undefined, photoId: picture?.id,
     } }, { success: w.saved });
     if (!result.ok) {
-      show({ field: result.error.field, message: result.error.code === "missing_field" ? words.required : errorText[result.error.code] });
+      show({ field: result.error.field === "locality" ? "at" : result.error.field,
+        message: result.error.code === "missing_field" ? words.required : errorText[result.error.code] });
       return false;
     }
     // A new place joins the end of the list.
@@ -74,8 +73,9 @@ export function PlaceDialog({ place, at: pinned, onSaved, onClose }: {
 
   async function save() {
     if (busy) return;
-    const empty = content.current?.querySelector<HTMLInputElement | HTMLSelectElement>("input:invalid, select:invalid");
+    const empty = content.current?.querySelector<HTMLInputElement>("input:invalid");
     if (empty) return show({ field: empty.name, message: words.required });
+    if (pinError) return show({ field: "at", message: pinError });
     if (!picture?.blob) return void store();
     setBusy(true);
     try {
@@ -107,18 +107,13 @@ export function PlaceDialog({ place, at: pinned, onSaved, onClose }: {
             <Chips label={t(w.quickNames)} value={name.en} options={quickNames.map(item => ({ value: item.en, label: t(item) }))}
               onChange={en => { clear(); setName(quickNames.find(item => item.en === en)!); }} />
           </Stack>
-          <PinField name="at" label={t(words.mapPin)} value={at} error={error("at")}
-            onChange={at => { clear(); setAt(at); }}
-            start={mapStart(state.areas, locality ? { locality } : pickupPlacesFor(state, actor)[0])}>
+          <PinField name="at" label={t(words.mapPin)} value={at} error={at && pinError ? t(pinError) : error("at")}
+            location={locality && t(locality)} onChange={at => { clear(); setAt(at); }}
+            start={mapStart(state.areas, place ?? pickupPlacesFor(state, actor)[0])}>
             {at && <StreetViewLink pin={at} />}
           </PinField>
-          <Field label={t(words.locality)} error={error("locality")}>
-            <Select name="locality" required value={town} onChange={event => setTown(event.currentTarget.value)}
-              options={[{ value: "", label: t(words.choose), disabled: true },
-                ...[...towns.values()].map(item => ({ value: item.en, label: t(item) }))]} />
-          </Field>
-          <Field label={t(words.landmark)} optional={at ? t(words.optional) : undefined} error={error("landmark")}>
-            <TextInput name="landmark" required={!at} maxLength={120} dir="auto" autoComplete="off" {...landmark.input} />
+          <Field label={t(words.landmark)} optional={needsLandmark ? undefined : t(words.optional)} error={error("landmark")}>
+            <TextInput name="landmark" required={needsLandmark} maxLength={120} dir="auto" autoComplete="off" {...landmark.input} />
           </Field>
           <div className="flex items-center gap-2">
             {picture && <PlacePhoto place={{ name, locality }} picture={picture} />}
@@ -128,7 +123,7 @@ export function PlaceDialog({ place, at: pinned, onSaved, onClose }: {
             </div>
             {picture && <IconButton label={t(w.removePhoto)} icon={<Icon name="close" />} onClick={() => setPicture(null)} />}
           </div>
-          {problem && !["name", "at", "locality", "landmark", "photo"].includes(problem.field ?? "") &&
+          {problem && !["name", "at", "landmark", "photo"].includes(problem.field ?? "") &&
             <Notice tone="bad" title={t(problem.message)} />}
         </Stack>
       </div>

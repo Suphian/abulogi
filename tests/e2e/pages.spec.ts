@@ -35,7 +35,8 @@ const routes: Route[] = [
   { path: "/dispatch/import", en: "Carrier results", ar: "نتائج شركة النقل", allow: dispatch },
   { path: "/dispatch/manifest/u-driver-1", en: "Manifest", ar: "كشف الطرود", allow: dispatch },
 
-  { path: "/driver", en: "My stops", ar: "محطاتي", allow: driver },
+  { path: "/driver", en: "Deliveries", ar: "التوصيلات", allow: driver },
+  { path: "/driver?view=available", en: "Deliveries", ar: "التوصيلات", allow: driver },
   { path: "/driver?view=parcels", en: "Parcels", ar: "الطرود", allow: driver },
   { path: "/driver/stops/ABU-1020", en: "Stop details", ar: "تفاصيل المحطة", allow: driver },
   { path: "/driver/stops/ABU-1020/complete", en: "Complete delivery", ar: "إتمام التسليم", allow: driver },
@@ -71,20 +72,19 @@ const labelPath = "/shop/shipments/ABU-1031/label";
 
 async function waitForMap(page: Page) {
   const { pathname, searchParams } = new URL(page.url());
-  const driverMap = pathname === "/driver" && !searchParams.has("view");
   // Today is a list until someone switches it to the map. Its panel is words only.
   const dayMap = pathname === "/dispatch" && searchParams.get("view") === "map";
   const shipmentMap = /^\/shop\/shipments\/[^/]+$/.test(pathname);
   const packageMap = pathname.startsWith("/b/");
-  if (driverMap || dayMap || shipmentMap || packageMap) {
+  if (dayMap || shipmentMap || packageMap) {
     // Navigating away mid-import cancels the MapLibre worker in WebKit.
     const name = shipmentMap ? /^(Shipment map|خريطة الشحنة)$/ :
       packageMap ? /^(Package location|موقع الطرد)$/ :
-      dayMap ? /^(Day map|خريطة اليوم)$/ : /^(Driver trips|رحلات السائقين)$/;
+      /^(Day map|خريطة اليوم)$/;
     const map = page.getByRole("group", { name });
     await expect(map.getByText(/^(Map unavailable|الخريطة غير متاحة)$/)).toBeVisible({ timeout: 20_000 });
   }
-  return driverMap || dayMap || shipmentMap || packageMap;
+  return dayMap || shipmentMap || packageMap;
 }
 
 async function openWorkspace(page: Page, person: Person, lang: Language) {

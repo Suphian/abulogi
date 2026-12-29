@@ -1,14 +1,15 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { words as shared } from "@/components/strings";
 import { freshOffers, wasTaken, useActor, useAppState, useCurrentUser, useNow, useRun } from "@/data";
 import { watchRouteTimer } from "@/data/ticker";
 import type { DriverOffer } from "@/domain";
-import { plural, useLang } from "@/i18n";
-import { Button, Card, Switch, Text } from "@/ui";
+import { useLang } from "@/i18n";
+import { Button, Card, Segments, Switch, Text } from "@/ui";
 import { OfferCard } from "./OfferCard";
-import { jobs, words } from "./strings";
+import { words } from "./strings";
 
 /** Who sees which work can change with time alone, so look again every few
  * seconds. Only the cards draw again, not the map and the stops below them. */
@@ -42,67 +43,75 @@ function useMoving(cards: string) {
   return settled !== cards;
 }
 
-/** The driver's own switch, and the work they can take while it is on. */
-export function NewWork({ busy, main, onOnline }: {
-  /** A stop is waiting. Keep it in sight below the best card. */
-  busy: boolean;
-  /** Nothing else on the screen is waiting for a tap. */
-  main: boolean;
-  onOnline(): void;
+export function OnlineSwitch({ onOnline }: { onOnline(): void }) {
+  const { t } = useLang();
+  const run = useRun();
+  const online = !!useCurrentUser()?.online;
+  return (
+    <div className="w-36 shrink-0">
+      <Switch label={t(online ? shared.online : shared.offline)} aria-label={t(shared.online)}
+        checked={online} onChange={event => {
+          const on = event.currentTarget.checked;
+          if (run({ type: "setOnline", online: on }).ok && on) onOnline();
+        }} />
+    </div>
+  );
+}
+
+/** Count distinct deliveries so a combined trip doesn't count its parcels twice. */
+export function NewWork({ available, mine, tools, onOnline }: {
+  available: boolean; mine: number; tools: ReactNode; onOnline(): void;
 }) {
-  const { t, lang } = useLang();
+  const { t } = useLang();
+  const router = useRouter();
   const run = useRun();
   const actor = useActor();
   const online = !!useCurrentUser()?.online;
   const offers = useOffers();
-  const [all, setAll] = useState(false);
-  const shown = busy && !all ? offers.slice(0, 1) : offers;
-  const moving = useMoving(shown.map(offer => offer.id).join());
-  // A shipment can be on a card of its own and part of a longer trip.
+  const moving = useMoving(available ? offers.map(offer => offer.id).join() : "");
   const waiting = new Set(offers.flatMap(offer => offer.parcelIds)).size;
   const section = useRef<HTMLElement>(null);
-  const note = useId();
 
   function answer({ parcelIds, terms }: DriverOffer, type: "acceptOffer" | "passOffer") {
-    const result = run({ type, parcelIds, terms }, {
+    run({ type, parcelIds, terms }, {
       success: type === "acceptOffer" ? words.added : undefined,
       failure: (_, field) => field === "offer_changed" ? words.changed
         : wasTaken(actor, parcelIds) ? words.taken : words.gone,
     });
-    if (!result.ok && result.error.field === "offer_changed") setAll(true);
     section.current?.focus({ preventScroll: true });
   }
 
   return (
     <section ref={section} tabIndex={-1} aria-label={t(words.title)}>
-      {/* When a card comes or goes, everything on the page can slide under the finger.
-          This clear sheet catches the second half of a double tap. */}
-      {moving && <div className="fixed inset-0 z-50 touch-manipulation" />}
-      <Card className="flex items-center gap-3 py-2">
-        {/* The words say how it is set. The name stays the same for a screen reader. */}
-        <div className="w-40 shrink-0">
-          <Switch label={t(online ? shared.online : shared.offline)} aria-label={t(shared.online)} aria-describedby={note}
-            checked={online} onChange={event => {
-              const on = event.currentTarget.checked;
-              if (run({ type: "setOnline", online: on }).ok && on) onOnline();
-            }} />
+      {/* A disappearing offer must never turn a double tap into another acceptance. */}
+      {available && moving && <div className="fixed inset-0 z-50 touch-manipulation" />}
+      <div className="flex items-center gap-2 px-4 pb-3">
+        <div className="min-w-0 flex-1" aria-live="polite">
+          <Segments full label={t(words.deliveries)} value={available ? "available" : "mine"}
+            options={[
+              { value: "mine", label: t(words.mine), count: mine },
+              { value: "available", label: t(words.available), count: online ? waiting : undefined },
+            ]}
+            onChange={view => router.replace(view === "available" ? "/driver?view=available" : "/driver", { scroll: false })} />
         </div>
-        <Text size="small" tone="muted" role="status" id={note}>
-          {waiting ? plural(waiting, jobs, lang) : t(online ? words.none : words.offline)}
-        </Text>
-      </Card>
-      <ul role="list">
-        {shown.map(offer => (
-          <li key={offer.id}>
-            <OfferCard offer={offer} main={main && offers.length === 1} onAnswer={type => answer(offer, type)} />
-          </li>
-        ))}
-      </ul>
-      {busy && offers.length > 1 && <Card className="-mt-px grid py-1">
-        <Button variant="quiet" aria-expanded={all} onClick={() => setAll(!all)}>
-          {t(all ? words.showLess : words.showAll)}
-        </Button>
-      </Card>}
+        {tools}
+      </div>
+      {available && (offers.length ? (
+        <ul role="list" className="ui-offer-list">
+          {offers.map(offer => (
+            <li key={offer.id}>
+              <OfferCard offer={offer} onAnswer={type => answer(offer, type)} />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <Card className="grid gap-4 py-4">
+          <Text size="lead" role="status">{t(online ? words.none : words.offline)}</Text>
+          {!online && <Button size="large" full onClick={() => {
+            if (run({ type: "setOnline", online: true }).ok) onOnline();
+          }}>{t(words.goOnline)}</Button>}
+        </Card>
+      ))}
     </section>
   );
 }

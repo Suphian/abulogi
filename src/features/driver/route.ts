@@ -78,6 +78,13 @@ export function runSections(run: RunView, assigned: Parcel[]) {
 
 export type Sections = ReturnType<typeof runSections>;
 
+/** Current stops, holds and scheduled pickups are all work the driver already has. */
+export function activeJobs(sections: Sections) {
+  const active = [...sections.route.flatMap(group => group.parcels), ...sections.holds,
+    ...sections.other.filter(parcel => parcel.status === "confirmed")];
+  return new Set(active.map(parcel => parcel.id)).size;
+}
+
 export function nextVisit(sections: Sections) {
   const first = sections.route[0];
   if (!first) return null;

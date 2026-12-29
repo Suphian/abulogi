@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
-import { button, chooseLanguage, deliver, endShift, field, fillOrder, offlineTiles, start, stop, switchPerson, unfold } from "./helpers";
+import { button, chooseLanguage, deliver, endShift, field, fillOrder, offlineTiles, pinAddress, start, stop, switchPerson, unfold } from "./helpers";
 
 test("on phones the sales total stays visible while fees and COD balances open on demand", async ({ page, isMobile }) => {
   test.skip(!isMobile, "Phone layout");
@@ -63,7 +63,6 @@ test("the two prices and the prepaid deduction fit a 360px shop screen in both l
 
 test("the trip updates the suggested fee until the shop sets its own", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-12-27T08:00:00Z"));
-  await offlineTiles(page);
   await start(page, "Sameer");
   await fillOrder(page);
   const fee = field(page, "Delivery fee");
@@ -83,18 +82,11 @@ test("the trip updates the suggested fee until the shop sets its own", async ({ 
   await expect(fee).toHaveValue("31");
   await page.getByLabel("Pickup time", { exact: true }).fill("2026-12-28T21:00");
   await expect(fee).toHaveValue("34");
-  async function pin(name: string) {
-    await button(page.getByRole("group", { name, exact: true }), "Pin this location").click();
-    const dialog = page.getByRole("dialog", { name, exact: true });
-    await field(dialog, "Or paste a map link").fill("31.60, 35.10");
-    await button(dialog, "Confirm location").click();
-    await expect(dialog).toBeHidden();
-  }
-  await pin("Pick up from");
+  await pinAddress(page, "31.60, 35.10", "Pick up from");
   await expect.poll(async () => Number(await fee.inputValue())).toBeGreaterThan(34);
-  await pin("Deliver to");
+  await pinAddress(page, "31.60, 35.10");
   // Matching pins remove the distance charge and change the town from Hebron to Halhul.
-  await expect(page.getByRole("combobox", { name: "Town or neighborhood" })).toHaveValue("halhul/Halhul");
+  await expect(page.getByRole("group", { name: "Deliver to", exact: true })).toContainText("Halhul");
   await expect(fee).toHaveValue("37");
   await fee.fill("27.35");
   await weight.fill("3");

@@ -2,11 +2,6 @@ import { words as shared } from "@/components/strings";
 import { dayOf, type Day, type IsoTime, type Lang, type Text2 } from "@/domain";
 import { formatDay, formatTime, type PluralForms } from "@/i18n";
 
-export const jobs = {
-  en: { one: "1 new job", other: "{count} new jobs" },
-  ar: { zero: "", one: "طلب جديد", two: "طلبان جديدان", few: "{count} طلبات جديدة", many: "{count} طلبًا جديدًا", other: "{count} طلب جديد" },
-} satisfies PluralForms;
-
 export const parcels = {
   en: { one: "1 parcel", other: "{count} parcels" },
   ar: { zero: "", one: "طرد واحد", two: "طردان", few: "{count} طرود", many: "{count} طردًا", other: "{count} طرد" },
@@ -19,6 +14,7 @@ export const stops = {
 
 export const words = {
   title: { en: "New work", ar: "طلبات جديدة" },
+  goOnline: { en: "Go online", ar: "اتصل الآن" },
   offline: { en: "Go online to get new work", ar: "كن متصلًا لتصلك طلبات جديدة" },
   none: { en: "No new work right now", ar: "لا توجد طلبات جديدة الآن" },
   earn: { en: "You earn {amount}", ar: "أجرتك {amount}" },
@@ -33,8 +29,9 @@ export const words = {
   accept: { en: "Accept", ar: "قبول" },
   acceptAll: { en: "Accept all {count}", ar: "قبول الكل ({count})" },
   reject: { en: "Reject", ar: "رفض" },
-  showAll: { en: "Show all", ar: "عرض الكل" },
-  showLess: { en: "Show less", ar: "عرض أقل" },
+  deliveries: { en: "Deliveries", ar: "التوصيلات" },
+  mine: { en: "My jobs", ar: "طلباتي" },
+  available: { en: "Available", ar: "متاح" },
   added: { en: "Added to your stops", ar: "أُضيف إلى محطاتك" },
   taken: { en: "Someone else took it first", ar: "سبقك غيرك إلى هذا الطلب" },
   gone: { en: "This work is no longer open", ar: "لم يعد هذا الطلب متاحًا" },

@@ -151,7 +151,7 @@ Suphian looked at the first full version and found too many side features, which
 
 - **New parcel starts with “Pin this location”** at both ends: where to pick up and where to deliver. The map moves under the pin, so the merchant can be at home or in a taxi. “Use my location” is a button on the map, never the starting point. Pasting a link still works, even without a map. A delivery pin stays when a saved customer is chosen after it.
 - **Saved locations** come second, with the default already chosen, so nothing has to be typed. A spot pinned for one parcel stays off the list unless the shop saves it. Imported orders use one saved location for the whole file.
-- **Each one is set up once** in Shop settings: a name, one town or neighborhood, a landmark, a map pin and a photo. A store, a warehouse and a home are the same kind of thing. A landmark is needed only without a pin. Data saved before this starts with the shop’s address as its only location.
+- **Each one is set up once** in Shop settings: a name, a map pin, an optional landmark and a photo. The pin supplies the locality. A store, a warehouse and a home are the same kind of thing. A landmark is needed only without a pin. Data saved before this starts with the shop’s address as its only location.
 - **A shop always has one.** The first is part of creating an account, and the last one cannot be removed.
 - **A parcel keeps a copy** of its pickup location. The shop can change it until a driver accepts. A correction to a saved location reaches only the parcels still waiting for a driver, and removing one changes no parcel. A return goes back to where the parcel was collected.
 - **Drivers** get one stop for each location, with its name, landmark, photo, directions and a Street View link. Google may have no pictures there. Under it, “Deliver to” gives the buyer’s town and landmark.
@@ -161,15 +161,14 @@ Suphian looked at the first full version and found too many side features, which
 
 - **Online or Offline** is one switch at the top of My stops. Suphian: drivers “might have that app open but they might not want to accept any opportunities.” Only the driver turns it on. Ending the shift, signing out or a suspension turns it off. Offline means no new offers. It never hides or drops a shipment the driver already accepted, and dispatch can still assign anyone.
 - **A card** shows pay, parcel sizes, the shop, pickup and delivery towns, whole kilometres between towns and ASAP or the pickup time. One card can hold several shipments. A pin without a town uses the nearest service area. The board uses town centres for both ends, including when ranking cards. The driver gets directions and exact pickup details after accepting.
-- **Answering a card** checks the terms again. A changed job needs a fresh answer. Raising the fee brings it back for drivers who declined. With a stop waiting, only the best card shows above it. Work accepted for another day waits in the list under its own time, such as “Tomorrow, 10:00”.
+- **Answering a card** checks the terms again. A changed job needs a fresh answer. Raising the fee brings it back for drivers who declined. The driver opens Deliveries to switch between My jobs and Available. My jobs shows the next action first and keeps the trip map and scanner in Trip options. Tapping a row opens the full stop page. Available shows every eligible offer while online. Its count includes each delivery once, even if a combined trip also includes it. Work accepted for another day waits in the list under its own time, such as “Tomorrow, 10:00”.
 - **Dispatch** sees who is online wherever drivers are listed or chosen, and how many shipments still need a driver.
 
 ## A shorter parcel form (Dec 28, 2026)
 
-- **One place field.** The merchant picks a town. The area comes with it and still decides the price, the drivers and the daily limit. Towns of a paused area stay in the list, marked unavailable.
-- **Pin first.** The drop-off starts with “Pin this location”. The map moves under the pin, so the merchant can be anywhere. A pin fills in the town it is in, up to 5 km from the center, and so the price. A saved customer with only a pin gets that town too. Picking a town and typing a landmark is the second way.
+- **Pin first.** The merchant pins the delivery address. The service area comes from the pin and determines pricing, eligible drivers and the daily limit. No town selector is needed for a parcel, a saved customer, a pickup or shop signup. Legacy addresses with a known locality and landmark still work.
 - **The merchant’s own pin stays** when they choose a saved customer after it, together with its town and price.
-- **A pin we can’t place.** Outside every town, the merchant picks one. In a paused area, the town shows as unavailable. The parcel never moves to a neighboring town by itself.
+- **A pin we can’t place.** Outside the delivery area, the merchant moves the pin. In a paused area, the town shows as unavailable. The parcel never moves to a neighboring town by itself.
 - **Landmark or pin.** A landmark is needed only without a map pin. Printed papers then show the pin’s coordinates.
 - **Size and weight, not contents.** AbuLogi no longer asks or shows what is inside. Weight is stored in whole grams, up to 30 kg. Older parcels show “Not set”.
 - **Heavy boxes** over 7 kg need a car, taxi or van. The board suggests a fee based on weight, size and trip. The shop can change it.

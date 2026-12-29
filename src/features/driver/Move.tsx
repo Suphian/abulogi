@@ -3,9 +3,10 @@
 import { useState } from "react";
 import { useRun } from "@/data";
 import { nextStep, type Parcel } from "@/domain";
-import { errorText, useLang } from "@/i18n";
+import { errorText, plural, useLang } from "@/i18n";
 import { Button, Field, Notice, Stack, TextInput, useToast } from "@/ui";
 import { usePermission } from "./driver";
+import { pickUpParcels } from "./nextStopWords";
 import { outstanding, startable, stopPath } from "./route";
 import { words } from "./strings";
 
@@ -14,7 +15,7 @@ type MoveType = "markPickedUp" | "startDelivery";
 export function Move({ action, parcels, secondary, onDone, compact }: {
   action: MoveType; parcels: Parcel[]; secondary?: boolean; onDone?: () => void; compact?: boolean;
 }) {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const run = useRun();
   const allowed = usePermission();
   const toast = useToast();
@@ -36,10 +37,11 @@ export function Move({ action, parcels, secondary, onDone, compact }: {
     onDone?.();
   }
 
-  const label = action === "markPickedUp" ? words.pickup : words.start;
+  const label = action === "startDelivery" ? t(words.start)
+    : !compact && parcels.length > 1 ? plural(parcels.length, pickUpParcels, lang) : t(words.pickup);
   return (
     <Button variant={secondary ? "secondary" : "primary"} full={!compact} size={compact ? "normal" : "large"} onClick={move}>
-      {t(label)}
+      {label}
     </Button>
   );
 }

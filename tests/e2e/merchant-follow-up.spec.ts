@@ -16,14 +16,18 @@ test("the merchant chooses whether to reuse the last drop-off for a matching pho
   await expect(landmark).toHaveValue("");
   await reuse.click();
   await expect(landmark).toHaveValue("Across from the bakery");
-  await expect(page.getByRole("combobox", { name: "Town or neighborhood" })).toHaveValue(/^hebron\//);
-  await expect(to.getByText("Pinned", { exact: true })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Town or neighborhood" })).toHaveCount(0);
+  await expect(to).toContainText("Hebron");
+  await expect(to.getByRole("status")).toContainText("Pinned");
+  await expect(button(to, "Change")).toBeVisible();
   await expect(field(page, "Buyer name")).toHaveValue("");
   await page.reload();
+  await expect(to).toContainText("Hebron");
   await expect(landmark).toHaveValue("Across from the bakery");
   await phone.fill("0569000102");
   await expect(landmark).toHaveValue("");
   await expect(button(to, "Pin this location")).toBeVisible();
+  await expect(to).not.toContainText("Hebron");
 });
 
 test("an existing damage claim prevents a second claim after inspection", async ({ page }) => {

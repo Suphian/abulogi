@@ -27,12 +27,13 @@ describe("a new form", () => {
     const { fields } = fillUsual(opened(), usual);
     expect(fields).toMatchObject({
       ...today, size: "medium", vehicles: "car,van", fragile: "yes", payment: "prepaid",
-      areaId: "hebron", locality: "Ein Sara",
+      areaId: "", locality: "",
     });
-    // Sending it without touching anything sends exactly the shop's choices.
+    // A hidden legacy default must never set the destination or its price.
     const { size, vehicles, fragile, payment, buyer } =
       toDraft(fields, state.areas.find(area => area.id === fields.areaId));
-    expect({ size, vehicles, fragile, payment, town: { areaId: buyer.areaId, locality: buyer.locality } }).toEqual(usual);
+    expect({ size, vehicles, fragile, payment }).toMatchObject({ size: usual.size, vehicles: usual.vehicles, fragile: true, payment: usual.payment });
+    expect(buyer.areaId).toBe("");
   });
 
   it("opens with one usual choice and today's defaults for the rest", () => {
@@ -68,7 +69,7 @@ describe("a saved customer", () => {
   const noPlace = { ...safa, areaId: undefined, locality: undefined, landmark: undefined };
 
   it("starts a parcel with the usual choices and their own details", () => {
-    const { fields } = fillUsual(opened(), usual, undefined, customerFields(safa, areas, usual));
+    const { fields } = fillUsual(opened(), usual, undefined, customerFields(safa, areas));
     expect(fields).toMatchObject({
       size: "medium", vehicles: "car,van", fragile: "yes", payment: "prepaid", customerId: "c-1", updateCustomer: "",
       name: "Safa", phone: "0599000099", whatsapp: "", email: "",
@@ -76,21 +77,25 @@ describe("a saved customer", () => {
     });
   });
 
-  it("without a town starts in the usual one, like anyone new", () => {
-    expect(customerFields(noPlace, areas, usual)).toMatchObject({ areaId: "hebron", locality: "Ein Sara", landmark: "" });
-    expect(customerFields(noPlace, areas, {})).toMatchObject({ areaId: "", locality: "" });
+  it("keeps new destinations empty until a location is provided", () => {
+    expect(customerFields(noPlace, areas)).toMatchObject({ areaId: "", locality: "", landmark: "" });
+  });
+
+  it("uses the new pin even if an old customer has a conflicting saved area", () => {
+    const moved = { ...safa, mapPin: { lat: 31.539, lng: 35.049 } };
+    expect(customerFields(moved, areas)).toMatchObject({ areaId: "hebron", locality: "Taffuh" });
   });
 
   it("saved with only a pin goes to the town around it, never to the usual one", () => {
-    const pinned = (lat: number, lng: number) => customerFields({ ...noPlace, mapPin: { lat, lng } }, areas, usual);
+    const pinned = (lat: number, lng: number) => customerFields({ ...noPlace, mapPin: { lat, lng } }, areas);
     expect(pinned(31.5075, 35.0272)).toMatchObject({ areaId: "dura", locality: "Dura", mapPin: "31.5075, 35.0272" });
-    // Outside every town, the shop picks one. The usual town would come with the wrong price.
+    // Outside coverage the pin has to move. The usual town would come with the wrong price.
     expect(pinned(31.903, 35.204)).toMatchObject({ areaId: "", locality: "", mapPin: "31.903, 35.204" });
   });
 
   it("is never sent to the usual town because theirs is no longer served", () => {
     const closed = areas.map(area => ({ ...area, active: area.id !== "dura" }));
-    expect(customerFields(safa, closed, usual)).toMatchObject({ name: "Safa", areaId: "", locality: "", landmark: "" });
+    expect(customerFields(safa, closed)).toMatchObject({ name: "Safa", areaId: "", locality: "", landmark: "" });
   });
 
   it("leaves a spot that was pinned for this parcel, but not the pin of whoever was chosen before", () => {
@@ -106,7 +111,7 @@ describe("a saved customer", () => {
   describe("chosen on the form", () => {
     const form = fillUsual(opened(), usual).fields;
     const choose = (values: Partial<DraftFields>, person = safa, earlier?: Customer) =>
-      chosenFields(person, { ...form, ...values }, areas, usual, earlier);
+      chosenFields(person, { ...form, ...values }, areas, earlier);
     const theirs = { customerId: "c-1", name: "Safa", areaId: "dura", landmark: "Bakery", mapPin: "" };
     const pin = { mapPin: "31.539, 35.049", areaId: "hebron", locality: "Taffuh" };
     const other: Customer = { ...safa, id: "c-2", name: "Aya", landmark: "Pharmacy", mapPin: { lat: 31.539, lng: 35.049 } };
@@ -126,20 +131,20 @@ describe("a saved customer", () => {
     });
 
     it("keeps an address typed before anyone was chosen", () => {
-      expect(choose({ landmark: "Blue door" })).toMatchObject({ areaId: "hebron", locality: "Ein Sara", landmark: "Blue door" });
+      expect(choose({ landmark: "Blue door" })).toMatchObject({ areaId: "", locality: "", landmark: "Blue door" });
       expect(choose({ areaId: "dura", locality: "Dura" }, noPlace)).toMatchObject({ name: "Safa", areaId: "dura", locality: "Dura" });
     });
 
     it("replaces a place that came with someone else", () => {
       expect(choose({ ...pin, landmark: "Pharmacy" }, safa, other)).toMatchObject(theirs);
       expect(choose({ ...pin, landmark: "Pharmacy" }, noPlace, other))
-        .toMatchObject({ areaId: "hebron", locality: "Ein Sara", landmark: "", mapPin: "" });
+        .toMatchObject({ areaId: "", locality: "", landmark: "", mapPin: "" });
     });
   });
 
   it("does not replace a half-typed draft", () => {
     const saved = typeAndLeave(fillUsual(opened(), usual), { landmark: "School" });
-    expect(fillUsual(saved, usual, undefined, customerFields(safa, areas, usual))).toBe(saved);
+    expect(fillUsual(saved, usual, undefined, customerFields(safa, areas))).toBe(saved);
   });
 });
 

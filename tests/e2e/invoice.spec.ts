@@ -6,6 +6,7 @@ import { stateKey } from "../../src/data/storage";
 const next = "INV-238";
 const draftKey = "abulogi.draft.shop-shoes.u-shop-shoes.new";
 
+const invoice = (page: Page) => page.getByRole("group", { name: "Invoice number", exact: true });
 const invoiceField = (page: Page) => field(page, "Invoice number");
 const submit = (page: Page) => button(page, "Create parcel").click();
 
@@ -90,7 +91,7 @@ test("two parcels in a row get their own numbers and keep them when edited", asy
 
   await page.goto("/shop/shipments/" + first + "/edit");
   await expectNumber(page);
-  await expect(button(page, "Change")).toHaveCount(0);
+  await expect(button(invoice(page), "Change")).toHaveCount(0);
   await field(page, "Weight").fill("1.8");
   await button(page, "Save changes").click();
   await expect(page).toHaveURL("/shop/shipments/" + first);
@@ -101,21 +102,21 @@ test("two parcels in a row get their own numbers and keep them when edited", asy
 test("a shop can use its own number, or go back to AbuLogi's", async ({ page }) => {
   await start(page, "Sameer");
   await fillOrder(page);
-  await button(page, "Change").click();
+  await button(invoice(page), "Change").click();
   await expect(invoiceField(page)).toBeFocused();
   await invoiceField(page).fill("SHOP-7");
-  await button(page, "Cancel").click();
+  await button(invoice(page), "Cancel").click();
   await expectNumber(page);
-  await expect(button(page, "Change")).toBeFocused();
+  await expect(button(invoice(page), "Change")).toBeFocused();
 
-  await button(page, "Change").click();
+  await button(invoice(page), "Change").click();
   await invoiceField(page).fill("SHOP-7");
   await invoiceField(page).fill("");
   await submit(page);
   await expectCreated(page, next);
 
   await fillOrder(page);
-  await button(page, "Change").click();
+  await button(invoice(page), "Change").click();
   await invoiceField(page).fill("SHOP-7");
   await submit(page);
   await expectCreated(page, "SHOP-7");
@@ -141,7 +142,7 @@ test("only a number the merchant typed can be refused, even from a restored draf
   await expect(invoiceField(page)).toBeFocused();
   await expect(invoiceField(page)).toHaveAccessibleDescription(/already in use/);
   await expect(page).toHaveURL("/shop/new");
-  await button(page, "Cancel").click();
+  await button(invoice(page), "Cancel").click();
   await expectNumber(page);
 
   await restore("");
@@ -180,9 +181,10 @@ test("the number reads the same in Arabic and can be changed", async ({ page }) 
   await expect(number).toBeVisible();
   await expect(number).toHaveAttribute("dir", "ltr");
   await expect(page.getByText("رقم الفاتورة", { exact: true })).toBeVisible();
-  await button(page, "تغيير").click();
+  const group = page.getByRole("group", { name: "رقم الفاتورة", exact: true });
+  await button(group, "تغيير").click();
   await expect(field(page, "رقم الفاتورة")).toBeFocused();
-  await button(page, "إلغاء").click();
+  await button(group, "إلغاء").click();
   await expect(number).toBeVisible();
   await expect(field(page, "رقم الفاتورة")).toHaveCount(0);
 });

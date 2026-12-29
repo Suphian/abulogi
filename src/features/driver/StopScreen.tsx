@@ -16,7 +16,7 @@ import { Button, Dialog, Divider, Facts, IconButton, Ltr, Notice, QrCode, Row, S
 import { useDesktop } from "@/ui/frame";
 import { Icon } from "@/ui/icons";
 import { ContactActions, recipientChat, RecipientRow } from "../contact/ContactActions";
-import { MissingStop, usePermission, useStop } from "./driver";
+import { MissingStop, useDriverDay, usePermission, useStop } from "./driver";
 import { Failure } from "./Failure";
 import { StopAction } from "./Move";
 import { destination, outstanding, ownParcel } from "./route";
@@ -25,7 +25,8 @@ import { Updates } from "./Updates";
 
 export function StopScreen({ id }: { id: string }) {
   const { t } = useLang();
-  const parcel = useStop(id);
+  const day = useDriverDay();
+  const parcel = useStop(id) ?? day?.run.doneToday.find(item => item.id === id);
   return (
     <Workspace width="reading" title={t(words.stop)} back={{ href: "/driver", label: t(words.stops) }}>
       {parcel ? <StopDetail key={id} parcel={parcel} /> : <MissingStop />}
@@ -73,7 +74,7 @@ export function StopDetail({ parcel }: { parcel: Parcel }) {
   const allowed = usePermission();
   const amount = outstanding(parcel);
   const pickup = assigned && status === "confirmed";
-  const atShop = !desktop && !!place;
+  const atShop = !!place;
   const checking = atShop && pickup;
   const failed = status === "attempt_failed" && parcel.attempts.at(-1);
   const from = shop && !atShop ? [{ key: "shop", label: t(words.shop), value: t(shop.name) }] : [];
@@ -112,7 +113,7 @@ export function StopDetail({ parcel }: { parcel: Parcel }) {
       { key: "owner", label: t(words.owner), value: t(failureOwner[failed.owner]) },
     ] : []),
   ];
-  const fold = !desktop && assigned && (pickup || inHand);
+  const fold = assigned && (pickup || inHand);
   // Keep the pickup address and what to match on the package together. Collection is at the next stop.
   const secondary = ({ key }: { key: string }) => key === "earn" || (key === "shop" && !place)
     || (checking && ["buyer", "destination", "collect", "window", "holder"].includes(key));
@@ -125,7 +126,7 @@ export function StopDetail({ parcel }: { parcel: Parcel }) {
   </>;
   const cancel = pickup && allowed("cancelPickup") && <CancelPickup parcel={parcel} />;
   return (
-    <Stack gap={desktop ? 4 : 3}>
+    <Stack gap={desktop ? 4 : 3} className="ui-driver-detail">
       <Row gap={2}>
         <ParcelStateIcon parcel={parcel} />
         <Ltr>{parcel.id}</Ltr>

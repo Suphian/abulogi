@@ -4,12 +4,27 @@ import { mapStart, pinText } from "./choice";
 
 export type Near = Partial<Pick<PickupPlace, "at" | "locality">>;
 
-/** What a pin changes on the form. It brings its town along, and with it the price. Outside all
- * our towns the shop has to pick one. The town stays when the pin is removed. */
+/** The area and price follow the pin. Removing it must also clear the previous destination. */
 export function dropOffAt(areas: readonly Area[], at: LatLng | null): Partial<DraftFields> {
-  if (!at) return { mapPin: "" };
+  if (!at) return { mapPin: "", areaId: "", locality: "" };
   const found = nearestTown(areas, at);
   return { mapPin: pinText(at), areaId: found?.area.id ?? "", locality: found?.town.en ?? "" };
+}
+
+/** A draft may predate automatic area detection, or coverage may have changed since it was saved.
+ * Do not quote a neighbouring area's fee if the saved destination is no longer served. */
+export function resolvedDropOff<T extends Pick<DraftFields, "mapPin" | "areaId" | "locality">>(
+  areas: readonly Area[], fields: T,
+): T {
+  const pin = parseMapPin(fields.mapPin);
+  if (!pin) return fields;
+  const found = nearestTown(areas, pin);
+  if (!fields.areaId && !fields.locality) {
+    return found ? { ...fields, areaId: found.area.id, locality: found.town.en } : fields;
+  }
+  if (found?.area.id === fields.areaId && found.town.en === fields.locality) return fields;
+  // Retain the old area for the unavailable-location prompt, but require a new pin.
+  return { ...fields, locality: "" };
 }
 
 /** Whether the form already has this address. Two doors in one town can differ by their pin alone. */

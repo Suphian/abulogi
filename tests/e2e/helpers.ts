@@ -106,10 +106,8 @@ export async function start(page: Page, person?: Person, language: Language = "e
 }
 
 export async function openDriverLocation(page: Page) {
-  if (await page.evaluate(() => matchMedia("(width < 64rem)").matches)) {
-    await button(page, "Trip options").click();
-    await page.getByRole("menuitem", { name: "Location", exact: true }).click();
-  } else await button(page, "Location").click();
+  await button(page, "Trip options").click();
+  await page.getByRole("menuitem", { name: "Location", exact: true }).click();
 }
 
 export async function switchPerson(page: Page, person: Person) {
@@ -154,13 +152,26 @@ export function brokenNumbers(page: Page) {
   });
 }
 
+// Use Hebron centre for the sample order. A pasted pin also works when the map is offline.
+export async function pinAddress(page: Page, link = "31.5326, 35.0998", name: "Deliver to" | "Pick up from" = "Deliver to") {
+  const place = page.getByRole("main").getByRole("group", { name, exact: true });
+  await button(place, /^(Pin this location|Change)$/).click();
+  const map = page.getByRole("dialog", { name, exact: true });
+  await field(map, "Or paste a map link").fill(link);
+  await button(map, "Confirm location").click();
+  await expect(map).toHaveCount(0);
+  await expect(place.getByRole("status").filter({ hasText: "Pinned" })).toHaveCount(1);
+  await expect(button(place, "Change")).toBeVisible();
+}
+
 // Everything a merchant has to fill in. The invoice number is not part of it.
 export async function fillOrder(page: Page) {
+  await offlineTiles(page);
   await page.goto("/shop/new");
   await field(page, "Buyer name").fill("Test Buyer");
   await field(page, "Buyer phone").fill("0569000999");
-  await page.getByRole("combobox", { name: "Town or neighborhood" }).selectOption({ label: "Hebron" });
-  await field(page, "Landmark").fill("Opposite the sample shop");
+  await pinAddress(page);
+  await field(page, "Landmark Optional").fill("Opposite the sample shop");
   await field(page, "Weight").fill("0.9");
   await expect(page.getByRole("radio", { name: "Payment on delivery" })).toBeChecked();
   await field(page, "Item price").fill("150");

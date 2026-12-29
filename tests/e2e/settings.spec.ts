@@ -17,6 +17,7 @@ async function openSettings(page: Page) {
   }
   await expect(page).toHaveURL("/shop/settings");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Shop settings");
+  await expect(choice(page, "Town or neighborhood")).toHaveCount(0);
 }
 
 async function save(page: Page) {
@@ -42,10 +43,11 @@ async function pickCarOrVan(page: Page) {
   await button(dialog, "Done").click();
 }
 
-const appDefaults = { town: "", size: "small", vehicle: "Any", fragile: false, payment: "Payment on delivery" };
+const appDefaults = { size: "small", vehicle: "Any", fragile: false, payment: "Payment on delivery" };
 
 async function expectForm(page: Page, start: typeof appDefaults) {
-  await expect(choice(page, "Town or neighborhood")).toHaveValue(start.town);
+  await expect(choice(page, "Town or neighborhood")).toHaveCount(0);
+  await expect(button(page.getByRole("group", { name: "Deliver to" }), "Pin this location")).toBeVisible();
   const handling = page.locator("details:not([open]) > summary").filter({ hasText: "Pickup & handling" });
   if (await handling.isVisible()) await handling.click();
   await expect(choice(page, "Size")).toHaveValue(start.size);
@@ -54,23 +56,22 @@ async function expectForm(page: Page, start: typeof appDefaults) {
   await expect(page.getByRole("radio", { name: start.payment })).toBeChecked();
 }
 
-test("a shop's usual choices fill every new parcel, and one parcel can differ", async ({ page }) => {
+test("a shop's usual choices fill every new parcel and each address comes from its own pin", async ({ page }) => {
   await start(page, "Sameer");
   await page.goto("/shop/new");
   await expectForm(page, appDefaults);
 
   await openSettings(page);
-  await choice(page, "Town or neighborhood").selectOption({ label: "Ein Sara · Hebron" });
   await choice(page, "Size").selectOption({ label: "Medium" });
   await pickCarOrVan(page);
   await fragile(page).check();
   await save(page);
   await page.reload();
-  await expect(choice(page, "Town or neighborhood").locator("option:checked")).toHaveText("Ein Sara · Hebron");
+  await expect(choice(page, "Size")).toHaveValue("medium");
   await expect(button(page, "Vehicle Car or van")).toBeVisible();
   await expect(fragile(page)).toBeChecked();
 
-  const usual = { ...appDefaults, town: "hebron/Ein Sara", size: "medium", vehicle: "Car or van", fragile: true };
+  const usual = { ...appDefaults, size: "medium", vehicle: "Car or van", fragile: true };
   await page.goto("/shop/new");
   await expectForm(page, usual);
   for (const name of ["Buyer name", "Buyer phone"]) {
@@ -81,7 +82,7 @@ test("a shop's usual choices fill every new parcel, and one parcel can differ", 
   }
   expect(await drafts(page)).toEqual([]);
 
-  // This helper picks another town for the one parcel it creates.
+  // Pinning this buyer's address leaves the next parcel's destination empty.
   await createOrder(page);
   const facts = page.getByRole("main").getByRole("definition");
   await expect(facts.filter({ hasText: /^Medium$/ })).toBeVisible();
@@ -95,7 +96,6 @@ test("a shop's usual choices fill every new parcel, and one parcel can differ", 
   await expectForm(page, appDefaults);
   await openSettings(page);
   await expect(field(page, "Contact name")).toHaveValue("Omar");
-  await expect(choice(page, "Town or neighborhood")).toHaveValue("");
   await choice(page, "Size").selectOption({ label: "Large" });
   await save(page);
   await switchPerson(page, "Sameer");
@@ -104,16 +104,17 @@ test("a shop's usual choices fill every new parcel, and one parcel can differ", 
 
   // Nobody typed in that form, so it is not an unfinished parcel and the new settings win.
   await openSettings(page);
-  await choice(page, "Town or neighborhood").selectOption({ label: "Dura" });
+  await fragile(page).uncheck();
   await save(page);
   await page.goto("/shop/new");
-  await expectForm(page, { ...usual, town: "dura/Dura" });
+  await expectForm(page, { ...usual, fragile: false });
 
-  // A returning buyer's address still replaces the usual town, once someone picks it.
+  // The last address is applied only when the merchant asks for it.
+  const destination = page.getByRole("group", { name: "Deliver to" });
   await field(page, "Buyer phone").fill("0569000101");
-  await expect(choice(page, "Town or neighborhood")).toHaveValue("dura/Dura");
+  await expect(button(destination, "Pin this location")).toBeVisible();
   await button(page, "Use this address").click();
-  await expect(choice(page, "Town or neighborhood")).toHaveValue(/^hebron\//);
+  await expect(destination).toContainText("Hebron");
   // Its pin comes along, so the landmark is optional.
   await expect(field(page, "Landmark Optional")).toHaveValue("Across from the bakery");
 });

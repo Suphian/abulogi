@@ -150,7 +150,8 @@ export type TabsProps<T extends string = string> = {
 };
 export type ChipsProps<T extends string = string> = TabsProps<T>;
 export type SegmentsProps<T extends string = string> = {
-  options: readonly { value: T; label: string; icon?: ReactNode }[];
+  full?: boolean;
+  options: readonly { value: T; label: string; icon?: ReactNode; count?: number }[];
   value: T;
   onChange: (value: T) => void;
   label: string;

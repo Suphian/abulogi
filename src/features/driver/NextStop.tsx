@@ -1,28 +1,27 @@
 "use client";
 
 import { useState } from "react";
-import { Disclosure, FragileMark, MapLink, Money, PhoneLink, RunMap, WindowText } from "@/components";
+import { Disclosure, FragileMark, MapLink, Money, PhoneLink, RunMap, When, WindowText } from "@/components";
 import { PackagePhoto } from "@/components/PackagePhoto";
-import { placeFacts, placeLabel, PlaceLook, placeMap } from "@/components/PickupPlace";
+import { PlaceLook, placeMap } from "@/components/PickupPlace";
 import { useActor, useAppState } from "@/data";
 import { pickupOf, shopsFor } from "@/domain";
 import { formatBox, useLang } from "@/i18n";
-import { Divider, Facts, Field, Ltr, Row, Select, Stack, Text } from "@/ui";
-import { useDesktop } from "@/ui/frame";
+import { Field, Ltr, Row, Select, Stack, Text } from "@/ui";
 import { ContactActions, recipientChat } from "../contact/ContactActions";
 import type { DriverDay } from "./driver";
 import { Failure } from "./Failure";
 import { Move, StopAction } from "./Move";
+import { nextStopWords as next } from "./nextStopWords";
 import { nextVisit, outstanding } from "./route";
 import { words } from "./strings";
 import { Updates } from "./Updates";
 
 export function NextStop({ day, map, secondary, selecting }: {
-  day: DriverDay; map: boolean; secondary: boolean; selecting: boolean;
+  day: DriverDay; map: boolean; secondary?: boolean; selecting: boolean;
 }) {
   const { run, sections } = day;
   const { t, say, lang } = useLang();
-  const desktop = useDesktop();
   const state = useAppState();
   const actor = useActor();
   const [follow, setFollow] = useState(false);
@@ -39,81 +38,66 @@ export function NextStop({ day, map, secondary, selecting }: {
   const stop = toShop ? pickupOf(state, parcel) : null;
   const phone = toShop ? shop?.phone : undefined;
   const chat = toShop ? undefined : recipientChat(state, actor, parcel.id);
-  const title = pickup ? t(pickup.total === 1 ? words.pickupOne : pickup.total === 2 ? words.pickupTwo
-    : words.pickupTitle, { count: pickup.total, shop: t(pickup.shop.name) }) : t(toShop && shop ? shop.name : buyer.locality);
-  const contents = [
-    { key: "parcel", label: t(parcels.length > 1 ? words.parcels : words.parcel),
-      value: parcels.length > 1 ? parcels.length : <Row gap={2}>
-        <span>{formatBox(parcel, lang)}</span><Text size="small" tone="muted"><Ltr>{parcel.id}</Ltr></Text>
-      </Row> },
-  ];
+  const task = pickup ? next.pickup : toShop ? next.return : next.delivery;
+  const name = stop ? t(shop?.name ?? stop.name) : say(buyer.name);
+  const address = stop
+    ? [t(stop.name) !== name && t(stop.name), stop.locality && t(stop.locality), say(stop.landmark)]
+    : [t(buyer.locality), say(buyer.landmark)];
+  // A delivery deadline belongs to the customer, never to the return trip.
+  const timing = pickup ? parcel.pickupAt && <When at={parcel.pickupAt} /> : toShop ? null
+    : window?.day === run.day ? t(next.by, { time: window.to }) : <WindowText window={window} />;
   const fragile = parcels.filter(p => p.fragile);
   const due = outstanding(parcel);
-  const details = stop
-    ? placeFacts(stop, { t, say }, placeLabel(parcel))
-    : [
-      { key: "collect", label: t(words.collect), value: due
-        ? <Text strong><Money agorot={due} /></Text> : t(words.paid) },
-      { key: "earn", label: t(words.earn), value: <Money agorot={day.earnings.byParcel.get(parcel.id) ?? 0} /> },
-      ...(buyer.landmark ? [{ key: "landmark", label: t(words.landmark), value: <bdi>{say(buyer.landmark)}</bdi> }] : []),
-    ];
-  const photos = !secondary && !selecting && <>
+  const tools = !secondary && !selecting && <>
+    {!toShop && <Failure key={"failure-" + parcel.id} parcel={parcel} />}
     {stop && <PlaceLook place={stop} />}
     {parcels.length > 1 && <Field label={t(words.photoParcel)}>
       <Select value={forPhoto.id} onChange={event => setPhotoId(event.currentTarget.value)}
         options={parcels.map(p => ({ value: p.id, label: `\u2066${p.id}\u2069 · ${formatBox(p, lang)}` }))} />
     </Field>}
     <PackagePhoto key={forPhoto.id} parcel={forPhoto} driver />
+    <Updates parcels={run.deliveries} route />
   </>;
-  const updates = <Updates parcels={run.deliveries} route />;
   return (
-    <div className={map ? "grid lg:grid-cols-2" : "mx-auto max-w-2xl"}>
-      <div hidden={!map} className="order-last lg:order-first [--ui-map-height:min(51vw,22svh)] lg:[--ui-map-height:18rem]">
+    <div className={map ? "ui-next-task grid lg:grid-cols-2" : "ui-next-task"}>
+      {map && <div className="order-last lg:order-first [--ui-map-height:min(51vw,22svh)] lg:[--ui-map-height:18rem]">
         <RunMap runs={[run]} selected={follow ? day.driverId : null} onSelect={() => setFollow(!follow)} />
-      </div>
+      </div>}
       <div className="min-w-0">
-        <Stack gap={2} className="px-4 pt-2 pb-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="min-w-0 flex-1 basis-0">
-              <Row gap={2}>
-                <Text as="h2" size="title" strong>{title}</Text>
-                {!toShop && <Text><bdi>{say(buyer.name)}</bdi></Text>}
-              </Row>
-              <Text size="small" tone="muted">
-                {pickup ? t(words.progress, { n: pickup.collected, total: pickup.total })
-                  : window?.day === run.day ? t(words.nextBy, { time: window.to })
-                  : <WindowText window={window} />}
-              </Text>
-            </div>
-            <ContactActions key={parcel.id} chat={chat} compact className="flex shrink-0 gap-2">
-              {phone && <PhoneLink phone={phone}><span className="sr-only">{t(words.call)}</span></PhoneLink>}
-              <MapLink directions {...stop ? placeMap(stop, { t, say }) : { pin: buyer.mapPin,
-                place: t(buyer.locality) + " " + say(buyer.landmark) }}>
-                <span className={phone || chat ? "sr-only" : undefined}>{t(words.navigate)}</span>
-              </MapLink>
-            </ContactActions>
-          </div>
-          {fragile.length > 0 && <Row gap={2}>
-            <FragileMark />{(pickup ? pickup.total : parcels.length) > 1 && fragile.map(p => <Ltr key={p.id}>{p.id}</Ltr>)}
+        <Stack gap={3} className="px-4 py-3">
+          <Row gap={2} className="justify-between" aria-live="polite" aria-atomic="true">
+            <Text as="h2" size="title" strong>{t(task)}</Text>
+            {timing && <Text>{timing}</Text>}
+          </Row>
+          <Stack gap={1}>
+            <Text size="lead" strong><bdi>{name}</bdi></Text>
+            <Text size="lead"><bdi>{address.filter(Boolean).join(" · ")}</bdi></Text>
+          </Stack>
+          <ContactActions key={"contact-" + parcel.id} chat={chat} className="flex flex-wrap gap-2 *:grow">
+            {phone && <PhoneLink phone={phone}>{t(words.call)}</PhoneLink>}
+            <MapLink directions {...stop ? placeMap(stop, { t, say }) : { pin: buyer.mapPin,
+              place: t(buyer.locality) + " " + say(buyer.landmark) }}>
+              {t(words.navigate)}
+            </MapLink>
+          </ContactActions>
+          {(parcels.length === 1 || fragile.length > 0 || (pickup && pickup.collected > 0)) && <Row gap={2}>
+            {pickup && pickup.collected > 0 &&
+              <Text strong>{t(words.progress, { n: pickup.collected, total: pickup.total })}</Text>}
+            {parcels.length === 1 && <Text>
+              <Ltr>{parcel.id}</Ltr> · {formatBox(parcel, lang)}
+            </Text>}
+            {fragile.length > 0 && <FragileMark />}
+            {parcels.length > 1 && fragile.map(p => <Ltr key={p.id}>{p.id}</Ltr>)}
           </Row>}
-          <Facts items={pickup ? details : [...contents, ...details]} />
-          {desktop && photos}
-        </Stack>
-        {desktop && <Divider />}
-        <Stack gap={2} className="px-4 pb-2 lg:pt-2">
-          {desktop && updates}
-          {selecting ? null : kind === "stop" ? <>
-            <StopAction parcel={parcel} secondary={secondary} />
-            {!secondary && <Failure key={parcel.id} parcel={parcel} />}
-          </> :
-            <Move action="markPickedUp"
-              parcels={parcels} secondary={secondary} />}
-          {!desktop && !secondary && !selecting && (
-            <Disclosure key={parcel.id} title={t(words.moreActions)}>
-              {photos}
-              {updates}
-            </Disclosure>
-          )}
+          {!toShop && <Row gap={2} className="justify-between">
+            <Text strong size="title">{due
+              ? <>{t(words.collect)} <Money agorot={due} /></> : t(words.paid)}</Text>
+            <Text>{t(words.earn)} <Money agorot={day.earnings.byParcel.get(parcel.id) ?? 0} /></Text>
+          </Row>}
+          {!selecting && (pickup
+            ? <Move action="markPickedUp" parcels={parcels} secondary={secondary} />
+            : <StopAction key={parcel.id} parcel={parcel} secondary={secondary} />)}
+          {tools && <Disclosure key={"tools-" + parcel.id} title={t(words.moreActions)}>{tools}</Disclosure>}
         </Stack>
       </div>
     </div>

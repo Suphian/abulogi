@@ -1,9 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { signUpKey } from "@/data/storage";
+import { createSeedState } from "@/domain";
 
 const phone = "0599000097", email = "huda@example.test";
 const hour = 60 * 60_000;
 const now = Date.parse("2026-12-28T09:00:00Z");
+let nextId = 0;
+const { areas } = createSeedState({ now: () => new Date(now), newId: () => String(++nextId) });
 const dura = { locality: { en: "Dura", ar: "دورا" } };
 let values: Map<string, string>;
 
@@ -115,7 +118,7 @@ describe("what was typed", () => {
     values.set(signUpKey, JSON.stringify({ ...typed, pickup: { address: dura.locality, at: { lat: 31.507, lng: 35.024 } } }));
     const { pickupFor, readDraft } = await fresh();
     expect(readDraft()).toMatchObject(typed);
-    expect(pickupFor(readDraft()).at).toBeUndefined();
+    expect(pickupFor(readDraft(), areas)).toMatchObject({ field: "at" });
   });
 
   it("stays in memory when storage is blocked", async () => {
@@ -126,12 +129,16 @@ describe("what was typed", () => {
   });
 });
 
-it("saves the first pickup location as the step shows it", async () => {
+it("uses the pin for signup even when the draft named a different town", async () => {
   const { pickupFor } = await fresh();
-  const at = { lat: 31.5, lng: 35.02 }, landmark = "Next to the bakery";
-  expect(pickupFor({ place: { ...dura, landmark } })).toMatchObject({ name: { en: "Store" }, ...dura, landmark });
-  expect(pickupFor({ place: { ...dura, landmark, at } })).toMatchObject({ ...dura, landmark: "", at });
-  expect(pickupFor({})).toMatchObject({ landmark: "" });
+  const at = { lat: 31.58, lng: 35.102 };
+  const place = { ...dura, landmark: "Next to the bakery" };
+  expect(pickupFor({ place: { ...place, at } }, areas)).toEqual({
+    name: { en: "Store", ar: "المتجر" }, locality: { en: "Halhul", ar: "حلحول" }, landmark: "", at,
+  });
+  expect(pickupFor({ place }, areas)).toMatchObject({ field: "at" });
+  expect(pickupFor({ place: { ...place, at: { lat: 31.778, lng: 35.23 } } }, areas)).toMatchObject({ field: "at" });
+  expect(pickupFor({}, areas)).toMatchObject({ field: "at" });
 });
 
 describe("a contact confirmed at sign-in", () => {

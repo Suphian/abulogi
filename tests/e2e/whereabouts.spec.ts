@@ -56,9 +56,7 @@ test("the page follows the package while two drivers and dispatch work in other 
   await offlineTiles(dana);
   await start(dana, "Dana");
   await stop(dana, "ABU-1023");
-  if (await dana.evaluate(() => matchMedia("(width < 64rem)").matches)) {
-    await dana.getByText("More actions", { exact: true }).click();
-  }
+  await dana.getByText("More actions", { exact: true }).click();
   await button(dana, "Cancel pickup").click();
   await button(dana.getByRole("dialog", { name: "Cancel pickup?" }), "Cancel pickup").click();
   await expect(title).toHaveText("Finding a driver");

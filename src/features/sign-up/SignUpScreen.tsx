@@ -128,8 +128,11 @@ export function SignUpScreen() {
             <CodeForm identity={sent.phone} initial={sent.initial} action={t(words.next)} onVerified={verified} />
           )}
           {step === "shop" && (
-            <ShopStep {...form} onDone={() => finish({ kind: "merchant", shopName: draft.shopName ?? "",
-              pickup: pickupFor(draft) })} />
+            <ShopStep {...form} onDone={() => {
+              const pickup = pickupFor(draft, areas);
+              if (pickup.message) return pickup;
+              return finish({ kind: "merchant", shopName: draft.shopName ?? "", pickup });
+            }} />
           )}
           {step === "vehicle" && (
             <VehicleStep {...form} onDone={() => { router.push(address("areas")); return undefined; }} />

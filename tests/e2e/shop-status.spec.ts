@@ -87,7 +87,7 @@ test("a shop raises the fee, sees a driver cancel and follows the next driver th
   if (isMobile) await button(main, "Select").click();
   await expect(row.getByRole("checkbox")).toBeVisible();
   await stop(driver, id);
-  if (isMobile) await driver.getByText("More actions", { exact: true }).click();
+  await driver.getByText("More actions", { exact: true }).click();
   await button(driver, "Cancel pickup").click();
   await button(driver.getByRole("dialog", { name: "Cancel pickup?" }), "Cancel pickup").click();
   await expect(notice).toContainText("another driver");

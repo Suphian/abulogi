@@ -9,7 +9,6 @@ export { parcelGroups, parcelLine, ParcelStateIcon, useParcelOptions, type Parce
 export { PackageLocation } from "./PackageLocation";
 export { ParcelTrack, trackGroups } from "./ParcelTrack";
 export { RunMap } from "./RunMap";
-export { TownSelect } from "./TownSelect";
 export { RunSummary } from "./RunSummary";
 export { ConfirmDialog, Disclosure, SimulatedNote, LanguageToggle } from "./common";
 export { PersonSwitcher } from "./PersonSwitcher";

@@ -2,7 +2,7 @@ import type { PluralForms } from "@/i18n";
 
 export const customers = {
   customer: { en: "Customer", ar: "العميل" },
-  town: { en: "Town", ar: "البلدة" },
+  location: { en: "Location", ar: "الموقع" },
   latest: { en: "Latest shipment", ar: "آخر شحنة" },
   open: { en: "Active shipment", ar: "الشحنة الجارية" },
   status: { en: "Status", ar: "الحالة" },
@@ -10,7 +10,7 @@ export const customers = {
   active: { en: "Active", ar: "شحنات جارية" },
   repeat: { en: "Repeat", ar: "متكررون" },
   search: { en: "Search customers", ar: "بحث في العملاء" },
-  searchBy: { en: "Name, phone, town, ID or invoice", ar: "الاسم، الجوال، البلدة، رقم الطرد أو الفاتورة" },
+  searchBy: { en: "Name, phone, location, ID or invoice", ar: "الاسم، الجوال، الموقع، رقم الطرد أو الفاتورة" },
   none: { en: "No customers yet", ar: "لا يوجد عملاء بعد" },
   noActive: { en: "No active shipments", ar: "لا توجد شحنات جارية" },
   noRepeat: { en: "No customers with multiple shipments yet", ar: "لا يوجد عملاء بأكثر من شحنة بعد" },
@@ -19,6 +19,7 @@ export const customers = {
   name: { en: "Name", ar: "الاسم" },
   phone: { en: "Phone", ar: "الجوال" },
   place: { en: "Address", ar: "العنوان" },
+  outside: { en: "Outside the delivery area", ar: "الموقع خارج منطقة التوصيل" },
   save: { en: "Save", ar: "حفظ" },
   saved: { en: "Customer saved", ar: "تم حفظ العميل" },
   remove: { en: "Remove", ar: "إزالة" },

@@ -145,6 +145,23 @@
   transition: background-color var(--duration-ui);
 }
 .ui-segments > button[aria-pressed="true"] { background: var(--color-selected); color: var(--color-ink); }
+.ui-segments[data-full] { display: flex; background: var(--color-canvas); }
+.ui-segments[data-full] > button { flex: 1; padding-inline: 4px; }
+.ui-segments[data-full] > button[aria-pressed="true"] { background: var(--forest); color: var(--ivory); font-weight: 650; }
+.ui-segment-count {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 24px;
+  block-size: 24px;
+  padding-inline: 4px;
+  border-radius: var(--radius-pill);
+  font-variant-numeric: tabular-nums;
+  font-size: 15px;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.ui-segments [aria-pressed="true"] .ui-segment-count {
+  background: color-mix(in srgb, currentColor 20%, transparent);
+}
 .ui-segments > button:focus-visible { outline-offset: -2px; }
 @media (hover: hover) {
   .ui-segments > button:not([aria-pressed="true"]):hover { background: var(--color-hover); }

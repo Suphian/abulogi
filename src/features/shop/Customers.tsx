@@ -71,7 +71,7 @@ export function Customers() {
       <Button variant="secondary" onClick={showAll}>{t(words.reset)}</Button>} />
       : <div className="ui-customers">
         <div className="ui-customer-head" aria-hidden="true">
-          <span>{t(customers.customer)}</span><span>{t(customers.town)}</span>
+          <span>{t(customers.customer)}</span><span>{t(customers.location)}</span>
           <span>{t(words.shipments)}</span><span>{dateLabel}</span><span>{t(customers.status)}</span>
         </div>
         <List>{rows.map(({ customer, latest, parcels }) => {

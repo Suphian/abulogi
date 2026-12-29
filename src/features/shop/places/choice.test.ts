@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createSeedState, type PickupPlace } from "@/domain";
 import { pickupPlacesFor } from "@/domain/pickups";
-import { chosenPlace, mapStart, pickupChoice, pinText } from "./choice";
+import { chosenPlace, mapStart, pickupAddress, pickupChoice, pinText } from "./choice";
 
 let next = 0;
 const state = createSeedState({ now: () => new Date("2026-12-28T09:00:00Z"), newId: () => String(++next) });
@@ -20,6 +20,27 @@ describe("the pickup kept as text in the parcel form", () => {
     expect(chosenPlace(pinText(at), places)).toMatchObject({ at });
     expect(chosenPlace(places[1].id, places.slice(0, 1))).toBeUndefined();
     expect(chosenPlace("", places)).toBeUndefined();
+  });
+});
+
+describe("saving a pickup address", () => {
+  it("uses the pin's town and never the previous locality when a pin is changed or removed", () => {
+    const home = places[0];
+    expect(pickupAddress(state.areas, { lat: 31.539, lng: 35.049 }, home))
+      .toEqual({ locality: { en: "Taffuh", ar: "تفوح" } });
+    for (const spot of [null, { lat: 31.778, lng: 35.23 }, { lat: NaN, lng: 35.099 }]) {
+      expect(pickupAddress(state.areas, spot, home)).toMatchObject({ error: { en: expect.any(String), ar: expect.any(String) } });
+    }
+    const closed = state.areas.map(area => area.id === "halhul" ? { ...area, active: false } : area);
+    expect(pickupAddress(closed, places[1].at, home).locality).toBeUndefined();
+  });
+
+  it("can still edit an old landmark-only pickup and replace it with a pin", () => {
+    const old = { ...places[0], at: undefined };
+    expect(pickupAddress(state.areas, null, old)).toEqual({ locality: old.locality });
+    expect(pickupAddress(state.areas, places[1].at, old)).toEqual({ locality: places[1].locality });
+    expect(pickupAddress(state.areas, { lat: 0, lng: 0 }, old).locality).toBeUndefined();
+    expect(pickupAddress(state.areas, null).locality).toBeUndefined();
   });
 });
 

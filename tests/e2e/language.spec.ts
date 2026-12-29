@@ -46,7 +46,7 @@ const workspaces = {
     "/features", "/messages"],
   Sameer: ["/shop", "/shop/customers", "/shop/reports", "/shop/shipments/ABU-1017", "/shop/shipments/ABU-1031/edit",
     "/shop/shipments/ABU-1031/label", "/shop/payouts", "/shop/settings"],
-  Karam: ["/driver?view=parcels", "/driver/stops/ABU-1020", "/driver/stops/ABU-1020/complete", "/driver/shift"],
+  Karam: ["/driver", "/driver?view=available", "/driver?view=parcels", "/driver/stops/ABU-1020", "/driver/stops/ABU-1020/complete", "/driver/shift"],
   Nour: ["/office/users", "/office/shops", "/office/shops?shop=shop-shoes", "/office/rates?view=service",
     "/office/money", "/office/settlements", "/office/reports"],
 };
@@ -56,7 +56,7 @@ for (const person of ["Hala", "Sameer", "Karam", "Nour"] as const) {
     test.setTimeout(120_000);
     await offlineTiles(page);
     await start(page, person);
-    if (person === "Karam") await expect(page.getByText("Map unavailable")).toBeVisible({ timeout: 20_000 });
+    if (person === "Karam") await expect(page.getByRole("group", { name: "Driver trips" })).toHaveCount(0);
     for (const lang of ["en", "ar"] as const) {
       await chooseLanguage(page, lang);
       for (const path of workspaces[person]) {
