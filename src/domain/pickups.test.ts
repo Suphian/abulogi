@@ -392,6 +392,17 @@ describe("the demo", () => {
     expect(board.runs.some(r => new Set(r.pickups.map(p => p.shop.id)).size < r.pickups.length)).toBe(true);
   });
 
+  it.each(["06:00", "08:00", "12:00", "15:30"])("finds every waiting parcel a driver at %s, wherever it is collected", time => {
+    const at = new Date(`2026-12-27T${time}:00Z`);
+    const today = createSeedState({ now: () => at, newId: () => String(++n) });
+    const drivers = (s: AppState) => suggestPlan(s, user(dispatch), dayOf(at), at)!.runs.map(r => [r.driverId, r.newParcelIds]);
+    const waiting = today.parcels.filter(p => p.status === "confirmed" && !p.assignee && !p.hold);
+    expect(waiting.length).toBeGreaterThan(0);
+    expect(drivers(today).flatMap(([, ids]) => ids).sort()).toEqual(waiting.map(p => p.id).sort());
+    // A second location is one more stop. It does not decide who gets a parcel.
+    expect(drivers(older(today))).toEqual(drivers(today));
+  });
+
   it("still works on data saved before pickup places existed", () => {
     const before = older(state);
     expect(JSON.stringify(before)).not.toMatch(/pickupPlaces|"pickup":/);

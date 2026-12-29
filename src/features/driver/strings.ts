@@ -26,7 +26,7 @@ export const words = {
   photoHint: { en: "The photo stays on this device and isn’t saved in AbuLogi.", ar: "تبقى الصورة على هذا الجهاز ولا تُحفظ في أبو لوجي." },
   unreadable: { en: "Choose a clear photo of one parcel QR code or enter the ID.", ar: "اختر صورة واضحة لرمز طرد واحد أو أدخل رقم الطرد." },
   fallback: { en: "Camera unavailable. Choose a photo or close this window and enter the parcel ID.", ar: "الكاميرا غير متاحة. اختر صورة أو أغلق النافذة وأدخل رقم الطرد." },
-  pickupDestination: { en: "Destination", ar: "وجهة التوصيل" },
+  pickupDestination: { en: "Deliver to", ar: "التوصيل إلى" },
   dueAtDelivery: { en: "Due at delivery", ar: "المطلوب عند التسليم" },
   parcelSize: { en: "Size", ar: "حجم الطرد" },
   optimize: {"en":"Optimize route","ar":"تحسين المسار"},

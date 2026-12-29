@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createSeedState, parcelsFor, type Customer, type ParcelDefaults } from "@/domain";
 import { fieldsFor, toDraft, type DraftFields } from "./draft";
-import { customerFields, fillUsual } from "./prefill";
+import { customerFields, fillUsual, ownPin } from "./prefill";
 
 const usual: ParcelDefaults = {
   size: "medium", vehicles: ["car", "van"], fragile: true, payment: "prepaid",
@@ -84,6 +84,16 @@ describe("a saved customer", () => {
   it("is never sent to the usual town because theirs is no longer served", () => {
     const closed = areas.map(area => ({ ...area, active: area.id !== "dura" }));
     expect(customerFields(safa, closed, usual)).toMatchObject({ name: "Safa", areaId: "", locality: "", landmark: "" });
+  });
+
+  it("leaves a spot that was pinned for this parcel, but not the pin of whoever was chosen before", () => {
+    const mapPin = "31.5123, 35.0911";
+    const pinned = { ...safa, mapPin: { lat: 31.5123, lng: 35.0911 } };
+    expect(ownPin({ mapPin })).toBe(mapPin);
+    expect(ownPin({ mapPin }, safa)).toBe(mapPin);
+    expect(ownPin({ mapPin: "31.5, 35" }, pinned)).toBe("31.5, 35");
+    expect(ownPin({ mapPin }, pinned)).toBe("");
+    expect(ownPin({ mapPin: "" }, pinned)).toBe("");
   });
 
   it("does not replace a half-typed draft", () => {

@@ -216,8 +216,8 @@ test("Hala plans the day and every waiting parcel gets a driver", async ({ page 
   await page.goto("/dispatch/parcels/ABU-1038");
   const main = page.getByRole("main");
   const assignDriver = button(main, "Assign a driver");
-  const dana = main.getByRole("link", { name: /^Driver Dana/ });
-  await expect(dana).toHaveCount(0);
+  const driver = main.getByRole("link", { name: /^Driver (Karam|Dana)/ });
+  await expect(driver).toHaveCount(0);
   await expect(assignDriver).toHaveAttribute("data-variant", "primary");
 
   await page.goto("/dispatch");
@@ -226,15 +226,17 @@ test("Hala plans the day and every waiting parcel gets a driver", async ({ page 
   await button(page, "Cancel").click();
   await page.goto("/dispatch/parcels/ABU-1038");
   await expect(assignDriver).toHaveAttribute("data-variant", "primary");
-  await expect(dana).toHaveCount(0);
+  await expect(driver).toHaveCount(0);
 
   await page.goto("/dispatch");
   await button(page, "Plan day").click();
   await button(page, "Use this plan").click();
   await expect(button(page, "Use this plan")).toBeHidden();
   await page.goto("/dispatch/parcels/ABU-1038");
-  await expect(dana).toBeVisible();
+  await expect(driver).toBeVisible();
   await expect(assignDriver).toHaveAttribute("data-variant", "quiet");
-  await switchPerson(page, "Dana");
+  // The plan goes by who has fewer parcels, then by who is nearer. Whoever that is finds the parcel.
+  const karam = await main.getByRole("link", { name: /^Driver Karam/ }).count();
+  await switchPerson(page, karam ? "Karam" : "Dana");
   await stop(page, "ABU-1038");
 });

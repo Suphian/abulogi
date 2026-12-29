@@ -18,7 +18,8 @@ test("a shipment opens on its own page and returns to the filtered results", asy
   await expect(main.getByRole("link", { name: "+970 56 900 0120" })).toHaveAttribute("href", "tel:0569000120");
   await expect(main.getByRole("list", { name: "Where the parcel is" })).toContainText("Held at a checkpoint");
   const map = main.getByRole("group", { name: "Shipment map" });
-  await expect(map.getByRole("img", { name: /^Shop/ })).toBeVisible();
+  // It can be a store, a warehouse or a pinned spot, so the pin says which.
+  await expect(map.getByRole("img", { name: "Pickup location · Store · Hebron", exact: true })).toBeVisible();
   await expect(map.getByRole("img", { name: /^Buyer/ })).toBeVisible();
   await unfold(page);
   await expect(main.getByText("INV-220", { exact: true })).toBeVisible();
@@ -38,7 +39,9 @@ test("an Arabic returns bookmark opens the shipment and links back to returns", 
   await expect(page).toHaveURL("/shop/shipments/ABU-1017?filter=returns");
   const main = page.getByRole("main");
   await expect(main.getByRole("heading", { level: 1 })).toHaveText("ABU-1017");
-  await expect(main.getByRole("group", { name: "خريطة الشحنة" })).toBeVisible();
+  const map = main.getByRole("group", { name: "خريطة الشحنة" });
+  await expect(map.getByRole("img", { name: "موقع الاستلام · المتجر · الخليل", exact: true })).toBeVisible();
+  await expect(map.getByRole("img", { name: /^المستلم/ })).toBeVisible();
   await main.getByRole("link", { name: "المرتجعات" }).click();
   await expect(page).toHaveURL("/shop/returns");
   await expect(main.getByRole("link", { name: /حذاء جلد رجالي/ }))

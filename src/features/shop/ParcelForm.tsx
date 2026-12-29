@@ -28,7 +28,7 @@ import { chosenPlace, mapStart, pickupChoice, pinText } from "./places/choice";
 import { PickupField } from "./places/PickupMenu";
 import { PinField } from "./places/PinPicker";
 import { placesWords } from "./places/strings";
-import { customerFields, fillUsual } from "./prefill";
+import { customerFields, fillUsual, ownPin } from "./prefill";
 import { shipmentPath, useShop } from "./shop";
 import { words } from "./strings";
 
@@ -95,6 +95,8 @@ export function ParcelForm({ parcel, customer }: { parcel?: Parcel; customer?: C
   const copied = last && fields.addressPhone === last.phone;
   // A chosen customer usually brings this same address.
   const known = last && last.areaId === fields.areaId && last.locality.en === fields.locality && last.landmark === fields.landmark;
+  const pinned = ownPin(fields, copied ? last
+    : state.customers?.find(item => item.id === fields.customerId) ?? parcel?.buyer);
   const places = pickupPlacesFor(state, actor);
   // A driver who accepted agreed to the place, so it is only shown.
   const open = !parcel || canChangePickup(parcel);
@@ -128,7 +130,7 @@ export function ParcelForm({ parcel, customer }: { parcel?: Parcel; customer?: C
     setFields(previous => {
       // A copied destination belongs to one number, even after restoring a saved draft.
       if (previous.addressPhone && values.phone !== undefined && mobile(values.phone) !== previous.addressPhone) {
-        return { ...previous, addressPhone: undefined, areaId: "", locality: "", landmark: "", mapPin: "", ...values };
+        return { ...previous, addressPhone: undefined, areaId: "", locality: "", landmark: "", mapPin: pinned, ...values };
       }
       return { ...previous, ...values };
     });
@@ -138,7 +140,7 @@ export function ParcelForm({ parcel, customer }: { parcel?: Parcel; customer?: C
   function choose(person: Customer) {
     const theirs = customerFields(person, state.areas, usual);
     setSource(previous => ({ ...previous, ...theirs }));
-    change({ ...theirs, addressPhone: undefined });
+    change({ ...theirs, addressPhone: undefined, mapPin: pinned || theirs.mapPin });
   }
 
   function input(key: keyof DraftFields) {
@@ -228,7 +230,7 @@ export function ParcelForm({ parcel, customer }: { parcel?: Parcel; customer?: C
             </Stack>
             <Button variant="secondary" onClick={() => change({
               addressPhone: last.phone, areaId: last.areaId, locality: last.locality.en,
-              landmark: last.landmark, mapPin: last.mapPin ? [last.mapPin.lat, last.mapPin.lng].join(", ") : "",
+              landmark: last.landmark, mapPin: last.mapPin ? pinText(last.mapPin) : pinned,
             })}>{t(address.reuse)}</Button>
           </>}
         </Row>}

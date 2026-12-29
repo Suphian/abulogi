@@ -1,5 +1,7 @@
 import { expect, test as base, type Locator, type Page } from "@playwright/test";
-import { assign, button, chooseLanguage, createOrder, field, fillOrder, offlineTiles, start, stop, switchPerson } from "./helpers";
+import {
+  assign, button, chooseLanguage, createOrder, field, fillOrder, offlineTiles, start, stop, switchPerson, trackingNumber,
+} from "./helpers";
 
 // Chrome only draws the map without a graphics card when it is told to.
 const test = base.extend<object, { launchOptions: object }>({
@@ -12,6 +14,8 @@ const draftKey = "abulogi.draft.shop-shoes.u-shop-shoes.new";
 const town = "Town or neighborhood";
 const dialog = (page: Page, name: string) => page.getByRole("dialog", { name, exact: true });
 const facts = (page: Page) => page.getByRole("main").getByRole("definition");
+/** What stands beside a label. */
+const fact = (page: Page, label: string) => page.getByRole("main").getByText(label, { exact: true }).locator("+ dd");
 /** Either end of the trip on the form. The map inside has the same name, but no pin button. */
 const end = (page: Page, name: "Pick up from" | "Deliver to") => page.getByRole("group", { name, exact: true })
   .filter({ has: page.getByRole("button", { name: /^(Pin this location|Change)$/ }) });
@@ -85,8 +89,9 @@ test("a location added inside the form reaches dispatch and the driver, never th
 
   await switchPerson(page, "Karam");
   await stop(page, id);
-  await expect(facts(page).filter({ hasText: /^Home · Taffuh$/ })).toBeVisible();
-  await expect(facts(page).filter({ hasText: /^Opposite the park$/ })).toBeVisible();
+  // Two landmarks, each at its own end of the trip.
+  await expect(fact(page, "Pick up from")).toHaveText(/^Home · Taffuh\s*Opposite the park$/);
+  await expect(fact(page, "Deliver to")).toHaveText(/^Hebron\s*Opposite the sample shop$/);
   await expect(page.getByRole("link", { name: "Navigate" })).toHaveAttribute("href", /destination=31\.5297%2C35\.0533/);
   await expect(page.getByRole("link", { name: "Street View" }))
     .toHaveAttribute("href", /map_action=pano&viewpoint=31\.5297%2C35\.0533/);
@@ -98,9 +103,14 @@ test("a location added inside the form reaches dispatch and the driver, never th
   await expect(chosen(page)).toHaveCount(0);
 
   await page.goto(buyerPage!);
-  await expect(page.getByText(id).first()).toBeVisible();
-  const seen = await page.content();
-  for (const secret of ["Opposite the park", "Home · Taffuh", "31.5297", "35.0533"]) expect(seen).not.toContain(secret);
+  const digits = (await page.getByText(trackingNumber).innerText()).replace(/\D/g, "");
+  // Neither the buyer's private page nor the public one gives the location away.
+  for (const path of [buyerPage!, "/track/" + digits]) {
+    await page.goto(path);
+    await expect(page.getByText(trackingNumber)).toBeVisible();
+    const seen = await page.content();
+    for (const secret of ["Opposite the park", "Home · Taffuh", "31.5297", "35.0533"]) expect(seen).not.toContain(secret);
+  }
 });
 
 test("both ends can be pinned for one parcel, and a pinned pickup joins the list only when saved", async ({ page }) => {
@@ -152,10 +162,23 @@ test("a customer's address is pinned the same way, and the pin comes along to a 
 
   await page.goto("/shop/new");
   const to = end(page, "Deliver to");
+  const customer = async (name: string, option: string | RegExp = name) => {
+    await field(page, "Buyer name").fill(name);
+    await page.getByRole("option", { name: option }).click();
+  };
   await expect(button(to, "Pin this location")).toBeVisible();
-  await field(page, "Buyer name").fill("Sample Cust");
-  await page.getByRole("option", { name: /Sample Customer/ }).click();
+  await customer("Sample Customer");
   await expect(to.getByText("Pinned", { exact: true })).toBeVisible();
+  // It leaves with them. A spot pinned for this parcel stays, even when the next customer has a pin too.
+  await customer("Aya", /0122/);
+  await expect(button(to, "Pin this location")).toBeVisible();
+  await pin(page, to, "Deliver to", "31.5391, 35.0492");
+  await customer("Kareem", /0131/);
+  await expect(to.getByText("Pinned", { exact: true })).toBeVisible();
+  await field(page, "What's inside").fill("Running shoes");
+  await field(page, "Amount due").fill("150");
+  await create(page);
+  await expect(page.getByRole("link", { name: "Open map" })).toHaveAttribute("href", /31\.5391%2C35\.0492/);
 });
 
 test("the map waits for the merchant, with their own location refused and then allowed", async ({ page, context }) => {
@@ -274,9 +297,9 @@ test("one shop's two locations are two stops, for dispatch and for the driver", 
     await expect(main.getByText("Wasla Phone Accessories · " + name, { exact: true })).toBeVisible();
   }
   await stop(page, "ABU-1039");
-  await expect(facts(page).filter({ hasText: /^Warehouse · Beit Jala$/ })).toBeVisible();
+  await expect(fact(page, "Pick up from")).toContainText("Warehouse · Beit Jala");
   await stop(page, "ABU-1033");
-  await expect(facts(page).filter({ hasText: /^Store · Bethlehem$/ })).toBeVisible();
+  await expect(fact(page, "Pick up from")).toContainText("Store · Bethlehem");
 });
 
 test("parcels and a draft saved before pickup locations still open", async ({ page }) => {

@@ -1,4 +1,5 @@
 import type { Area, Customer, Parcel, ParcelDefaults } from "@/domain";
+import type { ContactDetails } from "@/domain/customers";
 import { buyerFields, fieldsFor, type DraftFields } from "./draft";
 
 /** `filled` stays among the fields, so a draft that comes back shows it is one, whatever someone picked. */
@@ -10,6 +11,12 @@ export function customerFields(customer: Customer, areas: Area[], { town }: Parc
     ...buyerFields(customer, areas), customerId: customer.id,
     ...(!customer.areaId && town && { areaId: town.areaId, locality: town.locality.en }),
   };
+}
+
+/** The spot pinned for this parcel, or nothing. The map comes first on the form, so it has to outlast a
+ * customer chosen later. A pin that came with `earlier`, whoever filled in the address before, is not one. */
+export function ownPin({ mapPin }: Pick<DraftFields, "mapPin">, earlier?: ContactDetails) {
+  return mapPin === buyerFields(earlier).mapPin ? "" : mapPin;
 }
 
 /** Fills a new parcel's form with the shop's usual choices, and with the customer it was started for.

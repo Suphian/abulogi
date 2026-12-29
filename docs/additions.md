@@ -122,10 +122,10 @@ Suphian looked at the first full version and found too many side features, which
 
 ## Pickup locations (Dec 29, 2026)
 
-- **New parcel starts with “Pin this location”** at both ends: where to pick up and where to deliver. The map moves under the pin, so the merchant can be at home or in a taxi. “Use my location” is a button on the map, never the starting point. Pasting a link still works, even without a map.
+- **New parcel starts with “Pin this location”** at both ends: where to pick up and where to deliver. The map moves under the pin, so the merchant can be at home or in a taxi. “Use my location” is a button on the map, never the starting point. Pasting a link still works, even without a map. A delivery pin stays when a saved customer is chosen after it.
 - **Saved locations** come second, with the default already chosen, so nothing has to be typed. A spot pinned for one parcel stays off the list unless the shop saves it. Imported orders use one saved location for the whole file.
 - **Each one is set up once** in Shop settings: a name, one town or neighborhood, a landmark, a map pin and a photo. A store, a warehouse and a home are the same kind of thing. A landmark is needed only without a pin. Data saved before this starts with the shop’s address as its only location.
 - **A shop always has one.** The first is part of creating an account, and the last one cannot be removed.
 - **A parcel keeps a copy** of its pickup location. The shop can change it until a driver accepts. A correction to a saved location reaches only the parcels still waiting for a driver, and removing one changes no parcel. A return goes back to where the parcel was collected.
-- **Drivers** get one stop for each location, with its name, landmark, photo, directions and a Street View link. Google may have no pictures there.
+- **Drivers** get one stop for each location, with its name, landmark, photo, directions and a Street View link. Google may have no pictures there. Under it, “Deliver to” gives the buyer’s town and landmark.
 - **Buyers** never see a pickup location. Its photo stays in the browser that took it.

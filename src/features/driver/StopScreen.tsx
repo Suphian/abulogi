@@ -5,7 +5,7 @@ import {
   FragileMark, HolderText, MapLink, Money, ParcelStateIcon, PhoneLink, WindowText,
 } from "@/components";
 import { PackagePhoto } from "@/components/PackagePhoto";
-import { placeFacts, placeLabel, PlaceLook, placeMap } from "@/components/PickupPlace";
+import { placeLabel, placeLine, PlaceLook, placeMap } from "@/components/PickupPlace";
 import { useActor, useAppState, useCurrentUser } from "@/data";
 import { shopsFor, type Parcel } from "@/domain";
 import { pickupOf } from "@/domain/pickups";
@@ -44,6 +44,12 @@ function HandoffCode({ id }: { id: string }) {
   </>;
 }
 
+/** One end of the trip. Both ends can have a landmark, so each stands under its own place. */
+function End({ name, landmark }: { name: string; landmark: string }) {
+  const { say } = useLang();
+  return <Stack gap={1}><bdi>{name}</bdi>{landmark && <bdi>{say(landmark)}</bdi>}</Stack>;
+}
+
 export function StopDetail({ parcel }: { parcel: Parcel }) {
   const { t, say } = useLang();
   const { buyer, status, hold, returnedTo } = parcel;
@@ -62,20 +68,23 @@ export function StopDetail({ parcel }: { parcel: Parcel }) {
   const from = shop ? [{ key: "shop", label: t(words.shop), value: t(shop.name) }] : [];
   const facts = [
     { key: "parcel", label: t(words.parcel), value: <bdi>{say(parcel.contents)}</bdi> },
-    ...(place ? [...from, ...placeFacts(place, { t, say }, placeLabel(parcel))] : []),
+    ...(place ? [...from, {
+      key: "place", label: t(placeLabel(parcel)), value: <End name={placeLine(place, t)} landmark={place.landmark} />,
+    }] : []),
     ...(pickup ? [
       { key: "size", label: t(words.parcelSize), value: t(parcelSize[parcel.size]) },
       { key: "buyer", label: t(words.buyer), value: <Row gap={1}>
         <bdi>{say(buyer.name)}</bdi><Ltr>{buyer.phone}</Ltr>
       </Row> },
-      { key: "destination", label: t(words.pickupDestination), value: t(buyer.locality) },
+      { key: "destination", label: t(words.pickupDestination),
+        value: <End name={t(buyer.locality)} landmark={buyer.landmark} /> },
     ] : []),
     ...(pickup || target === "buyer" || (assigned && status === "delivered") ? [{
       key: "collect", label: t(pickup ? words.dueAtDelivery : status === "delivered" ? words.still : words.collect),
       value: amount ? <Text strong><Money agorot={amount} /></Text> : t(words.paid),
     }] : []),
-    // On the way to the shop, the buyer's door would only mislead.
-    ...(buyer.landmark && !place ? [{ key: "landmark", label: t(words.landmark), value: <bdi>{say(buyer.landmark)}</bdi> }] : []),
+    // A pickup already shows it, and a return no longer goes to the buyer.
+    ...(buyer.landmark && !pickup && !place ? [{ key: "landmark", label: t(words.landmark), value: <bdi>{say(buyer.landmark)}</bdi> }] : []),
     ...(parcel.window && !returnedTo ? [{
       key: "window", label: t(words.window), value: <WindowText window={parcel.window} />,
     }] : []),
