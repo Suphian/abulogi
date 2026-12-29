@@ -11,7 +11,7 @@ const user = (name: string) => state.users.find(person => person.id === "u-" + n
 const menuFor = (name: string, path: string) => workspaceFor(state, user(name), path, now);
 const grants = (...commands: Command["type"][]) => (name: Command["type"]) => commands.includes(name);
 
-const dispatch = ["Today", "Parcels", "Problems", "Karam", "Dana"];
+const dispatch = ["Today", "Parcels", "Problems", "Karam", "Dana", "Tariq"];
 const driver = ["Deliveries", "Parcels", "End shift"];
 const shop = ["Overview", "Shipments", "Services", "Customers", "Sales reports", "Payouts"];
 const money = ["/office/money", "/office/close", "/office/settlements"];

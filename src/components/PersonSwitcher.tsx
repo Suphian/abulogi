@@ -11,8 +11,9 @@ import { landingPath } from "./navigation";
 import { words } from "./strings";
 
 // Only the pre-made demo accounts have a shortcut. New invitations go through verification.
+// The free driver comes first, so the first one to open has new work waiting.
 const demoIds = [
-  "u-owner", "u-dispatch", "u-driver-1", "u-driver-2", "u-finance", "u-approver", "u-admin",
+  "u-owner", "u-dispatch", "u-driver-3", "u-driver-1", "u-driver-2", "u-finance", "u-approver", "u-admin",
   "u-shop-shoes", "u-shop-phones", "u-shop-home",
 ];
 

@@ -62,15 +62,26 @@ function users(now: number): User[] {
     user("shop-shoes", demo.sameer, "merchant", 1, "shop-shoes"),
     user("shop-phones", demo.omar, "merchant", 2, "shop-phones"),
     user("shop-home", demo.lina, "merchant", 3, "shop-home"),
-    { ...user("driver-1", demo.karam, "driver", 4), online: true,
+    { ...user("driver-1", demo.karam, "driver", 4),
       vehicle: { kind: "van", name: "Ford Transit", plate: "DEMO-01" } },
     { ...user("driver-2", demo.dana, "driver", 5),
       vehicle: { kind: "car", name: "Skoda Fabia", plate: "DEMO-02" } },
+    // No stops yet, so someone is always free to take a new shipment, in any town and at any hour.
+    { ...user("driver-3", demo.tariq, "driver", 7),
+      vehicle: { kind: "car", name: "Kia Rio", plate: "DEMO-04" } },
     { ...user("invited", demo.reem, "dispatcher", 16), status: "invited",
       invitedAt: new Date(now - 86400000).toISOString(), inviteExpiresAt: new Date(now + 6 * 86400000).toISOString() },
     { ...user("suspended", demo.ali, "driver", 6), status: "suspended",
       vehicle: { kind: "motorbike", name: "Honda PCX", plate: "DEMO-03" } },
   ];
+}
+
+/** Samples saved before the free driver existed get that driver too, and keep everything else. */
+export function withFreeDriver(state: AppState): AppState {
+  const at = state.users.findIndex(u => u.id === "u-driver-2");
+  const free = users(0).find(u => u.id === "u-driver-3")!;
+  if (at < 0 || state.users.some(u => u.id === free.id || u.phone === free.phone)) return state;
+  return { ...state, users: state.users.toSpliced(at + 1, 0, { ...free, online: true }) };
 }
 
 // Static sample names let the prototype offer shortcuts without reading anyone's account.
@@ -275,8 +286,8 @@ export function createSeedState(env: Env): AppState {
     note: demo.damage.ar }, 0.2);
   run(d1, { type: "shareLocation", at: { lat: 31.53741, lng: 35.09217 }, source: "pretend" });
   run(d2, { type: "shareLocation", at: { lat: 31.70213, lng: 35.19622 }, source: "pretend" });
-  // One driver starts online, so there is work to accept or reject at first sight.
-  s.users.find(u => u.id === d2)!.online = true;
+  // Two drivers start online: one with a full day, and one who is always free for a new shipment.
+  for (const u of s.users) if (u.id === d2 || u.id === "u-driver-3") u.online = true;
 
   for (const rows of [s.messages, s.audit]) rows.sort((a, b) => a.at.localeCompare(b.at));
   return structuredClone(s);

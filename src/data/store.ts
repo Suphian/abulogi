@@ -7,7 +7,7 @@ import { withCustomers } from "@/domain/customers";
 import { photosFor } from "@/domain/photos";
 import { askForCode, checkCode, codeView } from "@/domain/recipientCode";
 import { scopeState } from "@/domain/scope";
-import { availableDemos, demoBuyerToken } from "@/domain/seed";
+import { availableDemos, demoBuyerToken, withFreeDriver } from "@/domain/seed";
 import { identityFor, peopleFor } from "@/domain/identity";
 import { upgradeCallCodes } from "@/domain/relay";
 import { photoStorage } from "./photoStorage";
@@ -66,7 +66,7 @@ export function createStore({ local, session, env, createSeedState, execute }: S
   function update<T>(apply: (state: AppState) => { state: AppState; result: T }, requireStorage = false) {
     for (;;) {
       const saved = app.read();
-      const state = saved ? upgradeCallCodes(withCustomers(saved), env) : createSeedState(env);
+      const state = saved ? upgradeCallCodes(withFreeDriver(withCustomers(saved)), env) : createSeedState(env);
       const change = apply(state);
       if (change.state === saved) return { ...change, failed: false };
       const next = { ...change.state, revision: (saved?.revision ?? 0) + 1 };

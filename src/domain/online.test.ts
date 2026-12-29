@@ -245,7 +245,8 @@ it("lets dispatch see the switch, assign by hand and plan the day as if it were 
 
 it("opens on a sample driver with work to answer, so there is something to see", () => {
   const f = fixture(true);
-  expect(f.s.users.filter(u => u.online).map(u => u.id)).toEqual([other]);
+  expect(f.s.users.filter(u => u.online).map(u => u.id)).toEqual([other, "u-driver-3"]);
+  expect(offers(f, "u-driver-3").length).toBeGreaterThan(0);
   expect(offers(f, other).length).toBeGreaterThan(0);
   expect(offers(f, driver)).toEqual([]);
 });

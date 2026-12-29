@@ -518,17 +518,17 @@ describe("using the plan", () => {
   it.each([driver, other])("lets dispatch leave %s's seed run untouched", excluded => {
     const f = fixture(true);
     const before = freeze(f.s);
-    expect(plan(f).runs.filter(r => r.changed)).toHaveLength(2);
+    expect(plan(f).runs.filter(r => r.changed)).toHaveLength(3);
     const partial = suggestPlan(before, dispatcher, day, f.now, [excluded])!;
     const changes = partial.runs.filter(r => r.changed);
-    expect(changes).toHaveLength(1);
-    expect(changes[0].driverId).not.toBe(excluded);
+    expect(changes).toHaveLength(2);
+    expect(changes.map(r => r.driverId)).not.toContain(excluded);
     f.run(dispatch, command(changes));
     for (const p of before.parcels.filter(p => p.assignee?.kind === "driver" && p.assignee.userId === excluded)) {
       expect(f.parcel(p.id)).toEqual(p);
     }
-    expect(f.s.audit.length - before.audit.length).toBe(1);
-    expect(f.s.messages.slice(before.messages.length).filter(m => m.template === "driver_assigned").length).toBe(1);
+    expect(f.s.audit.length - before.audit.length).toBe(2);
+    expect(f.s.messages.slice(before.messages.length).filter(m => m.template === "driver_assigned").length).toBe(2);
   });
 
   it.each(["2026-12-25T22:05:00Z", "2026-07-02T19:45:00Z"])("suggests a usable plan for the seed at %s", iso => {
@@ -536,11 +536,11 @@ describe("using the plan", () => {
     let seq = 0;
     const state = createSeedState({ now: () => now, newId: () => "plan-" + ++seq });
     const result = suggestPlan(freeze(state), dispatcher, dayOf(now), now)!;
-    expect(result.runs.filter(run => run.changed)).toHaveLength(2);
+    expect(result.runs.filter(run => run.changed)).toHaveLength(3);
     expect(result.newlyAssigned).toBeGreaterThan(0);
   });
 
-  it("covers the seed's actionable work once and updates the board and both drivers together", () => {
+  it("covers the seed's actionable work once and updates the board and every driver together", () => {
     const f = fixture(true);
     const before = freeze(f.s);
     const proposal = plan(f);
@@ -560,8 +560,8 @@ describe("using the plan", () => {
       const assigned = [...live.pickups.flatMap(p => p.parcels), ...live.deliveries, ...live.returns];
       expect(assigned.sort((a, b) => a.stopOrder! - b.stopOrder!).map(p => p.id)).toEqual(run.parcelIds);
     }
-    expect(f.s.audit.length - before.audit.length).toBe(2);
-    expect(f.s.messages.slice(before.messages.length).filter(m => m.template === "driver_assigned").length).toBe(2);
+    expect(f.s.audit.length - before.audit.length).toBe(3);
+    expect(f.s.messages.slice(before.messages.length).filter(m => m.template === "driver_assigned").length).toBe(3);
     expect(plan(f).changed).toBe(false);
   });
 });

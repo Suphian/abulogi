@@ -29,6 +29,7 @@ export const demoText = {
   maha: { en: "Maha", ar: "مها" },
   karam: { en: "Karam", ar: "كرم" },
   dana: { en: "Dana", ar: "دانا" },
+  tariq: { en: "Tariq", ar: "طارق" },
   reem: { en: "Reem", ar: "ريم" },
   ali: { en: "Ali", ar: "علي" },
   company: { en: "AbuLogi", ar: "أبو لوجي" },

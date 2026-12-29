@@ -144,7 +144,7 @@ it("applies location grants, area limits and the driver's own-run exception to e
   expect(runFor(s, dispatcher, "unknown", day, f.now)).toBeNull();
   for (const a of [dispatcher, user(admin), user(owner)]) {
     const b = dayBoard(s, a, day, f.now)!;
-    expect(b.runs).toHaveLength(3);
+    expect(b.runs).toHaveLength(4);
     for (const id of [driver, other, null]) expect(b.runs).toContainEqual(runFor(s, a, id, day, f.now));
     expect(runFor(s, a, null, day, f.now)).toMatchObject({ who: { kind: "carrier" }, position: null,
       load: { max: null }, inHandAgorot: 14100 });
@@ -286,6 +286,8 @@ it.each(["2026-12-25T10:00:00Z", "2026-07-02T19:45:00Z", "2026-07-02T21:00:00Z",
       checkPoints(r);
       if (r.who.kind === "driver") {
         expect(r.who.user.vehicle?.plate).toBeTruthy();
+        // The free driver has no stops and shares no location.
+        if (!r.points.length) continue;
         expect(r.position).toMatchObject({ source: "pretend", userId: r.who.user.id });
         expect(r.points.some(x => x.at && Math.hypot(x.at.lat - r.position!.lat, x.at.lng - r.position!.lng) < 0.03))
           .toBe(true);

@@ -9,6 +9,7 @@ const people = {
   Hala: ["هالة", "/dispatch"],
   Karam: ["كرم", "/driver"],
   Dana: ["دانا", "/driver"],
+  Tariq: ["طارق", "/driver"],
   Yazan: ["يزن", "/office/money"],
   Maha: ["مها", "/office/settlements"],
   Rami: ["رامي", "/office/users"],
@@ -17,11 +18,12 @@ const people = {
 
 export type Person = keyof typeof people;
 
-/** Give the sample drivers enough time to take new jobs around their existing stops. */
+/** Give the two busy sample drivers enough time to take new jobs, and leave the free one out of it. */
 export async function wholeDay(page: Page) {
   await page.evaluate(key => {
     const state = JSON.parse(localStorage.getItem(key)!);
     for (const p of state.parcels) if (p.window) p.window.to = "22:00";
+    for (const user of state.users) if (user.id === "u-driver-3") user.online = false;
     localStorage.setItem(key, JSON.stringify(state));
   }, stateKey);
   await page.reload();

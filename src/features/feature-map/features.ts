@@ -81,7 +81,7 @@ const demos = {
   exceptions: { person: "u-dispatch", route: "/dispatch/exceptions" },
   imported: { person: "u-dispatch", route: "/dispatch/import" },
   driver: { person: "u-driver-1", route: "/driver" },
-  offers: { person: "u-driver-2", route: "/driver" },
+  offers: { person: "u-driver-3", route: "/driver" },
   stop: { person: "u-driver-1", route: "/driver/stops/ABU-1020" },
   handoff: { person: "u-driver-2", route: "/driver/stops/ABU-1023" },
   handback: { person: "u-driver-1", route: "/driver/stops/ABU-1017" },

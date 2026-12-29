@@ -272,7 +272,7 @@ test("Hala plans the day and every waiting parcel gets a driver", async ({ page 
   await page.goto("/dispatch/parcels/ABU-1038");
   const main = page.getByRole("main");
   const assignDriver = button(main, "Assign a driver");
-  const assigned = main.getByRole("link", { name: /^Driver (Dana|Karam)/ });
+  const assigned = main.getByRole("link", { name: /^Driver (Dana|Karam|Tariq)/ });
   await expect(assigned).toHaveCount(0);
   await expect(assignDriver).toHaveAttribute("data-variant", "primary");
 
@@ -291,7 +291,7 @@ test("Hala plans the day and every waiting parcel gets a driver", async ({ page 
   await page.goto("/dispatch/parcels/ABU-1038");
   await expect(assigned).toBeVisible();
   await expect(assignDriver).toHaveAttribute("data-variant", "quiet");
-  const dana = main.getByRole("link", { name: /^Driver Dana/ });
-  await switchPerson(page, await dana.isVisible() ? "Dana" : "Karam");
+  const has = (name: string) => main.getByRole("link", { name: new RegExp("^Driver " + name) }).isVisible();
+  await switchPerson(page, await has("Tariq") ? "Tariq" : await has("Dana") ? "Dana" : "Karam");
   await stop(page, "ABU-1038");
 });

@@ -34,6 +34,8 @@ export function fixture(seeded = false) {
   if (!seeded) {
     state = { ...state, nextParcelNumber: 1, parcels: [], callCodes: {}, payouts: [], audit: [], issues: [],
       messages: [], remittances: [], driverLocations: [], customers: [], areas: state.areas.map(a => ({ ...a, paused: null })) };
+    // A team of two is enough to test a rule.
+    state.users = state.users.filter(u => u.id !== "u-driver-3");
   }
   const actor = (who: string | Actor) => typeof who === "string" ? user(who) : who;
   function run(who: string | Actor, command: Command) {
