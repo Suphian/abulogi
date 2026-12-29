@@ -90,8 +90,6 @@ export function WeekScreen() {
               {t(w.late, { count: d.late })}
             </Text>}
           </>,
-          detail: d.overCapacity.map(({ areaId, area, overBy }) =>
-            <Text key={areaId} tone="bad" size="small">{t(w.areaLimit, { name: t(area), count: overBy })}</Text>),
           onSelect: () => openDay(d.day),
           rows: d.drivers.map(row => ({
             key: row.key, title: name(row), count: row.count,

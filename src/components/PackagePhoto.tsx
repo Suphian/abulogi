@@ -65,7 +65,7 @@ export function PackagePhoto({ parcel, driver = false, stage, children }: {
   const photo = current?.photo;
   const contents = say(parcel.contents);
   const at = stage ?? (view.pickup || parcel.holder.kind === "shop" ? "pickup"
-    : parcel.holder.kind === "hub" ? "hub" : parcel.status === "attempt_failed" ? "problem"
+    : parcel.status === "attempt_failed" ? "problem"
     : parcel.status === "out_for_delivery" ? "delivery" : "other");
 
   const picker = <PhotoPicker label={t(driver ? w.take : w.add)} hint={t(view.pickup ? w.draft : w.local)}

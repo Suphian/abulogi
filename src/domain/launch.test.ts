@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
 import * as engine from "./execute";
 import {
-  approver, conserved, create, dispatch, driver, finance, fixture, owner, proof, receipt, shop, user, window,
+  approver, conserved, create, dispatch, driver, finance, fixture, owner, proof, receipt, shop, user,
 } from "./fixtures";
 import { cashInHand, dayOf, moneyLedger, overview, parcelFor, shopLabel, type Command } from "./index";
 
@@ -16,7 +16,6 @@ it("runs the ₪150 launch order without charging the buyer for delivery", () =>
   step(shop, create);
   const parcelId = f.parcel().id, parcelIds = [parcelId];
   expect(f.parcel().feeAgorot).toBe(2000);
-  step(dispatch, { type: "confirmParcel", parcelId, window });
   step(dispatch, { type: "assignParcels", parcelIds, assignee: { kind: "driver", userId: driver } });
   step(driver, { type: "markPickedUp", parcelId });
   step(driver, { type: "startDelivery", parcelIds });
@@ -66,7 +65,7 @@ it("seeds linked histories, balanced books, every workflow state and active rout
   expect(new Set(s.parcels.map(p => p.money))).toEqual(new Set(["to_collect", "nothing_to_collect", "part_paid",
     "collected", "short", "reconciled", "in_payout", "paid", "refunded", "closed"]));
   expect(new Set(s.parcels.flatMap(p => p.hold ? [p.hold.reason] : []))).toEqual(new Set([
-    "area_paused", "buyer_refused", "road_closed", "check_order", "other"]));
+    "area_paused", "buyer_refused", "road_closed", "other"]));
   expect(new Set(s.payouts.map(b => b.status)).size).toBe(4);
   expect(new Set(s.remittances.map(r => r.status)).size).toBe(3);
   expect(s.driverLocations.map(l => l.source)).toEqual(["pretend", "pretend"]);

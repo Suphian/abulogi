@@ -27,18 +27,11 @@ export function pickedUp(ctx: Context, p: Parcel, at = ctx.at) {
   ctx.event(p, "picked_up", { at, by: courier(ctx, p), place: shopTown(ctx, p), holder: p.assignee });
 }
 
-function departForReturn(ctx: Context, p: Parcel, at: string) {
-  if (p.holder.kind !== "hub" || !p.assignee) fail("wrong_status");
-  ctx.event(p, "return_started", { at, by: courier(ctx, p), place: ctx.state.settings.hub.name, holder: p.assignee });
-}
-
 export function depart(ctx: Context, p: Parcel, at = ctx.at) {
-  status(p, "picked_up", "returning");
+  status(p, "picked_up");
   checkStop(p);
-  if (p.status === "returning") return departForReturn(ctx, p, at);
   if (!p.assignee) fail("wrong_status");
-  const place = p.holder.kind === "hub" ? ctx.state.settings.hub.name
-    : p.retryUsed ? p.buyer.locality : shopTown(ctx, p);
+  const place = p.retryUsed ? p.buyer.locality : shopTown(ctx, p);
   p.status = "out_for_delivery";
   ctx.event(p, "out_for_delivery", { at, by: courier(ctx, p), place, holder: p.assignee });
   ctx.notify(p, "buyer_out_for_delivery", "buyer");
@@ -82,8 +75,6 @@ export function failure(ctx: Context, p: Parcel, reason: FailureReason, owner: F
 
 export function returned(ctx: Context, p: Parcel, receivedBy: string, at = ctx.at) {
   status(p, "returning");
-  // A signed hand-back (including a carrier report) can supply the missing departure scan.
-  if (p.holder.kind === "hub") departForReturn(ctx, p, at);
   p.status = "returned";
   p.returnedTo = { name: required(receivedBy, "receivedBy"), at };
   p.inspectionPending = true;
@@ -102,7 +93,7 @@ export const driver = {
   optimizeRoute(ctx, { expected }) {
     const now = new Date(ctx.at);
     const run = runFor(ctx.state, { kind: "user", userId: ctx.by }, ctx.by, dayOf(now), now);
-    const plan = run && deliveryPlan(run, ctx.state.settings.hub.at);
+    const plan = run && deliveryPlan(run);
     if (expected && (!plan || expected.length !== plan.order.length ||
       plan.order.some((p, i) => p.id !== expected[i]))) fail("wrong_status");
     ctx.audit("user", ctx.by);
@@ -111,16 +102,6 @@ export const driver = {
     }
   },
   markPickedUp(ctx, { parcelId }) { pickedUp(ctx, ctx.parcel(parcelId)); },
-  arriveAtHub(ctx, { parcelIds }) {
-    for (const p of ctx.parcels(parcelIds)) {
-      if (p.holder.kind === "hub") fail("wrong_status", undefined, p.id);
-      if (p.status !== "picked_up") {
-        status(p, "attempt_failed", "returning");
-        if (p.holder.kind !== "driver" && p.holder.kind !== "carrier") fail("wrong_status", undefined, p.id);
-      }
-      ctx.event(p, "arrived_hub", { by: courier(ctx, p), place: ctx.state.settings.hub.name, holder: { kind: "hub" } });
-    }
-  },
   startDelivery(ctx, { parcelIds }) {
     for (const p of ctx.parcels(parcelIds)) depart(ctx, p);
   },

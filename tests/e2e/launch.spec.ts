@@ -8,23 +8,16 @@ test("Khutwa Shoes · ₪150 from order to payout", async ({ page }) => {
   const main = page.getByRole("main");
 
   const id = await test.step("Sameer creates a cash-on-delivery order", async () => {
-    // Start before the same-day cutoff in Hebron, regardless of CI time.
     await page.clock.setFixedTime(new Date("2026-12-27T08:00:00Z"));
     await start(page, "Sameer");
     return createOrder(page);
   });
 
-  await test.step("Hala confirms the amount and window and assigns Karam", async () => {
+  await test.step("Hala assigns Karam directly from the board", async () => {
     await switchPerson(page, "Hala");
     await page.goto("/dispatch/parcels/" + id);
     await expect(main.getByText("INV-238", { exact: true })).toBeVisible();
     await expect(main.getByText("₪150", { exact: true }).first()).toBeVisible();
-    await button(page, "Confirm order").click();
-    const dialog = page.getByRole("dialog", { name: "Confirm order" });
-    await dialog.getByLabel("Day", { exact: true }).fill("2026-12-27");
-    await dialog.getByLabel("From", { exact: true }).fill("10:00");
-    await dialog.getByLabel("To", { exact: true }).fill("13:00");
-    await button(dialog, "Save window").click();
     await expect(main.getByRole("definition").filter({ hasText: "10:00–13:00" })).toBeVisible();
     await assign(page, "Karam");
   });
@@ -35,7 +28,7 @@ test("Khutwa Shoes · ₪150 from order to payout", async ({ page }) => {
     await button(page, "Picked up").click();
     await expect(main.getByText("With Karam", { exact: true })).toBeVisible();
     await button(page, "Start delivery").click();
-    await expect(main.getByRole("img", { name: "Out for delivery" })).toBeVisible();
+    await expect(main.getByRole("img", { name: "On the way" })).toBeVisible();
     await deliver(page, 150, receipt);
   });
 

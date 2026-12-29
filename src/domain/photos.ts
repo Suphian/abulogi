@@ -3,7 +3,7 @@ import { fail, required, type Handlers } from "./context";
 import { nextStep } from "./rules";
 import type { Actor, AppState, Id, Parcel, ParcelPhoto, User } from "./types";
 
-const stages: ParcelPhoto["stage"][] = ["pickup", "hub", "delivery", "problem", "other"];
+const stages: ParcelPhoto["stage"][] = ["pickup", "delivery", "problem", "other"];
 
 export const photos = {
   addParcelPhoto(ctx, { parcelId, photoId, stage }) {

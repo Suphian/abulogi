@@ -1,5 +1,5 @@
 import { active, assigned, currentBuyerIssue, dispatchScope, has, managesArea, seesShopMoney, shopOf } from "./access";
-import { buyerKey, buyerKeys, contactKey } from "./identity";
+import { buyerKey, buyerKeys, contactKey, identityFor, personFor } from "./identity";
 import { issuesFor, parcelsFor } from "./reads";
 import type { Actor, AppState, Id, Issue, Message, Parcel, Text2, User } from "./types";
 
@@ -82,8 +82,19 @@ export function conversationsFor(state: AppState, actor: Actor | null): Conversa
         break;
       }
       case "driver": {
-        const driver = state.users.find(u => (u.phone ?? u.id) === to.address && has(u, "driver"));
-        if (!driver) break;
+        const identity = identityFor(to.address);
+        const driver = identity ? personFor(state.users, identity)
+          : state.users.find(u => !u.phone && u.id === to.address);
+        if (!driver || !has(driver, "driver")) break;
+        // A cancellation is still addressed to the former driver, who no longer has a stop to open.
+        if (message.template === "pickup_cancelled_driver") {
+          const staff = parcel && managesArea(user, parcel.buyer.areaId);
+          if (staff || driver.id === user.id) {
+            add("driver-" + driver.id, { kind: "driver", name: driver.name },
+              { ...entry, parcelIds: staff ? parcelIds : [] });
+          }
+          break;
+        }
         const scoped = assignment(message, parcelIds, id => {
           const p = parcels.get(id);
           return !!p && (managesArea(user, p.buyer.areaId) || (driver.id === user.id && assigned(p, user.id)));
@@ -115,8 +126,9 @@ export function conversationsFor(state: AppState, actor: Actor | null): Conversa
         break;
       case "user": {
         if (!admin) break;
-        const invited = state.users.find(u => (u.phone || u.email) === to.address);
-        add("user-" + to.address, { kind: "user", name: invited?.name ?? to.name }, entry);
+        const identity = identityFor(to.address);
+        const invited = identity ? personFor(state.users, identity) : undefined;
+        add("user-" + (identity ?? to.address), { kind: "user", name: invited?.name ?? to.name }, entry);
         break;
       }
     }

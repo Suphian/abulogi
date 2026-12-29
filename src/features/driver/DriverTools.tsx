@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { MapLink, WindowText } from "@/components";
-import { useAppState, useRun } from "@/data";
+import { useRun } from "@/data";
 import type { RunView } from "@/domain";
 import { deliveryPlan } from "@/domain/optimize";
 import { errorText, useLang } from "@/i18n";
@@ -10,7 +10,7 @@ import { Scanner } from "./Scanner";
 import { words as w } from "./strings";
 
 function Plan({ route, close }: { route: RunView; close: () => void }) {
-  const plan = deliveryPlan(route, useAppState().settings.hub.at);
+  const plan = deliveryPlan(route);
   const { t, say } = useLang();
   const run = useRun();
   const [error, setError] = useState("");

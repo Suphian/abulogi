@@ -31,7 +31,7 @@ function Home() {
   const flow = board ? [
     groups.find(g => g.key === "problems")!,
     { key: "late", title: w.late, parcels: board.late },
-    ...["toPickUp", "atHub", "onTheWay", "delivered"].map(key => groups.find(g => g.key === key)!),
+    ...["finding", "confirmed", "collected", "onTheWay", "delivered"].map(key => groups.find(g => g.key === key)!),
   ] : [];
   const bar = board && <Chips label={t(w.waitingDaily)} value={filter ?? ""}
     options={flow.map(g => ({ value: g.key, label: t(g.title) }))}

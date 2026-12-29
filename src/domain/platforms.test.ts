@@ -111,12 +111,13 @@ it("counts delivered COD and sends a completion alert without the signature", ()
 
 it("shortens a driver's own route and rejects an outdated preview", () => {
   const f = fixture();
-  const hub = f.s.settings.hub.at;
+  const origin = f.s.areas[0].center;
+  f.run(driver, { type: "shareLocation", at: origin, source: "pretend" });
   for (const offset of [0.08, 0.01, 0.04]) {
-    f.out({ ...draft, invoiceNumber: String(offset), buyer: { ...draft.buyer, mapPin: { ...hub, lat: hub.lat + offset } } });
+    f.out({ ...draft, invoiceNumber: String(offset), buyer: { ...draft.buyer, mapPin: { ...origin, lat: origin.lat + offset } } });
   }
   const route = () => runFor(f.s, user(driver), driver, dayOf(f.now), f.now)!;
-  const plan = deliveryPlan(route(), hub)!;
+  const plan = deliveryPlan(route())!;
   expect(plan.after).toBeLessThan(plan.before);
   f.blocked(driver, { type: "optimizeRoute", expected: ["foreign"] }, "wrong_status");
   const expected = plan.order.map(p => p.id);

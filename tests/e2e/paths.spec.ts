@@ -1,35 +1,70 @@
 import { expect, test } from "@playwright/test";
 import { assign, button, buyerLink, createOrder, deliver, endShift, field, start, stop, switchPerson, unfold } from "./helpers";
 
-test("Dana picks up, hands over at the hub, and Karam delivers", async ({ page }) => {
+test("the shop can correct directions for an accepted scheduled pickup", async ({ page }) => {
+  await start(page, "Sameer");
+  const path = "/shop/shipments/ABU-1037";
+  await page.goto(path + "/edit");
+  await expect(page.getByRole("combobox")).toHaveCount(0);
+  await field(page, "Buyer phone").fill("");
+  await button(page, "Email").click();
+  await field(page, "Email").fill("library@example.test");
+  await field(page, "Landmark").fill("By the library");
+  await button(page, "Save changes").click();
+  await expect(page).toHaveURL(path);
+  await unfold(page);
+  await expect(page.getByText("By the library").first()).toBeVisible();
+  await page.goto(path + "/edit");
+  await expect(field(page, "Email")).toHaveValue("library@example.test");
+  await expect(field(page, "Buyer phone")).toHaveValue("");
+});
+
+test("Dana collects and delivers the same shipment", async ({ page }) => {
   const id = "ABU-1023";
   await start(page, "Dana");
   await stop(page, id);
   await button(page, "Picked up").click();
   await expect(page.getByText("With Dana", { exact: true })).toBeVisible();
-  await button(page, "Drop at the hub").click();
-  await expect(page.getByRole("img", { name: "At the hub" })).toBeVisible();
-
-  await switchPerson(page, "Hala");
-  await page.goto("/dispatch/parcels/" + id);
-  await assign(page, "Karam");
-  await switchPerson(page, "Karam");
-  await stop(page, id);
-  await expect(page.getByRole("img", { name: "At the hub" })).toBeVisible();
+  await expect(button(page, "Cancel pickup")).toHaveCount(0);
   await button(page, "Start delivery").click();
-  await expect(page.getByText("With Karam", { exact: true })).toBeVisible();
-  await deliver(page, 95, "HUB-95");
+  await deliver(page, 95, "TRIP-95");
 
   await switchPerson(page, "Hala");
   await page.goto("/dispatch/parcels/" + id);
   const events = page.getByRole("listitem");
   await expect(events.filter({ hasText: /Picked up.*Dana/ })).toHaveCount(1);
-  await expect(events.filter({ hasText: /Arrived at sorting hub.*Dana/ })).toHaveCount(1);
-  await expect(events.filter({ hasText: /Delivered.*Karam/ })).toHaveCount(1);
+  await expect(events.filter({ hasText: /Delivered.*Dana/ })).toHaveCount(1);
+});
+
+test("an old pickup bookmark opens the day board", async ({ page }) => {
+  await start(page, "Hala");
+  await page.goto("/dispatch/pickups");
+  await expect(page).toHaveURL("/dispatch?chip=pickups");
+  await expect(page.getByText("Finding a driver", { exact: true }).first()).toBeVisible();
+});
+
+test("a driver confirms cancellation and dispatch can accept again", async ({ page }) => {
+  const id = "ABU-1023";
+  await start(page, "Dana");
+  await stop(page, id);
+  await button(page, "Cancel pickup").click();
+  const dialog = page.getByRole("dialog", { name: "Cancel pickup?" });
+  await button(dialog, "Keep pickup").click();
+  await expect(button(page, "Picked up")).toBeVisible();
+  await button(page, "Cancel pickup").click();
+  await button(dialog, "Cancel pickup").click();
+  await expect(page).toHaveURL("/driver");
+  await switchPerson(page, "Hala");
+  await page.goto("/dispatch/parcels/" + id);
+  await assign(page, "Karam");
+  await button(page, "Cancel pickup").click();
+  await button(page.getByRole("dialog"), "Cancel pickup").click();
+  await expect(page.getByRole("main")).toContainText("Finding a driver");
 });
 
 test("dispatch schedules a buyer-agreed retry after a failed stop", async ({ page }) => {
   const id = "ABU-1020";
+  await page.clock.setFixedTime(new Date("2026-12-27T08:00:00Z"));
   await start(page, "Karam");
   await stop(page, id);
   await button(page, "Could not deliver").click();
@@ -71,6 +106,7 @@ test("a return reaches the shop with a named recipient", async ({ page }) => {
 
 test("a part payment leaves a balance that can be collected later", async ({ page }) => {
   const id = "ABU-1020";
+  await page.clock.setFixedTime(new Date("2026-12-27T08:00:00Z"));
   await start(page, "Karam");
   await stop(page, id);
   await deliver(page, 210, "PART-150", 150);
@@ -205,8 +241,8 @@ test("a double tap on Create parcel creates just one shipment", async ({ page, h
   await page.getByRole("searchbox", { name: "Search shipments" }).fill("Test Buyer");
   const orders = page.getByRole("region", { name: "Shipments" }).getByRole("listitem");
   await expect(orders).toHaveCount(1);
-  await expect(orders.getByRole("checkbox", { name: "Select " + id })).toBeVisible();
-  await expect(orders.getByRole("link", { name: /Running shoes/ })).toBeVisible();
+  await expect(orders.getByRole("link", { name: /Running shoes/ }))
+    .toHaveAttribute("href", new RegExp("^/shop/shipments/" + id + "(?:[?]|$)"));
 });
 
 test("Hala plans the day and every waiting parcel gets a driver", async ({ page }) => {
@@ -216,25 +252,26 @@ test("Hala plans the day and every waiting parcel gets a driver", async ({ page 
   await page.goto("/dispatch/parcels/ABU-1038");
   const main = page.getByRole("main");
   const assignDriver = button(main, "Assign a driver");
-  const dana = main.getByRole("link", { name: /^Driver Dana/ });
-  await expect(dana).toHaveCount(0);
+  const assigned = main.getByRole("link", { name: /^Driver (Dana|Karam)/ });
+  await expect(assigned).toHaveCount(0);
   await expect(assignDriver).toHaveAttribute("data-variant", "primary");
 
   await page.goto("/dispatch");
   await button(page, "Plan day").click();
-  await expect(page.getByText(/1 parcel assigned/)).toBeVisible();
+  await expect(page.getByText(/4 newly assigned/)).toBeVisible();
   await button(page, "Cancel").click();
   await page.goto("/dispatch/parcels/ABU-1038");
   await expect(assignDriver).toHaveAttribute("data-variant", "primary");
-  await expect(dana).toHaveCount(0);
+  await expect(assigned).toHaveCount(0);
 
   await page.goto("/dispatch");
   await button(page, "Plan day").click();
   await button(page, "Use this plan").click();
   await expect(button(page, "Use this plan")).toBeHidden();
   await page.goto("/dispatch/parcels/ABU-1038");
-  await expect(dana).toBeVisible();
+  await expect(assigned).toBeVisible();
   await expect(assignDriver).toHaveAttribute("data-variant", "quiet");
-  await switchPerson(page, "Dana");
+  const dana = main.getByRole("link", { name: /^Driver Dana/ });
+  await switchPerson(page, await dana.isVisible() ? "Dana" : "Karam");
   await stop(page, "ABU-1038");
 });

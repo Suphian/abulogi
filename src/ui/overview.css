@@ -92,16 +92,7 @@
   border-block-start: var(--border-ui);
   padding-block-start: 12px;
 }
-.ui-summary-item > span:nth-child(2), .ui-pickup-summary > span:nth-child(2) { flex: 1; }
-.ui-summary .ui-pickup-summary {
-  padding: 14px;
-  background: var(--color-selected);
-  border-radius: var(--radius-control);
-  color: var(--color-ink);
-  margin-block-start: auto;
-}
-.ui-pickup-summary strong { display: block; }
-.ui-pickup-summary span span { font-size: 14px; font-weight: 450; }
+.ui-summary-item > span:nth-child(2) { flex: 1; }
 .ui-summary .ui-bar-track { height: 9px; }
 .ui-summary .ui-bar-track > div { background: var(--ochre); }
 .ui-summary .ui-bar:nth-child(2) .ui-bar-track > div { background: var(--color-ink); }

@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
-  createSeedState, execute, parcelFor, parcelsFor, payoutLineFor, payoutsFor, type Actor, type Env, type Parcel,
+  createSeedState, execute, isEditable, parcelFor, parcelsFor, payoutLineFor, payoutsFor, type Actor, type Env, type Parcel,
 } from "@/domain";
 import { amountFor, fieldsFor, parseMapPin, toDraft, westernDigits } from "./draft";
+import { pickupQrPath } from "./pickupQr";
 import {
-  bucket, filterHref, filters, parcelAmounts, payoutBreakdown, pendingAmount, pickupAvailable,
+  bucket, filterHref, filters, parcelAmounts, payoutBreakdown, pendingAmount,
   shipmentFilter, shipmentQuery, shipmentSections,
 } from "./presentation";
 import { shipmentPath } from "./shop";
@@ -158,17 +159,27 @@ describe("parcel lists", () => {
     const refused: Parcel = { ...submitted, buyerReply: { state: "refused", at: submitted.createdAt, reason: "Test" } };
     expect(bucket(refused)).toBe("refused");
     expect(bucket({ ...refused, status: "cancelled" })).toBe("cancelled");
-    expect(bucket(parcels.find(p => p.hold)!)).toBe("problems");
+    expect(bucket({ ...submitted, hold: { reason: "other", at: submitted.createdAt, by: "u-dispatch" } })).toBe("problems");
     expect(bucket({ ...returning, status: "picked_up" })).toBe("returnAsked");
     expect(bucket(returning)).toBe("returning");
     expect(bucket({ ...returning, status: "returned" })).toBe("returned");
-    expect(bucket(parcels.find(p => p.status === "picked_up" && p.holder.kind === "hub")!)).toBe("hub");
   });
 
-  it("only selects parcels still available for pickup", () => {
-    expect(pickupAvailable(submitted)).toBe(false);
-    expect(pickupAvailable({ ...submitted, pickupRequested: false })).toBe(true);
-    expect(pickupAvailable({ ...submitted, pickupRequested: false, status: "picked_up" })).toBe(false);
+  it("keeps the four stages distinct inside the waiting and moving lists", () => {
+    const groups = (filter: "waiting" | "moving") =>
+      shipmentSections(parcels, filter, "", null).map(group => [group.key, ...new Set(group.items.map(p => p.status))]);
+    expect(groups("waiting")).toEqual([["finding", "submitted"], ["pickup", "confirmed"]]);
+    expect(groups("moving")).toEqual([["collectedAtShop", "picked_up"], ["moving", "out_for_delivery"]]);
+  });
+
+  it("shows one QR code per shipment until the driver collects it", () => {
+    const confirmed = parcels.find(p => p.status === "confirmed")!;
+    const collected = parcels.find(p => p.status === "picked_up")!;
+    const ids = [submitted, confirmed, collected].filter(isEditable).map(p => p.id);
+    expect(ids).toEqual([submitted.id, confirmed.id]);
+    const path = shipmentPath(submitted.id) + "/label";
+    expect(pickupQrPath([submitted.id])).toBe(path);
+    expect(pickupQrPath(ids)).toBe(path + "?ids=" + ids.join("%2C"));
   });
 });
 

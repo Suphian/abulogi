@@ -70,9 +70,8 @@ export function runGeometry(runs: readonly RunView[], lang: Lang, seconds: numbe
     ordered.forEach((stop, i) => {
       points.push({
         key: encodeURIComponent(key) + ":" + stop.key, at: stop.at, state: stop.state,
-        title: stop.kind === "hub" ? undefined : stop.name[lang],
-        tag: stop.kind === "hub" ? stop.name[lang] : undefined,
-        kind: stop.kind === "hub" ? "place" : !i ? "start" : i === ordered.length - 1 ? "end" : "stop",
+        title: stop.name[lang],
+        kind: !i ? "start" : i === ordered.length - 1 ? "end" : "stop",
         detail: stop.window ? formatWindow(stop.window, lang) : undefined,
       });
     });

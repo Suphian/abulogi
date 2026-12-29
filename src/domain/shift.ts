@@ -34,8 +34,7 @@ export function carryFor(state: AppState, actor: Actor, now: Date) {
   for (const entry of state.shiftCarry ?? []) for (const id of entry.parcelIds) last.set(id, entry);
   return state.parcels.flatMap(p => {
     const entry = last.get(p.id);
-    if (!entry || !managesArea(u, p.buyer.areaId) || !onBoard(p, entry.driverId) ||
-        p.holderSince > entry.at) return [];
+    if (!entry || !managesArea(u, p.buyer.areaId) || !onBoard(p, entry.driverId)) return [];
     const driver = state.users.find(user => user.id === entry.driverId);
     return [{ id: p.id, driver: driver?.name, until: entry.until, due: today >= entry.until, reason: entry.reason }];
   }).sort((a, b) => a.until.localeCompare(b.until));

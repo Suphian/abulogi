@@ -40,7 +40,7 @@ export function isAppState(value: unknown): value is AppState {
     record(value.settings) && text(value.settings.companyName) &&
     text(value.settings.carrierName) && typeof value.settings.supportPhone === "string" &&
     Array.isArray(value.settings.workDays) && record(value.settings.sizeSurchargeAgorot) &&
-    record(value.settings.hub) && text(value.settings.hub.name) && point(value.settings.hub.at) &&
+    Number.isSafeInteger(value.settings.serviceFeeBps) &&
     typeof value.settings.allowPartPayment === "boolean" &&
     Array.isArray(value.driverLocations) && value.driverLocations.every(location =>
       record(location) && point(location) && typeof location.userId === "string" &&

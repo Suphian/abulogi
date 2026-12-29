@@ -1,4 +1,4 @@
-import { balanceOf, isEditable, payoutLineFor, type Parcel, type PayoutLine } from "@/domain";
+import { balanceOf, payoutLineFor, type Parcel, type PayoutLine } from "@/domain";
 
 export const filters = ["all", "problem", "returns", "waiting", "moving", "delivered"] as const;
 export type Filter = typeof filters[number] | "returned";
@@ -27,18 +27,20 @@ export function bucket(p: Parcel) {
   if (p.returnRequest) return "returnAsked";
   if (p.buyerReply.state === "refused") return "refused";
   if (p.hold || p.status === "attempt_failed" || p.buyerReply.state === "reschedule_requested") return "problems";
-  if (p.status === "submitted") return "check";
+  if (p.status === "submitted") return "finding";
   if (p.status === "confirmed") return "pickup";
-  return p.holder.kind === "hub" ? "hub" : "moving";
+  if (p.status === "picked_up") return "collectedAtShop";
+  return "moving";
 }
 
 const attention = ["problems", "refused", "returnAsked", "returning"] as const;
-const active = [...attention, "pickup", "check", "moving", "hub"] as const;
+const waiting = ["finding", "pickup"] as const;
+const moving = ["collectedAtShop", "moving"] as const;
+const active = [...attention, ...waiting, ...moving] as const;
 const finished = ["delivered", "returned", "cancelled"] as const;
 const groups = {
   all: [...active, ...finished],
-  waiting: ["pickup", "check"],
-  moving: ["moving", "hub"],
+  waiting, moving,
   problem: attention,
   delivered: ["delivered"],
   returns: ["returnAsked", "returning", "returned"],
@@ -60,10 +62,6 @@ export function shipmentSections(parcels: Parcel[], filter: Filter, query: strin
     const startsClosed = foldHistory && finished.some(item => item === key) && !items.some(p => p.id === selected);
     return [{ key, items, startsClosed }];
   });
-}
-
-export function pickupAvailable(parcel: Parcel) {
-  return isEditable(parcel) && !parcel.pickupRequested;
 }
 
 export function parcelAmounts(parcel: Parcel) {

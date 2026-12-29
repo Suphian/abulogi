@@ -14,11 +14,12 @@ function driverEntry(e: MoneyEntry): MoneyEntry {
 export function forDriver(p: Parcel, driverId: string): Parcel {
   const needsBuyer = assigned(p, driverId) && ["confirmed", "picked_up", "out_for_delivery"].includes(p.status);
   const result: Parcel = {
-    ...p, buyerToken: "", submitKey: "", feeAgorot: 0, returnFeeAgorot: 0,
+    ...p, buyerToken: "", submitKey: "", serviceFeeAgorot: 0, feeAgorot: 0, returnFeeAgorot: 0,
     entries: p.entries.filter(e => e.kind === "payment" && e.by === driverId).map(driverEntry),
     history: p.history.filter(e => e.track === "parcel" ||
       (e.by === driverId && ["payment_collected", "part_payment", "balance_paid"].includes(e.type))),
   };
+  delete result.offerPasses;
   delete result.feePayoutId;
   delete result.prepaidAgorot;
   result.buyer = { ...p.buyer };
@@ -54,7 +55,7 @@ export function visible(p: Parcel, user: User): Parcel {
   if (has(user, "dispatcher") && inArea(user, p.buyer.areaId)) return { ...p };
   if (has(user, "owner", "finance", "admin", "payout_approver")) return { ...p, buyerToken: "" };
   if (has(user, "merchant") && user.shopId === p.shopId) {
-    return { ...p, buyerToken: "", hold: p.hold && withoutNote(p.hold),
+    return { ...p, offerPasses: undefined, buyerToken: "", hold: p.hold && withoutNote(p.hold),
       history: p.history.map(withoutNote), attempts: p.attempts.map(withoutNote),
       entries: p.entries.map(withoutNote), balanceWaived: p.balanceWaived && { ...p.balanceWaived, reason: "" } };
   }
@@ -75,13 +76,13 @@ export const parcelFor: DomainApi["parcelFor"] = (s, a, id) => {
 export const searchParcels: DomainApi["searchParcels"] = (s, a, query) => {
   const text = normalized(query);
   return parcelsFor(s, a).filter(({ id, invoiceNumber, buyer }) =>
-    [id, invoiceNumber, buyer.name, buyer.phone, buyer.email].some(value => value && normalized(value).includes(text)) ||
+    [id, invoiceNumber, buyer.name, buyer.email].some(value => value && normalized(value).includes(text)) ||
     phoneMatches(query, buyer.phone, buyer.whatsapp));
 };
 
 function track(p: Parcel, canForecast = true): TrackEvent[] {
   const safe = ["submitted", "confirmed", "window_changed", "picked_up",
-    "arrived_hub", "out_for_delivery", "driver_update", "delivered", "attempt_failed",
+    "pickup_cancelled", "out_for_delivery", "driver_update", "delivered", "attempt_failed",
     "retry_scheduled", "return_started", "returned", "cancelled"] as const;
   const events: TrackEvent[] = [];
   for (const { id, at, type, place, update } of p.history) {

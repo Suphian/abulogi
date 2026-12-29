@@ -23,7 +23,6 @@ export const words = {
   no: { en: "No", ar: "لا" },
   carrier: { en: "Carrier", ar: "شركة النقل" },
   company: { en: "Company", ar: "الشركة" },
-  hub: { en: "Hub", ar: "مركز الفرز" },
 };
 
 export const kinds: Record<AuditEntry["subject"]["kind"], Text2> = {
@@ -37,7 +36,8 @@ export const kinds: Record<AuditEntry["subject"]["kind"], Text2> = {
 export const settings: Record<keyof Settings, Text2> = {
   companyName: words.company, supportPhone: w.support, openFrom: w.open, openTo: w.shut, workDays: w.days,
   carrierName: words.carrier, sizeSurchargeAgorot: w.surcharges, returnFeeAgorot: w.returnFee,
-  maxAmountDueAgorot: w.maxAmount, payoutDueDays: w.dueDays, allowPartPayment: w.allowPart, hub: words.hub,
+  maxAmountDueAgorot: w.maxAmount, payoutDueDays: w.dueDays, allowPartPayment: w.allowPart,
+  serviceFeeBps: { en: "Service fee", ar: "رسوم الخدمة" },
 };
 
 export const shopChoices: Record<keyof ShopChange, Text2> = {
@@ -59,11 +59,9 @@ export const sentences: Record<Command["type"], Text2> = {
   editParcel: { en: "{who} edited {what}", ar: "{who} · عُدّلت بيانات الطرد {what}" },
   cancelParcel: { en: "{who} cancelled {what}", ar: "{who} · أُلغي الطرد {what}" },
   requestReturn: { en: "{who} asked to return {what}", ar: "{who} · طُلب إرجاع الطرد {what}" },
-  requestPickup: { en: "{who} requested pickup of {what}", ar: "{who} · طُلب استلام الطرد {what} من المتجر" },
   openIssue: { en: "{who} asked for help with {what}", ar: "{who} · طُلبت مساعدة بخصوص الطرد {what}" },
-  confirmParcel: { en: "{who} confirmed {what}", ar: "{who} · تأكّد طلب التوصيل للطرد {what}" },
   changeWindow: { en: "{who} changed the delivery time for {what}", ar: "{who} · تغيّر موعد توصيل الطرد {what}" },
-  assignParcels: { en: "{who} assigned {what} to a route", ar: "{who} · حُدّد مسار الطرد {what}" },
+  assignParcels: { en: "{who} assigned {what}", ar: "{who} · تم إسناد الطرد {what}" },
   reorderStops: { en: "{who} reordered stops for {what}", ar: "{who} · تغيّر ترتيب المحطات للطرد {what}" },
   applyPlan: { en: "{who} applied the day’s plan", ar: "{who} · اعتُمدت خطة اليوم" },
   placeHold: { en: "{who} paused delivery of {what}", ar: "{who} · عُلّق توصيل الطرد {what}" },
@@ -76,7 +74,7 @@ export const sentences: Record<Command["type"], Text2> = {
   resumeArea: { en: "{who} resumed deliveries in {what}", ar: "استؤنف التوصيل في {what} بطلب من {who}" },
   importCarrierReport: { en: "{who} imported carrier results for {what}", ar: "{who} · أُدخل تقرير شركة النقل للطرد {what}" },
   markPickedUp: { en: "{who} recorded pickup of {what}", ar: "{who} · سُجّل استلام الطرد {what} من المتجر" },
-  arriveAtHub: { en: "{who} checked {what} into the hub", ar: "{who} · وصل الطرد {what} إلى مركز الفرز" },
+  cancelPickup: { en: "{who} cancelled pickup of {what}", ar: "{who} ألغى استلام الطرد {what}" },
   startDelivery: { en: "{who} sent {what} out for delivery", ar: "{who} · خرج الطرد {what} للتوصيل" },
   sendDriverUpdate: { en: "{who} sent an update about {what}", ar: "{who} · أُرسل تحديث عن الطرد {what}" },
   shareLocation: { en: "{who} shared a location", ar: "{who} · بدأت مشاركة الموقع" },
@@ -112,7 +110,7 @@ export const sentences: Record<Command["type"], Text2> = {
   saveShop: { en: "{who} saved the details for shop {what}", ar: "{who} · حُفظت بيانات متجر {what}" },
   saveArea: { en: "{who} saved the settings for {what}", ar: "{who} · حُفظت إعدادات منطقة {what}" },
   saveSettings: { en: "{who} updated company settings", ar: "{who} · عُدّلت إعدادات الشركة" },
-  optimizeRoute: { en: "{who} planned a delivery route", ar: "{who} رتّب مسار التوصيل" },
+  optimizeRoute: { en: "{who} changed the stop order", ar: "{who} رتّب محطات التوصيل" },
   saveShopSettings: { en: "{who} updated the settings of shop {what}", ar: "{who} · عُدّلت إعدادات متجر {what}" },
   buyerComplaint: { en: "{who} filed a complaint for {what}", ar: "{who} قدّم شكوى عن {what}" },
   buyerSupport: { en: "{who} asked for help with {what}", ar: "{who} طلب مساعدة بخصوص {what}" },

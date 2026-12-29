@@ -4,7 +4,7 @@ import { useState } from "react";
 import { FragileMark, MapLink, Money, PhoneLink, RunMap, WindowText } from "@/components";
 import { PackagePhoto } from "@/components/PackagePhoto";
 import { useActor, useAppState } from "@/data";
-import { shopsFor } from "@/domain";
+import { pickupOf, shopsFor } from "@/domain";
 import { useLang } from "@/i18n";
 import { Divider, Facts, Field, Ltr, Row, Select, Stack, Text } from "@/ui";
 import type { DriverDay } from "./driver";
@@ -23,18 +23,17 @@ export function NextStop({ day, map, secondary, selecting }: {
   const actor = useActor();
   const [follow, setFollow] = useState(false);
   const [photoId, setPhotoId] = useState("");
-  const visit = nextVisit(run, sections);
+  const visit = nextVisit(sections);
   if (!visit) return null;
   const { parcels, kind } = visit;
   const parcel = parcels[0];
   const forPhoto = parcels.find(p => p.id === photoId) ?? parcel;
   const { buyer, window } = parcel;
-  const shop = shopsFor(state, actor).find(s => s.id === parcel.shopId);
+  const shop = pickupOf({ shops: shopsFor(state, actor) }, parcel);
   const pickup = kind === "shop" && sections.pickups[0];
-  const hub = kind === "hub" || kind === "depart";
-  const toShop = kind === "shop" || (!hub && parcel.status === "returning");
-  const place = hub ? state.settings.hub : toShop && shop ? shop : { name: buyer.locality, at: buyer.mapPin };
-  const phone = hub ? null : toShop ? shop?.phone : buyer.phone;
+  const toShop = kind === "shop" || parcel.status === "returning";
+  const place = toShop && shop ? shop : { name: buyer.locality, at: buyer.mapPin };
+  const phone = toShop ? shop?.phone : buyer.phone;
   const title = pickup ? t(pickup.total === 1 ? words.pickupOne : pickup.total === 2 ? words.pickupTwo
     : words.pickupTitle, { count: pickup.total, shop: t(pickup.shop.name) }) : t(place.name);
   const contents = [
@@ -45,7 +44,7 @@ export function NextStop({ day, map, secondary, selecting }: {
   ];
   const fragile = parcels.filter(p => p.fragile);
   const due = outstanding(parcel);
-  const details = hub ? [] : toShop && shop
+  const details = toShop && shop
     ? [{ key: "address", label: t(words.address), value: t(shop.address) }]
     : [
       { key: "collect", label: t(words.collect), value: due
@@ -63,18 +62,18 @@ export function NextStop({ day, map, secondary, selecting }: {
             <div className="min-w-0">
               <Row gap={2}>
                 <Text as="h2" size="title" strong>{title}</Text>
-                {!toShop && !hub && <Text><bdi>{say(buyer.name)}</bdi></Text>}
+                {!toShop && <Text><bdi>{say(buyer.name)}</bdi></Text>}
               </Row>
               <Text size="small" tone="muted">
                 {pickup ? t(words.progress, { n: pickup.collected, total: pickup.total })
-                  : hub ? t(kind === "hub" ? words.next : words.fromHub) : window?.day === run.day ? t(words.nextBy, { time: window.to })
+                  : window?.day === run.day ? t(words.nextBy, { time: window.to })
                   : <WindowText window={window} />}
               </Text>
             </div>
             <div className="flex shrink-0 gap-2">
               {phone && <PhoneLink phone={phone}><span className="sr-only">{t(words.call)}</span></PhoneLink>}
               <MapLink directions pin={place.at} place={toShop && shop ? t(shop.address)
-                : hub ? t(place.name) : t(buyer.locality) + " " + say(buyer.landmark)}>
+                : t(buyer.locality) + " " + say(buyer.landmark)}>
                 <span className={phone ? "sr-only" : undefined}>{t(words.navigate)}</span>
               </MapLink>
             </div>
@@ -83,12 +82,12 @@ export function NextStop({ day, map, secondary, selecting }: {
             <FragileMark />{(pickup ? pickup.total : parcels.length) > 1 && fragile.map(p => <Ltr key={p.id}>{p.id}</Ltr>)}
           </Row>}
           <Facts items={pickup ? details : [...contents, ...details]} />
-          {!secondary && !selecting && kind !== "depart" && <>
+          {!secondary && !selecting && <>
             {parcels.length > 1 && <Field label={t(words.photoParcel)}>
               <Select value={forPhoto.id} onChange={event => setPhotoId(event.currentTarget.value)}
                 options={parcels.map(p => ({ value: p.id, label: `\u2066${p.id}\u2069 · ${say(p.contents)}` }))} />
             </Field>}
-            <PackagePhoto key={forPhoto.id} parcel={forPhoto} driver stage={hub ? "hub" : undefined} />
+            <PackagePhoto key={forPhoto.id} parcel={forPhoto} driver />
           </>}
         </Stack>
         <Divider />
@@ -98,7 +97,7 @@ export function NextStop({ day, map, secondary, selecting }: {
             <StopAction parcel={parcel} secondary={secondary} />
             {!secondary && <Failure key={parcel.id} parcel={parcel} />}
           </> :
-            <Move action={kind === "shop" ? "markPickedUp" : kind === "hub" ? "arriveAtHub" : "startDelivery"}
+            <Move action="markPickedUp"
               parcels={parcels} secondary={secondary} />}
         </Stack>
       </div>

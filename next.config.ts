@@ -15,6 +15,7 @@ const nextConfig: NextConfig = {
     return [
       { source: "/shop/routes", destination: "/shop/shipments", permanent: false },
       { source: "/shop/inventory", destination: "/shop/shipments", permanent: false },
+      { source: "/dispatch/pickups", destination: "/dispatch?chip=pickups", permanent: false },
     ];
   },
   async headers() {

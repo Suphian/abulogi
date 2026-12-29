@@ -14,12 +14,10 @@ export const fewerLate = {
 
 export const reasonText = {
   road_closed: holdReason.road_closed,
-  check_order: holdReason.check_order,
   buyer_refused: holdReason.buyer_refused,
   return_requested: { en: "Return requested", ar: "طلب إرجاع" },
   reschedule_requested: { en: "New time requested", ar: "طلب تغيير الموعد" },
   attempt_failed: { en: "Delivery failed", ar: "تعذّر التوصيل" },
-  unconfirmed: { en: "Confirm the order", ar: "أكّد الطلب" },
   area_unavailable: { en: "Area closed", ar: "المنطقة مغلقة" },
   on_hold: { en: "On hold", ar: "التوصيل معلّق" },
   needs_review: { en: "Needs review", ar: "بحاجة لمراجعة" },

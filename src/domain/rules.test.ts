@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { admin, create, dispatch, draft, driver, fixture, other, owner, shop, user, window } from "./fixtures";
 import {
-  auditFor, buyerView, cashInHand, dayOf, driverLocationsFor, driversFor, exceptionsFor, issuesFor,
+  auditFor, buyerView, cashInHand, dayBoard, dayOf, execute, driverLocationsFor, driversFor, exceptionsFor, issuesFor,
   ledgerCsv, manifestCsv, moneyLedger, overview, ownerReport, parcelFor, parcelsFor, parseShekels, payableParcels,
   payoutsFor, remittancesFor, searchParcels, shopsFor, shopTotals, statementCsv, trackFor, usersFor,
   type Actor, type Command,
@@ -53,13 +53,30 @@ it("uses the Hebron calendar in winter and summer", () => {
   expect(dayOf(new Date("2026-07-01T21:00:00Z"))).toBe("2026-07-02");
 });
 
-it("moves orders created after the local area cutoff to the next day", () => {
+it.each([
+  ["2026-12-25T12:01:00Z", "2026-12-25", "14:01", "17:01"],
+  ["2026-07-01T20:58:00Z", "2026-07-01", "23:58", "23:59"],
+  ["2026-12-25T21:59:30Z", "2026-12-25", "23:59", "23:59"],
+  ["2026-12-25T22:00:00Z", "2026-12-26", "00:00", "03:00"],
+])("puts ASAP orders on the board at %s", (at, day, from, to) => {
   const f = fixture();
-  f.now.setTime(Date.parse("2026-12-25T12:01:00Z"));
+  f.now.setTime(Date.parse(at));
+  f.s.settings.workDays = [];
   f.run(shop, create);
-  const confirm = { type: "confirmParcel", parcelId: "ABU-1", window } as const;
-  f.blocked(dispatch, confirm, "wrong_status");
-  f.run(dispatch, { ...confirm, window: { ...window, day: "2026-12-26" } });
+  expect(f.parcel()).toMatchObject({ status: "submitted", assignee: null, window: { day, from, to } });
+});
+
+it("accepts scheduled pickups through exactly two weeks and reports invalid times on pickupAt", () => {
+  const f = fixture();
+  const schedule = (pickupAt: string) => ({ ...create, draft: { ...draft, pickupAt } });
+  const limit = +f.now + 14 * 86400000;
+  for (const at of ["invalid", "", new Date(+f.now - 1).toISOString(), new Date(limit + 1).toISOString()]) {
+    expect(execute(f.s, user(shop), schedule(at), f.env)).toMatchObject({ ok: false, error: { field: "pickupAt" } });
+  }
+  f.run(shop, schedule(new Date(limit).toISOString()));
+  expect(f.parcel()).toMatchObject({ status: "submitted", assignee: null,
+    window: { day: "2027-01-08", from: "12:00", to: "15:00" } });
+  expect(dayBoard(f.s, user(dispatch), window.day, f.now)?.finding.map(p => p.id)).toEqual(["ABU-1"]);
 });
 
 it("prevents self-management and loss of the last active owner", () => {

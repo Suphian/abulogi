@@ -145,15 +145,14 @@ export interface Settings {
   payoutDueDays: number;
   /** Off means a driver must collect the full amount or report a failed stop. */
   allowPartPayment: boolean;
-  /** Where parcels are sorted between pickup and delivery. */
-  hub: { name: Text2; at: LatLng };
+  serviceFeeBps: number;
 }
 
 // ---------- Parcels ----------
 
 export type ParcelStatus =
   | "submitted" // the shop sent the order
-  | "confirmed" // dispatch checked it and set a delivery window
+  | "confirmed" // the pickup has been accepted
   | "picked_up" // the driver or carrier has it
   | "out_for_delivery"
   | "attempt_failed" // needs a retry or a return
@@ -191,7 +190,7 @@ export type FailureReason =
 /** Who has to act next on a failed stop. */
 export type FailureOwner = "dispatch" | "shop" | "buyer";
 
-export type HoldReason = "area_paused" | "road_closed" | "buyer_refused" | "check_order" | "other";
+export type HoldReason = "area_paused" | "road_closed" | "buyer_refused" | "other";
 
 export interface DeliveryWindow {
   day: Day;
@@ -292,7 +291,6 @@ export type Holder =
   | { kind: "shop" }
   | { kind: "driver"; userId: Id }
   | { kind: "carrier" }
-  | { kind: "hub" }
   | { kind: "buyer" };
 
 /** Which of the two timelines an event belongs to. */
@@ -303,20 +301,19 @@ export interface ParcelPhoto {
   id: Id;
   at: IsoTime;
   by: Id;
-  stage: "pickup" | "hub" | "delivery" | "problem" | "other";
+  stage: "pickup" | "delivery" | "problem" | "other";
 }
 
 export type ParcelEventType =
   | "submitted"
   | "edited"
   | "cancelled"
-  | "pickup_requested"
+  | "pickup_cancelled"
   | "confirmed"
   | "window_changed"
   | "assigned"
   | "unassigned"
   | "picked_up"
-  | "arrived_hub"
   | "out_for_delivery"
   | "driver_update"
   | "photo_added"
@@ -357,7 +354,7 @@ export interface ParcelEvent {
   by: string;
   note?: string;
   amountAgorot?: Agorot;
-  /** Where it happened or where it left from: the shop, the hub, the buyer's town. */
+  /** Where it happened or where it left from: the pickup place or the buyer's town. */
   place?: Text2;
   update?: DriverUpdate;
   /** Set on handoffs: who has the parcel after this event. */
@@ -382,9 +379,9 @@ export interface Parcel {
   fragile?: boolean;
   buyer: Buyer;
   payment: PaymentType;
-  /** Exactly what the buyer pays at the door. 0 when prepaid. */
+  /** Exactly what the buyer pays at the door. */
   amountDueAgorot: Agorot;
-  /** The delivery fee, fixed when the order is created. Shown separately, paid by the shop. */
+  /** The agreed delivery fee. Locked on acceptance. */
   feeAgorot: Agorot;
   /** Set when a parcel is returned and settings charge for it. */
   returnFeeAgorot: Agorot;
@@ -393,8 +390,12 @@ export interface Parcel {
   /** A hold sits on top of the status. Lifting it leaves the status as it was. */
   hold: { reason: HoldReason; note?: string; at: IsoTime; by: string } | null;
   window: DeliveryWindow | null;
-  pickupRequested: boolean;
-  /** Who moves it next: the pickup driver, then maybe another driver from the hub. */
+  pickupAt?: IsoTime;
+  weightGrams?: number;
+  /** Drivers who declined or cancelled this pickup. */
+  offerPasses?: Id[];
+  serviceFeeAgorot: Agorot;
+  /** One courier from pickup to final handoff. */
   assignee: Assignee | null;
   holder: Holder;
   holderSince: IsoTime;
@@ -499,6 +500,8 @@ export type MessageTemplate =
   | "road_held"
   | "invite"
   | "pickup_accepted"
+  | "pickup_cancelled_shop"
+  | "pickup_cancelled_driver"
   | "driver_assigned"
   | "buyer_confirm_request"
   | "buyer_out_for_delivery"
@@ -570,11 +573,15 @@ export interface AppState {
   audit: AuditEntry[];
 }
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 // ---------- Commands: the only way to change anything ----------
 
 export interface ParcelDraft {
+  pickupAt?: IsoTime;
+  weightGrams?: number;
+  itemAgorot?: Agorot;
+  feeAgorot?: Agorot;
   prepaidAgorot?: Agorot;
   /** Only a number the shop typed. Empty means AbuLogi gives the next one. */
   invoiceNumber: string;
@@ -620,11 +627,9 @@ export type Command =
   | { type: "editParcel"; parcelId: Id; draft: ParcelDraft }
   | { type: "cancelParcel"; parcelId: Id; reason: string } // before pickup only
   | { type: "requestReturn"; parcelId: Id; reason: string } // after pickup
-  | { type: "requestPickup"; parcelIds: Id[] }
   | { type: "openIssue"; parcelId: Id; kind: Issue["kind"]; topic: Issue["topic"]; note: string }
   | { type: "addPayoutAccount"; bank: string; last4: string } // once, when there is none
   // Dispatch
-  | { type: "confirmParcel"; parcelId: Id; window: DeliveryWindow }
   | { type: "changeWindow"; parcelId: Id; window: DeliveryWindow }
   | { type: "assignParcels"; parcelIds: Id[]; assignee: Assignee }
   | { type: "reorderStops"; driverId: Id; parcelIds: Id[] }
@@ -640,7 +645,7 @@ export type Command =
   | { type: "importCarrierReport"; rows: CarrierRow[] }
   // Driver (dispatch may also record these for the carrier)
   | { type: "markPickedUp"; parcelId: Id }
-  | { type: "arriveAtHub"; parcelIds: Id[] } // optional step: parcels sorted at the hub
+  | { type: "cancelPickup"; parcelIds: Id[]; reason?: string }
   | { type: "startDelivery"; parcelIds: Id[] }
   | { type: "sendDriverUpdate"; parcelIds: Id[]; update: DriverUpdate }
   | { type: "shareLocation"; at: LatLng; source: DriverLocation["source"] }
@@ -732,7 +737,7 @@ export type ErrorCode =
   | "area_unavailable"
   | "driver_full"
   | "vehicle_not_allowed" // the shop or the box rules out what the driver drives
-  | "area_full"
+  | "bad_pickup_time"
   | "retry_used"
   | "buyer_not_agreed"
   | "signature_required"

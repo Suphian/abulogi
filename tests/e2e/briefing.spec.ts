@@ -1,6 +1,17 @@
 import { expect, test } from "@playwright/test";
 import { button, start } from "./helpers";
 
+test("readiness opens driver assignment for a waiting parcel", async ({ page }) => {
+  await start(page, "Hala");
+  await button(page, "Morning briefing").click();
+  await button(page.getByRole("dialog"), /^Needs attention/).click();
+  const checks = page.getByRole("dialog", { name: "Needs attention" });
+  await expect(checks.getByText("No driver", { exact: true }).first()).toBeVisible();
+  await button(checks, "Assign").first().click();
+  const assignment = page.getByRole("dialog", { name: "Assign", exact: true });
+  await expect(assignment.getByRole("combobox", { name: "Driver or carrier" })).toBeVisible();
+});
+
 test("morning briefing opens today's parcels, buyer follow-up, capacity and expected cash", async ({ page }) => {
   await start(page, "Hala");
   await button(page, "Morning briefing").click();

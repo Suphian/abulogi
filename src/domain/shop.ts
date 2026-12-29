@@ -1,10 +1,58 @@
-import { inArea, shopOf } from "./access";
+import { shopOf } from "./access";
 import { buyerContact } from "./contact";
-import { checkWindow, fail, required, status, type Context, type Handlers } from "./context";
+import { fail, required, status, type Context, type Handlers } from "./context";
 import { buyerKeys } from "./identity";
-import { feeFor, isAmount, nextInvoiceNumber, normalized, validPoint } from "./rules";
+import { pricesFor } from "./money";
+import { pickupOf } from "./places";
+import { dayOf, timeOf, feeFor, isAmount, nextInvoiceNumber, normalized, validPoint } from "./rules";
 import type { Parcel, ParcelDraft } from "./types";
 import { allowedVehicles, releaseMisfit, vehicleKinds } from "./vehicles";
+
+function pickupWindow(ctx: Context, pickupAt?: string) {
+  const now = Date.parse(ctx.at);
+  const start = pickupAt === undefined ? now : Date.parse(pickupAt);
+  if (!Number.isFinite(start) || start < now || start > now + 14 * 86400000) {
+    fail("bad_pickup_time", "pickupAt");
+  }
+  const date = new Date(start), end = new Date(start + 3 * 3600000);
+  const day = dayOf(date);
+  return { day, from: timeOf(date), to: dayOf(end) === day ? timeOf(end) : "23:59" };
+}
+
+function carrying(draft: ParcelDraft) {
+  if (draft.vehicles?.some(kind => !vehicleKinds.includes(kind))) fail("missing_field", "vehicles");
+  return { vehicles: allowedVehicles(draft.vehicles, draft.size, false), fragile: draft.fragile || undefined };
+}
+
+// A new vehicle restriction is checked separately against the assigned driver.
+function checkAgreement(p: Parcel, draft: ParcelDraft) {
+  const { buyer } = draft;
+  if (buyer.areaId !== p.buyer.areaId) fail("wrong_status", "areaId");
+  if (buyer.locality?.en !== p.buyer.locality.en || buyer.locality?.ar !== p.buyer.locality.ar) {
+    fail("wrong_status", "locality");
+  }
+  // The shop address is the only pickup place in this copy.
+  if ("pickup" in draft && draft.pickup !== undefined) fail("wrong_status", "pickup");
+  if (draft.pickupAt !== p.pickupAt) fail("wrong_status", "pickupAt");
+  if (draft.size !== p.size) fail("wrong_status", "size");
+  if (draft.weightGrams !== p.weightGrams) fail("wrong_status", "weightGrams");
+  if (draft.contents.trim() !== p.contents) fail("wrong_status", "contents");
+  if (draft.payment !== p.payment || draft.prepaidAgorot !== p.prepaidAgorot ||
+    draft.amountDueAgorot !== p.amountDueAgorot || (draft.feeAgorot !== undefined && draft.feeAgorot !== p.feeAgorot) ||
+    (draft.itemAgorot !== undefined && draft.itemAgorot !== p.amountDueAgorot - p.feeAgorot)) {
+    fail("wrong_status", "amountDueAgorot");
+  }
+}
+
+function validateBuyer(buyer: ParcelDraft["buyer"]) {
+  const contact = buyerContact(buyer);
+  const name = required(buyer.name, "name");
+  const landmark = required(buyer.landmark, "landmark");
+  required(buyer.locality?.en, "locality");
+  required(buyer.locality?.ar, "locality");
+  if (buyer.mapPin && !validPoint(buyer.mapPin)) fail("missing_field", "mapPin");
+  return { ...buyer, ...contact, name, landmark };
+}
 
 function order(ctx: Context, draft: ParcelDraft, shopId: string, editing?: Parcel) {
   const { state } = ctx;
@@ -13,17 +61,18 @@ function order(ctx: Context, draft: ParcelDraft, shopId: string, editing?: Parce
   if (!editing && state.parcels.some(p => p.shopId === shopId && p.status !== "cancelled" &&
     normalized(p.invoiceNumber) === normalized(invoiceNumber))) fail("duplicate_invoice", "invoiceNumber");
 
-  const { buyer, size, payment, amountDueAgorot } = draft;
+  const { buyer, size, payment, pickupAt, weightGrams } = draft;
+  const window = editing && pickupAt === editing.pickupAt ? editing.window : pickupWindow(ctx, pickupAt);
   const area = state.areas.find(a => a.id === buyer.areaId);
   if (!area?.active || area.paused) fail("area_unavailable", "areaId");
-  const contact = buyerContact(buyer);
-  const name = required(buyer.name, "name");
-  const landmark = required(buyer.landmark, "landmark");
-  required(buyer.locality?.en, "locality");
-  required(buyer.locality?.ar, "locality");
-  if (buyer.mapPin && !validPoint(buyer.mapPin)) fail("missing_field", "mapPin");
+  const recipient = validateBuyer(buyer);
   if (!["small", "medium", "large"].includes(size)) fail("missing_field", "size");
-  if (draft.vehicles?.some(kind => !vehicleKinds.includes(kind))) fail("missing_field", "vehicles");
+  // The existing form sends the door total until it has separate item and fee fields.
+  const fee = draft.feeAgorot ?? feeFor(area, size, state.settings);
+  const prices = draft.itemAgorot === undefined
+    ? { ...pricesFor(draft.amountDueAgorot, 0, state.settings), feeAgorot: fee }
+    : pricesFor(draft.itemAgorot, fee, state.settings);
+  const { amountDueAgorot } = prices;
   if (!isAmount(amountDueAgorot) ||
     !(payment === "prepaid" ? amountDueAgorot === 0 : payment === "on_delivery" && amountDueAgorot > 0)) {
     fail("bad_amount", "amountDueAgorot");
@@ -33,22 +82,14 @@ function order(ctx: Context, draft: ParcelDraft, shopId: string, editing?: Parce
     fail("bad_amount", "prepaidAgorot");
   }
 
-  if (editing?.window && area.id !== editing.buyer.areaId) {
-    checkWindow(ctx, editing, editing.window, area.id);
-    const a = editing.assignee;
-    if (a?.kind === "driver" && !state.users.some(u => u.id === a.userId && inArea(u, area.id))) {
-      fail("area_unavailable", "areaId");
-    }
-  }
   return { shopId, invoiceNumber, contents: required(draft.contents, "contents"), size,
-    vehicles: allowedVehicles(draft.vehicles, size, false), fragile: draft.fragile || undefined,
+    ...carrying(draft),
     prepaidAgorot: draft.prepaidAgorot,
-    buyer: { ...buyer, ...contact, name, landmark }, payment, amountDueAgorot,
-    feeAgorot: feeFor(area, size, state.settings) };
+    buyer: recipient, payment, pickupAt, window, weightGrams, ...prices };
 }
 
 export function shopTown(ctx: Context, p: Parcel) {
-  return ctx.state.shops.find(s => s.id === p.shopId)!.address;
+  return pickupOf(ctx.state, p).address;
 }
 
 export const shop = {
@@ -73,7 +114,7 @@ export const shop = {
     const p: Parcel = {
       ...order(ctx, draft, shopId), id: `ABU-${state.nextParcelNumber++}`, submitKey,
       createdAt: ctx.at, status: "submitted", money: "to_collect", returnFeeAgorot: 0,
-      hold: null, window: null, pickupRequested: false, assignee: null, stopOrder: null,
+      hold: null, assignee: null, stopOrder: null,
       holder: { kind: "shop" }, holderSince: ctx.at,
       buyerToken: ctx.env.newId(), buyerReply: { state: "waiting" }, attempts: [], retryUsed: false,
       returnRequest: null, entries: [], balanceWaived: null, history: [],
@@ -84,7 +125,13 @@ export const shop = {
   editParcel(ctx, { parcelId, draft }) {
     const p = ctx.parcel(parcelId);
     status(p, "submitted", "confirmed");
-    const next = order(ctx, draft, p.shopId, p);
+    // Keep trip fields omitted by older forms. Explicit changes still go through the agreement.
+    const fields = { pickupAt: p.pickupAt, weightGrams: p.weightGrams, ...draft };
+    // Corrections never re-price a confirmed trip.
+    if (p.status === "confirmed") checkAgreement(p, fields);
+    const next = p.status === "confirmed"
+      ? { buyer: validateBuyer(fields.buyer), ...carrying(fields) }
+      : order(ctx, fields, p.shopId, p);
     // Whoever had a contact that was corrected or removed must lose the private link.
     const kept = buyerKeys(next.buyer);
     if (buyerKeys(p.buyer).some(key => !kept.includes(key))) p.buyerToken = ctx.env.newId();
@@ -92,12 +139,15 @@ export const shop = {
     p.buyerReply = { state: "waiting" };
     ctx.event(p, "edited");
     releaseMisfit(ctx, p);
-    if (p.window) ctx.notify(p, "buyer_confirm_request", "buyer");
+    if (p.status === "confirmed") ctx.notify(p, "buyer_confirm_request", "buyer");
   },
   cancelParcel(ctx, { parcelId, reason }) {
     const p = ctx.parcel(parcelId);
     status(p, "submitted", "confirmed");
+    ctx.notifyCancellation(p);
     p.status = "cancelled";
+    p.assignee = null;
+    p.stopOrder = null;
     p.hold = null;
     ctx.event(p, "cancelled", { note: required(reason, "reason") });
   },
@@ -107,14 +157,6 @@ export const shop = {
     if (p.returnRequest) fail("wrong_status");
     p.returnRequest = { at: ctx.at, by: ctx.by, reason: required(reason, "reason") };
     ctx.event(p, "return_requested", { note: reason });
-  },
-  requestPickup(ctx, { parcelIds }) {
-    for (const p of ctx.parcels(parcelIds)) {
-      status(p, "submitted", "confirmed");
-      if (p.pickupRequested) fail("wrong_status");
-      p.pickupRequested = true;
-      ctx.event(p, "pickup_requested");
-    }
   },
   openIssue(ctx, { parcelId, kind, topic, note }) {
     const p = ctx.parcel(parcelId);

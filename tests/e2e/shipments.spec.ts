@@ -45,14 +45,13 @@ test("an Arabic returns bookmark opens the shipment and links back to returns", 
     .toHaveAttribute("href", "/shop/shipments/ABU-1017?filter=returns");
 });
 
-test("selecting a shipment for pickup keeps the list open", async ({ page }) => {
+test("a waiting shipment already has a pickup code", async ({ page }) => {
   await start(page, "Omar");
   const results = "/shop/shipments?q=ABU-1032";
   await page.goto(results);
   const list = page.getByRole("region", { name: "Shipments" });
-  await list.getByRole("checkbox", { name: "Select ABU-1032" }).check();
-  await button(page, "Request pickup").click();
-  await expect(page).toHaveURL(results);
-  await expect(list.getByRole("link", { name: /Pickup requested/ })).toBeVisible();
-  await expect(list.getByRole("checkbox")).toHaveCount(0);
+  await expect(list).toContainText("Finding a driver");
+  await page.getByRole("link", { name: "Show QR code" }).click();
+  await expect(page).toHaveURL(/\/shop\/shipments\/ABU-1032\/label/);
+  await expect(page.getByRole("img", { name: "Parcel QR code" })).toBeVisible();
 });

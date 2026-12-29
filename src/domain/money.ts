@@ -1,6 +1,13 @@
 import type { Balance, TrackEvent } from "./api";
-import type { MoneyEntry, MoneyStatus, Parcel, Payout, PayoutLine, Settings } from "./types";
+import type { Agorot, MoneyEntry, MoneyStatus, Parcel, Payout, PayoutLine, Settings } from "./types";
 import { dayOf } from "./rules";
+
+// Temporary until the money changes land.
+export function pricesFor(itemAgorot: Agorot, feeAgorot: Agorot, settings: Settings):
+  { amountDueAgorot: Agorot; feeAgorot: Agorot; serviceFeeAgorot: Agorot } {
+  const amountDueAgorot = itemAgorot + feeAgorot;
+  return { amountDueAgorot, feeAgorot, serviceFeeAgorot: Math.round(amountDueAgorot * settings.serviceFeeBps / 10000) };
+}
 
 export function signed(e: MoneyEntry) {
   return e.kind === "payment" ? e.amountAgorot : -e.amountAgorot;

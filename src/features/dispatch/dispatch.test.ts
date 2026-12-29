@@ -8,7 +8,7 @@ import { carrierText, sampleRows, validRows } from "./carrier";
 import { orderedProblems, problem } from "./ExceptionsScreen";
 import { previewMessage } from "./ImportScreen";
 import {
-  assignmentTarget, boardParcels, checkInTarget, driverKey, manifestStops, move, priorityRun, runHistory, scanIds,
+  assignmentTarget, boardParcels, driverKey, manifestStops, move, priorityRun, runHistory,
   shiftDay, validDay,
 } from "./model";
 import { firstTrouble, mainAction, oldAfterMinutes, placeMarks, positionAge } from "./panel";
@@ -37,7 +37,7 @@ describe("day and run selection", () => {
   it("counts each parcel once and prioritizes a blocked run", () => {
     const rows = boardParcels(board);
     expect(new Set(rows.map(p => p.id)).size).toBe(rows.length);
-    expect(rows).toContain(board.atHub[0].parcel);
+    expect(rows).toContain(board.collected[0]);
     const run = priorityRun([...board.runs].reverse())!;
     expect(run.latestUpdate?.update.kind).toBe("checkpoint");
     expect(driverKey(run.who)).toBe(driverKey(first.assignee));
@@ -67,22 +67,15 @@ describe("day and run selection", () => {
 });
 
 describe("dispatch controls", () => {
-  it("accepts scanner input and Arabic punctuation without repeated handoffs", () => {
-    expect(scanIds(" abu-1001, ABU-1002\nABU-1001،abu-1003 ")).toEqual(["ABU-1001", "ABU-1002", "ABU-1003"]);
-    expect(scanIds(" ,  ")).toEqual([]);
-  });
-  it("only offers a driver change at a shop or the hub", () => {
-    expect(board.toPickUp.every(assignmentTarget)).toBe(true);
-    expect(board.atHub.every(({ parcel }) => assignmentTarget(parcel))).toBe(true);
-    expect([...board.onTheWay, ...board.collected, ...board.toCheck, ...board.delivered].some(assignmentTarget)).toBe(false);
-    expect(board.collected.every(checkInTarget)).toBe(true);
-    expect(checkInTarget(first)).toBe(false);
-    expect(checkInTarget(board.atHub[0].parcel)).toBe(false);
+  it("offers assignment only before pickup", () => {
+    expect([...board.finding, ...board.confirmed].every(assignmentTarget)).toBe(true);
+    expect([...board.onTheWay, ...board.collected, ...board.delivered].some(assignmentTarget)).toBe(false);
   });
   it("honors grants, area holds and the single retry", () => {
     const actions = (p: Parcel) => visibleActions(p, () => true, true);
     expect(visibleActions(first, () => false, false)).toEqual([]);
-    expect(actions(board.toCheck[0])).toContain("confirmParcel");
+    expect(actions(board.confirmed[0])).toContain("cancelPickup");
+    expect(actions(board.finding[0])).toContain("assignParcels");
     expect(actions(board.problems.find(p => p.hold?.reason === "area_paused")!)).not.toContain("liftHold");
     const failed = board.problems.find(p => p.status === "attempt_failed")!;
     expect(actions(failed)).toContain("scheduleRetry");
@@ -110,8 +103,8 @@ describe("the side panel and the day map", () => {
   const main = (p: Parcel, canResolve = true) => mainAction(p, items, actions(p), canResolve);
 
   it("offers one next step, and none when the next move is the driver's", () => {
-    expect(main(board.toCheck[0])).toEqual({ action: "confirmParcel" });
-    expect(main(board.unassigned[0])).toEqual({ action: "assignParcels" });
+    expect(main(board.finding[0])).toEqual({ action: "assignParcels" });
+    expect(main(board.finding[1])).toEqual({ action: "assignParcels" });
     const failed = board.problems.find(p => p.status === "attempt_failed")!;
     expect(main(failed)?.action).toBe("scheduleRetry");
     const spent = { ...failed, retryUsed: true };
@@ -119,8 +112,8 @@ describe("the side panel and the day map", () => {
     expect(mainAction(spent, again, actions(spent), true)?.action).toBe("startReturn");
     const held = board.problems.find(p => p.hold && p.hold.reason !== "area_paused")!;
     expect(main(held)?.action).toBe("liftHold");
-    // A parcel on time, with its driver, at the hub: nothing for dispatch to press.
-    const calm = board.atHub.map(e => e.parcel).find(p => p.assignee && !items.some(i => i.parcel.id === p.id))!;
+    // A parcel on time, with its driver: nothing for dispatch to press.
+    const calm = board.collected.find(p => p.assignee && !items.some(i => i.parcel.id === p.id))!;
     expect(main(calm)).toBeNull();
     // An action the person may not take is never the main one.
     expect(mainAction(failed, items, [], true)).toBeNull();
@@ -133,13 +126,13 @@ describe("the side panel and the day map", () => {
     expect(firstTrouble(p, [late, issue, hold])).toBe(hold);
     expect(firstTrouble(p, [late, issue])).toBe(issue);
     expect(firstTrouble(p, [late])).toBe(late);
-    expect(firstTrouble(board.toCheck[0], [late, issue])).toBeUndefined();
+    expect(firstTrouble(board.finding[0], [late, issue])).toBeUndefined();
     // Resolving an issue needs its own permission.
     expect(mainAction(p, [issue], actions(p), true)).toEqual({ action: "resolveIssue", item: issue });
     expect(mainAction(p, [issue], actions(p), false)?.action).not.toBe("resolveIssue");
   });
   it("marks a place by its problems, late parcels and parcels without a driver", () => {
-    const places = placesFor(boardParcels(board), shopsFor(state, actor), state.areas, state.settings.hub);
+    const places = placesFor(boardParcels(board), shopsFor(state, actor), state.areas);
     const marks = places.map(place => placeMarks(place, board));
     const sum = (key: "stopped" | "late" | "free") => marks.reduce((n, m) => n + m[key], 0);
     const open = new Set(places.flatMap(place => place.parcels.map(p => p.id)));

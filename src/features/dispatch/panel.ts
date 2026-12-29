@@ -19,7 +19,6 @@ export function holderName(p: Parcel, shop: string, drivers: Drivers, settings: 
       return name ? translate(w.driver, lang, { name }) : s.driver[lang];
     }
     case "carrier": return translate(w.carrier, lang, { name: settings.carrierName[lang] });
-    case "hub": return settings.hub.name[lang];
     case "buyer": return s.buyer[lang];
     case "shop": return shop ? translate(w.shop, lang, { name: shop }) : s.shop[lang];
   }
@@ -74,7 +73,6 @@ export function actionFacts(p: Parcel, action: Action, item: ExceptionItem | und
     const note = refusal ? reply.state === "refused" ? reply.reason : attempt?.note : hold.note;
     return [row(w.problem, holdReason[hold.reason][lang]), row(refusal ? s.reason : s.note, note && say(note))];
   }
-  if (action === "confirmParcel") return [row(w.order, s.submitted[lang])];
   if (action === "assignParcels") return [row(w.problem, s.noDriver[lang])];
   return [row(w.problem, w.delay[lang])];
 }
@@ -102,7 +100,7 @@ export function mainAction(parcel: Parcel, exceptions: readonly ExceptionItem[],
     const { action } = problem(item);
     if (action === "resolveIssue" ? canResolve : available.includes(action)) return { action, item };
   }
-  const next = available.find(a => a === "liftHold" || a === "confirmParcel" || a === "scheduleRetry")
+  const next = available.find(a => a === "liftHold" || a === "scheduleRetry")
     ?? (!parcel.assignee && available.includes("assignParcels") ? "assignParcels" : undefined);
   return next ? { action: next } : null;
 }

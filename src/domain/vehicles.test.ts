@@ -22,7 +22,7 @@ function drives(f: Fixture, id: string, kind?: VehicleKind) {
 function order(f: Fixture, details: Partial<ParcelDraft> = {}, areaId = "hebron") {
   const id = "ABU-" + f.s.nextParcelNumber;
   f.run(shop, { ...create, submitKey: id, draft: { ...draft, invoiceNumber: id, buyer: { ...draft.buyer, areaId }, ...details } });
-  f.run(dispatch, { type: "confirmParcel", parcelId: id, window });
+  expect(f.parcel(id)).toMatchObject({ status: "submitted", assignee: null });
   return id;
 }
 
@@ -142,13 +142,17 @@ describe("a change after a driver was chosen", () => {
     const id = order(f), waiting = order(f);
     drives(f, driver, "motorbike");
     f.run(dispatch, assign([id, waiting], driver));
+    const booked = f.parcel(id).window;
     f.run(shop, edit(id, { vehicles: carOrVan }));
-    expect(f.parcel(id)).toMatchObject({ status: "confirmed", window, assignee: null, stopOrder: null });
+    expect(f.parcel(id)).toMatchObject({ status: "submitted", window: booked, assignee: null, stopOrder: null });
+    expect(f.parcel(id).offerPasses ?? []).toEqual([]);
+    expect(f.s.messages.slice(-2).map(m => m.template)).toEqual(["pickup_cancelled_driver", "pickup_cancelled_shop"]);
     expect(f.parcel(id).history.slice(-2).map(e => e.type)).toEqual(["edited", "unassigned"]);
     expect(dayBoard(f.s, user(dispatch), window.day, f.now)!.unassigned.map(p => p.id)).toEqual([id]);
     expect(f.parcel(waiting).assignee).toEqual(courier(driver));
-    f.run(shop, edit(waiting, { size: "large" }));
-    expect(f.parcel(waiting).assignee).toBeNull();
+    f.blocked(shop, edit(waiting, { size: "large" }), "wrong_status");
+    f.run(shop, edit(waiting, { vehicles: ["taxi"] }));
+    expect(f.parcel(waiting).status).toBe("submitted");
   });
 
   it("keeps a driver who still fits, in the same place in the run", () => {
@@ -175,10 +179,16 @@ describe("a change after a driver was chosen", () => {
     f.run(driver, { type: "markPickedUp", parcelId: held });
     f.run(admin, { type: "setVehicle", userId: driver, vehicle: { kind: "motorbike" } });
     expect(f.parcel(held).assignee).toEqual(courier(driver));
-    expect(f.parcel(waiting)).toMatchObject({ assignee: null, stopOrder: null });
+    expect(f.parcel(waiting)).toMatchObject({ status: "submitted", assignee: null, stopOrder: null });
+    expect(f.parcel(waiting).offerPasses ?? []).toEqual([]);
+    expect(f.s.messages.at(-1)).toMatchObject({ parcelId: waiting, template: "pickup_cancelled_shop" });
+    expect(dayBoard(f.s, user(dispatch), window.day, f.now)!.finding.map(p => p.id)).toEqual([waiting]);
     expect(f.parcel(open).assignee).toEqual(courier(driver));
     expect(f.s.audit.at(-1)).toMatchObject({ action: "setVehicle", subject: { kind: "user", id: driver },
       before: "van", after: "motorbike" });
+    f.run(admin, { type: "setVehicle", userId: driver, vehicle: { kind: "van" } });
+    f.run(dispatch, assign([waiting], driver));
+    expect(f.parcel(waiting)).toMatchObject({ status: "confirmed", assignee: courier(driver) });
   });
 });
 

@@ -31,7 +31,7 @@ function Shops() {
   const filtered = !!(query || status);
   const groups = (["active", "suspended"] as const).flatMap(key => {
     if (status && status !== key) return [];
-    const lines = shops.filter(s => s.status === key && (matches(query, s.name.ar, s.name.en, s.phone, s.address.ar, s.address.en,
+    const lines = shops.filter(s => s.status === key && (matches(query, s.name.ar, s.name.en, s.address.ar, s.address.en,
       sayText(s.contactName, "en"), sayText(s.contactName, "ar"), s.payoutAccount.last4,
       sayText(s.payoutAccount.bank, "en"), sayText(s.payoutAccount.bank, "ar")) || phoneMatches(query, s.phone, s.whatsapp))).map(s => ({
       key: s.id, title: t(s.name), note: <bdi>{say(s.contactName)}</bdi>,

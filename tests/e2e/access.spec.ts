@@ -47,7 +47,7 @@ test("changing one character of a private buyer link reveals no order data", asy
   const path = await buyerLink(page);
   const buyer = await context.newPage();
   await buyer.goto(path);
-  await expect(buyer.getByText("ABU-1023", { exact: true })).toBeVisible();
+  await expect(buyer.getByRole("main").getByText("ABU-1023", { exact: true }).filter({ visible: true })).toBeVisible();
   await buyer.goto(path.slice(0, -1) + (path.endsWith("0") ? "1" : "0"));
   await expect(buyer.getByRole("heading", { name: "This link won’t open" })).toBeVisible();
   await expect(buyer.getByRole("main")).toHaveText(

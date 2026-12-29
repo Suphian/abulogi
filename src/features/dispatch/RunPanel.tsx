@@ -171,7 +171,7 @@ function RunStops({ run, board, onSelect }: Omit<PanelProps, "onAll">) {
   const options = useParcelOptions();
   const parcels = new Map([...run.doneToday, ...boardParcels(board)].map(p => [p.id, p]));
   const late = new Set(board.late.map(p => p.id));
-  const labels = { shop: s.pickups, hub: s.hub, delivery: s.deliveries, return: s.returns };
+  const labels = { shop: s.pickups, delivery: s.deliveries, return: s.returns };
   const lines = (point: RunView["points"][number]) => point.parcelIds.flatMap(id => {
     const p = parcels.get(id);
     if (!p) return [];
@@ -183,7 +183,7 @@ function RunStops({ run, board, onSelect }: Omit<PanelProps, "onAll">) {
     const rows = lines(point);
     return {
       key: point.key, count: rows.length, lines: rows, startsClosed: true,
-      title: point.kind === "hub" ? t(labels.hub) : [t(labels[point.kind]), t(point.name)].join(" · "),
+      title: [t(labels[point.kind]), t(point.name)].join(" · "),
     };
   };
   const next = run.points.find(point => point.state === "current") ?? run.points.find(point => point.state === "next");

@@ -47,9 +47,7 @@ function examples(role: Role | "buyer" | "visitor") {
     createParcel: create, editParcel: { type: "editParcel", parcelId: submitted.id, draft },
     cancelParcel: { type: "cancelParcel", parcelId: submitted.id, reason: "Exchange" },
     requestReturn: { type: "requestReturn", parcelId, reason: "Wrong size" },
-    requestPickup: { type: "requestPickup", parcelIds: [submitted.id] },
     openIssue: { type: "openIssue", parcelId, kind: "claim", topic: "lost", note: "Missing" },
-    confirmParcel: { type: "confirmParcel", parcelId: submitted.id, window },
     changeWindow: { type: "changeWindow", parcelId, window },
     assignParcels: { type: "assignParcels", parcelIds: [confirmed.id], assignee: { kind: "driver", userId: driver } },
     reorderStops: { type: "reorderStops", driverId: driver, parcelIds },
@@ -65,7 +63,8 @@ function examples(role: Role | "buyer" | "visitor") {
     importCarrierReport: { type: "importCarrierReport", rows: [{ line: 1, parcelId: confirmed.id, outcome: "delivered",
       amountAgorot: confirmed.amountDueAgorot, receiptNumber: "New", method: "cash", at: base.now.toISOString(), signedBy: "A" }] },
     markPickedUp: { type: "markPickedUp", parcelId },
-    arriveAtHub: { type: "arriveAtHub", parcelIds }, startDelivery: { type: "startDelivery", parcelIds },
+    cancelPickup: { type: "cancelPickup", parcelIds },
+    startDelivery: { type: "startDelivery", parcelIds },
     sendDriverUpdate: { type: "sendDriverUpdate", parcelIds, update: { kind: "on_time" } },
     shareLocation: { type: "shareLocation", at: { lat: 31, lng: 35 }, source: "phone" },
     stopSharingLocation: { type: "stopSharingLocation" },
@@ -118,11 +117,10 @@ describe.each(Object.keys(roleActors) as (Role | "buyer" | "visitor")[])("%s gra
     const allowed = permissions[type].includes(role);
     expect(can(s, a, type)).toBe(allowed);
     const parcel: Parcel = { ...mine, history: [], assignee: role === "driver" ? mine.assignee : { kind: "carrier" } };
-    if (type === "markPickedUp") parcel.status = "confirmed";
-    if (type === "arriveAtHub" || type === "startDelivery") parcel.status = "picked_up";
+    if (type === "markPickedUp" || type === "cancelPickup") parcel.status = "confirmed";
+    if (type === "startDelivery") parcel.status = "picked_up";
     if (type === "handBackReturn") parcel.status = "returning";
-    const state = { ...s, parcels: s.parcels.map(p => p === mine && permissions[type].includes("driver") ? parcel :
-      type === "requestPickup" ? { ...p, pickupRequested: false } : p),
+    const state = { ...s, parcels: s.parcels.map(p => p === mine && permissions[type].includes("driver") ? parcel : p),
       shops: type === "addPayoutAccount" ? noBank : s.shops,
       users: s.users.map(u => ({ ...u, sessions: [{ id: "device", device: "Phone", lastSeenAt: base.now.toISOString() }] })) };
     const actor = type === "inspectReturn" && role === "merchant" ? user("u-shop-phones") : a;
@@ -207,7 +205,7 @@ it("limits driver, dispatcher and private token writes and reads to their own wo
   const d = user(dispatch);
   expect(parcelsFor(limited, d).every(p => p.buyer.areaId === "hebron")).toBe(true);
   expect(issuesFor(limited, d).every(i => parcelFor(limited, d, i.parcelId))).toBe(true);
-  expect(execute(limited, d, { type: "confirmParcel", parcelId: foreign.id, window }, base.env))
+  expect(execute(limited, d, { type: "assignParcels", parcelIds: [foreign.id], assignee: { kind: "carrier" } }, base.env))
     .toMatchObject({ error: { code: "not_found" } });
   expect(execute(limited, d, { type: "pauseArea", areaId: "dura", reason: "Snow" }, base.env))
     .toMatchObject({ error: { code: "not_found" } });
@@ -240,5 +238,5 @@ it.each(["u-invited", "u-suspended"])("blocks all workspace activity for %s", id
   expect(commands.some(type => can(s, a, type))).toBe(false);
   expect(parcelsFor(s, a)).toEqual([]);
   expect(usersFor(s, a)).toEqual([]);
-  expect(execute(s, a, examples("dispatcher").confirmParcel, base.env)).toMatchObject({ error: { code: "not_allowed" } });
+  expect(execute(s, a, examples("dispatcher").assignParcels, base.env)).toMatchObject({ error: { code: "not_allowed" } });
 });

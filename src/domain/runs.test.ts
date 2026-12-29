@@ -13,11 +13,10 @@ const dispatcher = user(dispatch);
 const parcelId = "ABU-1", parcelIds = [parcelId];
 type Fixture = ReturnType<typeof fixture>;
 
-function confirm(f: Fixture, merchant = shop, areaId = "hebron", pin = false) {
+function submit(f: Fixture, merchant = shop, areaId = "hebron", pin = false) {
   const id = "ABU-" + f.s.nextParcelNumber;
   const buyer = { ...draft.buyer, areaId, mapPin: pin ? { lat: 31.53123, lng: 35.10123 } : undefined };
   f.run(merchant, { ...create, submitKey: id, draft: { ...draft, invoiceNumber: id, buyer } });
-  f.run(dispatch, { type: "confirmParcel", parcelId: id, window });
   return id;
 }
 
@@ -30,7 +29,7 @@ function run(f: Fixture, id = driver) {
 }
 
 function placed(b: DayBoard) {
-  return [...b.toCheck, ...b.toPickUp, ...b.collected, ...b.atHub.map(h => h.parcel), ...b.onTheWay, ...b.problems];
+  return [...b.finding, ...b.confirmed, ...b.collected, ...b.onTheWay, ...b.problems];
 }
 
 function checkPoints(r: RunView) {
@@ -40,21 +39,20 @@ function checkPoints(r: RunView) {
   expect(new Set(r.points.map(x => x.key)).size).toBe(r.points.length);
   expect(r.done).toBe(r.points.filter(x => x.state === "done").length);
   expect(r.done + r.left).toBe(r.points.length);
-  const kinds = ["shop", "hub", "delivery", "return"];
-  const order = r.points.map(x => Math.min(2, kinds.indexOf(x.kind)));
+  const kinds = ["shop", "delivery", "return"];
+  const order = r.points.map(x => Math.min(1, kinds.indexOf(x.kind)));
   expect(order).toEqual([...order].sort());
 }
 
-it("groups shops once, keeps missing pins, then visits the hub and interleaves returns in stop order", () => {
+it("groups shops once, keeps missing pins, and interleaves returns in stop order", () => {
   const f = fixture();
   delete f.s.shops[0].at;
-  const one = confirm(f, shop, "hebron", true);
-  const two = confirm(f, "u-shop-phones");
-  const three = confirm(f), four = confirm(f);
-  const five = confirm(f, "u-shop-home"), six = confirm(f);
+  const one = submit(f, shop, "hebron", true);
+  const two = submit(f, "u-shop-phones");
+  const three = submit(f), four = submit(f);
+  const five = submit(f, "u-shop-home"), six = submit(f);
   assign(f, [one, two, three, four, five, six]);
   for (const parcelId of [one, two, three]) f.run(driver, { type: "markPickedUp", parcelId });
-  f.run(driver, { type: "arriveAtHub", parcelIds: [one, two, three] });
   f.run(driver, { type: "startDelivery", parcelIds: [one, two, three] });
   f.run(dispatch, { type: "startReturn", parcelId: two, reason: "Exchange" });
   f.run(dispatch, { type: "reorderStops", driverId: driver, parcelIds: [three, two, one] });
@@ -65,8 +63,7 @@ it("groups shops once, keeps missing pins, then visits the hub and interleaves r
   expect(r.returns.map(p => p.id)).toEqual([two]);
   expect(r.points.filter(x => x.kind === "shop")).toHaveLength(3);
   expect(r.points[0]).toMatchObject({ kind: "shop", at: null, state: "current", parcelIds: [three, one, four, six] });
-  expect(r.points.slice(-4)).toMatchObject([
-    { kind: "hub", at: f.s.settings.hub.at },
+  expect(r.points.slice(-3)).toMatchObject([
     { kind: "delivery", at: f.s.areas[0].center, parcelIds: [three] },
     { kind: "return", at: f.s.shops[1].at, parcelIds: [two] },
     { kind: "delivery", at: f.parcel(one).buyer.mapPin, parcelIds: [one] },
@@ -81,7 +78,7 @@ it("validates shop coordinates before putting them on a route", () => {
   f.blocked(admin, { type: "saveShop", shop: { ...f.s.shops[0], at: { lat: 91, lng: 35 } } }, "missing_field");
   const at = { lat: 31.537, lng: 35.1 };
   f.run(admin, { type: "saveShop", shop: { ...f.s.shops[0], at } });
-  assign(f, [confirm(f)]);
+  assign(f, [submit(f)]);
   expect(run(f).points[0].at).toEqual(at);
 });
 
@@ -92,8 +89,8 @@ it("uses the last open window in Hebron summer time, excluding later finished st
   for (const [n, to] of ["12:00", "16:00", "14:00"].entries()) {
     const parcelId = "ABU-" + (n + 1);
     f.run(shop, { ...create, submitKey: parcelId, draft: { ...draft, invoiceNumber: parcelId } });
-    f.run(dispatch, { type: "confirmParcel", parcelId, window: { ...window, day: today, to } });
     assign(f, [parcelId]);
+    f.run(dispatch, { type: "changeWindow", parcelId, window: { ...window, day: today, to } });
   }
   const end = () => runFor(f.s, user(driver), driver, today, f.now)?.expectedEnd;
   expect(end()).toBe("2026-07-01T13:00:00.000Z");
@@ -101,43 +98,31 @@ it("uses the last open window in Hebron summer time, excluding later finished st
   expect(end()).toBe("2026-07-01T11:00:00.000Z");
 });
 
-it("moves the current point from pickup through hub and delivery and keeps only this driver's work", () => {
+it("moves the current point from pickup to delivery and keeps only this driver's work", () => {
   const f = fixture();
-  confirm(f, shop, "hebron", true);
+  submit(f, shop, "hebron", true);
   assign(f, parcelIds);
-  expect(run(f)).toMatchObject({ timing: "not_started", startedAt: null, expectedEnd: "2026-12-25T11:00:00.000Z" });
+  expect(run(f)).toMatchObject({ timing: "not_started", startedAt: null, expectedEnd: "2026-12-25T13:00:00.000Z" });
   f.run(driver, { type: "markPickedUp", parcelId });
-  expect(run(f).points.map(x => x.state)).toEqual(["done", "current", "next"]);
+  expect(run(f).points.map(x => x.state)).toEqual(["done", "current"]);
   f.now.setTime(+f.now + 60000);
-  f.run(dispatch, { type: "arriveAtHub", parcelIds });
-  const hubAt = f.now.toISOString();
-  assign(f, parcelIds, other);
-  const pickup = run(f);
-  expect(pickup.points.map(p => p.kind)).toEqual(["shop", "hub"]);
-  expect(pickup.points[1].doneAt).toBe(hubAt);
-  expect(pickup).toMatchObject({ left: 0, timing: "finished", load: { open: 0 }, toCollectAgorot: 0 });
-  expect(run(f, other).points.map(p => p.kind)).toEqual(["hub", "delivery"]);
-  expect(run(f, other).points[0].state).toBe("current");
-  f.now.setTime(+f.now + 60000);
-  f.run(other, { type: "startDelivery", parcelIds });
-  expect(run(f, other)).toMatchObject({ startedAt: f.now.toISOString(), timing: "on_time", left: 1 });
-  expect(run(f, other).points[1]).toMatchObject({ state: "current", at: f.parcel().buyer.mapPin });
-  f.run(other, { type: "completeDelivery", parcelId, ...proof, receipt });
-  expect(run(f, other)).toMatchObject({ timing: "finished", expectedEnd: null, inHandAgorot: 15000, left: 0 });
-  expect(parcelFor(f.s, user(driver), parcelId)).toBeNull();
-  expect(parcelFor(f.s, user(other), parcelId)?.buyer.phone).toBe("");
-  for (const id of [driver, other]) {
-    const r = run(f, id);
-    checkPoints(r);
-    expect(r.doneToday.map(p => p.id)).toEqual(parcelIds);
-    const serialized = JSON.stringify(r);
-    for (const detail of [draft.buyer.name, f.parcel().buyer.phone, draft.buyer.landmark, proof.signaturePath,
-      f.parcel().buyerToken, "31.53123", "35.10123"]) expect(serialized).not.toContain(detail);
-    const tomorrow = new Date("2026-12-25T22:01:00Z");
-    expect(runFor(f.s, user(id), id, dayOf(tomorrow), tomorrow)?.doneToday).toEqual([]);
-  }
-  expect(run(f).doneToday[0].entries).toEqual([]);
-  expect(runFor(f.s, dispatcher, other, day, f.now)?.points.at(-1)?.at).toEqual(f.parcel().buyer.mapPin);
+  f.run(driver, { type: "startDelivery", parcelIds });
+  expect(run(f)).toMatchObject({ timing: "on_time", left: 1 });
+  expect(run(f).points[1]).toMatchObject({ state: "current", at: f.parcel().buyer.mapPin });
+  f.run(driver, { type: "completeDelivery", parcelId, ...proof, receipt });
+  expect(run(f)).toMatchObject({ timing: "finished", expectedEnd: null, inHandAgorot: 15000, left: 0 });
+  expect(parcelFor(f.s, user(other), parcelId)).toBeNull();
+  expect(parcelFor(f.s, user(driver), parcelId)?.buyer.phone).toBe("");
+  const r = run(f);
+  checkPoints(r);
+  expect(r.doneToday.map(p => p.id)).toEqual(parcelIds);
+  expect(run(f, other).points).toEqual([]);
+  const serialized = JSON.stringify(r);
+  for (const detail of [draft.buyer.name, f.parcel().buyer.phone, draft.buyer.landmark, proof.signaturePath,
+    f.parcel().buyerToken, "31.53123", "35.10123"]) expect(serialized).not.toContain(detail);
+  const tomorrow = new Date("2026-12-25T22:01:00Z");
+  expect(runFor(f.s, user(driver), driver, dayOf(tomorrow), tomorrow)?.doneToday).toEqual([]);
+  expect(runFor(f.s, dispatcher, driver, day, f.now)?.points.at(-1)?.at).toEqual(f.parcel().buyer.mapPin);
 });
 
 it("applies location grants, area limits and the driver's own-run exception to every part of a run", () => {
@@ -184,41 +169,39 @@ it.each(["checkpoint", "road_closed", "running_late"] as const)("shares the late
   }
   counts(kind === "running_late" ? 0 : 1);
   expect(run(f).latestUpdate).toEqual({ at: f.now.toISOString(), update: { kind, minutesLate: 15 } });
-  f.now.setTime(Date.parse("2026-12-25T11:00:01Z"));
+  f.now.setTime(Date.parse("2026-12-25T13:00:01Z"));
   counts(1);
   expect(run(f).timing).toBe("late");
   f.run(driver, { type: "completeDelivery", parcelId, ...proof, receipt });
   counts(0);
 });
 
-it("counts each open parcel once, carrying unfinished work over midnight and counting capacity by booking day", () => {
+it("counts each open parcel once, carrying unfinished work over midnight and counting by booking day", () => {
   const f = fixture();
-  const one = confirm(f), two = confirm(f), three = confirm(f);
+  const one = submit(f), two = submit(f), three = submit(f);
   assign(f, [one, two]);
   f.run(driver, { type: "markPickedUp", parcelId: one });
-  f.run(driver, { type: "arriveAtHub", parcelIds: [one] });
   f.run(dispatch, { type: "placeHold", parcelId: one, reason: "road_closed" });
   f.run(shop, { ...create, submitKey: "four", draft: { ...draft, invoiceNumber: "four" } });
   f.now.setTime(Date.parse("2026-12-25T22:01:00Z"));
   const b = dayBoard(f.s, dispatcher, dayOf(f.now), f.now)!;
   expect(placed(b).map(p => p.id).sort()).toEqual(f.s.parcels.map(p => p.id));
   expect(b.areas[0].planned).toBe(0);
-  expect(b.late).toHaveLength(3);
-  expect(b.unassigned.map(p => p.id)).toEqual([three]);
+  expect(b.late).toHaveLength(4);
+  expect(b.unassigned.map(p => p.id)).toEqual([three, "ABU-4"]);
   expect(b.problems.map(p => p.id)).toEqual([one]);
-  expect(b.atHub).toEqual([]);
 });
 
-it("keeps early pickups in the live flow without charging today's area capacity", () => {
+it("keeps early pickups in the live flow on the right booking day", () => {
   const f = fixture();
-  confirm(f);
-  f.run(dispatch, { type: "changeWindow", parcelId, window: { ...window, day: "2026-12-26" } });
+  submit(f);
   assign(f, parcelIds);
+  f.run(dispatch, { type: "changeWindow", parcelId, window: { ...window, day: "2026-12-26" } });
   f.run(driver, { type: "markPickedUp", parcelId });
   const b = dayBoard(f.s, dispatcher, day, f.now)!;
   expect(ids(placed(b))).toEqual(parcelIds);
   expect(b.areas[0].planned).toBe(0);
-  expect(run(f).points.find(p => p.state === "current")?.kind).toBe("hub");
+  expect(run(f).points.find(p => p.state === "current")?.kind).toBe("delivery");
   expect(run(f).expectedEnd).toBeNull();
   expect(dayBoard(f.s, dispatcher, "2026-12-26", f.now)?.areas[0].planned).toBe(1);
 });
@@ -227,20 +210,29 @@ function ids(ps: Parcel[]) {
   return ps.map(p => p.id).sort();
 }
 
-it.each(["2026-12-25T10:00:00Z", "2026-07-02T19:45:00Z", "2026-07-02T21:00:00Z"])(
-  "seeds a usable map, two-leg trips, a four-parcel pickup and distinct hub waits at %s", iso => {
+it.each(["2026-12-25T10:00:00Z", "2026-07-02T19:45:00Z", "2026-07-02T21:00:00Z", "2026-12-25T21:59:30Z"])(
+  "seeds a usable map, single trips and pickup times at %s", iso => {
     let i = 0;
     const now = new Date(iso);
     const s = createSeedState({ now: () => now, newId: () => "demo-" + ++i });
     const b = dayBoard(s, dispatcher, dayOf(now), now)!;
     const open = s.parcels.filter(p => !["delivered", "returned", "cancelled"].includes(p.status));
     expect(ids(placed(b))).toEqual(ids(open));
-    expect([b.toCheck, b.toPickUp, b.collected, b.atHub, b.onTheWay, b.problems].every(list => list.length)).toBe(true);
-    expect(b.problems.some(p => p.status === "attempt_failed" && p.holder.kind === "hub")).toBe(true);
-    expect(new Set(b.atHub.map(h => h.since)).size).toBeGreaterThan(1);
-    expect(b.atHub.every(h => h.parcel.holderSince === h.since)).toBe(true);
+    expect([b.finding, b.confirmed, b.collected, b.onTheWay, b.problems].every(list => list.length)).toBe(true);
+    expect(s.schemaVersion).toBe(3);
+    const mine = s.parcels.filter(p => p.shopId === "shop-shoes");
+    for (const status of ["submitted", "confirmed", "picked_up", "out_for_delivery", "attempt_failed",
+      "returning", "returned", "cancelled", "delivered"]) expect(mine.some(p => p.status === status)).toBe(true);
+    const ages = mine.filter(p => p.status === "submitted" && !p.hold).map(p => +now - Date.parse(p.createdAt));
+    expect(ages).toContain(60000);
+    expect(ages.some(age => age > 600000)).toBe(true);
+    const pickups = mine.filter(p => p.status === "confirmed" && !p.hold);
+    expect(pickups.some(p => p.window?.day === dayOf(now))).toBe(true);
+    expect(pickups.some(p => p.pickupAt && p.window?.day === dayOf(new Date(+now + 86400000)))).toBe(true);
+    expect(s.parcels.every(p => p.status !== "submitted" || !p.assignee)).toBe(true);
+    expect(s.parcels.every(p => p.status !== "confirmed" || !!p.assignee)).toBe(true);
     expect(b.runs.some(r => r.pickups.some(g => g.parcels.length === 4))).toBe(true);
-    expect(b.runs.some(r => r.points.some(p => p.kind === "shop" && !p.doneAt && p.parcelIds.length === 4))).toBe(true);
+    expect(b.runs.some(r => r.points.some(p => p.kind === "shop" && !p.doneAt && p.parcelIds.filter(id => s.parcels.find(x => x.id === id)?.status === "confirmed").length === 4))).toBe(true);
     expect(s.shops.every(shop => shop.at)).toBe(true);
     expect(s.parcels.filter(p => p.buyer.mapPin).length).toBeGreaterThan(s.parcels.length / 2);
     const swaps = s.parcels.filter(p => {
@@ -248,7 +240,7 @@ it.each(["2026-12-25T10:00:00Z", "2026-07-02T19:45:00Z", "2026-07-02T21:00:00Z"]
       return p.status === "delivered" && p.assignee?.kind === "driver" &&
         pickup?.kind === "driver" && pickup.userId !== p.assignee.userId;
     });
-    expect(swaps.length).toBeGreaterThanOrEqual(2);
+    expect(swaps).toEqual([]);
     for (const r of b.runs) {
       checkPoints(r);
       if (r.who.kind === "driver") {
@@ -266,8 +258,8 @@ it("reports the median elapsed hours and each area's booked load over the inclus
   const report = (to = day) => ownerReport(f.s, user(owner), day, to)!;
   expect(report().medianHoursToDeliver).toBeNull();
   const orders = [1, 2, 3].map(n => f.out({ ...draft, invoiceNumber: "test-" + n }));
-  confirm(f);
-  const cancelled = confirm(f);
+  submit(f);
+  const cancelled = submit(f);
   f.run(shop, { type: "cancelParcel", parcelId: cancelled, reason: "Duplicate" });
   const start = +f.now;
   for (const [i, hours] of [0.5, 2, 8].entries()) {
@@ -278,5 +270,5 @@ it("reports the median elapsed hours and each area's booked load over the inclus
   expect(report().byArea[0]).toMatchObject({ delivered: 3, load: 4, capacity: 45 });
   expect(report().byArea[1]).toMatchObject({ delivered: 0, load: 0, capacity: 45 });
   expect(report("2026-12-26").byArea[0]).toMatchObject({ load: 4, capacity: 90 });
-  expect(dayBoard(f.s, dispatcher, day, f.now)?.areas[0]).toMatchObject({ delivered: 3, planned: 4, capacity: 45 });
+  expect(dayBoard(f.s, dispatcher, day, f.now)?.areas[0]).toMatchObject({ delivered: 3, planned: 4 });
 });

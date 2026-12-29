@@ -16,7 +16,7 @@ export type TrackEvent = {
   update?: DriverUpdate;
 } & (
   | { at: IsoTime; type: Extract<ParcelEventType,
-      | "submitted" | "confirmed" | "window_changed" | "picked_up" | "arrived_hub" | "out_for_delivery"
+      | "submitted" | "confirmed" | "window_changed" | "picked_up" | "pickup_cancelled" | "out_for_delivery"
       | "driver_update" | "delivered" | "attempt_failed" | "retry_scheduled" | "return_started" | "returned"
       | "cancelled" | "photo_added"> }
   | { at: IsoTime; type: "paid_to_shop" }
@@ -144,13 +144,13 @@ export interface OwnerReport {
 
 /** What has to happen next to a parcel. */
 export type NextStep =
-  | "confirm" | "assign_pickup" | "pick_up" | "to_hub" | "assign_delivery" | "start_delivery" | "deliver"
+  | "assign_pickup" | "pick_up" | "start_delivery" | "deliver"
   | "decide" | "hand_back" | "none";
 
 /** One place on a run, in driving order. */
 export interface RunPoint {
   key: string;
-  kind: "shop" | "hub" | "delivery" | "return";
+  kind: "shop" | "delivery" | "return";
   /** Null when nobody has given a map position. The stop still counts and is listed. */
   at: LatLng | null;
   name: Text2;
@@ -186,14 +186,13 @@ export interface RunView {
   latestUpdate: { update: DriverUpdate; at: IsoTime } | null;
 }
 
-/** Where every parcel of the day is in the flow. Each open parcel is in exactly one of the first six lists. */
+/** Where every parcel of the day is in the flow. Each open parcel is in exactly one of the first five lists. */
 export interface DayBoard {
   day: Day;
-  toCheck: Parcel[];
-  toPickUp: Parcel[];
-  /** Picked up and still with the driver or carrier, not yet at the hub or out for delivery. */
+  finding: Parcel[];
+  confirmed: Parcel[];
+  /** Picked up and still with the driver or carrier, not yet out for delivery. */
   collected: Parcel[];
-  atHub: { parcel: Parcel; since: IsoTime }[];
   onTheWay: Parcel[];
   /** Failed, on hold, or going back to the shop. */
   problems: Parcel[];
@@ -202,14 +201,14 @@ export interface DayBoard {
   late: Parcel[];
   unassigned: Parcel[];
   runs: RunView[];
-  areas: { area: Area; planned: number; delivered: number; capacity: number }[];
+  areas: { area: Area; planned: number; delivered: number }[];
 }
 
 /** One spot on the day map. A town is its centre, never a buyer's address. */
 export interface DayPlace {
-  /** "hub", "shop:<id>" or "town:<English name>". */
+  /** "shop:<id>" or "town:<English name>". */
   key: string;
-  kind: "hub" | "shop" | "town";
+  kind: "shop" | "town";
   name: Text2;
   at: LatLng;
   parcels: Parcel[];
@@ -233,7 +232,7 @@ export interface PlanStop {
 export interface PlanRun {
   driverId: Id;
   name: Text2;
-  /** Delivery order. The itinerary also shows grouped pickups and the hub first. */
+  /** Delivery order. The itinerary also shows grouped pickups first. */
   parcelIds: Id[];
   newParcelIds: Id[];
   stops: PlanStop[];
@@ -248,7 +247,7 @@ export interface PlanRun {
 
 export type PlanReason = "on_hold" | "area_unavailable" | "driver_full" | "no_driver" | "no_vehicle"
   | "needs_review" | "missing_window" | "attempt_failed" | "return_requested" | "reschedule_requested"
-  | "buyer_refused" | "road_closed" | "check_order" | "unconfirmed";
+  | "buyer_refused" | "road_closed";
 
 export interface DayPlan {
   day: Day;
@@ -295,7 +294,7 @@ export interface DomainApi {
   runFor(state: AppState, actor: Actor, driverId: Id | null, day: Day, now: Date): RunView | null;
   dayBoard(state: AppState, actor: Actor, day: Day, now: Date): DayBoard | null;
   /** Where the next handoff of each open parcel happens. Pass parcels from a read above. */
-  placesFor(parcels: readonly Parcel[], shops: readonly Shop[], areas: readonly Area[], hub: Settings["hub"]): DayPlace[];
+  placesFor(parcels: readonly Parcel[], shops: readonly Shop[], areas: readonly Area[]): DayPlace[];
   trackFor(state: AppState, actor: Actor, parcelId: Id): TrackEvent[];
   /** Dispatch, admins and owners only. Never buyers, shops or other drivers. */
   driverLocationsFor(state: AppState, actor: Actor): DriverLocation[];

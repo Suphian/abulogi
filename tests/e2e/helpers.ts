@@ -147,12 +147,14 @@ export async function createOrder(page: Page, submit: "click" | "doubleClick" | 
 }
 
 export async function assign(page: Page, driver: "Karam" | "Dana") {
+  await expect(page.getByRole("main")).toContainText("Finding a driver");
   await button(page, "Assign a driver").click();
   const dialog = page.getByRole("dialog", { name: "Assign" });
-  await dialog.getByRole("combobox", { name: "Driver or carrier" }).selectOption({ label: driver });
+  await dialog.getByRole("combobox", { name: "Driver or carrier" }).selectOption(driver === "Karam" ? "u-driver-1" : "u-driver-2");
   await button(dialog, "Save assignment").click();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole("link", { name: new RegExp("^Driver " + driver) })).toBeVisible();
+  await expect(page.getByRole("main")).toContainText("Pickup confirmed");
 }
 
 export async function stop(page: Page, id: string) {

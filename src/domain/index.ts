@@ -13,6 +13,7 @@ import * as planner from "./planner";
 import * as places from "./places";
 
 export * from "./types";
+export { pickupOf } from "./places";
 export type * from "./api";
 
 const api: DomainApi = {

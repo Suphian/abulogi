@@ -1,13 +1,11 @@
 import { expect, it } from "vitest";
-import { admin, conserved, create, dispatch, driver, fixture, other, proof, receipt, shop, user, window } from "./fixtures";
+import { create, dispatch, driver, fixture, other, proof, receipt, shop, user, window } from "./fixtures";
 import {
-  cashInHand, execute, nextStep, parcelFor, runFor, type Command, type Holder, type Parcel,
+  execute, nextStep, parcelFor, runFor, type Command, type Holder, type Parcel,
 } from "./index";
 
 const parcelId = "ABU-1", parcelIds = [parcelId];
-const confirm = { type: "confirmParcel", parcelId, window } as const;
 const pickup = { type: "markPickedUp", parcelId } as const;
-const hub = { type: "arriveAtHub", parcelIds } as const;
 const send = { type: "startDelivery", parcelIds } as const;
 const failure = { type: "reportFailure", parcelId, reason: "no_answer", owner: "dispatch" } as const;
 const assign = (userId: string) => ({ type: "assignParcels", parcelIds, assignee: { kind: "driver", userId } } as const);
@@ -20,7 +18,7 @@ const hand = { type: "handBackReturn", parcelId, receivedBy: "Samar" } as const;
 it("ends a zero-receipt shift with an audit and no remittance, stopping only this driver’s sharing", () => {
   const f = fixture();
   for (const id of [driver, other]) {
-    f.run(id, { type: "shareLocation", at: f.s.settings.hub.at, source: "pretend" });
+    f.run(id, { type: "shareLocation", at: f.s.shops[0].at!, source: "pretend" });
   }
   f.blocked(driver, { type: "endShift", countedAgorot: 1 }, "nothing_to_hand_over");
   f.run(driver, { type: "endShift", countedAgorot: 0 });
@@ -40,26 +38,37 @@ it("rejects a retry that ended last week even when the order predates it", () =>
   });
 });
 
-it("allows a local dispatcher to receive a driver's parcel at the hub but no other driver scans", () => {
+it.each([driver, dispatch])("allows %s to cancel only before pickup, in scope, and returns it to the board", who => {
   const f = fixture();
-  f.s.users.find(u => u.id === dispatch)!.areaIds = ["hebron"];
+  const cancel = { type: "cancelPickup", parcelIds, reason: "Flat tyre" } as const;
   f.run(shop, create);
-  f.run(dispatch, confirm);
+  f.blocked(dispatch, cancel, "wrong_status");
   f.run(dispatch, assign(driver));
+  expect(f.parcel()).toMatchObject({ status: "confirmed", assignee: assign(driver).assignee });
   f.blocked(dispatch, pickup, "not_found");
-  f.run(driver, pickup);
+  f.blocked(other, cancel, "not_found");
+  f.blocked(shop, cancel, "not_allowed");
   const outside = { ...f.s, users: f.s.users.map(u => u.id === dispatch ? { ...u, areaIds: ["dura"] } : u) };
-  expect(execute(outside, user(dispatch), hub, f.env)).toMatchObject({ ok: false, error: { code: "not_found" } });
-  f.blocked(other, hub, "not_found");
-  f.run(dispatch, hub);
-  expect(f.parcel().history.at(-1)?.type).toBe("arrived_hub");
-  expect(f.s.audit.at(-1)?.by).toBe(dispatch);
-  f.blocked(dispatch, send, "not_found");
+  expect(execute(outside, user(dispatch), cancel, f.env)).toMatchObject({ error: { code: "not_found" } });
+  f.run(who, cancel);
+  expect(f.parcel()).toMatchObject({ status: "submitted", assignee: null, stopOrder: null, offerPasses: [driver] });
+  expect(f.parcel().history.at(-1)).toMatchObject({ type: "pickup_cancelled", by: who, note: cancel.reason });
+  expect(parcelFor(f.s, user(driver), parcelId)).toBeNull();
+  expect(f.s.messages.filter(m => m.to.kind === "shop").map(m => m.template))
+    .toEqual(["pickup_accepted", "pickup_cancelled_shop"]);
+  f.blocked(driver, pickup, "not_found");
+  f.run(dispatch, carrier);
+  expect(f.parcel().status).toBe("confirmed");
+  expect(f.s.messages.filter(m => m.template === "pickup_accepted")).toHaveLength(2);
+  f.run(dispatch, pickup);
+  f.blocked(dispatch, cancel, "wrong_status");
 });
 
-it("accepts the exact end of a Hebron window but rejects a past end for confirmation and edits", () => {
+it("accepts the exact end of a Hebron window but rejects a past end for edits", () => {
   const f = fixture();
   f.run(shop, create);
+  f.run(dispatch, assign(driver));
+  const confirm = { type: "changeWindow", parcelId } as const;
   const expired = { ...window, to: "11:59" };
   f.blocked(dispatch, { ...confirm, window: expired }, "wrong_status");
   f.run(dispatch, { ...confirm, window: { ...window, to: "12:00" } });
@@ -76,7 +85,6 @@ function checkHistory(p: Parcel) {
       (e.type === "return_started" && !!e.holder);
     if (moving) holder = e.by === "carrier" ? { kind: "carrier" } : { kind: "driver", userId: e.by };
     else if (e.type === "submitted" || e.type === "returned") holder = { kind: "shop" };
-    else if (e.type === "arrived_hub") holder = { kind: "hub" };
     else if (e.type === "delivered") holder = { kind: "buyer" };
     else {
       expect(e.holder, e.type).toBeUndefined();
@@ -102,8 +110,7 @@ function route() {
     checkHistory(f.parcel());
     return nextStep(f.parcel());
   }
-  expect(step(shop, create)).toBe("confirm");
-  expect(step(dispatch, confirm)).toBe("assign_pickup");
+  expect(step(shop, create)).toBe("assign_pickup");
   return { f, step };
 }
 
@@ -112,7 +119,7 @@ it("keeps the shop as holder through editing, a hold, reassignment and cancellat
   const since = f.parcel().createdAt;
   step(shop, { type: "editParcel", parcelId, draft: create.draft });
   expect(step(dispatch, assign(driver))).toBe("pick_up");
-  expect(step(dispatch, { type: "placeHold", parcelId, reason: "check_order" })).toBe("decide");
+  expect(step(dispatch, { type: "placeHold", parcelId, reason: "other" })).toBe("decide");
   step(dispatch, { type: "liftHold", parcelId });
   step(dispatch, assign(other));
   expect(parcelFor(f.s, user(driver), parcelId)).toBeNull();
@@ -121,43 +128,34 @@ it("keeps the shop as holder through editing, a hold, reassignment and cancellat
   expect(f.parcel()).toMatchObject({ holder: { kind: "shop" }, holderSince: since });
 });
 
-it("refuses a carrier delivery dated before the parcel left the hub", () => {
+it("refuses a carrier delivery dated before the parcel started delivery", () => {
   const { step, f } = route();
-  step(dispatch, assign(driver));
-  step(driver, pickup);
-  step(driver, hub);
-  const at = f.now.toISOString();
   step(dispatch, carrier);
+  step(dispatch, pickup);
+  const at = f.now.toISOString();
   step(dispatch, send);
   f.blocked(dispatch, { type: "importCarrierReport", rows: [{ line: 1, parcelId, at, outcome: "delivered",
     amountAgorot: 15000, receiptNumber: "C1", method: "cash", signedBy: "Safa" }] }, "wrong_status");
   expect(f.parcel().holder.kind).toBe("carrier");
 });
 
-it("preserves the first leg when a mixed batch or the next driver's area or capacity blocks assignment", () => {
+it("rolls back a mixed batch if a parcel has already left the shop", () => {
   const f = fixture();
-  f.s.users.find(u => u.id === other)!.maxStops = 1;
   f.run(shop, create);
-  f.run(dispatch, confirm);
   f.run(dispatch, assign(driver));
-  f.run(driver, pickup);
-  f.run(driver, hub);
   const second = f.out({ ...create.draft, invoiceNumber: "2" });
+  for (const who of [driver, dispatch]) {
+    f.blocked(who, { type: "cancelPickup", parcelIds: [parcelId, second] }, "wrong_status");
+  }
   f.blocked(dispatch, { ...carrier, parcelIds: [parcelId, second] }, "wrong_status");
-  f.run(admin, { type: "changeRoles", userId: other, roles: ["driver"], areaIds: ["dura"] });
-  f.blocked(dispatch, assign(other), "area_unavailable");
-  f.run(admin, { type: "changeRoles", userId: other, roles: ["driver"], areaIds: [] });
-  f.run(driver, { ...failure, parcelId: second });
-  f.run(driver, { ...hub, parcelIds: [second] });
-  f.blocked(dispatch, { ...assign(other), parcelIds: [parcelId, second] }, "driver_full");
   expect(f.s.parcels.every(p => p.assignee?.kind === "driver" && p.assignee.userId === driver)).toBe(true);
   f.s.parcels.forEach(checkHistory);
 });
 
-it.each([driver, dispatch])("supports a direct delivery and retry by %s without a hub scan", who => {
+it.each([driver, dispatch])("supports a direct delivery and retry by %s", who => {
   const { step, f } = route();
   step(dispatch, who === driver ? assign(driver) : carrier);
-  expect(step(who, pickup)).toBe("to_hub");
+  expect(step(who, pickup)).toBe("start_delivery");
   f.blocked(dispatch, assign(other), "wrong_status");
   expect(step(who, send)).toBe("deliver");
   f.blocked(dispatch, assign(other), "wrong_status");
@@ -172,73 +170,17 @@ it.each([driver, dispatch])("supports a direct delivery and retry by %s without 
   f.blocked(dispatch, assign(other), "wrong_status");
 });
 
-it.each([[driver, other], [driver, dispatch], [dispatch, other], [driver, driver]])(
-  "credits pickup to %s and delivery and money to %s", (first, last) => {
-    const { step, f } = route();
-    step(dispatch, first === dispatch ? carrier : assign(first));
-    step(first, pickup);
-    step(dispatch, hub);
-    const since = f.now.toISOString();
-    f.blocked(first, hub, "wrong_status");
-    expect(nextStep({ ...f.parcel(), assignee: null })).toBe("assign_delivery");
-    expect(step(dispatch, last === dispatch ? carrier : assign(last))).toBe("start_delivery");
-    expect(f.parcel()).toMatchObject({ holder: { kind: "hub" }, holderSince: since });
-    if (first !== last) {
-      f.blocked(first, send, "not_found");
-      if (first === driver) expect(parcelFor(f.s, user(driver), parcelId)).toBeNull();
-    }
-    step(last, send);
-    expect(f.parcel().holder).toEqual(f.parcel().assignee);
-    step(last, complete);
-    const collector = last === dispatch ? "carrier" : last;
-    expect(f.parcel().entries[0].by).toBe(collector);
-    const run = (id: string) => runFor(f.s, user(dispatch), id === dispatch ? null : id, window.day, f.now)!;
-    expect(run(last).inHandAgorot).toBe(15000);
-    expect(run(first).doneToday.map(p => p.id)).toEqual(parcelIds);
-    if (first !== last) expect(run(first).inHandAgorot).toBe(0);
-    for (const id of [driver, other]) expect(cashInHand(f.s, id).totalAgorot).toBe(id === collector ? 15000 : 0);
-    if (last !== dispatch) {
-      step(last, { type: "endShift", countedAgorot: 15000 });
-      expect(f.s.remittances[0].source).toEqual({ kind: "driver", userId: last });
-      expect(run(last).inHandAgorot).toBe(0);
-    }
-    conserved(f.s, f.now);
-  },
-);
-
-it.each(["retry", "return", "return first"])("receives a failed parcel at the hub again for %s", path => {
+it("keeps a failed delivery with the same driver all the way back to pickup", () => {
   const { step, f } = route();
   step(dispatch, assign(driver));
   step(driver, pickup);
-  step(driver, hub);
   step(driver, send);
   step(driver, failure);
-  expect(f.parcel().holder).toEqual(assign(driver).assignee);
-  if (path === "return first") {
-    step(dispatch, back);
-    f.blocked(dispatch, assign(other), "wrong_status");
-  }
-  const status = f.parcel().status;
-  step(driver, hub);
-  expect(f.parcel()).toMatchObject({ status, holder: { kind: "hub" } });
-  expect(f.parcel().history.filter(e => e.type === "arrived_hub")).toHaveLength(2);
-  f.blocked(dispatch, hub, "wrong_status");
-  step(dispatch, assign(other));
-  if (path === "retry") step(dispatch, retry);
-  if (path === "return") step(dispatch, back);
-  expect(nextStep(f.parcel())).toBe("start_delivery");
-  const messages = f.s.messages.length;
-  step(other, send);
-  expect(f.parcel().holder).toEqual(assign(other).assignee);
-  if (path === "retry") step(other, complete);
-  else {
-    expect(f.s.messages).toHaveLength(messages);
-    expect(nextStep(f.parcel())).toBe("hand_back");
-    f.blocked(driver, hand, "not_found");
-    step(other, hand);
-    expect(f.parcel().holder).toEqual({ kind: "shop" });
-  }
-  expect(nextStep(f.parcel())).toBe("none");
+  expect(step(dispatch, back)).toBe("hand_back");
+  f.blocked(dispatch, assign(other), "wrong_status");
+  f.blocked(other, hand, "not_found");
+  expect(step(driver, hand)).toBe("none");
+  expect(f.parcel().history.find(e => e.type === "returned")?.place).toEqual(f.s.shops[0].address);
 });
 
 it.each(["delivered", "failed", "returned"] as const)("replays missing carrier scans for %s", outcome => {
@@ -247,7 +189,6 @@ it.each(["delivered", "failed", "returned"] as const)("replays missing carrier s
   if (outcome === "returned") {
     step(dispatch, pickup);
     step(dispatch, back);
-    step(dispatch, hub);
   }
   const at = f.now.toISOString();
   step(dispatch, { type: "importCarrierReport", rows: [{ line: 1, parcelId, outcome, at,

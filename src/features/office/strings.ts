@@ -174,8 +174,6 @@ export const w = {
   maxAmount: { en: "Maximum to collect", ar: "أعلى مبلغ للتحصيل" },
   allowPart: { en: "Allow part payment", ar: "السماح بالدفع الجزئي" },
   dueDays: { en: "Days until payout is due", ar: "مهلة دفع المستحقات بالأيام" },
-  hubEn: { en: "Hub in English", ar: "مركز الفرز بالإنجليزية" },
-  hubAr: { en: "Hub in Arabic", ar: "مركز الفرز بالعربية" },
   carrierEn: { en: "Carrier in English", ar: "شركة النقل بالإنجليزية" },
   carrierAr: { en: "Carrier in Arabic", ar: "شركة النقل بالعربية" },
   support: { en: "Support number", ar: "رقم الدعم" },

@@ -48,7 +48,6 @@ export function fixture(seeded = false) {
   }
   function out(order = draft, id = "ABU-" + state.nextParcelNumber) {
     run(shop, { ...create, submitKey: id, draft: order });
-    run(dispatch, { type: "confirmParcel", parcelId: id, window });
     run(dispatch, { type: "assignParcels", parcelIds: [id], assignee: { kind: "driver", userId: driver } });
     run(driver, { type: "markPickedUp", parcelId: id });
     run(driver, { type: "startDelivery", parcelIds: [id] });

@@ -38,7 +38,7 @@ function PickupCodes({ id }: { id: string }) {
               <QrCode value={parcel.id} label={t(words.code)} />
               <Text strong size="lead">{t(words.showDriver)}</Text>
               {parcel.hold && <Notice tone="warn" title={t(holdReason[parcel.hold.reason])} />}
-              {parcel.status === "submitted" && <Text tone="muted">{t(words.check)}</Text>}
+              {parcel.status === "submitted" && <Text tone="muted">{t(words.finding)}</Text>}
             </> : parcel.status === "cancelled"
               ? <Notice tone="warn" title={t(words.cancelled)} />
               : <Notice tone="good" title={t(words.collectedAtShop)} />}

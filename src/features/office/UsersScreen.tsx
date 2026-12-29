@@ -60,7 +60,7 @@ function People() {
   const groups = order.flatMap(key => {
     if (status && status !== key && status !== "expiring") return [];
     const lines = users.filter(u => u.status === key && (status !== "expiring" || expiring(u, now)) &&
-      (!grant || u.roles.some(r => r === grant)) && (matches(query, u.name.en, u.name.ar, u.email, u.phone, scope(u),
+      (!grant || u.roles.some(r => r === grant)) && (matches(query, u.name.en, u.name.ar, u.email, scope(u),
         ...u.roles.map(r => t(role[r]))) || phoneMatches(query, u.phone, u.whatsapp))).map(u => ({
       key: u.id, icon: <Avatar size="small" name={t(u.name)} />, title: t(u.name),
       note: u.roles.map(r => t(role[r])).join(t(w.separator)),

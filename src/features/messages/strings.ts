@@ -40,7 +40,7 @@ export const words = {
   open: { en: "Open buyer page", ar: "فتح صفحة المستلم" },
   close: { en: "Close conversation", ar: "إغلاق المحادثة" },
   empty: { en: "No messages yet", ar: "لا رسائل بعد" },
-  emptyHint: { en: "Confirm an order to see its messages here.", ar: "أكّد طلبًا لتظهر رسائله هنا." },
+  emptyHint: { en: "Messages will appear here.", ar: "ستظهر الرسائل هنا." },
   reset: { en: "Show all messages", ar: "عرض كل الرسائل" },
   missing: { en: "Message unavailable", ar: "الرسالة غير متاحة" },
   support: { en: "For help, call {support}.", ar: "للمساعدة اتصل على {support}." },
@@ -56,7 +56,7 @@ export const words = {
   paused: { en: "Deliveries in the area are paused", ar: "التوصيل متوقف مؤقتًا في المنطقة" },
   prepaid: { en: "Already paid. Nothing to pay at the door.", ar: "طلبك مدفوع مسبقًا ولا يلزمك دفع أي مبلغ عند الاستلام." },
   due: { en: "Please pay {amount} at the door.", ar: "المطلوب عند الاستلام {amount}." },
-  shopAction: { en: "Please check the order.", ar: "يرجى مراجعة الطلب." },
+  shopAction: { en: "Please contact dispatch.", ar: "يرجى التواصل مع منسّق التوصيل." },
   buyerAction: { en: "Please contact us.", ar: "يرجى التواصل معنا." },
   wait: { en: "We’ll confirm a new time.", ar: "سنتواصل لتأكيد الموعد الجديد." },
   reference: { en: "Transfer {reference}.", ar: "رقم الحوالة {reference}." },
@@ -85,8 +85,16 @@ export const copy: Record<MessageTemplate, Text2> = {
     ar: "ندعوك للانضمام إلى أبو لوجي ({roles}). سجّل الدخول قبل {expiry} لقبول الدعوة.",
   },
   pickup_accepted: {
-    en: "Pickup accepted for {id}. Delivery is set for {window}. Show the driver the pickup QR code in My shipments.",
-    ar: "وافقنا على استلام الطرد {id}. موعد التوصيل {window}. اعرض رمز الاستلام للسائق من شحناتي.",
+    en: "Pickup confirmed for {id}. Delivery is set for {window}. Show the driver the pickup QR code in My shipments.",
+    ar: "تم تأكيد استلام الطرد {id}. موعد التوصيل {window}. اعرض رمز الاستلام للسائق من شحناتي.",
+  },
+  pickup_cancelled_shop: {
+    en: "Pickup cancelled for {id}. We’re looking for another driver.",
+    ar: "أُلغي استلام الطرد {id}. نبحث عن سائق آخر.",
+  },
+  pickup_cancelled_driver: {
+    en: "Pickup cancelled for {id}.",
+    ar: "أُلغي استلام الطرد {id}.",
   },
   driver_assigned: {
     en: "New stops ({count}) · {stops}.",

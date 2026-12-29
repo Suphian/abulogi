@@ -9,7 +9,7 @@ export const b = {
   unconfirmed: { en: "Awaiting buyer confirmation", ar: "بانتظار تأكيد المستلم" },
   ready: { en: "Ready for delivery", ar: "جاهز للتوصيل" },
   readiness: { en: "Delivery readiness", ar: "جاهزية التوصيل" },
-  checks: { en: "Needs a check", ar: "بحاجة إلى مراجعة" },
+  checks: { en: "Needs attention", ar: "بحاجة إلى متابعة" },
   capacity: { en: "Drivers at capacity", ar: "سائقون بحمولة كاملة" },
   atRisk: { en: "At risk", ar: "قد يتأخر" },
   late: { en: "Past the delivery window", ar: "فات موعد التوصيل" },
@@ -27,7 +27,7 @@ export const b = {
     ar: "التقديرات حسب ترتيب المحطات وتحديثات السائق. لا نعرف إن كانت الطرق مفتوحة.",
   },
   booked: { en: "Open stops / driver limit", ar: "المحطات المفتوحة / سعة السائق" },
-  plan: { en: "Review route plan", ar: "مراجعة خطة الجولات" },
+  plan: { en: "Review trip plan", ar: "مراجعة خطة الرحلة" },
   sameArea: { en: "Other stops in this area", ar: "محطات أخرى في المنطقة" },
   reported: { en: "Reported stops", ar: "المحطات المبلّغ عنها" },
   stopped: { en: "Road hold", ar: "معلّق بسبب الطريق" },
@@ -52,7 +52,7 @@ export const b = {
 } satisfies Record<string, Text2>;
 
 export const needs = {
-  order: s.confirm, window: b.window, driver: s.noDriver,
+  window: b.window, driver: s.noDriver,
   reply: { en: "Buyer hasn’t confirmed", ar: "لم يؤكّد المستلم" },
   directions: { en: "Missing directions", ar: "تنقصنا تفاصيل العنوان" },
   phone: { en: "Check phone number", ar: "تحقّق من رقم الهاتف" },

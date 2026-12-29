@@ -4,12 +4,11 @@ import { useMemo, useRef, useState } from "react";
 import { Money } from "@/components";
 import { useNow, useRun } from "@/data";
 import { parcelsFor, type Text2 } from "@/domain";
-import { maxOrders, previewOrders } from "@/domain/orders";
+import { importedPickup, maxOrders, previewOrders } from "@/domain/orders";
 import { normalized } from "@/domain/rules";
-import { errorText, useLang } from "@/i18n";
+import { errorText, formatDay, formatTime, useLang } from "@/i18n";
 import { Button, DataTable, Field, Ltr, Notice, Row, Section, Stack, Text, TextInput, Workspace } from "@/ui";
 import { pickupQrPath } from "../pickupQr";
-import { pickupAvailable } from "../presentation";
 import { useShop } from "../shop";
 import { words } from "../strings";
 import { orders } from "./parse";
@@ -38,12 +37,11 @@ export function ImportOrders() {
       const missing = detail?.field === "invoiceNumber" ? headers.invoice :
         detail?.field === "name" ? headers.name : detail?.field === "landmark" ? headers.landmark :
           detail?.field === "contents" ? headers.contents : undefined;
-      return { ...row, missing, problem: row.problem ?? (detail && errorText[detail.code]) };
+      return { ...row, pickupAt: importedPickup(row.draft.pickupAt), missing,
+        problem: row.problem ?? (detail && errorText[detail.code]) };
     });
   }, [state, actor, now, source]);
   const ready = review.length > 0 && review.every(row => !row.problem);
-  const savedParcels = saved.length ? parcelsFor(state, actor).filter(p => p.shopId === shopId && saved.includes(p.id)) : [];
-  const waiting = savedParcels.filter(pickupAvailable).map(p => p.id);
 
   function replace(rows: SheetRow[]) {
     orders(rows, state.areas);
@@ -72,7 +70,7 @@ export function ImportOrders() {
     const places = areas.flatMap(a => a.localities.map(l => [t(a.name), t(l)]));
     workbook([t(w.sheet), t(w.list)], columns, [
       [t(headers.phone), t(w.phone)], [t(headers.size), t(w.size)], [t(headers.payment), t(w.methods)],
-      [t(headers.amount), t(w.amount)],
+      [t(headers.amount), t(w.amount)], [t(headers.pickupAt), t(w.pickupFormat)],
       [], [t(headers.area), t(headers.town)], ...places,
     ], lang === "ar");
   }
@@ -102,9 +100,6 @@ export function ImportOrders() {
     {!!saved.length ? <Stack gap={4}>
       <Notice tone="good" title={t(w.created) + " · " + saved.length} />
       <Button href={pickupQrPath(saved)}>{t(w.show)}</Button>
-      {waiting.length > 0 ? <Button variant="secondary" onClick={() =>
-        run({ type: "requestPickup", parcelIds: waiting }, { success: w.requested })}>{t(w.request)}</Button>
-        : <Text tone="good">{t(w.requested)}</Text>}
       <Button variant="quiet" href="/shop/shipments">{t(words.shipments)}</Button>
     </Stack> : <Stack gap={5}>
       <Text tone="muted">{t(w.instructions)}</Text>
@@ -126,6 +121,8 @@ export function ImportOrders() {
           { key: "invoice", header: t(headers.invoice), primary: true, cell: r => <Ltr>{r.draft.invoiceNumber}</Ltr> },
           { key: "name", header: t(headers.name), cell: r => <bdi>{r.draft.buyer.name}</bdi> },
           { key: "town", header: t(headers.town), cell: r => t(r.draft.buyer.locality) },
+          { key: "pickupAt", header: t(headers.pickupAt), cell: r => r.pickupAt === undefined ? t(w.asap) :
+            r.pickupAt && <>{formatDay(r.pickupAt, lang)} <Ltr>{formatTime(r.pickupAt, lang)}</Ltr></> },
           { key: "payment", header: t(headers.payment), cell: r => r.draft.payment === "prepaid" ? t(sample.prepaid)
             : Number.isFinite(r.draft.amountDueAgorot) && <Money agorot={r.draft.amountDueAgorot} /> },
           { key: "check", header: t(w.result), cell: r => <Text tone={r.problem ? "bad" : "good"}>

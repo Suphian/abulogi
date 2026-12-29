@@ -13,7 +13,7 @@ let seq = 0;
 const env = { now: () => now, newId: () => String(++seq) };
 const state = createSeedState(env);
 const actor = { kind: "user", userId: "u-dispatch" } as const;
-const result = execute(state, actor, { type: "addParcelPhoto", parcelId: "ABU-1022", photoId: "one", stage: "hub" }, env);
+const result = execute(state, actor, { type: "addParcelPhoto", parcelId: "ABU-1022", photoId: "one", stage: "delivery" }, env);
 if (!result.ok) throw new Error(result.error.code);
 const data = result.value;
 
@@ -80,9 +80,9 @@ it("puts one labeled request above the same five details, three contacts and ope
   const visible = text(html);
   expect(html).toContain("/samples/parcel-box.webp");
   expect(visible).toContain("Parcel ABU-1020Open parcel");
-  expect(visible).toContain("Winter bootsOut for deliveryLateSample photo");
+  expect(visible).toContain("Winter bootsOn the wayLateSample photo");
   expect(visible).toContain("Needs actionQuestion fromKhutwa ShoesMessageWhen will the order arrive?Answer");
-  expect(visible).toContain("DetailsNow withDriver KaramNext stepDeliver to the buyerDelivery timeToday, 10:00–14:00" +
+  expect(visible).toContain("DetailsNow withDriver KaramNext stepDeliver to the buyerDelivery timeToday, 14:00–17:00" +
     "Driver updateHeld at a checkpoint · 15 min agoPaymentNot paid ₪210");
   expect(visible).toMatch(/PeopleDriverKaram.*BuyerJamal.*ShopKhutwa Shoes.*Tracking.*DeliveryPayment ₪210/);
   expect(html.match(/aria-label="Contact /g)).toHaveLength(3);
@@ -95,7 +95,7 @@ it("keeps the same rows even without a driver, window, update or dispatch action
     const visible = text(render(p.id));
     expect(visible).toMatch(/DetailsNow with.+Next step.+Delivery time.+Driver update.+Payment.+PeopleDriver.+Buyer.+Shop.+Tracking/);
   }
-  expect(text(render("ABU-1031"))).toContain("Delivery timeNot setDriver updateNone");
+  expect(text(render("ABU-1031"))).toContain("Delivery timeToday, 14:59–17:59Driver updateNone");
   expect(text(render("ABU-1038"))).toContain("PeopleDriverNot assignedBuyer");
   expect(text(render("ABU-1015"))).not.toContain("Needs action");
 });

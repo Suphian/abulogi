@@ -8,7 +8,7 @@
 
 | Step | What happens |
 |---|---|
-| **Set up the company** | Create the first owner account privately and enroll it in two-step verification. The owner adds the service area, operating hours, prices, carrier and staff. |
+| **Set up the company** | Create the first owner account privately and enroll it in two-step verification. The owner adds service areas, the service fee, the carrier and staff. |
 | **Invite a user** | An admin chooses the role and scope, such as one shop, one delivery area or one driver. Send a single-use invitation to a verified phone or email. Invite each employee individually. No shared passwords or public staff registration. |
 | **Sign in** | Merchants and in-house drivers enter their phone number and a one-time code. Staff use an email, password and authenticator code. Use a managed sign-in provider. Verify delivery of codes with local phones before launch. |
 | **Open the right home screen** | The system reads the assigned permissions. A merchant lands on My shipments and a driver lands on My stops. Users cannot grant themselves another role. |
@@ -19,27 +19,27 @@
 
 | Workspace | Screens | What users can do |
 |---|---|---|
-| **Merchant** | Home, New parcel, My shipments, Returns, My payouts | Create an order with buyer, phone, locality, landmark, optional map pin, package size, invoice and amount due. Choose prepaid or payment on delivery. Request pickup, show the parcel QR code from the phone, edit or cancel before pickup, track status, request help, inspect returns and download statements. Each shop sees only its own orders. After pickup, a cancellation becomes a return request. |
-| **Dispatch and support** | Today’s route, Pickup queue, Parcel details, Exceptions | Verify orders and invoices, confirm delivery windows, check capacity, group stops, assign drivers, print manifests and find an order by ID, phone or shop reference. View the event history, contact buyer or shop, pause an area, schedule a retry, track a return or open a claim. |
-| **Driver** | My stops, Stop details, Complete delivery, End shift | See assigned work only. Scan or enter an ID at handoff, call the buyer, open maps, check amount due, record cash or an approved electronic receipt, capture signed proof, report a failure, hand back returns and reconcile cash. Keep an numbered paper receipt fallback when offline. Check for duplicates when reconnecting. Reuse the carrier’s app while it operates the route. |
-| **Admin and finance** | Users, Rates and zones, Daily close, Settlements, Reports | Admins manage accounts, shops, drivers, areas, pricing, cutoffs and limits. Finance matches receipts to orders, flags shortages, verifies merchant transfers and exports statements. Owners see volume, on-time delivery, failed attempts, reasons and profit by route. Grant admin, finance preparation and payout approval separately. |
+| **Merchant** | Home, New parcel, My shipments, Returns, My payouts | Enter or import the pickup place and time, buyer, phone, town, directions, optional pin, size, item balance and delivery fee. Send the shipment, show the driver its pickup QR code and follow the shipment. Edit while waiting, fix contact details and directions after acceptance, or cancel until collection. After pickup, ask for a return, inspect it on arrival and request help. Each shop sees its own shipments and statements. |
+| **Dispatch and support** | Today, Parcels, Problems, Drivers | Review the briefing, readiness and road disruptions. Follow stops, assign a driver or carrier, edit stop order, print manifests and find parcels by ID, phone or reference. Inspect history, contact the buyer or shop, pause an area, schedule a retry, follow a return or open a claim. |
+| **Driver** | Offers, My stops, Stop details, Complete delivery, End shift | Accept or reject offers. See customer details only for assigned work. Collect parcels together at each pickup place, then visit drop-offs in order. Scan the shop’s QR code or enter the ID, check the details and confirm collection. Call the buyer, open maps, collect cash or an approved electronic receipt and capture signed proof. Report failures, hand back returns and reconcile cash. Record parcels kept for the next shift. Use numbered paper receipts offline and check for duplicates on reconnect. |
+| **Admin and finance** | Users, Service areas, Daily close, Settlements, Reports | Admins manage accounts, shops, drivers, areas and the service fee. Finance matches receipts to orders, flags shortages, verifies merchant transfers and exports statements. Owners see volume, on-time delivery, failures, reasons and profit by trip. Grant admin, finance preparation and payout approval separately. |
 
-**Buyer experience · no login.** Send a private confirmation through an approved channel such as WhatsApp Business or SMS. Include the shop, delivery window, exact amount due and support number. Let the buyer confirm, clarify directions, reschedule or refuse. Use phone calls as a fallback. Offer a private tracking link later if needed.
+**Buyer experience without a login.** A private tracking link shows the shop, delivery window, exact amount due and support number. Let the buyer confirm, clarify directions, reschedule or refuse. Messages and carrier links are simulated in the prototype.
 
 ## 3. What ties the app together
 
-- **One parcel ID** appears in the QR code, pickup list, driver screen, signed receipt and merchant payout. Block duplicate submissions and duplicate payment records.
+- **One parcel ID** connects the pickup QR code, board, driver screen, signed receipt and merchant payout. Block duplicate submissions and payment records.
 - **Two timelines** show where the parcel is and where the money is. A parcel can be delivered while the shop is still waiting for payment.
-- **Delivery flow** goes from submitted to confirmed, picked up, out for delivery and delivered. An unsuccessful stop needs a reason and an owner. Schedule one confirmed retry or document return to the shop. Access disruptions stay on hold.
-- **Payment flow** distinguishes prepaid, cash and electronic payment. Record the exact amount, receipt, reconciliation and confirmed payout. Display shipping fees separately. Prevent anyone from approving their own payout batch.
+- **One trip** starts with Finding a driver. Acceptance changes it to Pickup confirmed. The driver records Picked up, Start delivery and Delivered. A failed stop needs a reason. The same driver handles a single agreed retry or takes the parcel back to the pickup place and records who received it. Access disruptions stay on hold.
+- **Payment** covers the unpaid item amount plus the shop’s delivery fee. A customer who prepaid the item still pays delivery. The driver earns the full delivery fee. AbuLogi deducts 2.5% of the door payment from the shop’s payout. Show both fees separately. Record the receipt, reconciliation and payout. Nobody approves their own payout batch.
 - **Shared essentials** include Arabic right-to-left screens, phone-friendly forms, search, filters, alerts, timestamps, protected proof of delivery, an audit history and controlled exports.
 
 ## 4. Notifications
 
 | Trigger | Who gets notified | What they see |
 |---|---|---|
-| Pickup accepted | Merchant | Parcel ID, pickup window and link to the pickup QR code |
-| Driver assigned | Driver | New stops and delivery windows |
+| Pickup accepted or cancelled | Merchant | Parcel ID, pickup QR instructions and delivery window, or a notice that the shipment is back on the board |
+| Assignment or cancellation before pickup | Driver | New stops and windows, or which pickup was cancelled |
 | Out for delivery | Buyer | Time window, amount due and contact option |
 | Delay or failed attempt | Dispatch, merchant and buyer | Reason appropriate to each person, next action and revised timing |
 | Delivered or returned | Merchant | Time, outcome and authorized proof |
@@ -47,8 +47,8 @@
 
 ## 5. What to build first
 
-1. **Accounts, merchant form and dispatch board.** A shop submits an order, shows the pickup QR code and sees status. Dispatch assigns it and manages problems.
+1. **Accounts, merchant form and dispatch board.** Sending puts the shipment on the board immediately. A driver accepts or dispatch assigns it. The shop shows the QR code and follows the shipment.
 2. **Delivery and daily close.** Connect the carrier’s driver and point-of-sale tools through a secure report or import. Match each order to its proof and payment. Use the carrier’s own driver logins until we run our own fleet.
 3. **Merchant statements and owner reports.** Show delivered, returned, collected, owed, paid and overdue amounts. Test that one merchant cannot see another’s information.
 
-**Launch test.** A shop enters a ₪150 shoe order. Dispatch confirms it, the driver collects ₪150 and records a signature, and the shop sees “Delivered · payout pending.” Finance matches the carrier transfer before the status becomes “Paid.” Nobody retypes the order or adds another delivery charge at the door.
+**Launch test.** A shop sends a ₪130 shoe order with ₪20 delivery. A driver accepts, collects the parcel, takes ₪150 at the door and records a signature. The driver earns ₪20. AbuLogi takes ₪3.75. The shop sees ₪126.25 pending until finance verifies the payment and settles it.

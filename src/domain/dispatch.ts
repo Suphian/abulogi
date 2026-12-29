@@ -12,16 +12,31 @@ function driver(ctx: Context, id: string) {
   return ctx.state.users.find(u => u.id === id && canAssignDriver(ctx.user, u)) ?? fail("not_found");
 }
 
+/** Shared by manual assignments, day plans and a driver's offer acceptance. */
+export function acceptPickup(ctx: Context, p: Parcel, assignee: NonNullable<Parcel["assignee"]>, order: number | null) {
+  if (!assignmentAllowed(p)) fail("wrong_status", undefined, p.id);
+  const first = p.status === "submitted";
+  const changed = first || p.assignee?.kind !== assignee.kind ||
+    (assignee.kind === "driver" && !assigned(p, assignee.userId));
+  if (changed && !first) ctx.notifyCancellation(p);
+  p.assignee = assignee;
+  p.stopOrder = order;
+  p.status = "confirmed";
+  if (first) {
+    ctx.event(p, "confirmed", { place: shopTown(ctx, p) });
+    ctx.notify(p, "buyer_confirm_request", "buyer");
+  }
+  if (changed) ctx.notify(p, "pickup_accepted", "shop");
+}
+
 function assign(ctx: Context, parcels: Parcel[], to: User | null, moving = new Set(parcels)) {
   const stops = to ? ctx.state.parcels.filter(p => assigned(p, to.id) && isOpen(p) && !moving.has(p)) : [];
   if (to && stops.length + parcels.length > (to.maxStops ?? Infinity)) fail("driver_full");
   let order = Math.max(0, ...stops.map(p => p.stopOrder ?? 0));
   for (const p of parcels) {
-    if (!assignmentAllowed(p)) fail("wrong_status", undefined, p.id);
     if (to && !inArea(to, p.buyer.areaId)) fail("area_unavailable");
     if (to && !fits(to, p)) fail("vehicle_not_allowed", undefined, p.id);
-    p.assignee = to ? { kind: "driver", userId: to.id } : { kind: "carrier" };
-    p.stopOrder = to ? ++order : null;
+    acceptPickup(ctx, p, to ? { kind: "driver", userId: to.id } : { kind: "carrier" }, to ? ++order : null);
   }
 }
 
@@ -72,15 +87,14 @@ function reviseWindow(ctx: Context, p: Parcel, window: DeliveryWindow) {
 }
 
 export const dispatch = {
-  confirmParcel(ctx, { parcelId, window }) {
-    const p = ctx.parcel(parcelId);
-    status(p, "submitted");
-    checkWindow(ctx, p, window);
-    p.status = "confirmed";
-    p.window = window;
-    ctx.event(p, "confirmed", { place: shopTown(ctx, p) });
-    ctx.notify(p, "pickup_accepted", "shop", { label: p.id });
-    ctx.notify(p, "buyer_confirm_request", "buyer");
+  cancelPickup(ctx, { parcelIds, reason }) {
+    for (const p of ctx.parcels(parcelIds)) {
+      if (p.assignee?.kind === "driver") {
+        const passes = p.offerPasses ??= [];
+        if (!passes.includes(p.assignee.userId)) passes.push(p.assignee.userId);
+      }
+      ctx.returnToBoard(p, "pickup_cancelled", reason?.trim() || undefined);
+    }
   },
   changeWindow(ctx, { parcelId, window }) {
     reviseWindow(ctx, ctx.parcel(parcelId), window);

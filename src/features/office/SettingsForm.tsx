@@ -30,7 +30,7 @@ export function SettingsForm({ view }: { view: "service" | "prices" }) {
       const openTo = value(data, "to");
       if (openFrom >= openTo) return setError(w.hoursError);
       submit({ type: "saveSettings", settings: {
-        ...settings, hub: { ...settings.hub, name: names(data, "hub") }, carrierName: names(data, "carrier"),
+        ...settings, carrierName: names(data, "carrier"),
         openFrom, openTo, workDays: data.getAll("day").map(Number), supportPhone: value(data, "support"),
       } });
     }
@@ -51,7 +51,6 @@ export function SettingsForm({ view }: { view: "service" | "prices" }) {
         </div>
       </> : <>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Names field="hub" value={settings.hub.name} en={w.hubEn} ar={w.hubAr} />
           <Names field="carrier" value={settings.carrierName} en={w.carrierEn} ar={w.carrierAr} />
           <Field label={t(w.support)}><PhoneInput name="support" required defaultValue={settings.supportPhone} /></Field>
         </div>

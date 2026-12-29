@@ -71,8 +71,6 @@ const drivers = ["driver-1"];
 const addresses: [string, string, string[]][] = [
   ["/dispatch", "Today", operators],
   ["/dispatch?view=map", "Today", operators],
-  ["/dispatch/pickups", "Today", operators],
-  ["/dispatch?view=hub", "Today", operators],
   ["/dispatch?driver=u-driver-1", "Karam", operators],
   ["/dispatch/manifest/u-driver-2", "Dana", operators],
   ["/dispatch/parcels", "Parcels", operators],

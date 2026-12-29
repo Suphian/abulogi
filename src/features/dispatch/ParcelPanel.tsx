@@ -7,7 +7,7 @@ import {
 import { PackagePhoto, PackagePhotoTrack } from "@/components/PackagePhoto";
 import { updateText } from "@/components/ParcelTrack";
 import { paymentWords } from "@/components/strings";
-import { driversFor, exceptionsFor, shopsFor, type LatLng, type Parcel } from "@/domain";
+import { driversFor, exceptionsFor, pickupOf, shopsFor, type LatLng, type Parcel } from "@/domain";
 import { contactText } from "@/domain/identity";
 import { buyerPayment } from "@/domain/money";
 import { buyerUrl, shopUrl } from "@/features/people/links";
@@ -101,7 +101,7 @@ function Person({ label, name, place, contact = {}, map, href, onSelect }: {
 export function useParcelView(p: Parcel) {
   const { state, actor, now, allowed, t } = useDispatch();
   const form = useParcelAction();
-  const shop = shopsFor(state, actor).find(shop => shop.id === p.shopId);
+  const shop = pickupOf({ shops: shopsFor(state, actor) }, p);
   const drivers = driversFor(state, actor);
   const paused = !!state.areas.find(area => area.id === p.buyer.areaId)?.paused;
   const exceptions = exceptionsFor(state, actor, now).filter(item => item.parcel.id === p.id);
@@ -147,7 +147,7 @@ export function ParcelSections({ view, onDriver, buyerDetails, shopDetails, chil
   const { buyer } = p;
   const place = [t(buyer.locality), say(buyer.landmark)].filter(Boolean).join(" · ");
   const origin = p.history.findLast(event => event.place &&
-    (event.holder?.kind === "driver" || event.holder?.kind === "carrier" || event.holder?.kind === "hub"))?.place;
+    (event.holder?.kind === "driver" || event.holder?.kind === "carrier"))?.place;
   const route = p.holder.kind === "shop" && shop ? t(w.pickupIn, { place: t(shop.address) })
     : origin ? t(w.from, { place: t(origin) }) : undefined;
   const key = driverKey(p.assignee);

@@ -38,9 +38,6 @@ test("find the COD order, and scan the merchant’s screen as the assigned drive
   await button(dialog, "Close").click();
   await switchPerson(page, "Hala");
   await page.goto("/dispatch/parcels/" + id);
-  await button(page, "Confirm order").click();
-  await dialog.getByLabel("Day", { exact: true }).fill("2026-12-27");
-  await button(dialog, "Save window").click();
   await assign(page, "Karam");
   await switchPerson(page, "Karam");
   await button(page, "Scan QR code").click();
@@ -50,28 +47,30 @@ test("find the COD order, and scan the merchant’s screen as the assigned drive
     .or(page.getByRole("dialog", { name: "Stop details" }));
   await expect(stop.getByText(id, { exact: true })).toBeVisible();
   await expect(stop).toContainText("Sample Buyer");
+  await expect(stop).toContainText("+970 56 900 0999");
   await expect(stop).toContainText("Opposite the sample shop");
   await expect(stop).toContainText("₪180");
   await expect(button(stop, "Show QR code")).toHaveCount(0);
   await expect(waiting).toBeVisible();
   await button(stop, "Picked up").click();
   await expect(waiting).toHaveCount(0);
-  await expect(merchant.getByText("Pickup confirmed", { exact: true })).toBeVisible();
+  await expect(merchant.getByText("Picked up", { exact: true })).toBeVisible();
   await button(stop, "Show QR code").click();
   const relay = page.getByRole("dialog", { name: "Parcel QR code" });
   await expect(relay.getByRole("img", { name: "Parcel QR code" })).toBeVisible();
   await expect(relay).toContainText(id);
   await expect(relay).not.toContainText("Sample Buyer");
   await button(relay, "Close").click();
-  await button(stop, "Drop at the hub").click();
-  await expect(button(stop, "Show QR code")).toHaveCount(0);
+  await button(stop, "Start delivery").click();
+  await expect(stop).toContainText("On the way");
+  await expect(button(stop, "Show QR code")).toBeVisible();
 });
 
-test("a driver's route preview has directions and leaves the route untouched on close", async ({ page }) => {
+test("a driver's trip preview has directions and leaves stop order untouched on close", async ({ page }) => {
   await offlineTiles(page);
   await start(page, "Karam");
-  await button(page, "Optimize route").click();
-  const dialog = page.getByRole("dialog", { name: "Optimize route" });
+  await button(page, "Optimize stops").click();
+  const dialog = page.getByRole("dialog", { name: "Optimize stops" });
   await expect(dialog.getByText(/km estimated/)).toBeVisible();
   await expect(dialog.getByRole("link", { name: "Navigate" }).first()).toHaveAttribute("href", /maps\/dir.*destination=/);
   await button(dialog, "Close").click();

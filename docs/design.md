@@ -6,10 +6,10 @@ Agreed on Dec 25, 2026. The approved picture of it is in `docs/design/`.
 
 ## What makes it this app
 
-- **The list is the product.** Parcels in single-line rows, grouped by where they are: On the way, At the hub, To pick up, Problems, Delivered. Group headers stick while you scroll, show a count and fold.
+- **The list is the product.** Parcels in single-line rows, grouped by where they are: Finding a driver, Pickup confirmed, Picked up, On the way, Problems, Delivered. Group headers stick while you scroll, show a count and fold.
 - **A panel beside the list.** Choosing a row keeps the list in place and opens that parcel or that driver next to it. It shows what was selected, where it is, whether it is on time and what to do next. On a phone the same thing opens as its own page.
 - **Today** switches between List, Map and Week. The map shows every driver and what waits at each place, with the same filters and the same panel.
-- **Orange means moving.** Orange is used only for things on the road: the status icon, the route, the progress bar. Never for buttons, links or decoration.
+- **Orange means moving.** Orange is used only for things on the road: the status icon, the trip, the progress bar. Never for buttons, links or decoration.
 - **The main button is ink on paper**: near-white on dark, near-black on light. One per screen.
 
 ## Color
@@ -39,9 +39,9 @@ One 16px circle that fills as the parcel moves, so progress reads without words.
 
 | | Shape |
 |---|---|
-| To check | dashed ring |
-| To pick up | empty ring |
-| At the hub | a third full, yellow |
+| Finding a driver | dashed ring |
+| Pickup confirmed | empty ring |
+| Picked up | a third full, yellow |
 | On the way | two thirds full, orange |
 | Delivered | solid green with a check |
 | Problem | solid red with a cross |
@@ -60,7 +60,7 @@ One 16px circle that fills as the parcel moves, so progress reads without words.
 The full parcel page uses the panel’s sections in the same order on phones and laptops, followed by Order and any other records. Use plain headings, aligned labels and short values. Keep every detail and contact row in view even when a value is missing. Use “Not set” for an unset time and “None” for an absent update.
 
 1. **Parcel ABU-1020** heads the panel with “Open parcel” and “…” for other actions. Below it, show a small photo or “Add photo”, the contents, a status pill and a Late pill when needed. A photo opens the gallery with names, times and stages.
-2. **Needs action** appears only when dispatch has a job to do. Name the problem or request in labeled rows. A shop question has “Question from” and “Message”, then one “Answer” button. Give a hold, failed attempt, claim, return, new day, missing driver or order to check the same treatment. Show the most urgent one first and give it one primary button.
+2. **Needs action** appears only when dispatch has a job to do. Name the problem or request in labeled rows. A shop question has “Question from” and “Message”, then one “Answer” button. Give a hold, failed attempt, claim, return, new day or missing driver the same treatment. Show the most urgent one first and give it one primary button.
 3. **Details** always has five rows. “Now with” names the actual holder. “Next step” names the move. “Delivery time” gives the promised window or actual delivery time. “Driver update” gives today’s latest message and its age. “Payment” pairs the buyer’s payment status with the amount, or says “Paid to shop” for prepaid orders. The full parcel page uses these same rows.
 4. **People** lists Driver, Buyer and Shop. Show “Not assigned” for a missing driver. Include the name, place, link and one contact button where available. The buyer’s contact options include the map.
 5. **Tracking** stays open everywhere. At 1440 × 900 the first part of the timeline should be visible for ABU-1020 without scrolling. The last completed step is current. Future steps are dotted.
@@ -74,13 +74,13 @@ The full parcel page uses the panel’s sections in the same order on phones and
 ## The day map
 
 - **Where to find it.** Choose Map in the Today switch or the Map tab on a phone.
-- **What is drawn:** drivers, and one counter for each place where parcels wait: a shop, the hub, a town. A town is drawn at its centre, never at a buyer's door.
-- **What stands out:** drivers, a red mark for a problem, a yellow clock for late, a dashed edge for parcels with no driver. Each also has words, so color is never the only sign. Routes stay grey until that driver is chosen.
+- **What is drawn:** drivers, and one counter for each place where parcels wait: a pickup place or a town. A town is drawn at its centre, never at a buyer's door.
+- **What stands out:** drivers, a red mark for a problem, a yellow clock for late, a dashed edge for parcels with no driver. Each also has words, so color is never the only sign. Trips stay grey until that driver is chosen.
 - **Choosing:** a driver opens the driver, a place with one parcel opens that parcel, a place with more opens its list. The Today filters decide what is drawn.
-- **Live:** drivers move along their routes, and a change made in another tab of the same browser shows at once. A changed counter draws one ring, once, and none when the device asks for less motion. The map does not move and the panel does not close under the person using them.
+- **Live:** drivers move along their trips, and a change made in another tab of the same browser shows at once. A changed counter draws one ring, once, and none when the device asks for less motion. The map does not move and the panel does not close under the person using them.
 - **How fresh:** each driver's name carries the age of the position. After 5 minutes it is drawn as old, with a dashed edge, a clock and "Last seen".
 - Positions are simulated and the map says so. The map credits stay visible, in small quiet text.
-- If the map cannot load, the routes, drivers and counters are still drawn, and the list shows the same parcels.
+- If the map cannot load, the trips, drivers and counters are still drawn, and the list shows the same parcels.
 
 ## Planning and follow-up
 

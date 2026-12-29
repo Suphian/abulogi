@@ -47,9 +47,9 @@ function Capacity({ data }: { data: Briefing }) {
       <Text tone="muted">{t(s.planned)}</Text>
       <Button variant="secondary" href="/dispatch?panel=areas">{t(s.areas)}</Button>
     </Row>
-    {data.areas.map(({ area, planned, capacity }) => <Row key={area.id} className="justify-between">
+    {data.areas.map(({ area, planned }) => <Row key={area.id} className="justify-between">
       <Text>{t(area.name)}</Text>
-      <Text tone={planned >= capacity ? "warn" : "ink"}><Ltr>{planned} / {capacity}</Ltr></Text>
+      <Text>{planned}</Text>
     </Row>)}
   </Stack>;
 }
@@ -79,8 +79,8 @@ function DetailRows({ view, data, open, roads }: {
     {parcels.map((p, i) => {
       const row = rows.get(p.id);
       const first = row?.checks[0];
-      const action = view === "atRisk" ? "changeWindow" : first === "order" ? "confirmParcel"
-        : first === "driver" ? "assignParcels" : first === "window" || first === "newDay" ? "changeWindow" : null;
+      const action = first === "driver" ? "assignParcels"
+        : view === "atRisk" || first === "window" || first === "newDay" ? "changeWindow" : null;
       return <Stack key={p.id} gap={1}>
         {i > 0 && <Divider />}
         <Row className="justify-between" gap={1}>
@@ -96,7 +96,7 @@ function DetailRows({ view, data, open, roads }: {
           {row.checks.map(key => <Tag key={key} tone="warn">{t(needs[key])}</Tag>)}
           {first === "access" && <Button variant="secondary" onClick={roads}>{t(b.roads)}</Button>}
           {row.canAct && action && <Button variant="secondary" onClick={() => open(p, action)}>
-            {t(action === "confirmParcel" ? s.confirm : action === "assignParcels" ? s.assign : s.change)}
+            {t(action === "assignParcels" ? s.assign : s.change)}
           </Button>}
           {row.canAct && row.checks.includes("reply") && !row.checks.includes("phone") && (p.buyer.phone
             ? <Button variant="quiet" href={"tel:" + p.buyer.phone}>{t(b.call)}</Button>

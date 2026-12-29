@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { create, dispatch, draft, driver, finance, fixture, proof, receipt, shop, user, window } from "./fixtures";
+import { create, dispatch, draft, driver, finance, fixture, proof, receipt, shop, user } from "./fixtures";
 import { execute } from "./index";
 import { codFor, customersFor, salesCsv, salesFor } from "./merchant";
 import { inspectionFor, lastDropOffFor } from "./merchantHistory";
@@ -75,7 +75,6 @@ describe("return inspection", () => {
   it.each(["sellable", "damaged", "missing"] as const)("handles a %s carrier return once", condition => {
     const f = fixture();
     f.run(shop, create);
-    f.run(dispatch, { type: "confirmParcel", parcelId, window });
     f.run(dispatch, { type: "assignParcels", parcelIds: [parcelId], assignee: { kind: "carrier" } });
     f.run(dispatch, { type: "markPickedUp", parcelId });
     f.run(dispatch, { type: "startReturn", parcelId, reason: "Exchange" });

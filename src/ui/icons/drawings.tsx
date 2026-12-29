@@ -420,13 +420,6 @@ export const drawings = {
       <Path d="m13 2.5-2.5 3.5 3 1.5-2 3" variants={redraw(0.2)} />
     </Group>
   ),
-  hub: (
-    <>
-      <path d="M18 21V10a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1v11" />
-      <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 1.132-1.803l7.95-3.974a2 2 0 0 1 1.837 0l7.948 3.974A2 2 0 0 1 22 8z" />
-      <Path d="M6 13h12 M6 17h12" variants={once({ y: [0, -3, 0.4, 0] }, 0.7)} />
-    </>
-  ),
 
   // Static Lucide artwork, with one shared press animation on the wrapper.
   checkpoint: { Icon: Construction },

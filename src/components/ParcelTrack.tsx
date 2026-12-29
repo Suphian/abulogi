@@ -21,12 +21,10 @@ function eventTitle(event: TrackEvent, lang: Lang) {
   if (event.update) return updateText(event.update, lang);
   const place = event.place?.[lang];
   if (place) {
-    const hub = /\bhub$/i.test(place) && !/^the /i.test(place);
     const text: Partial<Record<TrackEvent["type"], Text2>> = {
       picked_up: words.pickupFrom,
-      arrived_hub: words.arrivedAt,
-      out_for_delivery: hub ? words.leftHub : words.leftPlace,
-      return_started: hub ? words.leftHub : words.leftPlace,
+      out_for_delivery: words.leftPlace,
+      return_started: words.leftPlace,
       delivered: words.deliveredIn,
       returned: words.returnedTo,
     };
@@ -36,7 +34,6 @@ function eventTitle(event: TrackEvent, lang: Lang) {
   return parcelEventType[event.type][lang];
 }
 
-// Direct delivery can skip the hub. Only predict steps common to both paths.
 const delivery = [words.expectDeparture, words.expectDelivery];
 const expected: Record<ParcelStatus, Text2[]> = {
   submitted: [words.expectConfirm, words.expectPickup, ...delivery],

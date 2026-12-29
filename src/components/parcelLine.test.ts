@@ -24,15 +24,14 @@ function html(content: ReactNode) {
 
 describe.each(["en", "ar"] as const)("parcel list in %s", lang => {
   const options = { now, lang, drivers, shops };
-  it("groups collected parcels with moving ones without double-counting late rows", () => {
+  it("separates all six stages without double-counting late rows", () => {
     const groups = parcelGroups(board);
     expect(groups.map(g => g.title[lang])).toEqual(lang === "ar"
-      ? ["للمراجعة", "في الطريق", "في مركز الفرز", "للاستلام", "مشاكل", "تم التسليم"]
-      : ["To check", "On the way", "At the hub", "To pick up", "Problems", "Delivered"]);
-    expect(groups[1].parcels).toEqual([...board.onTheWay, ...board.collected]);
+      ? ["جارٍ البحث عن سائق", "تم تأكيد الاستلام", "تم الاستلام", "في الطريق", "مشاكل", "تم التسليم"]
+      : ["Finding a driver", "Pickup confirmed", "Picked up", "On the way", "Problems", "Delivered"]);
+    expect(groups[2].parcels).toEqual(board.collected);
     const ids = groups.flatMap(g => g.parcels.map(p => p.id));
     expect(ids.length).toBe(new Set(ids).size);
-    expect(parcelGroups({ ...board, toCheck: [] })[0].key).toBe("onTheWay");
   });
 
   it("labels contents, shop, town, driver, amount and time in the line", () => {
@@ -54,21 +53,20 @@ describe.each(["en", "ar"] as const)("parcel list in %s", lang => {
       .toBe(lang === "ar" ? "مدفوع" : "Paid");
   });
 
-  it("keeps waiting time and the hold reason visible together, and shows an empty avatar", () => {
+  it("keeps the hold reason visible, and shows an empty avatar", () => {
     const at = "2026-12-26T07:00:00Z";
     const sample: Parcel = {
-      ...parcel, status: "picked_up", holder: { kind: "hub" }, holderSince: at, assignee: null,
+      ...parcel, status: "submitted", holder: { kind: "shop" }, holderSince: at, assignee: null,
     };
-    expect(html(parcelLine(sample, options).icon)).toContain('data-shape="third"');
+    expect(html(parcelLine(sample, options).icon)).toContain('data-shape="dashed"');
     const line = parcelLine({ ...sample, hold: { reason: "road_closed", at, by: "demo" } }, options);
-    expect(html(line.tags)).toContain(lang === "ar" ? "2 س في المركز" : "2h at hub");
     expect(html(line.tags)).toContain(lang === "ar" ? "الطريق مغلق" : "Road closed");
     expect(html(line.icon)).toContain('data-shape="stopped"');
     expect(html(line.person)).toContain(lang === "ar" ? "بلا سائق" : "No driver");
   });
 
   it.each([
-    ["submitted", "dashed"], ["confirmed", "empty"], ["picked_up", "moving"], ["out_for_delivery", "moving"],
+    ["submitted", "dashed"], ["confirmed", "empty"], ["picked_up", "third"], ["out_for_delivery", "moving"],
     ["delivered", "done"], ["attempt_failed", "stopped"], ["returning", "back"], ["returned", "closed"], ["cancelled", "closed"],
   ] satisfies [ParcelStatus, string][])("maps %s to its distinct status shape", (status, shape) => {
     const line = parcelLine({ ...parcel, status }, options);

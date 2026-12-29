@@ -16,12 +16,12 @@ export const permissions: Record<Command["type"], Grant[]> = {
   assignBalance: finance, inspectReturn: shop, importOrders: shop,
   addParcelPhoto: [...transport, "admin", "merchant"],
   createParcel: shop, editParcel: shop, cancelParcel: shop, requestReturn: shop,
-  requestPickup: shop, openIssue: [...shop, ...dispatch],
-  confirmParcel: dispatch, changeWindow: dispatch, assignParcels: dispatch,
+  openIssue: [...shop, ...dispatch],
+  changeWindow: dispatch, assignParcels: dispatch,
   reorderStops: dispatch, applyPlan: dispatch, placeHold: dispatch, liftHold: dispatch, logContact: dispatch,
   scheduleRetry: dispatch, startReturn: dispatch, resolveIssue: dispatch,
   pauseArea: dispatch, resumeArea: dispatch, importCarrierReport: dispatch,
-  markPickedUp: transport, arriveAtHub: transport, startDelivery: transport,
+  markPickedUp: transport, cancelPickup: transport, startDelivery: transport,
   sendDriverUpdate: ["driver"], shareLocation: ["driver"], stopSharingLocation: ["driver"],
   completeDelivery: transport, recordPayment: [...finance, "driver"],
   reportFailure: transport, handBackReturn: transport, endShift: ["driver"],
@@ -85,7 +85,7 @@ export function seesParcel(state: AppState, user: User, p: Parcel) {
     (has(user, "driver") && assigned(p, user.id)) || shopOf(state, user)?.id === p.shopId;
 }
 
-// A driver may still have a stop on the run after the hub or buyer takes custody.
+// A driver may still have a stop on the run after the buyer takes custody.
 export function canUsePhotos(state: AppState, user: User, p: Parcel) {
   return managesArea(user, p.buyer.areaId) || shopOf(state, user)?.id === p.shopId ||
     (has(user, "driver") && assigned(p, user.id) && p.holder.kind === "driver" && p.holder.userId === user.id);
@@ -96,7 +96,7 @@ export function openedByShop(state: AppState, p: Parcel, issue: Issue) {
   return p.id === issue.parcelId && state.users.some(user => user.id === issue.openedBy && user.shopId === p.shopId);
 }
 
-/** An edited phone number rotates the private link. Never forward an old request to a new recipient. */
+/** Removing or replacing a contact rotates the private link. Never forward an old request to a new recipient. */
 export function currentBuyerIssue(state: AppState, issue: Issue) {
   if (issue.openedBy !== "buyer") return false;
   const token = state.parcels.find(p => p.id === issue.parcelId)?.buyerToken;
@@ -127,7 +127,7 @@ export function mayActOn(state: AppState, user: User, type: Command["type"], p: 
   if (grants.includes("driver") && has(user, "driver") && assigned(p, user.id)) return true;
   if (grants.includes("finance") && has(user, "finance", "owner")) return true;
   if (grants.includes("dispatcher") && dispatchScope(user, p.buyer.areaId)) {
-    return type === "arriveAtHub" || !grants.includes("driver") || p.assignee?.kind === "carrier";
+    return type === "cancelPickup" || !grants.includes("driver") || p.assignee?.kind === "carrier";
   }
   return false;
 }

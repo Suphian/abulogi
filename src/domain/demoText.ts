@@ -33,7 +33,6 @@ export const demoText = {
   ali: { en: "Ali", ar: "علي" },
   company: { en: "AbuLogi", ar: "أبو لوجي" },
   carrier: { en: "South Express", ar: "سريع الجنوب" },
-  hub: { en: "Hebron sorting hub", ar: "مركز الفرز في الخليل" },
   sameer: { en: "Sameer", ar: "سمير" },
   omar: { en: "Omar", ar: "عمر" },
   lina: { en: "Lina", ar: "لينا" },

@@ -82,7 +82,8 @@ function worksheet(rows: string[][], rtl: boolean) {
     '</t></is></c>').join("") + '</row>').join("");
   return strToU8('<worksheet xmlns="' + main + '"><sheetViews><sheetView workbookViewId="0" rightToLeft="' +
     Number(rtl) + '"><pane ySplit="1" topLeftCell="A2" state="frozen"/></sheetView></sheetViews>' +
-    '<cols><col min="1" max="10" width="22" customWidth="1"/></cols><sheetData>' + cells + '</sheetData></worksheet>');
+    '<cols><col min="1" max="' + rows[0].length + '" width="22" customWidth="1"/></cols><sheetData>' +
+    cells + '</sheetData></worksheet>');
 }
 
 export function workbook(names: string[], columns: string[], options: string[][], rtl: boolean) {

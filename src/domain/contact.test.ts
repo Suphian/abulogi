@@ -94,7 +94,7 @@ describe("buyer contacts", () => {
 describe("one person, whichever code was typed", () => {
   it("matches buyer pages, customers, search and conversations", () => {
     const f = parcels(...forms.map(phone => ({ phone })));
-    for (const p of f.s.parcels) f.run(dispatch, { type: "confirmParcel", parcelId: p.id, window });
+    f.run(dispatch, { type: "assignParcels", parcelIds: f.s.parcels.map(p => p.id), assignee: { kind: "driver", userId: driver } });
     expect(new Set(f.s.parcels.map(p => p.buyer.phone))).toEqual(new Set([phone]));
     expect(buyerProfileFor(f.s, user(dispatch), "ABU-2", f.now)!.open).toHaveLength(3);
     expect(customersFor(f.s, user(shop)).all.map(g => g.parcels.length)).toEqual([3]);
@@ -104,6 +104,18 @@ describe("one person, whichever code was typed", () => {
     f.run(dispatch, { type: "changeWindow", parcelId: "ABU-3", window: { ...window, from: "11:00" } });
     const buyers = conversationsFor(f.s, user(dispatch)).filter(t => t.kind === "buyer");
     expect(buyers).toHaveLength(1);
+  });
+
+  it("delivers a cancellation even when the same driver number uses another code", () => {
+    const f = parcels({ phone });
+    const parcelIds = ["ABU-1"];
+    f.run(dispatch, { type: "assignParcels", parcelIds, assignee: { kind: "driver", userId: driver } });
+    f.run(dispatch, { type: "cancelPickup", parcelIds });
+    const notice = f.s.messages.find(m => m.template === "pickup_cancelled_driver")!;
+    notice.to.address = "+972 " + notice.to.address.slice(1);
+    const inbox = (id: string) => conversationsFor(f.s, user(id)).flatMap(t => t.entries.map(e => e.id));
+    expect(inbox(driver)).toContain(notice.id);
+    expect(inbox(other)).not.toContain(notice.id);
   });
 
   it("signs in the same account, and will not invite it twice", () => {
@@ -133,7 +145,7 @@ describe("buyers without a phone", () => {
     ["email", { email: "buyer@example.test" }, ["buyer@example.test", "BUYER@", "example.test"]],
   ])("keeps pages, search, customers, messages and the manifest working with only %s", (_, contact, queries) => {
     const f = parcels(contact, contact, { phone });
-    for (const p of f.s.parcels) f.run(dispatch, { type: "confirmParcel", parcelId: p.id, window });
+    f.run(dispatch, { type: "assignParcels", parcelIds: f.s.parcels.map(p => p.id), assignee: { kind: "driver", userId: driver } });
     const ids = ["ABU-1", "ABU-2"];
     const view = buyerProfileFor(f.s, user(dispatch), "ABU-1", f.now)!;
     expect(view.open.map(p => p.id).sort()).toEqual(ids);
@@ -152,7 +164,6 @@ describe("buyers without a phone", () => {
     expect(threads.map(t => [...new Set(t.entries.flatMap(e => e.parcelIds))].sort())).toContainEqual(ids);
     expect(threads).toHaveLength(2);
     expect(threads.find(t => t.needsAnswer)!.entries.some(e => e.type === "message")).toBe(true);
-    f.run(dispatch, { type: "assignParcels", parcelIds: ids, assignee: { kind: "driver", userId: driver } });
     expect(manifestCsv(f.s, user(dispatch), driver, window.day)).toContain(address!);
   });
 
@@ -188,7 +199,7 @@ describe("the buyer's private link", () => {
     const { buyerToken } = f.parcel();
     f.run(shop, { type: "editParcel", parcelId: "ABU-1", draft: order(start) });
     expect(f.parcel().buyerToken).toBe(buyerToken);
-    f.run(dispatch, { type: "confirmParcel", parcelId: "ABU-1", window });
+    f.run(dispatch, { type: "assignParcels", parcelIds: ["ABU-1"], assignee: { kind: "driver", userId: driver } });
     f.run(dispatch, { type: "changeWindow", parcelId: "ABU-1", window: { ...window, from: "11:00" } });
     expect(f.s.messages.findLast(m => m.to.kind === "buyer")).toMatchObject({ to: { address: "+970569000002" }, channel: "whatsapp" });
     expect(conversationsFor(f.s, user(dispatch)).filter(t => t.kind === "buyer")).toHaveLength(1);

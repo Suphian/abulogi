@@ -21,26 +21,25 @@ interface Props {
 }
 
 export function StopsList({ day, selected, parcelsView, map, open }: Props) {
-  const { run, sections } = day;
+  const { sections } = day;
   const { t, say } = useLang();
   const options = useParcelOptions();
   const allowed = usePermission();
   const [choice, setChoice] = useState<{ key: string; ids: string[] }>({ key: "", ids: [] });
   const groups: LineGroup[] = [];
-  const visit = nextVisit(run, sections);
+  const visit = nextVisit(sections);
   let number = 0;
   let selecting = false;
 
   function group(key: string, title: string, shape: StateShape, parcels: Parcel[]) {
     if (!parcels.length) return;
     const pickup = key.startsWith("shop-");
-    const hub = key === "hub";
-    const route = pickup || hub || key === "deliveries" || key === "returns";
-    const action = pickup ? "markPickedUp" : hub ? "arriveAtHub" : "startDelivery";
-    const eligible = allowed(action) && route ? parcels.filter(p => pickup || hub || startable(p)) : [];
+    const route = pickup || key === "stops";
+    const action = pickup ? "markPickedUp" : "startDelivery";
+    const eligible = allowed(action) && route ? parcels.filter(p => pickup || startable(p)) : [];
     const checked = key === choice.key ? eligible.filter(p => choice.ids.includes(p.id)) : [];
     if (checked.length) selecting = true;
-    if (pickup || hub) number++;
+    if (pickup) number++;
     groups.push({
       key, title: checked.length ? t(words.selected) : title,
       count: checked.length || parcels.length, icon: <StateIcon shape={shape} />,
@@ -57,7 +56,7 @@ export function StopsList({ day, selected, parcelsView, map, open }: Props) {
         </Button>
       ),
       lines: parcels.map(parcel => {
-        if (route && !pickup && !hub) number++;
+        if (route && !pickup) number++;
         const { buyer, id } = parcel;
         const line = parcelLine(parcel, {
           ...options, selected: selected === id, onSelect: () => open(id),
@@ -67,14 +66,14 @@ export function StopsList({ day, selected, parcelsView, map, open }: Props) {
               ? [...checked.map(p => p.id), id] : checked.filter(p => p !== parcel).map(p => p.id) }),
           } : undefined,
         });
-        const reference = pickup || hub || parcelsView;
+        const reference = pickup || parcelsView;
         const paid = parcel.payment === "prepaid" || (parcel.status === "delivered" && !outstanding(parcel));
         return {
           ...line, key: id, person: undefined,
           title: <>{route && <span className="me-1"><Ltr>{t(words.number, { n: number })}</Ltr></span>}
             {reference && <span className="me-2 lg:hidden"><Ltr>{id}</Ltr></span>}
             {buyer.name ? <bdi>{say(buyer.name)}</bdi> : line.title}</>,
-          note: <>{parcel.fragile && <FragileNote />}{buyer.landmark
+          note: <>{parcel.fragile && <FragileNote />}{parcel.status === "returning" ? t(words.returns) : buyer.landmark
             ? <><span className="me-1 lg:hidden">{t(buyer.locality)}</span><bdi>{say(buyer.landmark)}</bdi></>
             : line.note}</>,
           meta: line.meta?.map(column => ({ ...column, phone: !buyer.landmark })),
@@ -85,10 +84,8 @@ export function StopsList({ day, selected, parcelsView, map, open }: Props) {
   }
 
   for (const { shop, parcels } of sections.pickups) group("shop-" + shop.id, t(shop.name), "empty", parcels);
-  group("hub", t(words.toHub), "third", sections.toHub);
-  group("deliveries", t(words.deliveries), sections.deliveries.some(p => p.status === "out_for_delivery")
-    ? "moving" : "third", sections.deliveries);
-  group("returns", t(words.returns), "back", sections.returns);
+  group("stops", t(words.stops), sections.stops.some(p => p.status === "out_for_delivery")
+    ? "moving" : "third", sections.stops);
   group("holds", t(words.onHold), "stopped", sections.holds);
   group("done", t(words.done), "done", sections.done);
   if (parcelsView) group("other", t(words.other), "closed", sections.other);

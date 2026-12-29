@@ -14,8 +14,8 @@ export const batch = {
   submit: { en: "Create {count} parcels", ar: "إنشاء الطرود ({count})" },
   created: { en: "Parcels created", ar: "تم إنشاء الطرود" },
   show: { en: "Show pickup QR codes", ar: "عرض رموز الاستلام" },
-  request: { en: "Request pickup for all", ar: "طلب استلام الكل" },
-  requested: { en: "Pickup requested", ar: "تم طلب الاستلام" },
+  asap: { en: "ASAP", ar: "في أقرب وقت" },
+  pickupFormat: { en: "Hebron time · YYYY-MM-DD HH:mm · Blank for ASAP", ar: "بتوقيت الخليل · YYYY-MM-DD HH:mm · اتركه فارغًا للاستلام في أقرب وقت" },
   sample: { en: "Preview sample orders", ar: "معاينة طلبات تجريبية" },
   list: { en: "Options", ar: "الخيارات" },
   sheet: { en: "Orders", ar: "الطلبات" },
@@ -39,6 +39,7 @@ export const headers = {
   size: { en: "Size", ar: "الحجم" },
   payment: { en: "Payment", ar: "الدفع" },
   amount: { en: "Amount", ar: "المبلغ" },
+  pickupAt: { en: "Pickup time", ar: "موعد الاستلام" },
 };
 export const sample = {
   first: { en: "Demo buyer A", ar: "مستلم تجريبي أ" },

@@ -1,14 +1,14 @@
-# Added after the spec (Dec 25, 2026)
+# Delivery requirements (Dec 28, 2026)
 
 These count as much as `spec.md`. Where they differ from the spec, these win.
 
-**First of all: at its core, this is logistics software.** Moving parcels comes first. For every parcel, the app must always answer four questions: where is it, who has it, what moves next, and will it be on time. Shop, buyer and money screens serve that.
+**Moving parcels comes first.** Every shipment shows where it is, who has it, what happens next and whether it will be on time.
 
-- One driver can pick a parcel up and another can deliver it, with the hub in between.
-- Every handoff is recorded: shop to driver, driver to hub, hub to driver, driver to buyer, and back again for returns.
-- Dispatch opens on the day's flow and each driver's run, not on a list of orders.
+- One shipment goes from one pickup place to one drop-off. One driver collects and delivers it. Dispatch can also assign the outside carrier.
+- Record the handoffs from the shop to the driver, then to the customer. A failed delivery stays with the same driver for an agreed retry or a signed return to the pickup place.
+- Today groups shipments under Finding a driver, Pickup confirmed, Picked up, On the way, Problems and Delivered. Previous bookmarks open the closest current view.
 
-1. **Tracking timeline for customers.** Customers know where a package is and where it left from. Buyers see it on their private page, and shops see it on the parcel. The spec had this as "later".
+1. **Tracking.** Buyers see the journey on their private page. Shops see the timeline on the parcel.
 2. **Payments, part payments and refunds.** The app accounts for when a person paid, paid part, or got money back. The office has one place that shows everything.
    - A driver can take part of the amount, with a reason. The rest stays open as a balance until it is paid or waived. Admins can turn part payment off.
    - Finance records refunds, with a reason. A refund after the shop was paid comes out of the shop's next payout.
@@ -21,9 +21,9 @@ These count as much as `spec.md`. Where they differ from the spec, these win.
 
 Reference for the functions, **not the look**: https://x.com/AdheebHameed/status/2136137892682735864. The look is in `design.md` and lives only in `src/ui`.
 
-- Dispatch sees drivers on a map, each on the route for their run: the part already driven and the part ahead. Parcels are counted at the place where they wait.
+- Dispatch sees each driver's trip, including completed and upcoming stops. Counts show where parcels wait. Maps and distance estimates start at the driver's last position or the middle of their stops.
 - Opening a driver shows their vehicle, their load, a way to call or message them, progress from start to end, whether they are on time, and the trip's history.
-- A driver sees their own route and next stop.
+- Drivers see their own trip and next stop.
 - Buyers and shops keep the tracking timeline. They never see other people's stops.
 - Positions are simulated in the prototype, and the screen says so.
 - Real routing later must know which roads drivers can actually use. Ordinary map routing does not.
@@ -45,20 +45,20 @@ Suphian looked at the first full version and found too many side features, which
 3. **Plan estimates are estimates.** They use straight-line distance with a road factor. They do not know about checkpoints or which roads a driver can use, and the screen says so.
 4. Before adding a feature, ask whether it helps move a parcel. If not, it goes in the feature map as Later.
 5. **The side panel reads in two seconds.** Suphian found it dense and hard to understand. It now shows what was clicked, where it is, whether it is on time and one next step. Tracking stays open. Extra actions are on the parcel’s page or in the menu. The rules are in `design.md`.
-6. **One map of the whole day.** Today can be read as a list or as a map: every driver, the hub, shops with pickups waiting, deliveries still to make, parcels with no driver, and what is late or a problem. It is a switch on Today, not a new menu item.
+6. **One map of the whole day.** Switch Today between the list and map. Both show drivers, pickup places, drop-offs by town, unassigned parcels, late work and problems.
 7. **The map is live, within one browser.** Drivers move by themselves, and a pickup, delivery, failed stop, new parcel or driver change made in another tab shows at once on the map and in the open panel. There is still no server, so nothing crosses to another device, and no real vehicle is tracked. Positions are simulated and labeled so.
 
 ## Parcel details and photos (Dec 26, 2026)
 
 - **The parcel panel** uses labeled rows in a fixed order. Needs action shows one dispatch task. Details, People and Tracking always follow. The full page shares Details.
-- **Tracking stays open** for dispatch, shops, buyers and the office. Buyer payments and refunds come from existing entries. Prepaid orders show “Paid to shop” after the order. At the door, delivery comes before payment. A remaining balance has a dotted step until it is paid or waived.
+- **Tracking stays open** for dispatch, shops, buyers and the office. Show prepaid items separately from delivery due. At the door, delivery comes before payment. A remaining balance has a dotted step until paid or waived. Each viewer sees only authorized payments and refunds.
 - **Shop payouts** stay on the separate money timeline. Tracking only shows payment amounts and times the viewer can already see.
 - **Package photos** are optional at pickup, at a stop, when finishing delivery and when reporting a problem. A picture taken before pickup stays in the tab until the scan. The driver holding the parcel, its own shop, dispatch in that area, admins and owners can add and see photos. Buyers cannot.
 - **Photos stay in this browser.** IndexedDB holds the resized JPEGs. The parcel records who added each picture, when and at which stage. Other tabs pick up the change. Resetting the demo clears saved pictures. The sample for ABU-1020 is labeled separately.
 
 ## Planning and follow-up (Dec 26, 2026)
 
-- **Week** on Today shows seven days starting Saturday. Choose a day or a driver to see parcels by delivery window. Late work, missing drivers, capacity problems and parcels without a time are visible.
+- **Week** on Today shows seven days starting Saturday. Choose a day or a driver to see delivery windows, late work and missing drivers.
 - **Parcels** has counted views for open, late, unassigned, money to collect and delivered this week. Sort and filter the list, remove one filter or clear them all. The URL keeps the view.
 - **Shop pages** open from a parcel or Settings → Shops. Dispatch, admins and owners see open parcels, requests and past parcels. The balance and Edit follow existing permissions. A shop changes its own contact name, phone, WhatsApp and usual parcel choices in **Shop settings**, behind the gear. A new parcel opens with those choices filled in. A half-typed parcel keeps what it had, and an existing parcel never changes. A new phone or WhatsApp number needs a code.
 - **Invoice numbers** come from AbuLogi (Dec 28): INV-1, INV-2 and so on, one above the shop’s highest. New parcel shows the number as text, not as a field to fill in. “Change” lets a shop type its own, which must be unused. A number never changes once the parcel exists.
@@ -69,11 +69,11 @@ Suphian looked at the first full version and found too many side features, which
 ## Paperless pickup and the daily run (Dec 28, 2026)
 
 - **Show QR code** on a merchant shipment opens a phone handoff. The QR contains only the parcel ID. An assigned driver scans it or enters the ID, checks the current details and confirms pickup. Scanning alone never moves a parcel. The driver can show the QR while holding it. For identical packages, check the invoice and take a pickup photo. Demo changes only reach other tabs in the same browser.
-- **Import orders** under New parcel accepts the first sheet of an Excel workbook or a CSV. Use the template, one unique invoice per parcel and up to 200 rows. Review the whole file before saving. Request pickup together and step through one code at a time.
+- **Import orders** under New parcel accepts the first sheet of an Excel workbook or a CSV. Use the template, one unique invoice per parcel and up to 200 rows. Review the whole file before saving. Saving publishes every row immediately. Show one QR code at a time. Leave the optional Pickup time column blank for immediate pickup or enter local Hebron time as YYYY-MM-DD HH:mm. Excel dates and ISO timestamps also work.
 - **Morning briefing** on Today and Problems links to scheduled work, open returns, driver capacity and expected cash on delivery.
 - **Readiness** shows missing directions, unconfirmed buyers, requests to move a delivery and other issues that need attention before departure.
 - **At risk** uses the planned travel time and current driver updates to estimate which promised windows may be missed.
-- **Road disruptions** groups reported and nearby stops. Dispatch reviews each selection and can resume stops with a shared delivery window. If there is no room for the whole group, every hold stays in place. Changes to routes need their own approval. Notices are simulated.
+- **Road disruptions** groups reported and nearby stops. Dispatch reviews each selection and can resume stops with a shared delivery window. If the revised window is invalid, every hold stays in place. Changes to stop order need their own approval. Notices are simulated.
 - **End shift** checks parcels still in the driver's custody alongside the receipts. Finish the stop or record the parcels staying with the driver, a reason and a handover date. Dispatch can follow up in Problems.
 - **Address reuse** offers the last successful drop-off for the same phone number at this shop. The merchant chooses whether to apply it.
 - **Payment follow-ups** in Money assign a collector and due date to a remaining balance. Due and overdue reminders clear when the balance is paid or waived.
@@ -84,7 +84,7 @@ Suphian looked at the first full version and found too many side features, which
 - **The shop says who may carry a parcel.** One line on the form, “Vehicle: Any”, opens six kinds: on foot, bicycle, motorbike, car, taxi and van. A large box always needs a car, a taxi or a van. The same rule is ready for heavy boxes.
 - **Fragile is a yes or no.** Nobody is asked what is inside. The shop, dispatch and the driver see a word and a picture. The buyer sees neither.
 - **The limit is real.** `fits(driver, parcel)` in `src/domain/vehicles.ts` is the one rule. Dispatch sees which drivers fit, Plan day follows it, and the screen says when nobody does. It adds to the area rule. A driver with no vehicle on file gets only parcels anyone may carry. The outside carrier is not limited.
-- **A change before pickup** that rules out the chosen driver takes them off the parcel, and the history says so. A parcel already with a driver stays there.
+- **A change before pickup** that rules out the chosen driver returns the shipment to Finding a driver. Record the removal and tell the shop and driver. The driver can qualify again without a cancellation on their record. A parcel already with a driver stays there.
 - **Staff set a driver’s vehicle** when they invite the driver, or later in Settings → People.
 
 ## Phone numbers and contacts (Dec 28, 2026)
@@ -101,3 +101,13 @@ Suphian looked at the first full version and found too many side features, which
 - **A driver** gives their name, vehicle and areas, then sees one waiting screen until an admin or owner approves the request in People. A declined driver can still be approved.
 - **Staff accounts stay by invitation.** An invited phone opens its invitation. A phone that already has an account goes to Sign in. One phone has one account.
 - **Nothing typed gets lost.** Unfinished details stay in this browser until the account exists. The steps never ask for a password.
+
+## One trip (Dec 28, 2026)
+
+- **Send at any hour.** Publish immediately, even for a scheduled pickup. Use the submission time for an immediate pickup. Reject a specified time in the past or more than 14 days ahead and mark the pickup time field. The window starts at pickup and ends three hours later or at 23:59 that day, whichever comes first. Use local time in Hebron.
+- **Finding a driver** (`submitted`) always has no assignee. Online drivers can accept or reject an offer. After five minutes without acceptance, tell the shop and suggest raising the fee when that could help.
+- **Pickup confirmed** (`confirmed`) always has an assignee. Driver acceptance and dispatch assignment both confirm pickup and send the shop a simulated `pickup_accepted` notice.
+- **Cancel pickup** is available to dispatch and the assigned driver until collection. The driver confirms separately from scanning. Record the cancellation, clear the assignment, return the shipment to the board and send the shop `pickup_cancelled_shop`. Skip that driver on future offers for this shipment.
+- **Shop edits** can change any shipment detail while waiting. The invoice remains its permanent reference. Once accepted, a shop can correct the customer's name, contact and directions including the destination pin. Changes to vehicle limits and fragile handling follow the rules above. Lock the pickup place and time, town, parcel size and weight and amounts. A shop cancellation before pickup closes the shipment and tells the assigned driver.
+- **Stops** group pickups by place first, followed by drop-offs in `stopOrder`. A driver records collection before starting delivery. Each delivery or return keeps the same driver.
+- **Prices** use whole agorot. A positive delivery fee goes to the driver. For a prepaid item with ₪20 delivery the customer pays ₪20. AbuLogi deducts ₪0.50 from the shop's next payout.

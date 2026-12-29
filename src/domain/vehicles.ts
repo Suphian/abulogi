@@ -46,14 +46,12 @@ export function checkedVehicle({ kind, name, plate }: Vehicle): Vehicle {
 
 /**
  * Something changed after a driver was chosen: the shop's limit, or the driver's vehicle.
- * A parcel they have not collected goes back to dispatch. One in their hands stays there.
+ * Reopen the pickup without counting a cancellation against the driver.
  */
 export function releaseMisfit(ctx: Context, p: Parcel) {
   const { assignee } = p;
   if (assignee?.kind !== "driver" || !assignmentAllowed(p)) return;
   const driver = ctx.state.users.find(u => u.id === assignee.userId);
   if (!driver || fits(driver, p)) return;
-  p.assignee = null;
-  p.stopOrder = null;
-  ctx.event(p, "unassigned");
+  ctx.returnToBoard(p, "unassigned");
 }

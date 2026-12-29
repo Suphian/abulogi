@@ -25,33 +25,17 @@ export function priorityRun(runs: RunView[]) {
 }
 
 export function boardParcels(board: DayBoard) {
-  return [...board.toCheck, ...board.toPickUp, ...board.collected, ...board.atHub.map(row => row.parcel),
+  return [...board.finding, ...board.confirmed, ...board.collected,
     ...board.onTheWay, ...board.problems, ...board.delivered];
 }
 
 export { assignmentAllowed as assignmentTarget } from "@/domain";
 
-export function checkInTarget(p: Parcel) {
-  return (p.holder.kind === "driver" || p.holder.kind === "carrier") &&
-    ["picked_up", "returning", "attempt_failed"].includes(p.status);
-}
-
-export function scanIds(value: string) {
-  return [...new Set(value.toUpperCase().split(/[\s,،;]+/).filter(Boolean))];
-}
-
 export function runHistory(run: RunView, parcels: Parcel[]) {
   const key = driverKey(run.who);
-  const history = parcels.flatMap(p => {
-    let previous: Parcel["holder"] | undefined;
-    return p.history.flatMap(e => {
-      // Dispatch can record the driver's hub arrival, even if another driver takes over later.
-      const broughtIn = e.type === "arrived_hub" && previous?.kind === "driver" && previous.userId === key;
-      if (e.holder) previous = e.holder;
-      return e.track === "parcel" && (e.by === key || broughtIn) && dayOf(new Date(e.at)) === run.day
-        ? [{ ...e, parcelId: p.id }] : [];
-    });
-  });
+  const history = parcels.flatMap(p => p.history
+    .filter(e => e.track === "parcel" && e.by === key && dayOf(new Date(e.at)) === run.day)
+    .map(e => ({ ...e, parcelId: p.id })));
   return history.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
 }
 

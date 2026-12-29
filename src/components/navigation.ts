@@ -25,8 +25,6 @@ export const destinations: Destination[] = [
   { href: "/dispatch/parcels", label: "find", icon: "parcelSearch", access: dispatch },
   { href: "/dispatch/exceptions", label: "exceptions", icon: "exceptions", access: dispatch },
   { href: "/dispatch?view=map", label: "map", parent: "route", icon: "map", access: dispatch },
-  { href: "/dispatch/pickups", label: "pickups", parent: "route", icon: "parcel", access: dispatch },
-  { href: "/dispatch?view=hub", label: "hub", parent: "route", icon: "hub", access: dispatch },
   { href: "/dispatch/import", label: "importReport", parent: "find", icon: "importReport", access: ["importCarrierReport"] },
 
   { href: "/office", label: "officeHome", icon: "office", access: ["inviteUser", "preparePayout", "approvePayout"] },

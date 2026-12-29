@@ -3,10 +3,9 @@
 import { useState } from "react";
 import { useParcelOptions } from "@/components";
 import { driversFor, type Parcel } from "@/domain";
-import { useLang } from "@/i18n";
-import { Button, Dialog, Field, GroupedList, Ltr, Notice, Select, Stack, Text, TextArea } from "@/ui";
+import { Button, Dialog, Field, GroupedList, Ltr, Notice, Select, Stack, Text } from "@/ui";
 import { driverChoices } from "./drivers/choices";
-import { driverKey, scanIds } from "./model";
+import { driverKey } from "./model";
 import { dispatchLine, Failure, ParcelIds, useDispatch, useSave } from "./shared";
 import { s } from "./strings";
 
@@ -53,26 +52,6 @@ export function Assignment({ parcels, current, staying = [], onClose, onSaved }:
             <Failure error={error} />
             <Button type="submit" disabled={!value}>{t(s.saveAssignment)}</Button>
           </>}
-        </Stack>
-      </form>
-    </Dialog>
-  );
-}
-
-export function HubScan({ ids, onClose, onSaved }: Close & { ids: string[] }) {
-  const { t } = useLang();
-  const { save, error, reset } = useSave(onSaved ?? onClose);
-  const [text, setText] = useState(ids.join("\n"));
-  const parcelIds = scanIds(text);
-  return (
-    <Dialog open title={t(s.arrived)} onClose={onClose} closeLabel={t(s.close)}>
-      <form onSubmit={event => { event.preventDefault(); save({ type: "arriveAtHub", parcelIds }); }}>
-        <Stack>
-          <Field label={t(s.ids)} hint={t(s.idsHint)}>
-            <TextArea dir="ltr" rows={5} value={text} required onChange={e => { reset(); setText(e.target.value); }} />
-          </Field>
-          <Failure error={error} />
-          <Button type="submit" disabled={!parcelIds.length}>{t(s.checkIn)}</Button>
         </Stack>
       </form>
     </Dialog>

@@ -43,7 +43,7 @@ function delay(v: Raw, lang: Lang, audience: "buyer" | "shop") {
     return { reason: (audience === "buyer" ? words.refusal : words.refused)[lang], next: words.stopped[lang] };
   }
   // Avoid disclosing payment problems or internal review flags.
-  const safe = ["no_money", "check_order"].includes(v.reason) ? words.review
+  const safe = v.reason === "no_money" ? words.review
     : v.reason === "area_paused" ? words.paused
     : audience === "buyer" && ["no_answer", "buyer_not_home"].includes(v.reason) ? words.noAnswer
     : reasons[v.reason];
@@ -83,6 +83,8 @@ export const templates: Record<MessageTemplate, Template> = {
     expiry: time(v.expiresAt, v.expiresAt, lang),
   })),
   pickup_accepted: message("pickup_accepted", (v, lang) => ({ window: windowText(v.window, lang) })),
+  pickup_cancelled_shop: message("pickup_cancelled_shop"),
+  pickup_cancelled_driver: message("pickup_cancelled_driver"),
   driver_assigned: message("driver_assigned", (v, lang) => {
     const windows = v.windows.split(", ");
     return {
@@ -119,12 +121,12 @@ export const templates: Record<MessageTemplate, Template> = {
   payout_overdue_finance: message("payout_overdue_finance", payout),
 };
 
-export function renderMessage(message: Message, lang: Lang) {
+export function renderMessage(message: Pick<Message, "template" | "values">, lang: Lang) {
   return templates[message.template](message.values, lang);
 }
 
 /** For one line in a list, where the help number at the end would only be cut off. */
-export function previewMessage(message: Message, lang: Lang) {
+export function previewMessage(message: Pick<Message, "template" | "values">, lang: Lang) {
   const text = renderMessage(message, lang), { support } = message.values;
   const end = support ? help(support, lang) : "";
   return end && text.endsWith(end) ? text.slice(0, -end.length) : text;

@@ -46,12 +46,12 @@ function Stops({ run }: { run: PlanRun }) {
         <Stack gap={1} className="min-w-0 flex-1">
           <Text>{[kind === "shop" ? t(copy.pickup) : kind === "return" ? t(copy.back) : null, t(name)]
             .filter(Boolean).join(" · ")}</Text>
-          {kind !== "hub" && <Row gap={2}>
+          <Row gap={2}>
             {parcelIds.map(id => <span key={id} className="inline-flex items-center gap-1">
               <Text tone="muted"><Ltr>{id}</Ltr></Text>
               {run.newParcelIds.includes(id) && <Tag tone="good">{t(copy.new)}</Tag>}
             </span>)}
-          </Row>}
+          </Row>
         </Stack>
         <Text tone={late ? "bad" : "muted"}>{late && t(copy.late)} <Ltr>{formatTime(at, lang)}</Ltr></Text>
       </li>

@@ -24,7 +24,6 @@ it("previews carrier-only scope, state errors and duplicate receipts before atom
   const f = fixture();
   for (const parcelId of ["ABU-1", "ABU-2", "ABU-3", "ABU-4"]) {
     f.run(shop, { ...create, submitKey: parcelId, draft: { ...draft, invoiceNumber: parcelId } });
-    f.run(dispatch, { type: "confirmParcel", parcelId, window });
     f.run(dispatch, { type: "assignParcels", parcelIds: [parcelId], assignee: parcelId === "ABU-4"
       ? { kind: "driver", userId: driver } : { kind: "carrier" } });
   }

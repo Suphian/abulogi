@@ -104,7 +104,7 @@ export const admin = {
     if (ctx.state.users.some(other => other !== u && other.phone && mobile(other.phone) === next.phone)) fail("contact_taken", "phone");
     ctx.audit("user", userId, numbers(u), numbers(next));
     // A new sign-in number ends every session. A new WhatsApp number does not.
-    if (u.phone !== next.phone) endSessions(ctx, u);
+    if (mobile(u.phone ?? "") !== next.phone) endSessions(ctx, u);
     Object.assign(u, next);
   },
   setVehicle(ctx, { userId, vehicle }) {
@@ -171,7 +171,6 @@ export const admin = {
     if (!isTime(settings.openFrom) || !isTime(settings.openTo) || settings.openFrom >= settings.openTo) {
       fail("missing_field", "openFrom");
     }
-    if (!validPoint(settings.hub.at)) fail("missing_field", "hub");
     if (![settings.maxAmountDueAgorot, settings.returnFeeAgorot, settings.payoutDueDays,
       ...Object.values(settings.sizeSurchargeAgorot)].every(isAmount)) fail("bad_amount");
     const old = ctx.state.settings;

@@ -1,16 +1,17 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
-  FragileMark, HolderText, MapLink, Money, ParcelStateIcon, PhoneLink, WindowText,
+  FragileMark, HolderText, MapLink, Money, ParcelStateIcon, PhoneLink, When, WindowText,
 } from "@/components";
 import { PackagePhoto } from "@/components/PackagePhoto";
-import { useActor, useAppState, useCurrentUser } from "@/data";
-import { shopsFor, type Parcel } from "@/domain";
-import { failureOwner, failureReason, holdReason, parcelSize, parcelStatus, useLang } from "@/i18n";
-import { Button, Dialog, Facts, Ltr, Notice, QrCode, Row, Stack, Text, Workspace } from "@/ui";
+import { useActor, useAppState, useCurrentUser, useRun } from "@/data";
+import { pickupOf, shopsFor, type Parcel } from "@/domain";
+import { errorText, failureOwner, failureReason, holdReason, parcelSize, parcelStatus, useLang } from "@/i18n";
+import { Button, Dialog, Divider, Facts, Ltr, Notice, PhoneNumber, QrCode, Row, Stack, Text, Workspace } from "@/ui";
 import { Icon } from "@/ui/icons";
-import { MissingStop, useStop } from "./driver";
+import { MissingStop, usePermission, useStop } from "./driver";
 import { Failure } from "./Failure";
 import { StopAction } from "./Move";
 import { destination, outstanding, ownParcel } from "./route";
@@ -49,18 +50,21 @@ export function StopDetail({ parcel }: { parcel: Parcel }) {
   const assigned = ownParcel(parcel, driverId);
   const inHand = parcel.holder.kind === "driver" && parcel.holder.userId === driverId;
   const state = useAppState();
-  const shop = shopsFor(state, useActor()).find(s => s.id === parcel.shopId);
+  const shop = pickupOf({ shops: shopsFor(state, useActor()) }, parcel);
   const target = assigned && destination(parcel);
-  const hub = state.settings.hub;
+  const allowed = usePermission();
   const amount = outstanding(parcel);
   const pickup = assigned && status === "confirmed";
   const failed = status === "attempt_failed" && parcel.attempts.at(-1);
   const facts = [
     { key: "parcel", label: t(words.parcel), value: <bdi>{say(parcel.contents)}</bdi> },
+    ...(pickup && parcel.pickupAt ? [
+      { key: "pickupAt", label: t(words.pickupAt), value: <When at={parcel.pickupAt} /> },
+    ] : []),
     ...(pickup ? [
       { key: "size", label: t(words.parcelSize), value: t(parcelSize[parcel.size]) },
       { key: "buyer", label: t(words.buyer), value: <Row gap={1}>
-        <bdi>{say(buyer.name)}</bdi><Ltr>{buyer.phone}</Ltr>
+        <bdi>{say(buyer.name)}</bdi>{buyer.phone && <PhoneNumber value={buyer.phone} />}
       </Row> },
       { key: "destination", label: t(words.pickupDestination), value: t(buyer.locality) },
     ] : []),
@@ -91,12 +95,7 @@ export function StopDetail({ parcel }: { parcel: Parcel }) {
         {parcel.fragile && <FragileMark />}
       </Row>
       {hold && <Notice tone="warn" title={t(holdReason[hold.reason])}>{hold.note && say(hold.note)}</Notice>}
-      {target === "hub" ? (
-        <Row>
-          <Text strong>{t(hub.name)}</Text>
-          <MapLink directions pin={hub.at} place={t(hub.name)}>{t(words.navigate)}</MapLink>
-        </Row>
-      ) : target === "shop" && shop ? (
+      {target === "shop" && shop ? (
         <Row>
           <PhoneLink phone={shop.phone}>{t(words.call)}</PhoneLink>
           <MapLink directions pin={shop.at} place={t(shop.address)}>{t(words.navigate)}</MapLink>
@@ -124,8 +123,34 @@ export function StopDetail({ parcel }: { parcel: Parcel }) {
             <StopAction parcel={parcel} />
             <Failure parcel={parcel} />
           </Stack>
+          {status === "confirmed" && allowed("cancelPickup") && <CancelPickup id={parcel.id} />}
         </>
       )}
     </Stack>
   );
+}
+
+function CancelPickup({ id }: { id: string }) {
+  const { t } = useLang();
+  const router = useRouter();
+  const run = useRun();
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState("");
+  function cancel() {
+    const result = run({ type: "cancelPickup", parcelIds: [id] });
+    if (!result.ok) return setError(t(errorText[result.error.code]));
+    router.replace("/driver");
+  }
+  return <>
+    <Divider />
+    <Button variant="quiet" onClick={() => { setError(""); setOpen(true); }}>{t(words.cancelPickup)}</Button>
+    {open && <Dialog open title={t(words.cancelQuestion)} onClose={() => setOpen(false)} closeLabel={t(words.close)}>
+      <Stack>
+        <Row><Ltr>{id}</Ltr><Text>{t(words.backOnBoard)}</Text></Row>
+        {error && <Notice tone="bad" title={error} />}
+        <Button onClick={() => setOpen(false)}>{t(words.keepPickup)}</Button>
+        <Button variant="secondary" onClick={cancel}>{t(words.cancelPickup)}</Button>
+      </Stack>
+    </Dialog>}
+  </>;
 }

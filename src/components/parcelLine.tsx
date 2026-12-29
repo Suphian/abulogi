@@ -14,14 +14,13 @@ import { Money } from "./format";
 import { screens, words } from "./strings";
 
 const shapes: Record<ParcelStatus, StateShape> = {
-  submitted: "dashed", confirmed: "empty", picked_up: "moving", out_for_delivery: "moving",
+  submitted: "dashed", confirmed: "empty", picked_up: "third", out_for_delivery: "moving",
   delivered: "done", attempt_failed: "stopped", returning: "back", returned: "closed", cancelled: "closed",
 };
 
 function stateIcon(parcel: Parcel, lang: Lang) {
-  const hub = parcel.status === "picked_up" && parcel.holder.kind === "hub";
-  const shape = parcel.hold ? "stopped" : hub ? "third" : shapes[parcel.status];
-  const label = parcel.hold ? shopLabelText.on_hold : hub ? screens.hub : parcelStatus[parcel.status];
+  const shape = parcel.hold ? "stopped" : shapes[parcel.status];
+  const label = parcel.hold ? shopLabelText.on_hold : parcelStatus[parcel.status];
   return <StateIcon shape={shape} label={label[lang]} />;
 }
 
@@ -89,10 +88,6 @@ export function parcelLine(parcel: Parcel, options: ParcelLineOptions): LineProp
   const { lang, now, shops, drivers, late, shop, ...interaction } = options;
   const tags = [];
   if (late) tags.push(<Tag key="late" tone="warn">{runTiming.late[lang]}</Tag>);
-  if (parcel.holder.kind === "hub") {
-    const minutes = Math.max(0, Math.floor((now.getTime() - Date.parse(parcel.holderSince)) / 60_000));
-    tags.push(<Tag key="hub">{translate(words.atHubFor, lang, { time: duration(minutes, lang) })}</Tag>);
-  }
   if (parcel.hold) tags.push(<Tag key="hold" tone="bad">{holdReason[parcel.hold.reason][lang]}</Tag>);
 
   const assigned = parcel.assignee;
@@ -120,15 +115,13 @@ type ParcelGroup = {
   key: string; title: Text2; shape: StateShape; parcels: Parcel[];
 };
 
-/** Collected parcels are already moving, even before their first hub scan. */
 export function parcelGroups(board: DayBoard): ParcelGroup[] {
-  const groups: ParcelGroup[] = [
-    { key: "toCheck", title: words.toCheck, shape: "dashed", parcels: board.toCheck },
-    { key: "onTheWay", title: runTiming.on_time, shape: "moving", parcels: [...board.onTheWay, ...board.collected] },
-    { key: "atHub", title: screens.hub, shape: "third", parcels: board.atHub.map(row => row.parcel) },
-    { key: "toPickUp", title: words.toPickUp, shape: "empty", parcels: board.toPickUp },
+  return [
+    { key: "finding", title: parcelStatus.submitted, shape: "dashed", parcels: board.finding },
+    { key: "confirmed", title: parcelStatus.confirmed, shape: "empty", parcels: board.confirmed },
+    { key: "collected", title: parcelStatus.picked_up, shape: "third", parcels: board.collected },
+    { key: "onTheWay", title: parcelStatus.out_for_delivery, shape: "moving", parcels: board.onTheWay },
     { key: "problems", title: screens.exceptions, shape: "stopped", parcels: board.problems },
     { key: "delivered", title: words.delivered, shape: "done", parcels: board.delivered },
   ];
-  return board.toCheck.length ? groups : groups.slice(1);
 }

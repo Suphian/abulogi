@@ -49,7 +49,7 @@ function ReviewStops({ group, resume, close }: Review & { close(): void }) {
       : { type: "placeHold", parcelId, reason: "road_closed", review }, { success: s.saved });
     if (result.ok) close();
     else if (result.error.field === "window") {
-      setWindowError(t(result.error.code === "area_full" ? errorText.area_full : b.checkTime));
+      setWindowError(t(b.checkTime));
     } else setError(t(result.error.field === "review" ? b.stale : errorText[result.error.code]));
   }
 
@@ -99,7 +99,7 @@ export function Roads({ data, change }: { data: Briefing; change(p: Parcel): voi
         </Row>
         {reported.map(p => <Row key={p.id} className="justify-between" gap={1}>
           <Button variant="quiet" href={parcelUrl(p.id)}><Stop parcel={p} /></Button>
-          {canAct && !area.paused && (candidates.includes(p) || held.includes(p)) &&
+          {canAct && !area.paused && (candidates.includes(p) || canReviseRoadStop(p)) &&
             <Button variant="secondary" onClick={() => change(p)}>{t(s.change)}</Button>}
         </Row>)}
         {canAct && !area.paused && <Row gap={2}>

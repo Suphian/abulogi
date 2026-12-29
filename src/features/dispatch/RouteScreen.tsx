@@ -11,14 +11,14 @@ import {
 } from "@/ui";
 import { useDesktop } from "@/ui/frame";
 import { Icon } from "@/ui/icons";
-import { Assignment, HubScan } from "./Assignment";
+import { Assignment } from "./Assignment";
 import { Areas, BoardFilter, EmptyAssignment, clearFilters } from "./BoardTools";
 import { BriefingBar } from "./briefing/BriefingBar";
 import { DayMap, useDayPlaces } from "./DayMap";
 import { ParcelPanel } from "./ParcelPanel";
 import { PlanPanel } from "./PlanPanel";
 import { DriversPanel, PlacePanel, RunPanel } from "./RunPanel";
-import { assignmentTarget, boardParcels, checkInTarget, driverKey, shiftDay } from "./model";
+import { assignmentTarget, boardParcels, driverKey, shiftDay } from "./model";
 import { visibleActions } from "./ParcelActions";
 import { mainAction } from "./panel";
 import { DayPicker, dispatchLine, navigate, useDispatchBoard } from "./shared";
@@ -41,16 +41,14 @@ function Board() {
   return <BoardList board={board} data={data} key={board.day} />;
 }
 
-type Popup = "filter" | "scan" | { assignment: Parcel[] };
+type Popup = "filter" | { assignment: Parcel[] };
 
 // Smaller laptops can open any panel, but start with room for all the columns.
 const roomForRun = "(min-width: 75rem)";
 const nothingChosen = { parcel: null, driver: null, place: null, panel: null };
 
-// "view" holds the map, and the hub list of older links. On the map the hub is a chip.
 function viewParams(map: boolean, chip: string | null | undefined) {
-  if (map) return { view: "map", chip: !chip || chip === "all" ? null : chip };
-  return { view: chip === "hub" ? "hub" : null, chip: !chip || chip === "hub" || chip === "all" ? null : chip };
+  return { view: map ? "map" : null, chip: !chip || chip === "all" ? null : chip };
 }
 function watchWidth(update: () => void) {
   const media = window.matchMedia(roomForRun);
@@ -70,7 +68,6 @@ function BoardList({ board, data }: {
   const [popup, setPopup] = useState<Popup>();
   const area = params.get("area"), shop = params.get("shop"), courier = params.get("courier");
   const map = params.get("view") === "map";
-  const chip = params.get("view") === "hub" ? "hub" : params.get("chip") ?? "all";
   const hidden = (params.get("hide") ?? "").split(",").filter(Boolean);
   const filterCount = [area, shop, courier, hidden.length].filter(Boolean).length;
   const late = new Set(board.late.map(p => p.id));
@@ -80,12 +77,11 @@ function BoardList({ board, data }: {
       && (!shop || p.shopId === shop) && (!courier || driverKey(p.assignee) === courier)) }));
   const filters = [
     { value: "all", title: s.all, match: () => true },
-    { value: "pickups", title: s.pickups, match: (_p: Parcel, key: string) => key === "toCheck" || key === "toPickUp" },
-    { value: "hub", title: s.hub, match: (_p: Parcel, key: string) => key === "atHub" },
+    { value: "pickups", title: s.pickups, match: (_p: Parcel, key: string) => key === "finding" || key === "confirmed" },
     { value: "late", title: runTiming.late, match: (p: Parcel) => late.has(p.id) },
     { value: "free", title: s.noDriver, match: (p: Parcel) => free.has(p.id) },
   ];
-  const match = filters.find(f => f.value === chip)?.match ?? filters[0].match;
+  const { value: chip, match } = filters.find(f => f.value === params.get("chip")) ?? filters[0];
   const shown = groups.map(group => ({
     ...group, parcels: group.parcels.filter(p => match(p, group.key)),
   })).filter(group => group.parcels.length);
@@ -94,20 +90,16 @@ function BoardList({ board, data }: {
     return { value, label: [t(title), count].join(" ") };
   });
   const listed = shown.flatMap(group => group.parcels);
-  const places = useDayPlaces(listed, chip === "all" && !filterCount);
+  const places = useDayPlaces(listed);
   const side = useBoardSide(board, places, wide, data);
   const compact = desktop && !!side.panel && !wide;
   const quickFilters = (desktop && !compact) || chip === "late" || chip === "free" ? choices
     : choices.filter(({ value }) => value !== "late" && value !== "free");
-  const selected = map ? [] : listed.filter(p => checked.includes(p.id));
-  const assignable = selected.filter(assignmentTarget);
-  const delivery = assignable.filter(p => p.holder.kind === "hub");
-  const scans = selected.filter(checkInTarget);
+  const selected = map ? [] : listed.filter(p => checked.includes(p.id) && assignmentTarget(p));
   const planning = params.get("panel") === "plan" && allowed("applyPlan");
   const selectDriver = () => navigate({ ...nothingChosen, driver: "all" });
   const areas = () => navigate({ ...nothingChosen, panel: "areas" });
   const choose = (changes: Record<string, string | null>) => navigate({ ...nothingChosen, ...changes });
-  const scan = () => setPopup("scan");
   const assign = (parcels: Parcel[]) => setPopup({ assignment: parcels });
   function filter(changes: Record<string, string | null>) {
     setChecked([]);
@@ -117,8 +109,6 @@ function BoardList({ board, data }: {
   function saved() { close(); setChecked([]); }
   const changeDay = (value: string) => navigate({ day: value, parcel: null });
   const menu = [
-    ...(allowed("arriveAtHub") ? [{ key: "scan", title: t(s.arrived), onChoose: scan }] : []),
-    { key: "queue", title: t(s.pickupQueue), onChoose: () => router.push("/dispatch/pickups") },
     { key: "areas", title: t(s.areas), onChoose: areas },
     { key: "drivers", title: t(s.drivers), onChoose: selectDriver },
     ...(allowed("createParcel") ? [{ key: "new", title: t(s.newParcel), onChoose: () => router.push("/shop/new") }] : []),
@@ -128,7 +118,6 @@ function BoardList({ board, data }: {
       ...(day !== today ? [{ key: "today", title: t(s.today), onChoose: () => changeDay(today) }] : []),
     ] : []),
   ];
-  const primaryDelivery = delivery.length > 0 && delivery.length === selected.length;
   const switcher = <ViewSwitch value={map ? "map" : "list"} compact={!desktop || compact}
     onChange={value => value === "week"
       ? choose({ ...clearFilters, view: "week", week: day === today ? null : day, day: null })
@@ -143,9 +132,8 @@ function BoardList({ board, data }: {
         {!selected.length ? allowed("applyPlan") &&
           <Button disabled={planning} variant={planning || side.acting ? "secondary" : "primary"} icon={<Icon name="route" />}
             onClick={() => navigate({ panel: "plan" })}>{t(s.planDay)}</Button>
-          : !!scans.length && !assignable.length ? <Button onClick={scan}>{t(s.arrived)}</Button>
-          : allowed("assignParcels") && <Button onClick={() => assign(assignable)}>
-            {t(primaryDelivery ? s.assignDelivery : s.assign)}{assignable.length > 0 && <span aria-hidden>{assignable.length}</span>}
+          : allowed("assignParcels") && <Button onClick={() => assign(selected)}>
+            {t(s.assign)}{selected.length > 0 && <span aria-hidden>{selected.length}</span>}
           </Button>}
       </>}
       bar={!selected.length ? <>
@@ -162,9 +150,6 @@ function BoardList({ board, data }: {
         {day === today && <BriefingBar />}
       </> : <Row gap={1} className="w-full">
           <Text strong>{t(s.selected)} {selected.length}</Text>
-          {delivery.length > 0 && !primaryDelivery &&
-            <Button variant="secondary" onClick={() => assign(delivery)}>{t(s.assignDelivery)}</Button>}
-          {!!scans.length && !!assignable.length && <Button variant="secondary" onClick={scan}>{t(s.arrived)}</Button>}
           <IconButton className="ms-auto" label={t(s.clearSelection)} icon={<Icon name="close" />} onClick={() => setChecked([])} />
         </Row>}
       side={side.panel}>
@@ -187,11 +172,10 @@ function BoardList({ board, data }: {
           startsClosed: group.key === "delivered" && shown.length > 1,
           lines: group.parcels.map(p => {
             const canAssign = allowed("assignParcels") && assignmentTarget(p);
-            const canCheck = allowed("arriveAtHub") && checkInTarget(p);
             const line = dispatchLine(p, {
               ...options, late: late.has(p.id), selected: side.selected === p.id,
               onSelect: () => choose({ parcel: p.id }),
-              check: canAssign || canCheck ? {
+              check: canAssign ? {
                 label: t(s.select, { id: p.id }), checked: checked.includes(p.id),
                 onChange: yes => {
                   if (planning) navigate({ panel: null }, true);
@@ -200,8 +184,8 @@ function BoardList({ board, data }: {
               } : undefined,
             });
             if (compact) line.end = undefined;
-            if (!desktop && (group.key === "toPickUp" || group.key === "atHub" || group.key === "toCheck")) {
-              const shop = group.key === "toCheck";
+            if (!desktop && (group.key === "confirmed" || group.key === "finding")) {
+              const shop = group.key === "finding";
               const name = shop ? options.shops?.find(item => item.id === p.shopId)?.name
                 : options.drivers?.find(driver => driver.id === driverKey(p.assignee))?.name;
               const role = shop ? s.shop : !p.assignee ? s.noDriver : p.assignee.kind === "carrier" ? s.carrier : s.driver;
@@ -220,7 +204,6 @@ function BoardList({ board, data }: {
           }),
         }))} />}
       {popup === "filter" && <BoardFilter board={board} chip={chip} options={choices} onClose={close} onApply={filter} />}
-      {popup === "scan" && <HubScan ids={scans.map(p => p.id)} onClose={close} onSaved={saved} />}
       {typeof popup === "object" && <Assignment parcels={popup.assignment} onClose={close} onSaved={saved} />}
     </Workspace>
   );
@@ -234,7 +217,8 @@ function useBoardSide(board: DayBoard, places: readonly DayPlace[], wide: boolea
   const toast = useToast();
   const id = params.get("parcel");
   const driver = params.get("driver");
-  const spot = params.get("place");
+  const placeKey = params.get("place");
+  const spot = placeKey?.startsWith("shop:") || placeKey?.startsWith("town:") ? placeKey : null;
   const mode = params.get("panel");
   const chosen = { parcel: id, driver, place: spot };
   const close = () => navigate({ ...nothingChosen, panel: "closed" }, true);

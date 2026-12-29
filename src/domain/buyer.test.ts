@@ -17,7 +17,7 @@ it("keeps the original time until dispatch accepts a new day, then asks for avai
   expect(page().reply.state).toBe("confirmed");
   const day = "2026-12-26";
   f.run(buyer, { type: "buyerReschedule", preferredDay: day, note: "After ten" });
-  expect(page().window).toEqual(window);
+  expect(page().window).toEqual({ ...window, from: "12:00", to: "15:00" });
   expect(pending()).toBe(true);
   f.run(dispatch, { type: "changeWindow", parcelId, window: { ...window, day } });
   expect(pending()).toBe(false);
@@ -41,7 +41,7 @@ it("keeps support questions separate from complaints and notifies the buyer priv
   expect(issuesFor(f.s, user(shop))).toEqual([]);
   expect(page().support).toMatchObject([{ note: question.note, status: "open" }]);
   const issueId = issuesFor(f.s, user(dispatch)).find(i => i.kind === "help")!.id;
-  const resolution = "Yes, at the hub";
+  const resolution = "Yes, with the driver";
   f.run(dispatch, { type: "resolveIssue", issueId, resolution });
   expect(page().support[0]).toMatchObject({ resolution, resolvedAt: f.now.toISOString() });
   expect(page().complaints).toMatchObject([{ note: "Wrong item", status: "open" }]);

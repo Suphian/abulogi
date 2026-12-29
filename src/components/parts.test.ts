@@ -122,7 +122,7 @@ describe("shared parcel components", () => {
     };
     expect(render(createElement(HolderText, { parcel }))).toBe("With " + driver.name.en);
     expect(render(createElement(HolderText, { parcel, shop: true }))).toBe("With the driver");
-    expect(render(createElement(NextStepText, { parcel }))).toBe("Take to the hub");
+    expect(render(createElement(NextStepText, { parcel }))).toBe("Start delivery");
   });
 
   it("separates paid, outstanding, waived and refunded amounts", () => {

@@ -144,7 +144,7 @@
 .caption strong { color: var(--map-ink); font-weight: 550; }
 .detail { color: var(--color-secondary); font-weight: var(--font-weight-body); }
 
-/* A counter: how many parcels wait at a shop, at the hub or in a town. */
+/* A counter: how many parcels wait at a shop or in a town. */
 .place { z-index: 1; }
 .place[data-kind="area"] {
   background: radial-gradient(circle closest-side, var(--map-soft) 96%, transparent);
@@ -167,7 +167,6 @@
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
-.place[data-icon="hub"] .counter { background: var(--map-ink); color: var(--map-paper); }
 .place[data-open] .counter { border-style: dashed; }
 .place[data-alert="warn"] .counter { border-color: var(--map-warn); }
 .place[data-alert="bad"] .counter { border-color: var(--map-bad); }

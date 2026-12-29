@@ -31,11 +31,13 @@ it("opens with parcel status and exposes tracking, notifications, reply and serv
   expect(html).toContain('href="#support"');
   expect(html).toContain('href="tel:' + f.s.settings.supportPhone + '"');
   const visible = html.replace(/<[^>]*>/g, "");
-  expect(visible).toMatch(/Out for delivery.*10:00–13:00.*Due on delivery.*₪150.*Shoes.*Khutwa Shoes.*ABU-1/);
-  expect(visible).toMatch(/Out for delivery.*Delivery notifications.*Confirm availability.*Reschedule delivery/);
+  expect(visible).toContain("For help, call +970 59 900 0000.");
+  expect(visible).not.toContain(f.s.settings.supportPhone);
+  expect(visible).toMatch(/On the way.*12:00–15:00.*Due on delivery.*₪150.*Shoes.*Khutwa Shoes.*ABU-1/);
+  expect(visible).toMatch(/On the way.*Delivery notifications.*Confirm availability.*Reschedule delivery/);
   expect(visible).toMatch(/Tracking history.*Message support.*Submit a complaint.*Rate service/);
   f.run(buyer(), { type: "buyerReschedule", preferredDay: "2026-12-26" });
-  expect(summary()).toMatch(/Original time.*10:00–13:00/);
+  expect(summary()).toMatch(/Original time.*12:00–15:00/);
   expect(page()).toContain("awaiting confirmation");
   expect(page()).toContain("Keep the original time");
 });
@@ -67,7 +69,7 @@ it("keeps the handoff time and outstanding balance separate from later payments"
   f.run(finance, { type: "recordPayment", parcelId,
     receipt: { ...receipt, amountAgorot: 5000, method: "electronic", number: "PRIVATE" } });
   expect(summary()).toMatch(/Delivered.*12:00.*Balance due.*₪0/);
-  expect(summary()).not.toMatch(/10:00–13:00|12:10/);
+  expect(summary()).not.toMatch(/12:00–15:00|12:10/);
   expect(page()).not.toMatch(/Private note|PRIVATE/);
 });
 

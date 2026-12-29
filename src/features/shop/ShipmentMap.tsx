@@ -1,7 +1,7 @@
 "use client";
 
 import { words as shared } from "@/components/strings";
-import { shopsFor, type Parcel } from "@/domain";
+import { pickupOf, shopsFor, type Parcel } from "@/domain";
 import { townPins } from "@/domain/places";
 import { useLang } from "@/i18n";
 import { LiveMap, type MapPoint } from "@/ui/map";
@@ -13,7 +13,7 @@ export function ShipmentMap({ parcel }: { parcel: Parcel }) {
   const { lang, t } = useLang();
   const { state, actor } = useShop();
   const { buyer } = parcel;
-  const shop = shopsFor(state, actor).find(item => item.id === parcel.shopId);
+  const shop = pickupOf({ shops: shopsFor(state, actor) }, parcel);
   const area = state.areas.find(item => item.id === buyer.areaId);
   const destination = buyer.mapPin ?? townPins[buyer.locality.en] ?? area?.center;
   const points: MapPoint[] = [];

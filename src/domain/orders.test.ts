@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { dispatch, draft, fixture, shop, user } from "./fixtures";
-import { maxOrders, previewOrders } from "./orders";
+import { importedPickup, maxOrders, previewOrders } from "./orders";
 
 it("previews with merchant rules, then saves the whole file exactly once", () => {
   const f = fixture();
@@ -20,3 +20,33 @@ it("previews with merchant rules, then saves the whole file exactly once", () =>
   f.blocked(shop, order, "duplicate_invoice");
   expect(f.s.nextParcelNumber).toBe(3);
 });
+
+it("reads equivalent Excel, Hebron and zoned dates without relying on the device clock", () => {
+  for (const cell of ["46382.697916666664", "2026-12-26 16:45", "2026-12-26T14:45Z", "2026-12-26T16:45:00+02:00"]) {
+    expect(importedPickup(cell)).toBe("2026-12-26T14:45:00.000Z");
+  }
+  expect(importedPickup("2026-07-01 16:45")).toBe("2026-07-01T13:45:00.000Z");
+  expect(importedPickup("2026-02-30 16:45")).toBeNull();
+});
+
+it("puts blank and scheduled pickups on the board at once using local delivery windows", () => {
+  const f = fixture();
+  const rows = [{ ...draft, pickupAt: " " }, { ...draft, invoiceNumber: "Bulk-2", pickupAt: "2026-12-26 22:30" }];
+  expect(previewOrders(f.s, user(shop), rows, f.now)).toEqual([null, null]);
+  f.run(shop, { type: "importOrders", rows });
+  expect(f.s.parcels).toMatchObject([
+    { status: "submitted", assignee: null, window: { day: "2026-12-25", from: "12:00", to: "15:00" } },
+    { status: "submitted", assignee: null, pickupAt: "2026-12-26T20:30:00.000Z",
+      window: { day: "2026-12-26", from: "22:30", to: "23:59" } },
+  ]);
+  expect(f.parcel().pickupAt).toBeUndefined();
+});
+
+it.each(["bad", "2026-12-26 25:00", "2026-12-25 11:59", "2027-01-08T10:01:00Z"])(
+  "reports invalid pickup %s on its row and saves none of the batch", pickupAt => {
+    const f = fixture();
+    const rows = [draft, { ...draft, invoiceNumber: "Bulk-2", pickupAt }];
+    expect(previewOrders(f.s, user(shop), rows, f.now)).toEqual([null, { code: "bad_pickup_time", field: "pickupAt" }]);
+    f.blocked(shop, { type: "importOrders", rows }, "bad_pickup_time");
+    expect(f.s.parcels).toHaveLength(0);
+  });

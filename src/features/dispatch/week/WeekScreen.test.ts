@@ -19,15 +19,15 @@ function render(query: string) {
   return renderToStaticMarkup(createElement(LanguageProvider, null, createElement(RouteScreen)));
 }
 
-it("renders seven selectable dates, a day off and one unscheduled group", () => {
+it("renders seven selectable dates, a day off and no missing windows", () => {
   const result = render("view=week");
   expect(result.match(/<time dateTime=/gi)).toHaveLength(7);
   expect(result).toContain('aria-current="date"');
   expect(result).toContain("Day off");
   expect(result).toContain("Driver Karam");
   expect(result).toContain("No driver");
-  expect(result).toContain('aria-label="No time set"');
-  expect(result).toContain("ABU-1031");
+  expect(result).not.toContain('aria-label="No time set"');
+  expect(result).not.toContain("ABU-1031");
   expect(result).not.toContain("ABU-1020");
   expect(result).not.toMatch(/[\u0621-\u064a]/);
 });
@@ -38,7 +38,7 @@ it("shows a driver's day in Arabic with Western digits and no English demo names
     const page = render("view=week&day=2026-12-25&courier=u-driver-1");
     const words = page.replace(/<[^>]+>/g, " ").replace(/ABU-\d+/g, "");
     expect(words).toContain("السائق كرم");
-    expect(words).toContain("10:00–14:00");
+    expect(words).toContain("11:00–14:00");
     expect(words).not.toMatch(/[a-z٠-٩]/i);
   } finally {
     vi.unstubAllGlobals();
@@ -47,7 +47,7 @@ it("shows a driver's day in Arabic with Western digits and no English demo names
 
 it("uses the URL to render the exact driver and time windows", () => {
   const result = render("view=week&day=2026-12-25&courier=u-driver-1");
-  expect(result).toContain("10:00–14:00");
+  expect(result).toContain("11:00–14:00");
   expect(result).toContain("ABU-1020");
   expect(result).not.toContain("ABU-1021");
   expect(result).not.toContain("ABU-1031");

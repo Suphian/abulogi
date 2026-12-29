@@ -14,7 +14,9 @@ export function orders(rows: SheetRow[], areas: Area[]) {
   const header = first?.fields.map(s => s.trim().toLowerCase()) ?? [];
   const positions = Object.fromEntries(columns.map(([key, names]) =>
     [key, header.findIndex(value => matches(value, names))]));
-  if (first?.bad || columns.length !== header.length || Object.values(positions).includes(-1)) {
+  // A sheet from the original template has no pickup column. Every row is ASAP.
+  const expected = columns.length - Number(positions.pickupAt === -1);
+  if (first?.bad || expected !== header.length || columns.some(([key]) => key !== "pickupAt" && positions[key] === -1)) {
     throw new Error("Missing column");
   }
   return rest.map(({ line, fields, bad }) => {
@@ -32,13 +34,14 @@ export function orders(rows: SheetRow[], areas: Area[]) {
     const amount = parseShekels(westernDigits(get("amount"))) ?? NaN;
     const draft: ParcelDraft = {
       invoiceNumber: get("invoice"), contents: get("contents"), size,
+      pickupAt: westernDigits(get("pickupAt")) || undefined,
       // Read like the form's number, so one that lost its 0 or + in Excel still works.
       buyer: { name: get("name"), phone: get("phone"), areaId: area?.id ?? "", landmark: get("landmark"),
         locality: town ?? { en: "", ar: "" } },
       payment: cod ? "on_delivery" : "prepaid", amountDueAgorot: cod ? amount : 0,
       prepaidAgorot: prepaid ? amount : undefined,
     };
-    const problem = bad || fields.length > columns.length ? batch.malformed :
+    const problem = bad || fields.length > header.length ? batch.malformed :
       !town ? batch.badTown : !["small", "medium", "large"].includes(size) ? batch.badSize :
         !cod && !prepaid ? batch.badPayment : null;
     return { draft, line, problem };

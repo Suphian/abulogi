@@ -21,7 +21,7 @@ for (const lang of ["en", "ar"] as const) {
       }
     }
     await checkAction();
-    await expect(page.getByRole("button", { name: /^(Inventory|المخزون)$/ })).toHaveCount(0);
+    await expect(page.locator('.ui-overview button[aria-haspopup="dialog"]')).toHaveCount(2);
     await page.goto("/shop/shipments");
     await checkAction();
     await page.getByRole("searchbox").fill("no-such-shipment");

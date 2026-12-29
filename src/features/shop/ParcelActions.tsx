@@ -8,7 +8,6 @@ import { errorText, issueTopic, useLang } from "@/i18n";
 import { Button, Dialog, Field, Ltr, Notice, Row, Select, Stack, Text, TextArea } from "@/ui";
 import { Icon } from "@/ui/icons";
 import { pickupQrPath } from "./pickupQr";
-import { pickupAvailable } from "./presentation";
 import { ReturnInspection } from "./returns/ReturnInspection";
 import { inspection } from "./returns/strings";
 import { shipmentPath, useShop } from "./shop";
@@ -19,12 +18,8 @@ type Action = "cancel" | "askReturn" | "help" | "claim";
 export function ParcelActions({ parcel, panel }: { parcel: Parcel; panel?: boolean }) {
   const { t } = useLang();
   const { state, actor, allowed } = useShop();
-  const run = useRun();
   const [action, setAction] = useState<Action>();
-  const [justRequested, setJustRequested] = useState(false);
-  const [error, setError] = useState<ErrorCode>();
   const editable = isEditable(parcel);
-  const pickup = allowed("requestPickup") && pickupAvailable(parcel);
   const canReturn = allowed("requestReturn") && !parcel.returnRequest &&
     ["picked_up", "out_for_delivery", "attempt_failed"].includes(parcel.status);
   const path = shipmentPath(parcel.id);
@@ -34,26 +29,13 @@ export function ParcelActions({ parcel, panel }: { parcel: Parcel; panel?: boole
   const offerClaim = claimTopic && allowed("openIssue") && !issuesFor(state, actor).some(issue =>
     issue.parcelId === parcel.id && issue.kind === "claim" && issue.topic === claimTopic && issue.status === "open");
 
-  function request() {
-    const result = run({ type: "requestPickup", parcelIds: [parcel.id] }, { success: words.requested });
-    setJustRequested(result.ok);
-    setError(result.ok ? undefined : result.error.code);
-  }
-
   return (
     <Stack gap={2}>
       {parcel.status === "returned" && <ReturnInspection key={parcel.id} parcel={parcel} />}
-      {error && <Notice tone="bad" title={t(errorText[error])} />}
       <Row gap={2}>
-        {pickup && (
-          <Button variant={panel ? "secondary" : "primary"} onClick={request}>{t(words.requestPickup)}</Button>
-        )}
         {editable && (
           <Button href={pickupQrPath([parcel.id])} icon={<Icon name="scan" />}
-            variant={panel || pickup ? "secondary" : "primary"}>{t(words.showQr)}</Button>
-        )}
-        {editable && parcel.pickupRequested && (
-          <Row gap={1}><Icon name="confirmed" play={justRequested} /><Text tone="muted">{t(words.requested)}</Text></Row>
+            variant={panel ? "secondary" : "primary"}>{t(words.showQr)}</Button>
         )}
         {editable && allowed("editParcel") && <Button href={path + "/edit"} variant="quiet">{t(words.edit)}</Button>}
         {editable && allowed("cancelParcel") &&

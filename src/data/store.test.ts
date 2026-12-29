@@ -32,7 +32,7 @@ function seed(): AppState {
       companyName: name, supportPhone: "0599000000", openFrom: "08:00", openTo: "17:00",
       workDays: [0], carrierName: name, sizeSurchargeAgorot: { small: 0, medium: 0, large: 0 },
       returnFeeAgorot: 0, maxAmountDueAgorot: 15000, payoutDueDays: 7, allowPartPayment: false,
-      hub: { name, at: { lat: 31.53, lng: 35.1 } },
+      serviceFeeBps: 250,
     },
   };
 }
@@ -81,17 +81,18 @@ describe("the shared demo", () => {
     expect(createSeedState).not.toHaveBeenCalled();
   });
 
-  it.each([true, false])("keeps older shipments with retired fields (inventory saved: %s)", withInventory => {
-    const { store, write, read } = browser();
-    const saved = demo(env);
-    const first = saved.parcels[0];
-    const item = { sku: "BLUE", quantity: 2 };
-    const legacy = { ...saved, inventory: withInventory ? [item] : undefined, parcels: [{ ...first, stock: item }] };
-    write(legacy);
+  it("replaces a version 2 demo and clears its signed-in tab once", () => {
+    const { store, session, write, read } = browser();
+    write(demo(env));
+    expect(store.signIn("u-shop-shoes").ok).toBe(true);
+    write({ ...read(), schemaVersion: 2 });
     store.refresh();
-    expect(store.getSnapshot()?.state.parcels).toEqual([first]);
-    expect(read()).toEqual({ ...saved, parcels: [first] });
-    expect(createSeedState).not.toHaveBeenCalled();
+    expect(read()).toEqual(seed());
+    expect(read().schemaVersion).toBe(3);
+    expect(store.getSnapshot()?.user).toBeNull();
+    expect(session.getItem(sessionKey)).toBeNull();
+    store.refresh();
+    expect(createSeedState).toHaveBeenCalledOnce();
   });
 
   it("restores the full demo with its latest session instead of reseeding", () => {

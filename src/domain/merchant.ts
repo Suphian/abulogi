@@ -41,7 +41,7 @@ export function customersFor(state: AppState, actor: Actor, query = "") {
   const all = shipmentGroups(state, actor)
     .filter(({ parcels }) => !term || parcels.some(({ buyer, id, invoiceNumber }) => [
       sayText(buyer.name, "en"), sayText(buyer.name, "ar"), buyer.locality.en, buyer.locality.ar,
-      buyer.phone, buyer.email, id, invoiceNumber,
+      buyer.email, id, invoiceNumber,
     ].some(field => field && normalized(field).includes(term)) || phoneMatches(query, buyer.phone, buyer.whatsapp)))
     .map(group => ({ ...group, latest: group.parcels[0] }));
   const active = all.flatMap(group => {

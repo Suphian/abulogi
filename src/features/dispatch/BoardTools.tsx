@@ -6,7 +6,7 @@ import { parcelGroups } from "@/components";
 import { shopsFor, type DayBoard, type Parcel } from "@/domain";
 import { useLang } from "@/i18n";
 import {
-  Button, Checkbox, Dialog, EmptyAvatar, EmptyState, Field, IconButton, Progress, Row, Select, Stack, Text, TextArea,
+  Button, Checkbox, Dialog, EmptyAvatar, EmptyState, Field, IconButton, Row, Select, Stack, Text, TextArea,
 } from "@/ui";
 import { driverKey } from "./model";
 import { Failure, useDispatch, useSave } from "./shared";
@@ -87,7 +87,7 @@ export function Areas({ board }: { board: DayBoard }) {
       <Text strong className="hidden lg:block lg:ps-10">{t(s.areas)}</Text>
       {!board.areas.length && <EmptyState title={t(s.noAreas)} />}
       {!id && <Failure error={error} />}
-      {board.areas.map(({ area, planned, capacity, delivered }) => (
+      {board.areas.map(({ area, planned, delivered }) => (
         <Stack key={area.id} gap={2}>
           <Row className="justify-between">
             <Text strong>{t(area.name)}</Text>
@@ -97,9 +97,10 @@ export function Areas({ board }: { board: DayBoard }) {
                 onClick={() => { reset(); setId(area.id); }}>{t(s.pause)}</Button>}
           </Row>
           {area.paused && <Text tone="warn"><bdi>{say(area.paused.reason)}</bdi></Text>}
-          <Progress label={t(area.name)} value={planned / Math.max(1, capacity)}
-            start={t(s.planned)} end={[planned, capacity].join(" / ")}
-            endNote={[t(s.done), delivered].join(" ")} />
+          <Row className="justify-between">
+            <Text>{t(s.planned)} {planned}</Text>
+            <Text>{t(s.done)} {delivered}</Text>
+          </Row>
         </Stack>
       ))}
       {area && <Dialog open title={t(area.name)} onClose={() => { reset(); setId(""); }} closeLabel={t(s.close)}>
