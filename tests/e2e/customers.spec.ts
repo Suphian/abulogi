@@ -184,7 +184,7 @@ test("after acceptance the shop can correct the customer while the agreed wareho
   await expect(pickup).toHaveText("Warehouse · Beit Jala");
   await expect(pickup.getByRole("button")).toHaveCount(0);
   await expect(field(page, "Delivery fee")).toHaveCount(0);
-  await field(page, "Landmark").fill("Opposite the library");
+  await field(page, "Landmark Optional").fill("Opposite the library");
   const update = page.getByRole("checkbox", { name: /^Update .* in Customers$/ });
   await expect(update).not.toBeChecked();
   await update.check();

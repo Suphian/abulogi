@@ -90,7 +90,9 @@ test("the trip updates the suggested fee until the shop sets its own", async ({ 
   await pin("Pick up from");
   await expect.poll(async () => Number(await fee.inputValue())).toBeGreaterThan(34);
   await pin("Deliver to");
-  await expect(fee).toHaveValue("34");
+  // Matching pins remove the distance charge and change the town from Hebron to Halhul.
+  await expect(page.getByRole("combobox", { name: "Town or neighborhood" })).toHaveValue("halhul/Halhul");
+  await expect(fee).toHaveValue("37");
   await fee.fill("27.35");
   await weight.fill("3");
   await expect(fee).toHaveValue("27.35");
