@@ -5,6 +5,7 @@
  * Money is always a whole number of agorot. 150 shekels = 15000.
  * Dates are ISO strings. Calendar days are "YYYY-MM-DD" in Asia/Hebron.
  */
+import type { Challenge } from "./challenge";
 
 export type Id = string;
 export type Agorot = number;
@@ -598,8 +599,8 @@ export interface AppState {
   balanceFollowUps?: { parcelId: Id; userId: Id; dueDay: Day; by: Id; at: IsoTime }[];
   returnInspections?: { parcelId: Id; condition: "sellable" | "damaged" | "missing"; by: Id; at: IsoTime }[];
   chats?: { id: Id; thread: string; sender: Id; text: string; at: IsoTime }[];
-  /** Wrong answers before "Contact driver" on the public tracking page. */
-  recipientChecks?: { parcelId: Id; failures: number; lockedUntil: IsoTime | null }[];
+  /** Codes sent for "Contact driver" on the public page. What is kept in `sent` is a seal, never the code. */
+  recipientCodes?: { parcelId: Id; asked: number; wrong: number; sent: Challenge | null }[];
   customers?: Customer[];
   feedback?: { token: string; stars?: number; ratedAt?: IsoTime; complaints: Id[]; support?: Id[] }[];
   /** Raise SCHEMA_VERSION when this shape changes. Browsers with older data start over. */

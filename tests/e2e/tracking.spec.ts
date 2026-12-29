@@ -1,6 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import {
-  assign, button, buyerLink, createOrder, deliver, field, start, stop, switchPerson, trackingNumber,
+  assign, button, buyerLink, createOrder, deliver, field, start, stop, switchPerson, trackingNumber, type Person,
 } from "./helpers";
 
 // Before the same-day cutoff in Hebron, whatever the time is where this runs.
@@ -23,11 +23,21 @@ async function visitor(context: BrowserContext, path: string) {
   return page;
 }
 
-async function answer(page: Page, text: string) {
-  const dialog = page.getByRole("dialog", { name: "Contact driver" });
-  await dialog.getByRole("textbox").fill(text);
-  await button(dialog, "Continue").click();
+const contact = (page: Page) => page.getByRole("dialog", { name: "Contact driver" });
+
+/** The pretend code, on the screen of whoever asked for it. */
+async function getCode(page: Page, label = "Get code") {
+  await button(contact(page), label).click();
+  return contact(page).getByText(/^\d{6}$/).innerText();
 }
+
+async function enterCode(page: Page, code: string) {
+  await field(contact(page), "6-digit code").fill(code);
+  await button(contact(page), "Continue").click();
+}
+
+/** As long as the real one, and never right. */
+const wrong = (code: string) => code.replace(/\d/g, digit => String((Number(digit) + 1) % 10));
 
 test("a shop sends tracking, and the recipient follows the parcel and reaches the driver", async ({ page, context }) => {
   test.setTimeout(180_000);
@@ -97,12 +107,16 @@ test("a shop sends tracking, and the recipient follows the parcel and reaches th
     await expect(recipient.getByRole("main")).not.toContainText("Karam");
   });
 
-  await test.step("the last four digits open the private page", async () => {
+  await test.step("a code sent to the recipient opens the private page", async () => {
     await button(recipient, "Contact driver").click();
-    await answer(recipient, "0998");
-    await expect(recipient.getByText("That didn’t match. Try again.")).toBeVisible();
-    await expect(recipient.getByRole("dialog").getByRole("textbox")).toBeFocused();
-    await answer(recipient, "٠٩٩٩");
+    await expect(contact(recipient)).toContainText("Only the recipient can contact the driver.");
+    await expect(contact(recipient)).not.toContainText("+970");
+    const code = await getCode(recipient);
+    await expect(contact(recipient)).toContainText("Text message to +970 •• ••• ••99");
+    await expect(contact(recipient)).toContainText("Pretend: no message is sent");
+    await enterCode(recipient, wrong(code));
+    await expect(contact(recipient)).toContainText("That code didn’t match. Try again.");
+    await enterCode(recipient, code.replace(/\d/g, digit => "٠١٢٣٤٥٦٧٨٩"[Number(digit)]));
     await expect(recipient).toHaveURL(/\/b\/\w+$/);
     await expect(recipient.getByText(shown, { exact: true })).toBeVisible();
     await expect(recipient.getByRole("main")).not.toContainText("Running shoes");
@@ -204,26 +218,77 @@ test("a browser without the parcel explains why both links find nothing", async 
   await elsewhere.close();
 });
 
-test("five wrong answers make a visitor wait, even with the right one", async ({ page }) => {
+test("five wrong codes mean a wait, and ten leave only the message and support", async ({ page }) => {
   await page.clock.install({ time: morning });
   await page.goto("/track");
   await expect(field(page, "Tracking number")).toBeVisible();
   await page.goto("/track/" + await sampleNumber(page, "ABU-1020"));
   await button(page, "Contact driver").click();
-  // An unfinished answer does not use up a try.
-  await answer(page, "012");
-  await expect(page.getByText("Enter 4 digits.")).toBeVisible();
+  const bad = wrong(await getCode(page));
+  // An unfinished code does not use up a try.
+  await enterCode(page, "012");
+  await expect(contact(page)).toContainText("Enter all 6 digits.");
   for (let i = 0; i < 4; i++) {
-    await answer(page, "0000");
-    await expect(page.getByText("That didn’t match. Try again.")).toBeVisible();
+    await enterCode(page, bad);
+    await expect(contact(page)).toContainText("That code didn’t match. Try again.");
   }
-  await answer(page, "0000");
-  await expect(page.getByText("Five wrong answers.")).toBeVisible();
+  await enterCode(page, bad);
+  await expect(contact(page)).toContainText("Five incorrect codes.");
   await page.reload();
   await button(page, "Contact driver").click();
-  await expect(page.getByText(/^Try again in 0?[45]:\d\d$/)).toBeVisible();
-  await expect(page.getByRole("dialog").getByRole("textbox")).toHaveCount(0);
+  await expect(contact(page).getByText(/^Try again in [45]:\d\d$/)).toBeVisible();
+  await expect(contact(page).getByRole("textbox")).toHaveCount(0);
+
   await page.clock.fastForward("05:00");
-  await answer(page, "0120");
-  await expect(page).toHaveURL(/\/b\/\w+$/);
+  const again = wrong(await getCode(page, "Resend code"));
+  for (let i = 0; i < 5; i++) await enterCode(page, again);
+  // Waiting does not open it again.
+  for (const wait of ["00:00", "24:00:00"]) {
+    await page.clock.fastForward(wait);
+    await page.reload();
+    await button(page, "Contact driver").click();
+    await expect(contact(page)).toContainText("No more codes for this parcel");
+    await expect(contact(page)).toContainText("Open the link in your message or contact support.");
+    await expect(contact(page).getByRole("link", { name: "+970 59 900 0000" })).toBeVisible();
+    await expect(contact(page).getByRole("textbox")).toHaveCount(0);
+    await expect(button(contact(page), /code/i)).toHaveCount(0);
+  }
+});
+
+test("the code shows only in the tab that asked, whoever else looks", async ({ page, context }) => {
+  test.setTimeout(180_000);
+  const looks: Partial<Record<Person, string[]>> = {
+    Sameer: ["/shop/shipments/ABU-1020"], Karam: ["/driver/stops/ABU-1020"], Hala: ["/dispatch/parcels/ABU-1020"],
+    Nour: ["/office/history", "/office/reports"], Rami: ["/office/history"], Yazan: ["/office/money"], Maha: ["/office/settlements"],
+  };
+  await page.clock.install({ time: morning });
+  await start(page, "Sameer");
+  const address = "/track/" + await sampleNumber(page, "ABU-1020");
+  const recipient = await visitor(context, address);
+  await button(recipient, "Contact driver").click();
+  const code = await getCode(recipient);
+  // Never as part of a longer number, such as a phone.
+  const shown = new RegExp(`(?<!\\d)${code}(?!\\d)`);
+  expect(await contact(recipient).innerText()).toMatch(shown);
+
+  const other = await visitor(context, address);
+  await button(other, "Contact driver").click();
+  await expect(button(contact(other), /^New code in 0:\d\d$/)).toBeDisabled();
+  expect(await other.locator("body").innerText()).not.toMatch(shown);
+
+  for (const [person, paths] of Object.entries(looks)) {
+    if (person !== "Sameer") await switchPerson(page, person as Person);
+    for (const path of [...paths, "/messages"]) {
+      await page.goto(path);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      expect(await page.locator("body").innerText(), `${person} ${path}`).not.toMatch(shown);
+    }
+  }
+  expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))).not.toMatch(shown);
+
+  // Asking in the other tab cancels it here.
+  await page.clock.fastForward("00:30");
+  await getCode(other);
+  await expect(contact(recipient).getByRole("textbox")).toHaveCount(0);
+  await expect(button(contact(recipient), /^New code in 0:\d\d$/)).toBeVisible();
 });

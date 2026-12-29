@@ -1,11 +1,19 @@
-import { beforeEach, expect, it } from "vitest";
-import { buyerView, parcelFor, searchParcels, type Actor, type AppState, type Lang, type Parcel } from "@/domain";
+import { beforeEach, describe, expect, it } from "vitest";
+import {
+  auditFor, buyerView, dayOf, issuesFor, ledgerCsv, manifestCsv, ownerReport, parcelFor, parcelsFor, searchParcels,
+  statementCsv, trackFor, usersFor, type Actor, type AppState, type Lang, type Parcel, type Role,
+} from "@/domain";
+import { chatsFor } from "@/domain/chat";
 import { Context } from "@/domain/context";
 import { conversationsFor } from "@/domain/conversations";
 import { admin, dispatch, fixture, owner, user } from "@/domain/fixtures";
+import { salesCsv, salesFor } from "@/domain/merchant";
 import { publicTracking } from "@/domain/publicTracking";
+import { askForCode, checkCode } from "@/domain/recipientCode";
+import { scopeState } from "@/domain/scope";
 import { feeChanged, sendTracking, trackingFor } from "@/domain/trackingMessage";
 import { showTrackingNumber } from "@/domain/trackingNumber";
+import { historyCsv, historyRows } from "@/features/history/rows";
 import { renderMessage } from "@/features/messages/templates";
 import { sendLinks, trackingText } from "./share";
 
@@ -78,4 +86,49 @@ it("shows a tracking number in a message only to people who see it on the parcel
     }
   }
   expect([...readers]).toEqual([owner, admin, dispatch]);
+});
+
+describe("a code sent to the recipient", () => {
+  const f = fixture(true);
+  let asked = f.s;
+  for (const { trackingNumber } of f.s.parcels) {
+    const { state, sent } = askForCode(asked, trackingNumber, f.env);
+    // With one wrong try, so that a mistake is saved too.
+    if (sent) asked = checkCode(state, trackingNumber, sent.key, "wrong", f.now).state;
+  }
+
+  /** What this person's screens hold, and everything made from it: lists, messages, history and exports. */
+  function everything(state: AppState, actor: Actor) {
+    const sent = conversationsFor(state, actor);
+    return {
+      held: scopeState(state, actor),
+      lists: [parcelsFor(state, actor), usersFor(state, actor), issuesFor(state, actor), chatsFor(state, actor)],
+      messages: [sent, sent.flatMap(thread => thread.entries).map(entry =>
+        entry.type === "message" && languages.map(lang => renderMessage(entry.message, lang)))],
+      history: [auditFor(state, actor), state.parcels.map(p => trackFor(state, actor, p.id))],
+      exports: [ledgerCsv(state, actor), ownerReport(state, actor, "2026-12-01", "2026-12-31"),
+        salesCsv(salesFor(state, actor, "2026-12-01")),
+        languages.map(lang => historyCsv(historyRows(state, actor, lang), lang)),
+        state.shops.map(shop => statementCsv(state, actor, shop.id)),
+        state.users.map(person => manifestCsv(state, actor, person.id, dayOf(f.now)))],
+      tracking: state.parcels.map(p => [trackingFor(state, actor, p.id), publicTracking(state, p.trackingNumber)]),
+    };
+  }
+
+  it("is asked for on several sample parcels", () => {
+    expect(asked.recipientCodes!.length).toBeGreaterThan(3);
+  });
+
+  it.each<Role>(["owner", "admin", "dispatcher", "finance", "payout_approver", "merchant", "driver"])(
+    "changes nothing that a sample %s can see or export", role => {
+      const people = f.s.users.filter(person => person.roles.includes(role));
+      expect(people).not.toHaveLength(0);
+      for (const { id } of people) expect(everything(asked, user(id)), id).toEqual(everything(f.s, user(id)));
+    });
+
+  it("changes nothing for somebody without an account, or with another parcel's private link", () => {
+    for (const actor of [user("nobody"), { kind: "visitor", phone: "0599000099" }, { kind: "buyer", token: f.s.parcels[0].buyerToken }] as Actor[]) {
+      expect(everything(asked, actor)).toEqual(everything(f.s, actor));
+    }
+  });
 });

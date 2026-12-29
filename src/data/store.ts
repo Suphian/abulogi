@@ -1,13 +1,14 @@
 import type { Actor, AppState, Command, DomainApi, Env, Result, User } from "@/domain";
+import type { CodeView } from "@/domain/challenge";
 import { withCustomers } from "@/domain/customers";
 import { updateDemoAccounts } from "@/domain/seed";
 import { photosFor } from "@/domain/photos";
-import { checkRecipient } from "@/domain/publicTracking";
+import { askForCode, checkCode, codeView } from "@/domain/recipientCode";
 import { scopeState } from "@/domain/scope";
 import { withTrackingNumbers } from "@/domain/trackingNumber";
 import { photoStorage } from "./photoStorage";
-import { isAppState, isTabSession, type TabSession } from "./schema";
-import { codesKey, sessionKey, signUpKey, stateKey, storedItem, type StorageSource } from "./storage";
+import { isAppState, isSentCode, isTabSession, type TabSession } from "./schema";
+import { codesKey, recipientCodeKey, sessionKey, signUpKey, stateKey, storedItem, type StorageSource } from "./storage";
 
 export interface Snapshot {
   state: AppState;
@@ -63,6 +64,7 @@ function withoutInventory(state: AppState): AppState {
 export function createStore({ local, session, env, createSeedState, execute }: StoreOptions) {
   const app = storedItem(local, stateKey, isAppState);
   const tab = storedItem(session, sessionKey, isTabSession);
+  const sentCode = storedItem(session, recipientCodeKey, isSentCode);
   const listeners = new Set<() => void>();
   let snapshot: Snapshot | null = null;
   let published: AppState | null = null;
@@ -140,14 +142,33 @@ export function createStore({ local, session, env, createSeedState, execute }: S
     return result.ok ? { ok: true, value: scopeState(result.value, actor) } : result;
   }
 
-  // Not a command: a wrong answer has to be saved too, and nobody is signed in.
-  function confirmRecipient(number: string, answer: string) {
-    const state = latest();
-    const check = checkRecipient(state, number, answer, env.now());
-    if (check.state !== state) app.write(check.state);
-    publish(check.state);
-    return check.result;
-  }
+  // Not commands: nobody is signed in, and a wrong code has to be saved too. No screen holds any
+  // of this, so there is nothing to publish.
+  const recipientCodes = {
+    /** The newest code for one delivery, as this tab may see it. */
+    current(number: string) {
+      return { challenge: codeView(latest(), number, sentCode.read()), now: env.now().getTime(),
+        stored: !app.memoryOnly && !sentCode.memoryOnly };
+    },
+    request(number: string) {
+      const { state, sent } = askForCode(latest(), number, env);
+      if (sent) {
+        app.write(state);
+        sentCode.write(sent);
+      }
+      return recipientCodes.current(number);
+    },
+    check(number: string, input: string) {
+      const before = latest();
+      const { state, status, path } = checkCode(before, number, sentCode.read()?.key ?? "", input, env.now());
+      if (state !== before) app.write(state);
+      if (status === "valid") sentCode.write(null);
+      return { ...recipientCodes.current(number), status, path };
+    },
+    watch(number: string, update: (next: CodeView | null) => void) {
+      return subscribe(() => update(recipientCodes.current(number).challenge));
+    },
+  };
 
   function endSession(state: AppState) {
     const current = tab.read();
@@ -219,6 +240,7 @@ export function createStore({ local, session, env, createSeedState, execute }: S
     const seed = createSeedState(env);
     app.write(seed);
     tab.write(null);
+    sentCode.write(null);
     try {
       local().removeItem(codesKey);
       local().removeItem(signUpKey);
@@ -229,5 +251,5 @@ export function createStore({ local, session, env, createSeedState, execute }: S
     return cleared;
   }
 
-  return { getSnapshot: () => snapshot, subscribe, refresh, run, confirmRecipient, preparePickup, signIn, signUp, signOut, resetDemo };
+  return { getSnapshot: () => snapshot, subscribe, refresh, run, recipientCodes, preparePickup, signIn, signUp, signOut, resetDemo };
 }

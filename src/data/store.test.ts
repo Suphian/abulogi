@@ -6,7 +6,7 @@ import {
 import { create, draft } from "@/domain/fixtures";
 import { customersFor, nextInvoiceFor } from "@/domain/merchant";
 import { scopeState } from "@/domain/scope";
-import { codesKey, sessionKey, stateKey } from "./storage";
+import { codesKey, recipientCodeKey, sessionKey, stateKey } from "./storage";
 import { photoStorage, storePhoto } from "./photoStorage";
 import { createStore } from "./store";
 
@@ -215,28 +215,85 @@ describe("tracking numbers in saved data", () => {
     expect(local.setItem).not.toHaveBeenCalled();
     expect(read()).toEqual(current);
   });
+});
 
-  it("keeps the wait after five wrong answers through a reload and into other tabs", () => {
-    const { store, local, read, write } = browser();
-    write(demo(env));
-    const p = read().parcels.find(p => p.id === "ABU-1020")!;
-    const right = p.buyer.phone!.slice(-4);
-    for (let i = 0; i < 4; i++) expect(store.confirmRecipient(p.trackingNumber, "0000")).toEqual({ status: "incorrect" });
-    expect(store.confirmRecipient(p.trackingNumber, "0000")).toMatchObject({ status: "locked" });
-    const reloaded = browser(local).store;
-    expect(reloaded.confirmRecipient(p.trackingNumber, right)).toMatchObject({ status: "locked" });
-    expect(store.confirmRecipient("4827 3915 0648", right)).toEqual({ status: "incorrect" });
+describe("a code for the recipient", () => {
+  const minute = 60_000;
+
+  /** One parcel, opened by its number in a few tabs of the same browser. */
+  function delivery() {
+    const first = browser();
+    first.write(demo(env));
+    const { trackingNumber: number, buyerToken } = first.read().parcels.find(p => p.id === "ABU-1020")!;
+    return { ...first, number, path: "/b/" + buyerToken, tab: () => browser(first.local) };
+  }
+  const wrong = (code: string) => code.replace(/./g, digit => String((Number(digit) + 1) % 10));
+
+  it("is known only to the tab that asked, and opens the private page without signing anyone in", () => {
+    const { store, local, session, number, path, tab } = delivery();
+    const { code, to } = store.recipientCodes.request(number).challenge!;
+    expect(code).toMatch(/^\d{6}$/);
+    expect(to).toEqual({ channel: "sms", address: expect.stringMatching(/^\+970 •• ••• ••\d\d$/) });
+    expect(local.getItem(stateKey)).not.toContain(code);
+    expect(session.getItem(recipientCodeKey)).toContain(code);
+    // Another tab learns only that it has to wait before it can ask.
+    const other = tab();
+    expect(other.store.recipientCodes.current(number).challenge).toMatchObject({ code: "", last: false });
+    expect(JSON.stringify(other.store.recipientCodes.request(number))).not.toContain(code);
+    expect(other.store.recipientCodes.check(number, code).status).toBe("incorrect");
+    // The tab that asked still has it after a reload.
+    const reloaded = browser(local, session).store;
+    expect(reloaded.recipientCodes.current(number).challenge).toMatchObject({ code, to });
+    expect(reloaded.recipientCodes.check(number, code)).toMatchObject({ status: "valid", path });
+    expect(reloaded.recipientCodes.check(number, code).status).toBe("expired");
+    expect(session.getItem(recipientCodeKey)).toBeNull();
+    reloaded.refresh();
+    expect(reloaded.getSnapshot()?.user).toBeNull();
   });
 
-  it("opens the private page without signing anyone in or writing a thing", () => {
-    const { store, local, read, write } = browser();
-    write(demo(env));
-    const p = read().parcels.find(p => p.id === "ABU-1020")!;
-    local.setItem.mockClear();
-    expect(store.confirmRecipient(p.trackingNumber, p.buyer.phone!.slice(-4))).toEqual({ status: "valid", path: "/b/" + p.buyerToken });
-    expect(local.setItem).not.toHaveBeenCalled();
+  it("keeps the wait and the count through a reload and in every tab", () => {
+    const { store, session, number, tab } = delivery();
+    const { code } = store.recipientCodes.request(number).challenge!;
+    for (let i = 0; i < 5; i++) store.recipientCodes.check(number, wrong(code));
+    for (const { recipientCodes } of [store, tab().store]) {
+      const { challenge, now } = recipientCodes.current(number);
+      expect(challenge).toMatchObject({ lockedUntil: now + 5 * minute, last: false });
+      expect(recipientCodes.check(number, code).status).toBe("locked");
+    }
+    expect(store.recipientCodes.current("4827 3915 0648").challenge).toBeNull();
+    store.resetDemo();
+    expect(session.getItem(recipientCodeKey)).toBeNull();
+  });
+
+  it("tells an open form about a change in another tab, and nobody that a code was asked for", () => {
+    const { store, number, tab } = delivery();
+    store.recipientCodes.request(number);
+    const update = vi.fn();
+    const stop = store.recipientCodes.watch(number, update);
+    update.mockClear();
+    const other = tab();
+    for (let i = 0; i < 5; i++) other.store.recipientCodes.check(number, "000000");
     store.refresh();
-    expect(store.getSnapshot()?.user).toBeNull();
+    expect(update).toHaveBeenLastCalledWith(expect.objectContaining({ lockedUntil: env.now().getTime() + 5 * minute }));
+    expect(store.getSnapshot()!.state.recipientCodes).toBeUndefined();
+    stop();
+    update.mockClear();
+    other.store.signIn("u-owner");
+    store.refresh();
+    expect(update).not.toHaveBeenCalled();
+    expect(JSON.stringify(other.store.getSnapshot())).not.toContain("recipientCodes");
+  });
+
+  it("works in this tab when nothing can be stored", () => {
+    const blocked = () => { throw new Error("blocked"); };
+    const { store } = browser({ getItem: blocked, setItem: vi.fn(blocked), removeItem: blocked },
+      { getItem: blocked, setItem: vi.fn(blocked), removeItem: blocked });
+    createSeedState.mockImplementationOnce(() => demo(env));
+    store.refresh();
+    const p = store.getSnapshot()!.state.parcels.find(p => p.id === "ABU-1020")!;
+    const { challenge, stored } = store.recipientCodes.request(p.trackingNumber);
+    expect(stored).toBe(false);
+    expect(store.recipientCodes.check(p.trackingNumber, challenge!.code)).toMatchObject({ status: "valid", path: "/b/" + p.buyerToken });
   });
 });
 

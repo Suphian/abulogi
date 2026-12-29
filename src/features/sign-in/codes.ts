@@ -1,5 +1,5 @@
 import { codesKey, storedItem } from "@/data/storage";
-import { issue, timing, verify, type Challenge } from "./challenge";
+import { issue, timing, verify, type Challenge } from "@/domain/challenge";
 
 // Keep attempts across reloads and tab changes. This is a simulation: codes
 // are visible in this browser. Passwords are never part of this record.

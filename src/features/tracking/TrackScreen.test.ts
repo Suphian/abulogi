@@ -9,7 +9,7 @@ import { TrackScreen } from "./TrackScreen";
 let f: ReturnType<typeof fixture>;
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/data", () => ({
-  useNow: () => f.now, useAppState: () => f.s, useCurrentUser: () => null, confirmRecipient: vi.fn(),
+  useNow: () => f.now, useAppState: () => f.s, useCurrentUser: () => null, recipientCodes: {},
 }));
 
 beforeEach(() => { f = fixture(); });
@@ -32,7 +32,8 @@ it("shows progress and one button, with nothing private anywhere in the page", (
     expect(html, secret).not.toContain(secret);
   }
   // Nothing here changes the parcel.
-  expect(html.match(/<button/g)).toHaveLength(4); // Language, contact, and the closed check: close and continue.
+  expect(html.match(/<button/g)).toHaveLength(3); // Language, contact, and closing its window.
+  expect(html).not.toContain("••");
   expect(text).not.toMatch(/Confirm availability|Reschedule|Refuse/);
 });
 
@@ -64,6 +65,19 @@ it("says plainly that a cancelled or returned parcel is not coming, and drops it
   expect(page().text).not.toContain("10:00–13:00");
   f.run(driver, { type: "handBackReturn", parcelId: "ABU-1", receivedBy: "Seller" });
   expect(page().text).toMatch(/Returned to shop This parcel won’t be delivered\..*Where it is At the shop/);
+});
+
+it("does not promise the old delivery time once the delivery failed or is on hold", () => {
+  const says = (heading: string) => expect(page().text)
+    .toMatch(new RegExp(heading + " Where it is .* Original time Fri 25 Dec, 10:00–13:00"));
+  f.out();
+  expect(page().text).toContain("Delivery Fri 25 Dec, 10:00–13:00");
+  f.run({ kind: "buyer", token: f.parcel().buyerToken }, { type: "buyerRefuse", reason: "Wrong order" });
+  says("Delivery on hold");
+  f = fixture();
+  f.out();
+  f.run(driver, { type: "reportFailure", parcelId: "ABU-1", reason: "buyer_not_home", owner: "dispatch" });
+  says("Delivery failed");
 });
 
 it.each(["en", "ar"])("never mentions a hub, whatever a sample parcel is doing, in %s", lang => {

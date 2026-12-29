@@ -46,6 +46,13 @@ export const words = {
   close: { en: "Close", ar: "إغلاق" },
 } satisfies Record<string, Text2>;
 
+/** In front of a mostly hidden phone number or email, for someone who did not type it. */
+export const sentTo = {
+  whatsapp: { en: "WhatsApp to", ar: "واتساب إلى" },
+  sms: { en: "Text message to", ar: "رسالة نصية إلى" },
+  email: { en: "Email to", ar: "بريد إلكتروني إلى" },
+} satisfies Record<string, Text2>;
+
 export const help = {
   password: {
     title: { en: "Forgot password?", ar: "نسيت كلمة المرور؟" },

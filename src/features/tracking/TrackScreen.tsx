@@ -74,6 +74,8 @@ function Progress({ view }: { view: PublicTracking }) {
   const { t } = useLang();
   const { status, contact } = view;
   const stopped = status === "cancelled" || status === "returning" || status === "returned";
+  // Nobody is coming at that time any more, as on the private page.
+  const missed = !!view.window && (view.onHold || status === "attempt_failed");
 
   return (
     <Stack>
@@ -88,11 +90,11 @@ function Progress({ view }: { view: PublicTracking }) {
       <Stack gap="11px">
         <PackagePlace where={view.where} town={view.town} />
         <Facts items={[
-          ...(stopped ? [] : [{ key: "window", label: t(words.window), value: <WindowText window={view.window} /> }]),
+          ...(stopped ? [] : [{ key: "window", label: t(missed ? words.original : words.window), value: <WindowText window={view.window} /> }]),
           { key: "town", label: t(words.town), value: t(view.town) },
         ]} />
       </Stack>
-      {contact && <ContactDriver number={view.number} contact={contact} />}
+      {contact && <ContactDriver number={view.number} supportPhone={view.supportPhone} />}
       <Divider />
       <Steps steps={view.steps} />
       <Button variant="secondary" href="/track">{t(words.another)}</Button>

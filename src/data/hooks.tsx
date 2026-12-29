@@ -35,7 +35,7 @@ export const signIn = store.signIn;
 export const signUp = store.signUp;
 export const signOut = store.signOut;
 export const resetDemo = store.resetDemo;
-export const confirmRecipient = store.confirmRecipient;
+export const recipientCodes = store.recipientCodes;
 
 const DataContext = createContext<Snapshot | null>(null);
 const BuyerContext = createContext<string | null>(null);

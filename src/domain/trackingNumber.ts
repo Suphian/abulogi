@@ -1,7 +1,7 @@
 import type { AppState, Parcel } from "./types";
 
-// cyrb53: 53 well-mixed bits from any text.
-function digest(text: string) {
+/** cyrb53: 53 well-mixed bits from any text. */
+export function digest(text: string) {
   let a = 0xdeadbeef;
   let b = 0x41c6ce57;
   for (let i = 0; i < text.length; i++) {

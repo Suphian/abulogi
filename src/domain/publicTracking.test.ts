@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { create, dispatch, draft, driver, fixture, freeze, proof, receipt, shop, window } from "./fixtures";
-import { buyerView, execute, type AppState, type Buyer, type ParcelEventType, type ParcelStatus } from "./index";
-import { checkRecipient, driverReachable, publicTracking } from "./publicTracking";
+import { create, dispatch, draft, driver, fixture, proof, receipt, shop, window } from "./fixtures";
+import { buyerView, execute, type ParcelEventType, type ParcelStatus } from "./index";
+import { driverReachable, publicTracking } from "./publicTracking";
 import { showTrackingNumber } from "./trackingNumber";
 
-const minute = 60_000;
 const town = draft.buyer.locality;
 const trip: ParcelStatus[] = ["submitted", "confirmed", "picked_up", "out_for_delivery", "delivered"];
 
@@ -22,7 +21,7 @@ describe("what anyone with the number can see", () => {
     expect(view()).toEqual({
       number: f.parcel().trackingNumber, status: "out_for_delivery", onHold: false, window,
       shopName: f.s.shops.find(s => s.id === "shop-shoes")!.name, town,
-      where: "driver", contact: { ask: "digits", lockedUntil: null },
+      where: "driver", contact: true, supportPhone: "0599000000",
       steps: [
         { status: "submitted", at }, { status: "confirmed", at }, { status: "picked_up", at },
         { status: "out_for_delivery", at }, { status: "delivered", at: null },
@@ -63,7 +62,7 @@ describe("what anyone with the number can see", () => {
     expect(own).toContain("driver_update");
     expect(own).toContain("paid");
     expect(view().steps.map(step => step.status)).toEqual(trip);
-    expect(view()).toMatchObject({ where: "buyer", contact: null });
+    expect(view()).toMatchObject({ where: "buyer", contact: false });
   });
 
   it("says when a parcel was cancelled or went back, and closes contact", () => {
@@ -71,14 +70,14 @@ describe("what anyone with the number can see", () => {
     cancelled.run(shop, create);
     cancelled.run(shop, { type: "cancelParcel", parcelId: "ABU-1", reason: "Private reason" });
     const gone = publicTracking(cancelled.s, cancelled.parcel().trackingNumber)!;
-    expect(gone).toMatchObject({ status: "cancelled", where: "shop", contact: null });
+    expect(gone).toMatchObject({ status: "cancelled", where: "shop", contact: false });
     expect(gone.steps.map(step => step.status)).toEqual(["submitted", "cancelled"]);
     const { f, view } = delivery();
     f.run(driver, { type: "reportFailure", parcelId: "ABU-1", reason: "buyer_refused", owner: "dispatch", note: "Private note" });
     f.run(dispatch, { type: "startReturn", parcelId: "ABU-1", reason: "Private reason" });
-    expect(view()).toMatchObject({ status: "returning", contact: null });
+    expect(view()).toMatchObject({ status: "returning", contact: false });
     f.run(driver, { type: "handBackReturn", parcelId: "ABU-1", receivedBy: "Seller" });
-    expect(view()).toMatchObject({ status: "returned", where: "shop", contact: null });
+    expect(view()).toMatchObject({ status: "returned", where: "shop", contact: false });
     expect(JSON.stringify([gone, view()])).not.toMatch(/Private|Seller/);
   });
 
@@ -155,112 +154,19 @@ describe("when the driver can be contacted", () => {
     const { f, number } = delivery();
     const p = { ...f.parcel(), status };
     expect(driverReachable(p)).toBe(expected);
-    expect(!!publicTracking({ ...f.s, parcels: [p] }, number)?.contact).toBe(expected);
+    expect(publicTracking({ ...f.s, parcels: [p] }, number)?.contact).toBe(expected);
     for (const assignee of [null, { kind: "carrier" as const }]) {
       expect(driverReachable({ ...p, assignee })).toBe(false);
-      expect(publicTracking({ ...f.s, parcels: [{ ...p, assignee }] }, number)?.contact).toBeNull();
+      expect(publicTracking({ ...f.s, parcels: [{ ...p, assignee }] }, number)?.contact).toBe(false);
     }
   });
-});
 
-describe("checking that it is the recipient", () => {
-  /** Answers one after another, a second apart, keeping what each one leaves behind. */
-  function visitor(buyer: Partial<Record<"phone" | "whatsapp" | "email", string>> = {}) {
+  it("needs a way to send the recipient a code", () => {
     const { f, number } = delivery();
-    let state: AppState = { ...f.s, parcels: [{ ...f.parcel(), buyer: { ...f.parcel().buyer, ...buyer } as Buyer }] };
-    const now = new Date(f.now);
-    const path = "/b/" + f.parcel().buyerToken;
-    function answer(text: string, typed = number) {
-      now.setSeconds(now.getSeconds() + 1);
-      const next = checkRecipient(freeze(state), typed, text, now);
-      state = next.state;
-      return next.result;
-    }
-    return { answer, now, number, path, before: f.s, get state() { return state; },
-      get ask() { return publicTracking(state, number)?.contact; } };
-  }
-  const incorrect = { status: "incorrect" };
-
-  it.each(["0099", "٠٠٩٩", "۰۰۹۹", " 00 99 ", "0599000099", "+970 599 000 099"])("opens the private page for %s", text => {
-    const v = visitor();
-    expect(v.answer(text)).toEqual({ status: "valid", path: v.path });
-  });
-
-  it.each(["", "99", "099", "9900", "0098", "Safa", "safa@example.test"])("gives the same short no to %j", text => {
-    expect(visitor().answer(text)).toEqual(incorrect);
-  });
-
-  it("does not say which part was wrong", () => {
-    const v = visitor();
-    expect(v.answer("0099", "482739150648")).toEqual(incorrect);
-    expect(v.answer("0098")).toEqual(incorrect);
-    // A driver who was taken off a moment ago can no longer be reached, even with the right digits.
-    const parcels = v.state.parcels.map(p => ({ ...p, assignee: null }));
-    const late = { ...v.state, parcels };
-    expect(checkRecipient(late, v.number, "0099", v.now)).toEqual({ state: late, result: incorrect });
-  });
-
-  it("accepts the phone or the WhatsApp number, and the email only when there is no number", () => {
-    const both = visitor({ phone: "0599000099", whatsapp: "0569001234", email: "safa@example.test" });
-    expect(both.ask).toMatchObject({ ask: "digits" });
-    expect(both.answer("safa@example.test")).toEqual(incorrect);
-    expect(both.answer("1234")).toMatchObject({ status: "valid" });
-    expect(both.answer("0099")).toMatchObject({ status: "valid" });
-    const chat = visitor({ phone: "", whatsapp: "0569001234" });
-    expect(chat.ask).toMatchObject({ ask: "digits" });
-    expect(chat.answer("1234")).toMatchObject({ status: "valid" });
-    const mail = visitor({ phone: "", email: "Safa@Example.test" });
-    expect(mail.ask).toMatchObject({ ask: "email" });
-    for (const wrong of ["", "0099", "other@example.test", "safa"]) expect(mail.answer(wrong)).toEqual(incorrect);
-    expect(mail.answer(" safa@example.TEST ")).toMatchObject({ status: "valid" });
-  });
-
-  it("never opens for a parcel without any contact", () => {
-    const v = visitor({ phone: "" });
-    expect(v.ask).toBeNull();
-    for (const text of ["", "0000", " "]) expect(v.answer(text)).toEqual(incorrect);
-  });
-
-  it("makes them wait five minutes after five wrong answers, even with the right one", () => {
-    const v = visitor();
-    for (let i = 0; i < 4; i++) expect(v.answer("0000")).toEqual(incorrect);
-    const locked = v.answer("0000");
-    const until = new Date(v.now.getTime() + 5 * minute).toISOString();
-    expect(locked).toEqual({ status: "locked", until });
-    expect(v.ask).toEqual({ ask: "digits", lockedUntil: until });
-    // Trying during the wait neither opens it nor makes it longer.
-    expect(v.answer("0099")).toEqual({ status: "locked", until });
-    expect(v.answer("0000")).toEqual({ status: "locked", until });
-    v.now.setTime(Date.parse(until) - 1000);
-    expect(v.answer("0099")).toEqual({ status: "valid", path: v.path });
-  });
-
-  it("starts a new count after the wait and after a right answer", () => {
-    const v = visitor();
-    for (let i = 0; i < 5; i++) v.answer("0000");
-    v.now.setTime(v.now.getTime() + 5 * minute);
-    for (let i = 0; i < 4; i++) expect(v.answer("0000")).toEqual(incorrect);
-    expect(v.answer("0099")).toMatchObject({ status: "valid" });
-    expect(v.ask).toEqual({ ask: "digits", lockedUntil: null });
-    for (let i = 0; i < 4; i++) expect(v.answer("0000")).toEqual(incorrect);
-    expect(v.answer("0000")).toMatchObject({ status: "locked" });
-  });
-
-  it("counts for the parcel however the number is typed, and leaves everything else alone", () => {
-    const v = visitor();
-    const spelled = [v.number, showTrackingNumber(v.number), v.number.replace(/\d/g, d => "٠١٢٣٤٥٦٧٨٩"[Number(d)])];
-    for (let i = 0; i < 4; i++) v.answer("0000", spelled[i % 3]);
-    expect(v.answer("0000", spelled[1])).toMatchObject({ status: "locked" });
-    const { recipientChecks, ...rest } = v.state;
-    expect(rest).toEqual(v.before);
-    expect(recipientChecks).toHaveLength(1);
-    expect(JSON.stringify(recipientChecks)).not.toContain("0000");
-    // One parcel's wait never blocks another.
-    const f = fixture(true);
-    const [one, two] = ["ABU-1020", "ABU-1023"].map(id => f.parcel(id));
-    let state = f.s;
-    for (let i = 0; i < 5; i++) state = checkRecipient(state, one.trackingNumber, "xxxx", f.now).state;
-    expect(publicTracking(state, one.trackingNumber)?.contact?.lockedUntil).toBeTruthy();
-    expect(checkRecipient(state, two.trackingNumber, two.buyer.phone!.slice(-4), f.now).result).toMatchObject({ status: "valid" });
+    const contactable = (buyer: object) =>
+      publicTracking({ ...f.s, parcels: [{ ...f.parcel(), buyer: { ...f.parcel().buyer, ...buyer } }] }, number)?.contact;
+    expect(contactable({ phone: "" })).toBe(false);
+    expect(contactable({ phone: "", whatsapp: "+970569000134" })).toBe(true);
+    expect(contactable({ phone: "", email: "safa@example.test" })).toBe(true);
   });
 });

@@ -1,32 +1,51 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { SimulatedNote } from "@/components";
+import { countdown, timing, type CodeView, type Verification } from "@/domain/challenge";
 import { useLang } from "@/i18n";
 import { Button, CodeInput, Field, Ltr, Notice, Stack, Text } from "@/ui";
-import { countdown, timing, type Challenge } from "./challenge";
 import { checkCode, requestCode, watchCode } from "./codes";
-import { words } from "./strings";
+import { sentTo, words } from "./strings";
+
+export type Issued = { challenge: CodeView | null; now: number; stored: boolean };
+
+/** Where codes come from and who checks them. */
+export interface Codes {
+  request: (identity: string) => Issued;
+  /** Can say which page a right code opens. */
+  check: (identity: string, input: string) => Issued & { status: Verification["status"]; path?: string };
+  watch: (identity: string, update: (next: CodeView | null) => void) => () => void;
+}
+
+const signIn: Codes = { request: requestCode, check: checkCode, watch: watchCode };
 
 type Props = {
   identity: string;
-  initial: ReturnType<typeof requestCode>;
+  initial: Issued;
   /** What the button does next, when it isn't signing in. */
   action?: string;
-  onVerified: () => void;
+  codes?: Codes;
+  /** Shown to someone who has not asked for a code yet. */
+  intro?: ReactNode;
+  /** Shown once no more codes can be asked for. */
+  closed?: ReactNode;
+  onVerified: (path?: string) => void;
 };
 
-export function CodeForm({ identity, initial, action, onVerified }: Props) {
+export function CodeForm({ identity, initial, action, codes = signIn, intro, closed, onVerified }: Props) {
   const { t } = useLang();
-  const [challenge, setChallenge] = useState<Challenge | null>(initial.challenge);
+  const [challenge, setChallenge] = useState(initial.challenge);
   const [now, setNow] = useState(initial.now);
   const [stored, setStored] = useState(initial.stored);
   const [input, setInput] = useState("");
   const [error, setError] = useState<"invalidCode" | "incorrect">();
   const { expiresIn, resendIn, lockedFor } = timing(challenge, now);
+  const live = !!challenge?.code && expiresIn > 0 && !lockedFor;
+  const first = !!intro && !challenge?.code;
   const phone = !identity.includes("@");
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
-    const stop = watchCode(identity, next => {
+    const stop = codes.watch(identity, next => {
       if (next?.issuedAt !== challenge?.issuedAt) {
         setInput("");
         setError(undefined);
@@ -38,9 +57,9 @@ export function CodeForm({ identity, initial, action, onVerified }: Props) {
       window.clearInterval(timer);
       stop();
     };
-  }, [identity, challenge?.issuedAt]);
+  }, [codes, identity, challenge?.issuedAt]);
 
-  function update(result: { challenge: Challenge | null; now: number; stored: boolean }) {
+  function update(result: Issued) {
     setInput("");
     setError(undefined);
     setStored(result.stored);
@@ -51,12 +70,13 @@ export function CodeForm({ identity, initial, action, onVerified }: Props) {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (input.length !== 6) return setError("invalidCode");
-    const result = checkCode(identity, input);
-    if (result.status === "valid") return onVerified();
+    const result = codes.check(identity, input);
+    if (result.status === "valid") return onVerified(result.path);
     update(result);
     if (result.status === "incorrect") setError("incorrect");
   }
 
+  if (closed && challenge?.last && !live) return closed;
   return (
     <form noValidate onSubmit={submit}>
       <Stack>
@@ -66,10 +86,13 @@ export function CodeForm({ identity, initial, action, onVerified }: Props) {
             <Notice tone="bad" title={t(words.locked)} />
             <Text>{t(words.retryIn, { time: countdown(lockedFor) })}</Text>
           </>
-        ) : challenge && expiresIn > 0 ? (
+        ) : live ? (
           <>
             <Notice tone="info" title={t(words.sampleCode)}>
               <Text size="title" strong><Ltr>{challenge.code}</Ltr></Text>
+              {challenge.to && (
+                <Text as="p">{t(sentTo[challenge.to.channel])} <Ltr className="whitespace-nowrap">{challenge.to.address}</Ltr></Text>
+              )}
               {phone && <SimulatedNote />}
             </Notice>
             <Field
@@ -89,19 +112,19 @@ export function CodeForm({ identity, initial, action, onVerified }: Props) {
             </Field>
             <Button full type="submit">{action ?? t(words.method)}</Button>
           </>
-        ) : (
+        ) : first ? intro : (
           <Notice tone="warn" title={t(words.expiresError)} />
         )}
-        {!lockedFor && (
+        {!lockedFor && !challenge?.last && (
           <Button
             type="button"
             full
-            variant={expiresIn ? "quiet" : "primary"}
+            variant={live ? "quiet" : "primary"}
             disabled={resendIn > 0}
-            onClick={() => update(requestCode(identity))}
+            onClick={() => update(codes.request(identity))}
           >
             {resendIn ? t(words.resendIn, { time: countdown(resendIn) })
-              : t(words.resend)}
+              : t(first ? words.getCode : words.resend)}
           </Button>
         )}
       </Stack>

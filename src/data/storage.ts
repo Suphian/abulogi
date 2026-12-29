@@ -4,6 +4,7 @@ export const stateKey = "abulogi.state";
 export const sessionKey = "abulogi.session";
 export const codesKey = "abulogi.sign-in";
 export const signUpKey = "abulogi.sign-up";
+export const recipientCodeKey = "abulogi.recipient-code";
 
 // Either accessing storage (privacy settings) or writing it (quota) can fail.
 // Keep the last value for this tab so the next read never rolls back a change.

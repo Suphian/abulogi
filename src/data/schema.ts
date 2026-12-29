@@ -1,4 +1,5 @@
 import { SCHEMA_VERSION, type AppState, type Role, type UserStatus } from "@/domain";
+import type { SentCode } from "@/domain/recipientCode";
 
 const roleNames: readonly Role[] = [
   "owner", "admin", "dispatcher", "finance", "payout_approver", "merchant", "driver",
@@ -72,4 +73,10 @@ export interface TabSession {
 
 export function isTabSession(value: unknown): value is TabSession {
   return record(value) && typeof value.userId === "string" && typeof value.sessionId === "string";
+}
+
+export function isSentCode(value: unknown): value is SentCode {
+  return record(value) && typeof value.number === "string" && typeof value.key === "string" &&
+    typeof value.code === "string" && record(value.to) && typeof value.to.address === "string" &&
+    ["whatsapp", "sms", "email"].includes(value.to.channel as string);
 }

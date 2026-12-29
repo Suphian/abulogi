@@ -7,6 +7,14 @@ export interface Challenge {
   lockedUntil: number;
 }
 
+/** What a screen shows of one. The extras are for a visitor who did not type the address. */
+export interface CodeView extends Challenge {
+  /** Where it went, with most of it hidden. */
+  to?: { channel: "whatsapp" | "sms" | "email"; address: string };
+  /** No other code can be asked for. */
+  last?: boolean;
+}
+
 const lifetime = 5 * 60_000;
 const cooldown = 30_000;
 const lockDuration = 5 * 60_000;
