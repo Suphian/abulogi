@@ -56,7 +56,7 @@ One 16px circle that fills as the parcel moves, so progress reads without words.
 
 ## The side panel
 
-The phone and laptop show the same sections in the same order. Use plain headings, aligned labels and short values. Keep every detail and contact row in view even when a value is missing. Use “Not set” for an unset time and “None” for an absent update.
+The full parcel page uses the panel’s sections in the same order on phones and laptops, followed by Order and any other records. Use plain headings, aligned labels and short values. Keep every detail and contact row in view even when a value is missing. Use “Not set” for an unset time and “None” for an absent update.
 
 1. **Parcel ABU-1020** heads the panel with “Open parcel” and “…” for other actions. Below it, show a small photo or “Add photo”, the contents, a status pill and a Late pill when needed. A photo opens the gallery with names, times and stages.
 2. **Needs action** appears only when dispatch has a job to do. Name the problem or request in labeled rows. A shop question has “Question from” and “Message”, then one “Answer” button. Give a hold, failed attempt, claim, return, new day, missing driver or order to check the same treatment. Show the most urgent one first and give it one primary button.

@@ -9,11 +9,16 @@ export function shipmentFilter(path: string, value: string | null): Filter {
   return filters.find(key => key === value) ?? "all";
 }
 
-export function filterHref(filter: Filter, query: string) {
+export function shipmentQuery(filter: Filter, query: string) {
   const params = new URLSearchParams();
-  if (filter !== "all" && filter !== "returns") params.set("filter", filter);
+  if (filter !== "all") params.set("filter", filter);
   if (query) params.set("q", query);
-  return (filter === "returns" ? "/shop/returns" : "/shop/shipments") + (params.size ? "?" + params : "");
+  return params.size ? "?" + params : "";
+}
+
+export function filterHref(filter: Filter, query: string) {
+  if (filter === "returns") return "/shop/returns" + shipmentQuery("all", query);
+  return "/shop/shipments" + shipmentQuery(filter, query);
 }
 
 export function bucket(p: Parcel) {

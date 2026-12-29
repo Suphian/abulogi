@@ -123,12 +123,12 @@ export async function createOrder(page: Page, submit: "click" | "doubleClick" | 
 }
 
 export async function assign(page: Page, driver: "Karam" | "Dana") {
-  await button(page, "Assign").click();
+  await button(page, "Assign a driver").click();
   const dialog = page.getByRole("dialog", { name: "Assign" });
   await dialog.getByRole("combobox", { name: "Driver or carrier" }).selectOption({ label: driver });
   await button(dialog, "Save assignment").click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole("definition").filter({ hasText: new RegExp("^" + driver + "$") })).toBeVisible();
+  await expect(page.getByRole("link", { name: new RegExp("^Driver " + driver) })).toBeVisible();
 }
 
 export async function stop(page: Page, id: string) {

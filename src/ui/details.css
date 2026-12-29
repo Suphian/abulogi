@@ -105,23 +105,27 @@
 .ui-section[data-compact] .ui-title { font-size: var(--text-lead); }
 .ui-section[data-compact] .ui-facts {
   grid-template-columns: min(var(--label-width), 40%) minmax(0, 1fr);
+  align-items: baseline;
   row-gap: 7px;
   padding: 0;
   border: 0;
 }
+.ui-facts dt:has(+ dd > .ui-signature) { align-self: center; }
+.ui-facts .ui-signature { max-inline-size: 15rem; }
 .ui-section[data-compact] .ui-line {
   padding: 5px 0;
   gap: 6px;
   border: 0;
   background: transparent;
 }
-.ui-section[data-compact] .ui-line-action { margin-inline-end: -5px; }
+.ui-side .ui-section[data-compact] .ui-line-action { margin-inline-end: -5px; }
 .ui-section[data-compact] .ui-line-info { gap: 0; }
-.ui-section[data-compact] .ui-line-icon { inline-size: var(--label-width); margin: 0; }
+.ui-section[data-compact] .ui-line .ui-line-icon { inline-size: var(--label-width); margin: 0; }
 .ui-section[data-compact] .ui-line :is(.ui-line-title, .ui-line-note) {
   white-space: normal;
   overflow-wrap: anywhere;
 }
+.ui-work-content[data-width="reading"] .ui-section[data-compact] { --label-width: 124px; }
 @media (width >= 64rem) {
   .ui-section[data-compact] { --label-width: 103px; }
 }

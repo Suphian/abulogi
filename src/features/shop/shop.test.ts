@@ -5,7 +5,7 @@ import {
 import { amountFor, fieldsFor, parseMapPin, toDraft, westernDigits } from "./draft";
 import {
   bucket, filterHref, filters, parcelAmounts, payoutBreakdown, pendingAmount, pickupAvailable,
-  shipmentFilter, shipmentSections,
+  shipmentFilter, shipmentQuery, shipmentSections,
 } from "./presentation";
 import { shipmentPath } from "./shop";
 
@@ -106,6 +106,19 @@ describe("parcel lists", () => {
     const url = new URL(filterHref(filter, "فاتورة #2"), "https://example.test");
     expect(shipmentFilter(url.pathname, url.searchParams.get("filter"))).toBe(filter);
     expect(url.searchParams.get("q")).toBe("فاتورة #2");
+  });
+
+  it.each([...filters, "returned"] as const)("returns from a shipment to the %s list with the same search", filter => {
+    const query = "فاتورة #2 & 3";
+    const url = new URL(shipmentPath(submitted.id) + shipmentQuery(filter, query), "https://example.test");
+    const back = shipmentFilter(url.pathname, url.searchParams.get("filter"));
+    expect(filterHref(back, url.searchParams.get("q") ?? "")).toBe(filterHref(filter, query));
+  });
+
+  it("keeps unfiltered shipment links clean and gives returns their own list URL", () => {
+    expect(shipmentQuery("all", "")).toBe("");
+    expect(shipmentQuery("returns", "")).toBe("?filter=returns");
+    expect(filterHref("returns", "ABU-1001")).toBe("/shop/returns?q=ABU-1001");
   });
 
   it("shows each parcel once, starting with problems and folding completed work", () => {

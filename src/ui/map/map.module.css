@@ -86,6 +86,23 @@
   outline: 2px solid var(--map-route);
   outline-offset: 3px;
 }
+.marker[role="img"] { pointer-events: none; }
+.root:has(.marker[role="img"]) { border-radius: var(--radius-control); }
+.symbol {
+  display: grid;
+  place-items: center;
+  inline-size: 28px;
+  block-size: 28px;
+  border: 2px solid var(--map-paper);
+  border-radius: 50%;
+  background: var(--map-ink);
+  color: var(--map-paper);
+}
+.marker[role="img"] .dot {
+  border-color: var(--map-paper);
+  background: var(--map-ink);
+  outline: 1px solid var(--map-ink);
+}
 
 .caption {
   display: flex;
@@ -267,6 +284,7 @@
 }
 .credit a {
   display: flex;
+  overflow-wrap: normal;
   align-items: center;
   justify-content: center;
   min-block-size: 24px;

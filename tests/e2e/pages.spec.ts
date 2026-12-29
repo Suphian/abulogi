@@ -72,16 +72,19 @@ async function waitForMap(page: Page) {
   const driverMap = pathname === "/driver" && !searchParams.has("view");
   // Today is a list until someone switches it to the map. Its panel is words only.
   const dayMap = pathname === "/dispatch" && searchParams.get("view") === "map";
-  if (driverMap || dayMap) {
+  const shipmentMap = /^\/shop\/shipments\/[^/]+$/.test(pathname);
+  if (driverMap || dayMap || shipmentMap) {
     // Navigating away mid-import cancels the MapLibre worker in WebKit.
-    const map = page.getByRole("group", { name: dayMap ? /^(Day map|خريطة اليوم)$/ : /^(Driver routes|مسارات السائقين)$/ });
+    const name = shipmentMap ? /^(Shipment map|خريطة الشحنة)$/ :
+      dayMap ? /^(Day map|خريطة اليوم)$/ : /^(Driver routes|مسارات السائقين)$/;
+    const map = page.getByRole("group", { name });
     await expect(map.getByText(/^(Map unavailable|الخريطة غير متاحة)$/)).toBeVisible({ timeout: 20_000 });
   }
-  return driverMap || dayMap;
+  return driverMap || dayMap || shipmentMap;
 }
 
 async function openWorkspace(page: Page, person: Person, lang: Language) {
-  if (driver.includes(person) || dispatch.includes(person)) await offlineTiles(page);
+  if (driver.includes(person) || dispatch.includes(person) || shop.includes(person)) await offlineTiles(page);
   const errors = watchErrors(page);
   await start(page, person, lang);
   await waitForMap(page);

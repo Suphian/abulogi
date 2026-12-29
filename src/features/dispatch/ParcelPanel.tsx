@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { MapLink, Money, NextStepText, ParcelStatusPill, PhoneLink } from "@/components";
 import { PackagePhoto, PackagePhotoTrack } from "@/components/PackagePhoto";
 import { updateText } from "@/components/ParcelTrack";
@@ -17,7 +17,7 @@ import { actionFacts, holderName, lastDriverUpdate, mainAction, panelActionLabel
 import { Failure, OpenParcel, useDispatch } from "./shared";
 import { panelWords as w, s } from "./strings";
 
-export function ParcelSummary({ parcel, late }: { parcel: Parcel; late: boolean }) {
+function ParcelSummary({ parcel, late }: { parcel: Parcel; late: boolean }) {
   const { t, say } = useLang();
   return (
     <PackagePhoto parcel={parcel}>
@@ -46,10 +46,9 @@ function BuyerPayment({ parcel }: { parcel: Parcel }) {
   </>;
 }
 
-export function ParcelFacts({ parcel: p }: { parcel: Parcel }) {
-  const { state, actor, now, t, lang } = useDispatch();
-  const drivers = driversFor(state, actor);
-  const shop = shopsFor(state, actor).find(shop => shop.id === p.shopId);
+function ParcelFacts({ view, children }: { view: ParcelView; children?: ReactNode }) {
+  const { state, now, t, lang } = useDispatch();
+  const { parcel: p, shop, drivers } = view;
   const latest = lastDriverUpdate(p, now);
   const sender = latest && latest.by !== driverKey(p.assignee) && drivers.find(d => d.id === latest.by);
   return (
@@ -65,6 +64,7 @@ export function ParcelFacts({ parcel: p }: { parcel: Parcel }) {
           : t(w.none) },
         { key: "payment", label: t(w.payment), value: <BuyerPayment parcel={p} /> },
       ]} />
+      {children}
     </Section>
   );
 }
@@ -96,22 +96,51 @@ function Person({ label, name, place, phone, map, href, onSelect }: {
   );
 }
 
-export function ParcelPanel({ parcel: p, onDriver }: { parcel: Parcel; onDriver?: (key: string) => void }) {
-  const { state, actor, t, lang, now, allowed, say } = useDispatch();
-  const { dialog, error, open } = useParcelAction();
+export function useParcelView(p: Parcel) {
+  const { state, actor, now, allowed, t } = useDispatch();
+  const form = useParcelAction();
   const shop = shopsFor(state, actor).find(shop => shop.id === p.shopId);
   const drivers = driversFor(state, actor);
-  const driver = drivers.find(d => d.id === driverKey(p.assignee));
-  const carrier = p.assignee?.kind === "carrier";
   const paused = !!state.areas.find(area => area.id === p.buyer.areaId)?.paused;
   const exceptions = exceptionsFor(state, actor, now).filter(item => item.parcel.id === p.id);
   const available = visibleActions(p, allowed, paused);
   const main = mainAction(p, exceptions, available, allowed("resolveIssue"));
-  const other = available.filter(action => action !== main?.action);
   const late = exceptions.some(item => item.kind === "late");
   const resume = paused && p.hold?.reason === "area_paused" && allowed("resumeArea");
   const action = resume ? "liftHold" : main?.action;
-  const issue = main?.item?.issue;
+  const other = available.filter(a => a !== action).map(key => ({
+    key, title: t(panelActionLabel(key) ?? actions[key]), onChoose: () => form.open(p, key),
+  }));
+  return { parcel: p, shop, drivers, action, item: main?.item, other, late, resume, ...form };
+}
+
+type ParcelView = ReturnType<typeof useParcelView>;
+
+export function ParcelPanel({ parcel, onDriver }: { parcel: Parcel; onDriver?: (key: string) => void }) {
+  const { t } = useLang();
+  const view = useParcelView(parcel);
+  return (
+    <Stack gap={3} className="p-4 pt-2 pb-6">
+      <Row gap={1} className="justify-between ps-10 -me-2 lg:ps-9 lg:me-0">
+        <Text as="h2" strong>{t(s.parcel)} <Ltr>{parcel.id}</Ltr></Text>
+        <Row gap={1}>
+          <OpenParcel parcel={parcel} />
+          {view.other.length > 0 && <Menu label={t(s.moreActions)} trigger={<Icon name="more" />} items={view.other} />}
+        </Row>
+      </Row>
+      <ParcelSections view={view} onDriver={onDriver} />
+    </Stack>
+  );
+}
+
+/** The page expands the contact rows and keeps the menu actions below Details. */
+export function ParcelSections({ view, onDriver, buyerDetails, shopDetails, children }: {
+  view: ParcelView; onDriver?: (key: string) => void;
+  buyerDetails?: ReactNode; shopDetails?: ReactNode; children?: ReactNode;
+}) {
+  const { state, t, lang, say } = useDispatch();
+  const { parcel: p, shop, drivers, action, item, late, resume, open, error, dialog } = view;
+  const issue = item?.issue;
   const resolve = issue && (issue.kind === "help" ? w.answer : w.closeClaim);
   const { buyer } = p;
   const place = [t(buyer.locality), say(buyer.landmark)].filter(Boolean).join(" · ");
@@ -119,25 +148,16 @@ export function ParcelPanel({ parcel: p, onDriver }: { parcel: Parcel; onDriver?
     (event.holder?.kind === "driver" || event.holder?.kind === "carrier" || event.holder?.kind === "hub"))?.place;
   const route = p.holder.kind === "shop" && shop ? t(w.pickupIn, { place: t(shop.address) })
     : origin ? t(w.from, { place: t(origin) }) : undefined;
-
   const key = driverKey(p.assignee);
-  const assigned = driver || carrier;
+  const driver = drivers.find(d => d.id === key);
+  const assigned = driver || p.assignee?.kind === "carrier";
   return (
-    <Stack gap={3} className="p-4 pt-2 pb-6">
-      <Row gap={1} className="justify-between ps-10 -me-2 lg:ps-9 lg:me-0">
-        <Text as="h2" strong>{t(s.parcel)} <Ltr>{p.id}</Ltr></Text>
-        <Row gap={1}>
-          <OpenParcel parcel={p} />
-          {other.length > 0 && <Menu label={t(s.moreActions)} trigger={<Icon name="more" />}
-            items={other.map(action => ({ key: action, title: t(panelActionLabel(action) ?? actions[action]),
-              onChoose: () => open(p, action) }))} />}
-        </Row>
-      </Row>
+    <>
       <ParcelSummary parcel={p} late={late} />
       {action && <>
         <Divider />
         <Section compact title={t(w.action)}>
-          <Facts items={actionFacts(p, action, main?.item, t(shop?.name ?? s.shop), drivers, { state, lang, say })} />
+          <Facts items={actionFacts(p, action, item, t(shop?.name ?? s.shop), drivers, { state, lang, say })} />
           {resume ? <Button full href="/dispatch?panel=areas">{t(s.resumeFirst)}</Button>
             : <Button full onClick={() => open(p, action, issue)}>
               {t(resolve ?? panelActionLabel(action) ?? actions[action])}
@@ -146,7 +166,7 @@ export function ParcelPanel({ parcel: p, onDriver }: { parcel: Parcel; onDriver?
       </>}
       <Failure error={error} />
       <Divider />
-      <ParcelFacts parcel={p} />
+      <ParcelFacts view={view}>{children}</ParcelFacts>
       <Divider />
       <Section compact title={t(w.people)}>
         <Stack gap={0}>
@@ -155,9 +175,11 @@ export function ParcelPanel({ parcel: p, onDriver }: { parcel: Parcel; onDriver?
             href={assigned && !onDriver ? "/dispatch?driver=" + encodeURIComponent(key) : undefined}
             onSelect={assigned && onDriver ? () => onDriver(key) : undefined} />
           <Person label={t(s.buyer)} name={say(buyer.name) || t(w.notSet)} href={buyerUrl(p.id)} phone={buyer.phone}
-            place={place} map={{ pin: buyer.mapPin, place }} />
+            place={buyerDetails ? undefined : place} map={{ pin: buyer.mapPin, place }} />
+          {buyerDetails}
           <Person label={t(s.shop)} name={t(shop?.name ?? w.notSet)} href={shop && shopUrl(shop.id)}
-            phone={shop?.phone} place={shop && t(shop.address)} />
+            phone={shop?.phone} place={shop && !shopDetails ? t(shop.address) : undefined} />
+          {shopDetails}
         </Stack>
       </Section>
       <Divider />
@@ -165,6 +187,6 @@ export function ParcelPanel({ parcel: p, onDriver }: { parcel: Parcel; onDriver?
         <PackagePhotoTrack parcel={p} />
       </Section>
       {dialog}
-    </Stack>
+    </>
   );
 }

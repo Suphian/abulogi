@@ -9,6 +9,11 @@ async function checkLanguage(page: Page, lang: Language) {
     : path.startsWith("/driver") ? { en: " Driver", ar: " السائق" } : null;
   await expect(page, page.url()).toHaveTitle((lang === "ar" ? "أبو لوجي" : "AbuLogi") + (role?.[lang] ?? ""));
   if (role) await expect(page.locator(".ui-profile-brand:visible")).toHaveText(role[lang].trim());
+  const shipmentMap = /^\/shop\/shipments\/[^/]+$/.test(new URL(page.url()).pathname);
+  if (shipmentMap) {
+    await expect(page.getByText(lang === "en" ? "Map unavailable" : "الخريطة غير متاحة"))
+      .toBeVisible({ timeout: 20_000 });
+  }
   const copy = await page.evaluate(() => {
     const text = [document.body.innerText];
     for (const element of document.querySelectorAll("[aria-label],[title],[alt],input,textarea")) {
@@ -29,7 +34,8 @@ async function checkLanguage(page: Page, lang: Language) {
     .replace(/\b(?:(?:R-|RF-|TR-)?ABU-\d+|(?:INV|OFF|DEMO)-\d+)\b/g, "")
     .replace(/\b(?:Ford Transit|Skoda Fabia|Honda PCX)\b/g, "")
     .replace(/\b[\w.-]+@abulogi\.example\b|\b[\w.-]+\.csv\b/g, "");
-  const leaks = prose.match(lang === "en" ? /\p{Script=Arabic}+/gu : /[a-z]+/gi);
+  const visible = shipmentMap ? prose.replace(/\b(?:OpenFreeMap|OpenMapTiles|OpenStreetMap)\b/g, "") : prose;
+  const leaks = visible.match(lang === "en" ? /\p{Script=Arabic}+/gu : /[a-z]+/gi);
   expect.soft([...new Set(leaks)], page.url()).toEqual([]);
 }
 

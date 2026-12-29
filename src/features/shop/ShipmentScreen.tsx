@@ -1,7 +1,9 @@
 "use client";
 
+import { usePathname, useSearchParams } from "next/navigation";
 import { useLang } from "@/i18n";
 import { EmptyState, Ltr, Workspace } from "@/ui";
+import { filterHref, shipmentFilter } from "./presentation";
 import { ShipmentDetails } from "./ShipmentDetails";
 import { useShop } from "./shop";
 import { words } from "./strings";
@@ -9,10 +11,15 @@ import { words } from "./strings";
 export function ShipmentScreen({ id }: { id: string }) {
   const { t } = useLang();
   const parcel = useShop().find(id);
+  const params = useSearchParams();
+  const filter = shipmentFilter(usePathname(), params.get("filter"));
+  const back = filterHref(filter, params.get("q") ?? "");
   return (
-    <Workspace title={parcel ? <Ltr>{parcel.id}</Ltr> : t(words.shipments)} width="reading"
-      back={{ href: "/shop/shipments", label: t(words.shipments) }}>
-      {parcel ? <ShipmentDetails key={parcel.id} parcel={parcel} /> : <EmptyState title={t(words.missing)} />}
+    <Workspace title={parcel ? <Ltr>{parcel.id}</Ltr> : t(words.shipments)}
+      back={{ href: back, label: t(filter === "returns" ? words.returns : words.shipments) }}>
+      <div className="mx-auto max-w-5xl p-4 lg:p-6">
+        {parcel ? <ShipmentDetails key={parcel.id} parcel={parcel} /> : <EmptyState title={t(words.missing)} />}
+      </div>
     </Workspace>
   );
 }

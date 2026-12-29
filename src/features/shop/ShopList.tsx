@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname, useRouter } from "next/navigation";
+import { redirect, usePathname, useRouter, useSearchParams } from "next/navigation";
 import { startTransition, Suspense, useEffect, useOptimistic, useState } from "react";
 import { HolderText, parcelLine, useParcelOptions, When } from "@/components";
 import { useRun } from "@/data";
@@ -12,9 +12,11 @@ import {
 } from "@/ui";
 import { Icon } from "@/ui/icons";
 import { westernDigits } from "./draft";
-import { changeParams, useParcelPanel } from "./panels";
-import { bucket, filterHref, filters, pickupAvailable, shipmentFilter, shipmentSections, type Filter } from "./presentation";
-import { useShop } from "./shop";
+import { changeParams } from "./panels";
+import {
+  bucket, filterHref, filters, pickupAvailable, shipmentFilter, shipmentQuery, shipmentSections, type Filter,
+} from "./presentation";
+import { shipmentPath, useShop } from "./shop";
 import { words } from "./strings";
 
 const shapes: Record<ReturnType<typeof bucket>, StateShape> = {
@@ -31,7 +33,7 @@ function ListView() {
   const { t, say } = useLang();
   const router = useRouter();
   const { state, actor, shopId, allowed } = useShop();
-  const { side, params, select } = useParcelPanel();
+  const params = useSearchParams();
   const options = useParcelOptions();
   const run = useRun();
   const [checked, setChecked] = useState<string[]>([]);
@@ -48,12 +50,17 @@ function ListView() {
     window.addEventListener("popstate", restore);
     return () => window.removeEventListener("popstate", restore);
   }, []);
+  const context = shipmentQuery(filter, query);
+  // Older bookmarks opened a shipment in a panel beside the list.
+  const legacyId = params.get("parcel");
+  if (legacyId && /^ABU-\d+$/.test(legacyId)) redirect(shipmentPath(legacyId) + context);
+
   const parcels = (query ? searchLocalizedParcels(state, actor, query) : parcelsFor(state, actor))
     .filter(p => p.shopId === shopId)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const choices: readonly Filter[] = filter === "returned" ? [...filters, "returned"] :
     !query && parcels.length <= 1 ? filters.filter(key => key === "all" || key === "returns" || key === filter) : filters;
-  const sections = shipmentSections(parcels, filter, query, params.get("parcel"));
+  const sections = shipmentSections(parcels, filter, query, null);
   const canCheck = allowed("requestPickup");
   const selected = sections.flatMap(section => section.items).filter(p => checked.includes(p.id) && pickupAvailable(p));
 
@@ -79,7 +86,7 @@ function ListView() {
       label: t(words.select, { id: p.id }), checked: checked.includes(p.id),
       onChange: (on: boolean) => setChecked(ids => on ? [...ids, p.id] : ids.filter(id => id !== p.id)),
     } : undefined;
-    const row = parcelLine(p, { ...options, shop: true, check, ...select(p.id) });
+    const row = parcelLine(p, { ...options, shop: true, check, href: shipmentPath(p.id) + context });
     const update = p.history.findLast(event => event.update)?.update;
     const travelling = bucket(p) === "moving" || p.status === "returning";
     const delay = travelling && update && ["running_late", "checkpoint", "road_closed"].includes(update.kind);
@@ -106,7 +113,7 @@ function ListView() {
     !query && filter === "problem" ? words.noAttention : words.noResults;
 
   return (
-    <Workspace title={selected.length ? t(words.selected, { count: selected.length }) : t(words.shipments)} side={side}
+    <Workspace title={selected.length ? t(words.selected, { count: selected.length }) : t(words.shipments)}
       actions={canCheck && selected.length > 0 && (
         <Button onClick={requestPickup}>{t(words.requestPickup)}</Button>
       )}

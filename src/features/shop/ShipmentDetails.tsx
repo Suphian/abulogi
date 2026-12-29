@@ -1,20 +1,73 @@
 "use client";
 
 import {
-  Disclosure, HolderText, MapLink, Money, MoneyTimeline, NextStepText, ParcelTrack, PhoneLink,
+  Disclosure, HolderText, MapLink, Money, MoneyTimeline, NextStepText, PhoneLink,
   ShopStatusPill, When, WindowText,
 } from "@/components";
-import { issuesFor, nextStep, trackFor, type Parcel } from "@/domain";
-import { failureOwner, failureReason, formatDay, holdReason, issueTopic, parcelSize, paymentMethod, useLang } from "@/i18n";
-import { Divider, Facts, Ltr, Row, SignatureView, Stack, Text } from "@/ui";
+import { PackagePhoto, PackagePhotoTrack } from "@/components/PackagePhoto";
+import { updateText } from "@/components/ParcelTrack";
+import { paymentWords, words as common } from "@/components/strings";
+import { useNow } from "@/data";
+import { balanceOf, dayOf, issuesFor, nextStep, type Parcel } from "@/domain";
+import { buyerPayment } from "@/domain/money";
+import { lateSince } from "@/domain/rules";
+import { failureOwner, failureReason, formatDay, holdReason, issueTopic, parcelSize, paymentMethod, runTiming, useLang } from "@/i18n";
+import { Divider, Facts, Ltr, Pill, Row, Section, SignatureView, Stack, Text } from "@/ui";
 import { ParcelActions } from "./ParcelActions";
 import { parcelAmounts } from "./presentation";
+import { ShipmentMap } from "./ShipmentMap";
 import { useShop } from "./shop";
 import { words } from "./strings";
 
 type Props = { parcel: Parcel; panel?: boolean };
 
 export function ShipmentDetails({ parcel, panel }: Props) {
+  const { t, say } = useLang();
+  const now = useNow();
+  const { buyer } = parcel;
+  const address = [t(buyer.locality), say(buyer.landmark)].filter(Boolean);
+
+  return (
+    <div className={panel ? "grid grid-cols-1 gap-4 p-4 pb-8" : "grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-x-9"}>
+      <Stack gap={3}>
+        {panel && <Text as="h2" strong className="hidden lg:block lg:ps-9"><Ltr>{parcel.id}</Ltr></Text>}
+        <Row gap={2} className="justify-between">
+          <Text as="h2" strong size={panel ? "lead" : "title"}><bdi>{say(parcel.contents)}</bdi></Text>
+          <Row gap={1}>
+            <ShopStatusPill parcel={parcel} />
+            {lateSince(parcel, now) && <Pill tone="warn">{t(runTiming.late)}</Pill>}
+          </Row>
+        </Row>
+        <Section compact>
+          <ProgressFacts parcel={parcel} />
+        </Section>
+      </Stack>
+      {!panel && <ShipmentMap parcel={parcel} />}
+      <Stack gap={3} className="lg:col-start-1">
+        {!panel && <Divider className="hidden lg:block" />}
+        <Row gap={2} className="justify-between">
+          <Stack gap={0}>
+            <Text strong><bdi>{say(buyer.name)}</bdi></Text>
+            {!panel && <Text tone="muted"><bdi>{address.join(" · ")}</bdi></Text>}
+          </Stack>
+          <Row gap={2}>
+            <PhoneLink phone={buyer.phone} />
+            {!panel && <MapLink pin={buyer.mapPin} place={address.join(", ")}>{t(words.openMap)}</MapLink>}
+          </Row>
+        </Row>
+        <ParcelActions parcel={parcel} panel={panel} />
+      </Stack>
+      <Stack gap={2}>
+        <Divider />
+        <Text as="h2" strong size="lead" className="pt-1">{t(words.tracking)}</Text>
+        <PackagePhotoTrack parcel={parcel} />
+      </Stack>
+      <ShipmentRecords parcel={parcel} panel={panel} />
+    </div>
+  );
+}
+
+function ShipmentRecords({ parcel, panel }: Props) {
   const { state, actor } = useShop();
   const { t, say } = useLang();
   const { buyer, proof, id } = parcel;
@@ -23,20 +76,7 @@ export function ShipmentDetails({ parcel, panel }: Props) {
   const { fee, net, back } = parcelAmounts(parcel);
 
   return (
-    <Stack gap={4} className={panel ? "p-4 pb-8" : undefined}>
-      {panel && <Text as="h2" strong className="hidden lg:block lg:ps-9"><Ltr>{id}</Ltr></Text>}
-      <Row gap={2} className="justify-between">
-        <Text strong size="lead"><bdi>{say(parcel.contents)}</bdi></Text>
-        <ShopStatusPill parcel={parcel} />
-      </Row>
-      <ProgressFacts parcel={parcel} />
-      <ParcelActions parcel={parcel} panel={panel} />
-      <Row className="justify-between" gap={2}>
-        <Text strong><bdi>{say(buyer.name)}</bdi></Text>
-        <PhoneLink phone={buyer.phone} />
-      </Row>
-      <Divider />
-      <ParcelTrack events={trackFor(state, actor, id)} parcelStatus={parcel.status} />
+    <div className="min-w-0">
       <Divider />
       <Stack gap={1}>
         {proof && parcel.status === "delivered" && (
@@ -57,7 +97,7 @@ export function ShipmentDetails({ parcel, panel }: Props) {
             { key: "area", label: t(words.areaId), value: [area && t(area.name), t(buyer.locality)]
               .filter((part, i, parts) => part && parts.indexOf(part) === i).join(" · ") },
             { key: "landmark", label: t(words.landmark), value: <bdi>{say(buyer.landmark)}</bdi> },
-            ...(buyer.mapPin ? [{ key: "pin", label: t(words.mapPin), value: <MapLink pin={buyer.mapPin} /> }] : []),
+            ...(panel && buyer.mapPin ? [{ key: "pin", label: t(words.mapPin), value: <MapLink pin={buyer.mapPin} /> }] : []),
             { key: "size", label: t(words.size), value: t(parcelSize[parcel.size]) },
             ...(parcel.stock ? [
               { key: "product", label: t(words.stockSku), value: <Ltr>{parcel.stock.sku}</Ltr> },
@@ -65,6 +105,7 @@ export function ShipmentDetails({ parcel, panel }: Props) {
             ] : []),
             { key: "invoice", label: t(words.invoice), value: <Ltr>{parcel.invoiceNumber}</Ltr> },
           ]} />
+          {!panel && <PackagePhoto parcel={parcel} />}
         </Disclosure>
         <Disclosure title={t(words.payments)}>
           <Facts items={[
@@ -98,22 +139,40 @@ export function ShipmentDetails({ parcel, panel }: Props) {
           </Disclosure>
         )}
       </Stack>
-    </Stack>
+    </div>
   );
 }
 
+const paymentLabels = { ...paymentWords, nothing_due: words.nothingDue, waived: common.waived };
+
 function ProgressFacts({ parcel }: Props) {
   const { t, lang, say } = useLang();
+  const now = useNow();
   const { hold, buyerReply, returnedTo, returnRequest } = parcel;
   const attempt = parcel.status === "attempt_failed" && parcel.attempts.at(-1);
   const active = nextStep(parcel) !== "none";
+  const today = dayOf(now);
+  const latest = active && parcel.history.findLast(event => event.update && dayOf(new Date(event.at)) === today);
+  const payment = buyerPayment(parcel);
+  const paymentRow = payment.status === "unpaid" || payment.status === "part_paid"
+    ? { label: t(payment.status === "unpaid" ? words.amountDueAgorot : common.balance),
+        value: <Money agorot={balanceOf(parcel).balanceAgorot} /> }
+    : { label: t(words.buyerPayment), value: <>{t(paymentLabels[payment.status])}
+        {payment.amount != null && <> <Money agorot={payment.amount} /></>}</> };
   return (
     <Facts items={[
       { key: "holder", label: t(words.holder), value: <HolderText parcel={parcel} shop /> },
       ...(active ? [{ key: "next", label: t(words.next), value: <NextStepText parcel={parcel} /> }] : []),
-      ...(active || parcel.window ? [
+      ...(parcel.deliveredAt ? [
+        { key: "delivered", label: t(words.delivered), value: <When at={parcel.deliveredAt} /> },
+      ] : active && parcel.status !== "returning" ? [
         { key: "window", label: t(words.window), value: <WindowText window={parcel.window} /> },
       ] : []),
+      ...(latest && latest.update ? [
+        { key: "update", label: t(words.driverUpdate), value: <>{updateText(latest.update, lang)}
+          <Text tone="muted" className="block sm:inline-block sm:ms-2"><When at={latest.at} relative /></Text></> },
+      ] : []),
+      { key: "payment", ...paymentRow },
       ...(hold && hold.reason !== "buyer_refused" ? [
         { key: "hold", label: t(words.reason), value: t(holdReason[hold.reason]) },
       ] : []),

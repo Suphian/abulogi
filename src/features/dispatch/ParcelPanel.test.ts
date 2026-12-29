@@ -1,10 +1,12 @@
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
-import { createSeedState, execute, parcelFor } from "@/domain";
+import { createSeedState, execute, parcelFor, type Parcel } from "@/domain";
 import { photosFor } from "@/domain/photos";
 import { LanguageProvider } from "@/i18n";
+import { ToastProvider } from "@/ui";
 import { ParcelPanel } from "./ParcelPanel";
+import { ParcelDetails } from "./ParcelScreen";
 
 const now = new Date("2026-12-26T13:00:00Z");
 let seq = 0;
@@ -24,9 +26,54 @@ function render(id: string) {
   return renderToStaticMarkup(h(LanguageProvider, null, h(ParcelPanel, { parcel: parcelFor(data, actor, id)! })));
 }
 
+function page(id: string, changes?: Partial<Parcel>) {
+  const parcel = { ...parcelFor(data, actor, id)!, ...changes };
+  return renderToStaticMarkup(h(LanguageProvider, null, h(ToastProvider, { children: h(ParcelDetails, { parcel }) })));
+}
+
 function text(html: string) {
   return html.replace(/<[^>]*>/g, "");
 }
+
+it("uses the panel's one primary action, or none, on every parcel page", () => {
+  const primary = (html: string) => [...html.matchAll(/data-variant="primary"[^>]*>([^<]+)</g)].map(m => m[1]);
+  for (const { id } of data.parcels) {
+    const html = page(id);
+    expect(primary(html), id).toEqual(primary(render(id)));
+    expect(primary(html).length, id).toBeLessThanOrEqual(1);
+    expect(text(html), id).toMatch(/DetailsNow with.+Payment.+PeopleDriver.+Buyer.+Shop.+Tracking.+OrderInvoice.+Size.+Delivery fee/);
+  }
+  expect(primary(page("ABU-1038"))).toEqual(["Assign a driver"]);
+  expect(primary(page("ABU-1027"))).toEqual(["Lift hold"]);
+  expect(primary(page("ABU-1015"))).toEqual([]);
+  expect(page("ABU-1029")).toContain('href="/dispatch?panel=areas"');
+});
+
+it("labels the full contacts and order, omits empty records and shows the active question once", () => {
+  const html = page("ABU-1020");
+  const visible = text(html);
+  expect(visible.match(/When will the order arrive\?/g)).toHaveLength(1);
+  expect(visible).toContain("Needs actionQuestion fromKhutwa ShoesMessageWhen will the order arrive?Answer");
+  expect(visible).not.toMatch(/Issues|Attempts|Calls|Proof of delivery|Receipts|Return fee/);
+  expect(visible).toMatch(/BuyerJamalPhone.+Address.+Map.+Buyer’s replyNo reply yetBuyer pageOpenCopy linkPrivate link · No message sent/);
+  expect(visible).toMatch(/ShopKhutwa ShoesContact personSameerPhone.+AddressHebronMap/);
+  expect(html.match(/href="tel:/g)).toHaveLength(2);
+  expect(html.match(/google.com\/maps/g)).toHaveLength(2);
+  expect(html.match(/aria-label="Contact /g)).toHaveLength(3);
+  expect(page("ABU-1020", { buyerToken: "" })).not.toMatch(/href="\/b\/|Copy link|Buyer page/);
+});
+
+it("keeps attempts, buyer replies, proof, receipts and returns as labeled records", () => {
+  expect(text(page("ABU-1018"))).toContain("AttemptsReasonNo answerFromKaramWho acts nextDispatchTime");
+  expect(text(page("ABU-1027"))).toContain("Buyer’s replyBuyer refusedReasonI didn’t order itTime");
+  const delivery = page("ABU-1015");
+  expect(text(delivery)).toContain("Proof of deliverySigned byKareemTime");
+  expect(delivery).toContain('aria-label="Signature"');
+  expect(text(delivery)).toContain("ReceiptsTypeBuyer paymentReceipt numberR-ABU-1015Amount₪118MethodCashStatus");
+  const returned = text(page("ABU-1016", { returnFeeAgorot: 500 }));
+  expect(returned).toContain("Return fee₪5");
+  expect(returned).toContain("Returned to shopReceived byOmarTime");
+});
 
 it("puts one labeled request above the same five details, three contacts and open tracking", () => {
   const html = render("ABU-1020");

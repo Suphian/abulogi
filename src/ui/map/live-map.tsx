@@ -102,12 +102,14 @@ function MapContents(props: LiveMapProps) {
   const pixels = settle(anchors, [...vehicles.map(() => false), ...points.map(counted)], frame);
   // Names stay clear of the note along the top edge. A steady map already leaves that row free.
   const room = note && (failed || props.steady === undefined) ? { ...frame, y: frame.y + 26, height: Math.max(0, frame.height - 26) } : frame;
+  // Small maps have space for one line per static pin. Keep the full accessible name.
+  const compact = (p: MapPoint) => !p.state && !onPoint && room.height < 190;
   const captions = tags(pixels, [
     ...vehicles.map(v => !!v.tag),
-    ...points.map(p => p.kind === "start" || p.kind === "end" || (p.kind === "place" && !!p.tag) || counted(p)),
+    ...points.map(p => p.kind === "start" || p.kind === "end" || ((p.kind === "place" || p.kind === "area") && !!p.tag) || counted(p)),
   ], room, [
     ...vehicles.map(() => 22),
-    ...points.map(p => counted(p) ? 22 + (p.detail ? 20 : 0)
+    ...points.map(p => compact(p) ? 22 : counted(p) ? 22 + (p.detail ? 20 : 0)
       : 22 + (p.tag && p.title ? 20 : 0) + (p.detail ? 20 : 0)),
   ]);
   const edges = { insetInlineStart: inset?.start ?? 0, insetInlineEnd: inset?.end ?? 0 };
@@ -144,7 +146,16 @@ function MapContents(props: LiveMapProps) {
           const place = counted(point);
           const tag = point.tag || strings[point.kind][lang];
           const name = (place ? [point.title, point.tag, point.detail]
-            : [tag, point.title, point.detail, strings[point.state][lang]]).filter(Boolean).join(" · ");
+            : [tag, point.title, point.detail, point.state && strings[point.state][lang]]).filter(Boolean).join(" · ");
+          if (!point.state && !onPoint) return (
+            <span key={point.key} role="img" className={clsx(css.marker, css.place)} dir={dir}
+              style={location(anchor)} data-kind={point.kind} aria-label={name} title={name}>
+              {point.icon ? <span className={css.symbol}><Icon name={point.icon} size={15} /></span> :
+                <span className={css.dot} />}
+              {caption && <Caption solid head={tag} lines={compact(point) ? [] : [point.title, point.detail]}
+                box={caption} anchor={anchor} dir={dir} />}
+            </span>
+          );
           return (
             <button type="button" key={point.key} className={clsx(css.marker, place && css.place)} dir={dir}
               style={location(anchor)} data-state={point.state} data-kind={point.kind} aria-label={name} title={name}

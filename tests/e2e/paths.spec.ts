@@ -206,7 +206,7 @@ test("a double tap on Create parcel creates just one shipment", async ({ page, h
   const orders = page.getByRole("region", { name: "Shipments" }).getByRole("listitem");
   await expect(orders).toHaveCount(1);
   await expect(orders.getByRole("checkbox", { name: "Select " + id })).toBeVisible();
-  await expect(button(orders, /Running shoes/)).toBeVisible();
+  await expect(orders.getByRole("link", { name: /Running shoes/ })).toBeVisible();
 });
 
 test("Hala plans the day and every waiting parcel gets a driver", async ({ page }) => {
@@ -215,21 +215,26 @@ test("Hala plans the day and every waiting parcel gets a driver", async ({ page 
   await start(page, "Hala");
   await page.goto("/dispatch/parcels/ABU-1038");
   const main = page.getByRole("main");
-  await expect(main.getByRole("definition").filter({ hasText: /^Dana$/ })).toHaveCount(0);
+  const assignDriver = button(main, "Assign a driver");
+  const dana = main.getByRole("link", { name: /^Driver Dana/ });
+  await expect(dana).toHaveCount(0);
+  await expect(assignDriver).toHaveAttribute("data-variant", "primary");
 
   await page.goto("/dispatch");
   await button(page, "Plan day").click();
   await expect(page.getByText(/1 parcel assigned/)).toBeVisible();
   await button(page, "Cancel").click();
   await page.goto("/dispatch/parcels/ABU-1038");
-  await expect(main.getByRole("definition").filter({ hasText: /^Dana$/ })).toHaveCount(0);
+  await expect(assignDriver).toHaveAttribute("data-variant", "primary");
+  await expect(dana).toHaveCount(0);
 
   await page.goto("/dispatch");
   await button(page, "Plan day").click();
   await button(page, "Use this plan").click();
   await expect(button(page, "Use this plan")).toBeHidden();
   await page.goto("/dispatch/parcels/ABU-1038");
-  await expect(main.getByRole("definition").filter({ hasText: /^Dana$/ }).first()).toBeVisible();
+  await expect(dana).toBeVisible();
+  await expect(assignDriver).toHaveAttribute("data-variant", "quiet");
   await switchPerson(page, "Dana");
   await stop(page, "ABU-1038");
 });

@@ -1,20 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { HoldPill, MapLink, Money, PhoneLink, When } from "@/components";
-import { PackagePhotoTrack } from "@/components/PackagePhoto";
-import { driversFor, exceptionsFor, issuesFor, parcelFor, shopsFor, type Parcel } from "@/domain";
-import { buyerUrl, shopUrl } from "@/features/people/links";
-import { ProfileLink } from "@/ui/profile";
-import { failureOwner, failureReason, formatDay, issueTopic, parcelSize, useLang } from "@/i18n";
-import {
-  Button, Divider, EmptyState, Facts, Grid, Ltr, Row, Section, Stack, Text, TextInput, Workspace, useToast,
-} from "@/ui";
-import { actions, useParcelAction, visibleActions } from "./ParcelActions";
-import { ParcelFacts, ParcelSummary } from "./ParcelPanel";
+import { MapLink, PhoneLink, When } from "@/components";
+import { parcelFor, type Parcel, type Shop } from "@/domain";
+import { words as driverWords } from "@/features/driver/strings";
+import { failureReason, formatDay, useLang } from "@/i18n";
+import { Button, EmptyState, Facts, Ltr, Row, Stack, Text, TextInput, Workspace, useToast } from "@/ui";
+import { ParcelSections, useParcelView } from "./ParcelPanel";
 import { ParcelRecords } from "./ParcelRecords";
-import { Failure, useDispatch } from "./shared";
-import { driverKey } from "./model";
+import { useDispatch } from "./shared";
 import { panelWords as w, s } from "./strings";
 
 export function ParcelScreen({ id }: { id: string }) {
@@ -27,134 +21,80 @@ export function ParcelScreen({ id }: { id: string }) {
   );
 }
 
-/** Everything about one parcel, on its own page. The panel beside a list shows less. */
-export function ParcelDetails({ parcel: p }: { parcel: Parcel }) {
-  const { state, actor, t, lang, now, allowed, say } = useDispatch();
-  const { dialog, error, open } = useParcelAction();
-  const shop = shopsFor(state, actor).find(shop => shop.id === p.shopId);
-  const driver = driversFor(state, actor).find(d => d.id === driverKey(p.assignee));
-  const issues = issuesFor(state, actor).filter(issue => issue.parcelId === p.id);
-  const paused = !!state.areas.find(area => area.id === p.buyer.areaId)?.paused;
-  const late = exceptionsFor(state, actor, now).some(item => item.kind === "late" && item.parcel.id === p.id);
-  const available = visibleActions(p, allowed, paused);
-  const main = available.find(a => a === "liftHold" || a === "confirmParcel" || a === "scheduleRetry")
-    ?? (p.returnRequest && available.includes("startReturn") ? "startReturn" : undefined)
-    ?? (available.includes("assignParcels") ? "assignParcels" : available[0]);
-  const other = available.filter(action => action !== main);
-  const reply = p.buyerReply;
-  const buyer = p.buyer;
-  const assigned = driver ? t(driver.name) : p.assignee?.kind === "carrier" ? t(state.settings.carrierName) : t(w.unassigned);
-
+export function ParcelDetails({ parcel }: { parcel: Parcel }) {
+  const view = useParcelView(parcel);
   return (
-    <Stack gap={5}>
-      <Stack gap={2}>
-        <ParcelSummary parcel={p} late={late} />
-        <HoldPill hold={p.hold} />
-        {p.hold?.note && <bdi>{say(p.hold.note)}</bdi>}
-        {p.hold?.reason === "area_paused" && paused &&
-          <Button variant="quiet" href="/dispatch?panel=areas">{t(s.resumeFirst)}</Button>}
-        {p.returnRequest && <Text>{t(s.returnRequested)} · <bdi>{say(p.returnRequest.reason)}</bdi></Text>}
-        {p.attempts.map(attempt => (
-          <Row gap={2} key={attempt.at}>
-            <Text tone="bad">{t(failureReason[attempt.reason])}</Text>
-            <Text>{t(failureOwner[attempt.owner])}</Text><bdi>{attempt.note && say(attempt.note)}</bdi>
-            <When at={attempt.at} />
-          </Row>
-        ))}
-        <ParcelFacts parcel={p} />
-        <Row gap={2} className="mt-2">
-          {main && <Button variant="primary" onClick={() => open(p, main)}>{t(actions[main])}</Button>}
-          {other.map(action => (
-            <Button key={action} variant="secondary" onClick={() => open(p, action)}>{t(actions[action])}</Button>
+    <Stack gap={3}>
+      <ParcelSections view={view} buyerDetails={<BuyerDetails parcel={parcel} />}
+        shopDetails={view.shop && <ShopDetails shop={view.shop} />}>
+        {view.other.length > 0 && <Row gap={1}>
+          {view.other.map(({ key, title, onChoose }) => (
+            <Button key={key} variant="quiet" onClick={onChoose}>{title}</Button>
           ))}
-        </Row>
-        <Failure error={error} />
-      </Stack>
-      <Divider />
-      <Section compact title={t(w.people)}>
-        <Facts items={[{ key: "driver", label: t(s.driver), value: p.assignee
-          ? <ProfileLink href={"/dispatch?driver=" + encodeURIComponent(driverKey(p.assignee))}>{assigned}</ProfileLink>
-          : assigned }]} />
-        <Grid gap={5} min={270}>
-          <Stack gap={2}>
-            <Text strong>{t(s.buyer)} · <ProfileLink href={buyerUrl(p.id)}><bdi>{say(buyer.name)}</bdi></ProfileLink></Text>
-            <Text>{t(buyer.locality)} · <bdi>{say(buyer.landmark)}</bdi></Text>
-            <Row gap={2}>
-              <PhoneLink phone={buyer.phone} />
-              <MapLink pin={buyer.mapPin} place={[t(buyer.locality), say(buyer.landmark)].join(", ")} />
-            </Row>
-            <Text tone="muted">{t(s.reply)}</Text>
-            <Row gap={2}>
-              {reply.state === "waiting" ? t(s.waiting) : reply.state === "confirmed" ? t(s.confirmed)
-                : reply.state === "refused" ? <>{t(failureReason.buyer_refused)} · <bdi>{say(reply.reason)}</bdi></>
-                : <>{t(s.reschedule)} · {formatDay(reply.preferredDay, lang)} <bdi>{reply.note && say(reply.note)}</bdi></>}
-              {reply.state !== "waiting" && <When at={reply.at} />}
-            </Row>
-            {p.buyerToken && <BuyerLink token={p.buyerToken} />}
-          </Stack>
-          {shop && (
-            <Stack gap={2}>
-              <Text strong>{t(s.shop)} · <ProfileLink href={shopUrl(shop.id)}>{t(shop.name)}</ProfileLink></Text>
-              <Text><bdi>{say(shop.contactName)}</bdi> · {t(shop.address)}</Text>
-              <Row gap={2}><PhoneLink phone={shop.phone} /><MapLink pin={shop.at} place={t(shop.address)} /></Row>
-              <Facts items={[
-                { key: "invoice", label: t(s.invoice), value: <Ltr>{p.invoiceNumber}</Ltr> },
-                { key: "size", label: t(s.size), value: t(parcelSize[p.size]) },
-                { key: "fee", label: t(s.fee), value: <Money agorot={p.feeAgorot} /> },
-                ...(p.returnFeeAgorot ? [{ key: "return", label: t(s.returnFee), value: <Money agorot={p.returnFeeAgorot} /> }] : []),
-              ]} />
-            </Stack>
-          )}
-        </Grid>
-      </Section>
-      {issues.length > 0 && <Section title={t(s.issues)}>
-        {issues.map(issue => (
-          <Stack key={issue.id} gap={1}>
-            <Row>
-              <Text strong>{t(s[issue.kind])} · {t(issueTopic[issue.topic])}</Text>
-              <When at={issue.openedAt} />
-              {issue.status === "open" && allowed("resolveIssue") &&
-                <Button variant="secondary" onClick={() => open(p, "resolveIssue", issue)}>{t(s.resolve)}</Button>}
-            </Row>
-            <bdi>{say(issue.note)}</bdi>
-            {issue.resolution && <Text tone="good">{t(s.resolution)} · <bdi>{say(issue.resolution)}</bdi></Text>}
-          </Stack>
-        ))}
-      </Section>}
-      <Divider />
-      <Section title={t(s.tracking)}>
-        <PackagePhotoTrack parcel={p} />
-      </Section>
-      <ParcelRecords parcel={p} />
-      {dialog}
+        </Row>}
+      </ParcelSections>
+      <ParcelRecords parcel={parcel} shop={view.shop} activeIssue={view.item?.issue}
+        onResolve={issue => view.open(parcel, "resolveIssue", issue)} />
     </Stack>
   );
+}
+
+function BuyerDetails({ parcel }: { parcel: Parcel }) {
+  const { t, lang, say } = useLang();
+  const { buyer, buyerReply: reply, buyerToken } = parcel;
+  const address = [t(buyer.locality), say(buyer.landmark)].filter(Boolean);
+  const status = reply.state === "waiting" ? s.waiting : reply.state === "confirmed" ? s.confirmed
+    : reply.state === "refused" ? failureReason.buyer_refused : s.reschedule;
+  return <Facts items={[
+    { key: "phone", label: t(s.phone), value: <PhoneLink phone={buyer.phone} /> },
+    { key: "address", label: t(driverWords.address), value: <bdi>{address.join(" · ")}</bdi> },
+    { key: "map", label: t(s.map), value: <MapLink pin={buyer.mapPin} place={address.join(", ")} /> },
+    { key: "reply", label: t(s.reply), value: t(status) },
+    ...(reply.state === "refused" ? [{ key: "reason", label: t(s.reason), value: <bdi>{say(reply.reason)}</bdi> }] : []),
+    ...(reply.state === "reschedule_requested" ? [
+      { key: "day", label: t(w.newDay), value: formatDay(reply.preferredDay, lang) },
+      ...(reply.note ? [{ key: "note", label: t(s.note), value: <bdi>{say(reply.note)}</bdi> }] : []),
+    ] : []),
+    ...(reply.state !== "waiting" ? [{ key: "time", label: t(s.time), value: <When at={reply.at} /> }] : []),
+    ...(buyerToken ? [{ key: "page", label: t(s.buyerLink), value: <BuyerLink key={buyerToken} token={buyerToken} /> }] : []),
+  ]} />;
+}
+
+function ShopDetails({ shop }: { shop: Shop }) {
+  const { t, say } = useLang();
+  return <Facts items={[
+    { key: "contact", label: t(s.contactPerson), value: <bdi>{say(shop.contactName)}</bdi> },
+    { key: "phone", label: t(s.phone), value: <PhoneLink phone={shop.phone} /> },
+    { key: "address", label: t(driverWords.address), value: t(shop.address) },
+    { key: "map", label: t(s.map), value: <MapLink pin={shop.at} place={t(shop.address)} /> },
+  ]} />;
 }
 
 function BuyerLink({ token }: { token: string }) {
   const { t } = useLang();
   const toast = useToast();
   const href = "/b/" + encodeURIComponent(token);
-  const [manual, setManual] = useState(false);
-  const url = new URL(href, window.location.origin).href;
+  const [manual, setManual] = useState("");
   async function copy() {
+    const url = new URL(href, window.location.origin).href;
     try {
       await navigator.clipboard.writeText(url);
       toast(t(s.copied), "good");
     } catch {
-      setManual(true);
+      setManual(url);
     }
   }
   return (
     <Stack gap={1}>
-      <Text tone="muted">{t(s.privateLink)}</Text>
       <Row gap={1}>
-        <Button href={href} target="_blank" rel="noopener noreferrer" variant="secondary">{t(s.buyerPage)}</Button>
+        <Button href={href} target="_blank" rel="noopener noreferrer" variant="secondary"
+          aria-label={t(s.buyerPage)}>{t(s.openLink)}</Button>
         <Button variant="quiet" onClick={copy}>{t(s.copy)}</Button>
       </Row>
+      <Text tone="muted" size="small">{t(s.privateLink)}</Text>
       {manual && <>
         <Text role="status" tone="muted">{t(s.manualCopy)}</Text>
-        <TextInput value={url} readOnly dir="ltr" aria-label={t(s.privateLink)} onFocus={e => e.target.select()} />
+        <TextInput value={manual} readOnly dir="ltr" aria-label={t(s.privateLink)} onFocus={e => e.target.select()} />
       </>}
     </Stack>
   );

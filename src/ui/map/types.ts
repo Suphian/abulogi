@@ -12,14 +12,15 @@ export type MapPoint = {
   at: LatLng;
   /** "area" is a town or a neighbourhood: a soft disc, never a pin on a door. */
   kind: "start" | "stop" | "end" | "place" | "area";
-  state: "done" | "current" | "next";
+  /** Omit for a location without route progress. */
+  state?: "done" | "current" | "next";
   title?: string;
   detail?: string;
   tag?: string;
   /** How many things wait here. Draws a counter in place of the route dot,
    * and plays one short pulse when the counter or its marks change. */
   count?: number;
-  icon?: "hub" | "shop";
+  icon?: "hub" | "shop" | "user";
   /** Trouble gets a mark and a word in detail, not only a color. */
   alert?: "warn" | "bad";
   /** Something here has nobody assigned: a dashed edge. */
