@@ -128,7 +128,7 @@ it("posts a direct trip after hours, including the fee on a paid item", () => {
 
 it("never closes an expiring single or keeps a rejected price hidden after a raise", () => {
   const { f, cards, post } = market();
-  const far = post({ feeAgorot: 2100, buyer: { ...draft.buyer, mapPin: f.s.areas[1].center } });
+  const far = post({ feeAgorot: 2100, buyer: { ...draft.buyer, locality: { en: "Taffuh", ar: "تفوح" } } });
   const near = post();
   expect(cards()[0].parcelIds).toEqual([near]);
   f.run(driver, { type: "passOffer", parcelIds: [far] });
@@ -327,4 +327,23 @@ it("prices distance, load, vehicle and hour, learning gradually from comparable 
   expect(quote().feeAgorot).toBeGreaterThan(base);
   f.s.offerAnswers = Array(30).fill({ ...answer, accepted: true, feeAgorot: base / 2 });
   expect(quote().feeAgorot).toBeLessThan(base);
+});
+
+it("offers the same wherever in the town a recipient lives, from anywhere a driver stands", () => {
+  function seen(at: { lat: number; lng: number }, mapPin?: { lat: number; lng: number }) {
+    const { f, post, cards } = market();
+    f.run(driver, { type: "acceptOffer", parcelIds: [post()] });
+    post({ buyer: { ...draft.buyer, mapPin } });
+    post({ buyer: { ...draft.buyer, mapPin }, feeAgorot: 2500 });
+    post({ buyer: { ...draft.buyer, phone: "0599000098" } });
+    f.run(driver, { type: "shareLocation", at, source: "pretend" });
+    const shown = cards();
+    f.run(driver, { type: "passOffer", parcelIds: shown[0].parcelIds });
+    return { shown, saved: f.s.offerAnswers, next: cards() };
+  }
+  for (const at of [31.45, 31.53, 31.6].flatMap(lat => [35, 35.1, 35.2].map(lng => ({ lat, lng })))) {
+    const town = seen(at);
+    expect(town.shown.length).toBeGreaterThan(2);
+    for (const pin of [{ lat: 31.5265, lng: 35.1001 }, { lat: 31.5602, lng: 35.0799 }]) expect(seen(at, pin)).toEqual(town);
+  }
 });

@@ -3,7 +3,7 @@ import type { DomainApi, DriverOffer } from "./api";
 import { fail, uniqueIds, type Context, type Handlers } from "./context";
 import { acceptPickup } from "./dispatch";
 import { driverPayFor } from "./money";
-import { blocked, byOrder, distance, estimate, insertions, MINUTE, pickupKey, routeTools, sameRound, startPoint, type Work } from "./routing";
+import { blocked, byOrder, destination, distance, estimate, insertions, MINUTE, pickupKey, project, routeTools, sameRound, startPoint, type Work } from "./routing";
 import { isOpen } from "./rules";
 import type { AppState, Id, Parcel, User } from "./types";
 import { fits } from "./vehicles";
@@ -56,7 +56,9 @@ export function prepareMarket(state: AppState, now: Date) {
       held.get(id)!.push(workFor(p, shop, area));
     } else if (p.status === "submitted" && !p.assignee && p.holder.kind === "shop" &&
       area && shop?.status === "active" && !blocked(p, area)) {
-      waiting.push(workFor(p, shop, area));
+      // Only the town, never the address. Otherwise a driver could move around, watch the distance,
+      // the order or the list itself change, and work out where someone lives without accepting.
+      waiting.push({ ...workFor(p, shop, area), end: project(destination({ locality: p.buyer.locality }, area)) });
     }
   }
   const passes = new Map<Id, Set<string>>();
