@@ -7,8 +7,9 @@ import { screens } from "@/components/strings";
 import { useNow } from "@/data";
 import { dayOf, parcelsFor, shopsFor, shopTotals } from "@/domain";
 import { useLang } from "@/i18n";
-import { BarList, Button, Ltr, Text, Workspace } from "@/ui";
+import { BarList, Ltr, Text, Workspace } from "@/ui";
 import { Icon } from "@/ui/icons";
+import { NewParcelButton } from "./NewParcelButton";
 import { bucket, filterHref, pickupAvailable, shipmentSections, type Filter } from "./presentation";
 import { shipmentPath, useShop } from "./shop";
 import { words } from "./strings";
@@ -42,8 +43,7 @@ export function HomeScreen() {
   ] as const;
 
   return (
-    <Workspace title={t(screens.shopHome)} actions={allowed("createParcel") &&
-      <Button href="/shop/new" icon={<Icon name="add" />}>{t(words.newParcel)}</Button>}>
+    <Workspace title={t(screens.shopHome)} actions={allowed("createParcel") && <NewParcelButton />}>
       <div className="ui-overview">
         {shop && <Business name={t(shop.name)} />}
         <div className="ui-metrics">

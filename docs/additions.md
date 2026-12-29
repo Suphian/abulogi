@@ -77,7 +77,7 @@ Suphian looked at the first full version and found too many side features, which
 - **End shift** checks parcels still in the driver's custody alongside the receipts. Finish the stop or record the parcels staying with the driver, a reason and a handover date. Dispatch can follow up in Problems.
 - **Address reuse** offers the last successful drop-off for the same phone number at this shop. The merchant chooses whether to apply it.
 - **Payment follow-ups** in Money assign a collector and due date to a remaining balance. Due and overdue reminders clear when the balance is paid or waived.
-- **Return inspection** records sellable, damaged or missing. Only sellable units go back into stock. A shop can review a claim for a damaged or missing item.
+- **Return inspection** records sellable, damaged or missing. A shop can review a claim for a damaged or missing item.
 
 ## Vehicles and fragile parcels (Dec 28, 2026)
 

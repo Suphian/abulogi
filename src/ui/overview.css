@@ -45,8 +45,8 @@
   color: var(--color-muted);
 }
 .ui-stars button[data-lit=true] { color: var(--forest); background: var(--lime); }
-.ui-stock { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-block-start: var(--border-ui); padding-block-start: 12px; overflow-wrap: anywhere; }
-.ui-stock > :first-child { min-inline-size: 0; }
+.ui-summary-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-block-start: var(--border-ui); padding-block-start: 12px; overflow-wrap: anywhere; }
+.ui-summary-row > :first-child { min-inline-size: 0; }
 .ui-overview {
   display: grid;
   gap: 20px;

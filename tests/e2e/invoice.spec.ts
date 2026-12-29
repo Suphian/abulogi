@@ -33,14 +33,14 @@ test("every way into New parcel already has the invoice number", async ({ page }
     });
   }
 
-  await opens("the button on Operations", () => page.getByRole("main").getByRole("link", { name: "New parcel" }).click());
+  await opens("the button on Overview", () => link("New parcel").click());
   await opens("a reload", () => page.reload());
   await opens("back from bulk import", async () => {
     await link("Import orders").click();
     await expect(page).toHaveURL("/shop/new/import");
     await page.getByRole("main").getByRole("link", { name: "Back to New parcel", exact: true }).click();
   });
-  await opens("the menu", async () => {
+  await opens("Shipments", async () => {
     await page.goto("/shop/shipments");
     await link("New parcel").click();
   });
@@ -74,7 +74,7 @@ test("every way into New parcel already has the invoice number", async ({ page }
   }, stateKey);
   await opens("a shop's first parcel", async () => {
     await page.goto("/shop/shipments");
-    await page.getByRole("main").getByRole("link", { name: "New parcel" }).click();
+    await link("New parcel").click();
   }, "INV-1");
 });
 
@@ -125,7 +125,7 @@ test("only a number the merchant typed can be refused, even from a restored draf
   // Exactly what the version before this one left in the tab.
   const draft = (invoiceNumber: string) => JSON.stringify({ submitKey: "2966048178-3580584890", fields: {
     name: "Test Buyer", phone: "0569000999", areaId: "hebron", locality: "Hebron", landmark: "Opposite the sample shop",
-    mapPin: "", stockSku: "", stockQuantity: "1", contents: "Running shoes", size: "small", invoiceNumber,
+    mapPin: "", contents: "Running shoes", size: "small", invoiceNumber,
     payment: "on_delivery", amountDueAgorot: "150", prepaidAgorot: "",
   } });
   const restore = async (invoiceNumber: string) => {

@@ -104,9 +104,13 @@ for (const lang of ["en", "ar"] as const) {
     await page.evaluate(() => document.fonts.ready);
     expect(await header.evaluate(el => el.scrollWidth <= el.clientWidth && el.clientHeight < 90)).toBe(true);
     const nav = page.locator(".ui-sidebar nav:visible, .ui-bottom:visible");
-    for (const path of ["/shop/shipments", "/shop/new", "/shop/payouts", "/shop"]) {
+    const phone = await page.locator(".ui-bottom").isVisible();
+    const paths = ["/shop/shipments", ...(phone ? ["/shop/new"] : []), "/shop/payouts", "/shop"];
+    if (!phone) await expect(nav.locator('a[href="/shop/new"]')).toHaveCount(0);
+    for (const path of paths) {
       const link = nav.locator(`a[href="${path}"]`);
-      await link.click();
+      // On small screens the development badge may cover the label.
+      await link.locator("svg").click();
       await expect(page).toHaveURL(path);
       await expect(link).toHaveAttribute("aria-current", "page");
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
@@ -117,8 +121,8 @@ for (const lang of ["en", "ar"] as const) {
     test.setTimeout(90000);
     await start(page, "Sameer", lang);
     for (const [path, en, ar] of [
-      ["routes", "Routes", "المسارات"], ["customers", "Customers", "العملاء"],
-      ["inventory", "Inventory", "المخزون"], ["services", "Services", "الخدمات"],
+      ["customers", "Customers", "العملاء"],
+      ["services", "Services", "الخدمات"],
       ["reports", "Sales reports", "تقارير المبيعات"],
     ]) {
       const more = page.getByRole("button", { name: lang === "en" ? "More" : "المزيد", exact: true });
@@ -126,12 +130,13 @@ for (const lang of ["en", "ar"] as const) {
         // The local development badge can cover the label in RTL.
         await more.locator("svg").click();
       }
+      await expect(page.getByRole("link", { name: /^(Routes|Inventory|المسارات|المخزون)$/ })).toHaveCount(0);
       const name = lang === "en" ? en : ar;
       await page.getByRole("link", { name, exact: true }).click();
       await expect(page).toHaveURL("/shop/" + path);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
       const main = page.getByRole("main");
-      if (path === "routes" || path === "customers") {
+      if (path === "customers") {
         await main.locator("summary").first().click();
         const parcel = main.getByRole("link", { name: /^ABU-/ }).first();
         await expect(parcel).toBeVisible();
@@ -145,12 +150,10 @@ for (const lang of ["en", "ar"] as const) {
         await viewPayouts.click();
         await expect(page).toHaveURL("/shop/payouts");
         await expect(main.getByRole("heading", { level: 1 })).toHaveText(lang === "en" ? "Payouts" : "مستحقاتي");
-      } else {
-        await expect(main.getByRole("button").first()).toBeVisible();
       }
     }
     const overview = page.getByRole("link", { name: lang === "en" ? "Overview" : "نظرة عامة", exact: true });
-    await overview.click();
+    await overview.locator("svg").click();
     await expect(page).toHaveURL("/shop");
     await expect(overview).toHaveAttribute("aria-current", "page");
     await expect(page.locator(".ui-metrics")).toBeVisible();

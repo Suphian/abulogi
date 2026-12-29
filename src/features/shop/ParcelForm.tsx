@@ -6,7 +6,7 @@ import { Money } from "@/components";
 import { useRun } from "@/data";
 import { feeFor, parcelsFor, type Parcel, type ParcelSize, type Text2 } from "@/domain";
 import { storedText } from "@/domain/demoText";
-import { inventoryFor, nextInvoiceFor } from "@/domain/merchant";
+import { nextInvoiceFor } from "@/domain/merchant";
 import { lastDropOffFor } from "@/domain/merchantHistory";
 import { mobile } from "@/domain/rules";
 import { parcelDefaultsFor } from "@/domain/shopSettings";
@@ -23,7 +23,7 @@ import { VehicleLine } from "./carry/VehicleLine";
 import { amountFor, fieldsFor, parseMapPin, toDraft, westernDigits, type DraftFields } from "./draft";
 import { fillUsual } from "./prefill";
 import { shipmentPath, useShop } from "./shop";
-import { business, words } from "./strings";
+import { words } from "./strings";
 
 type Problem = { field?: string; message: Text2 };
 type WorkingFields = DraftFields & { addressPhone?: string };
@@ -36,8 +36,6 @@ function loadDraft(key: string, parcel?: Parcel) {
     // Keep older drafts usable when optional fields are added.
     if (saved?.fields && typeof saved.fields === "object") {
       saved.fields.prepaidAgorot ??= fields.prepaidAgorot;
-      saved.fields.stockSku ??= fields.stockSku;
-      saved.fields.stockQuantity ??= fields.stockQuantity;
       saved.fields.vehicles ??= fields.vehicles;
       saved.fields.fragile ??= fields.fragile;
     }
@@ -73,8 +71,6 @@ export function ParcelForm({ parcel }: { parcel?: Parcel }) {
   const area = state.areas.find(item => item.id === fields.areaId);
   const areas = state.areas.filter(item => item.active);
   const sizes: ParcelSize[] = ["small", "medium", "large"];
-  const stock = inventoryFor(state, actor, parcel?.id);
-  const selectedProduct = stock.find(i => i.sku === fields.stockSku);
   const invoiceNumber = savedNumber ?? nextInvoiceFor(state, actor) ?? "";
   const last = !parcel && lastDropOffFor(state, actor, fields.phone);
 
@@ -225,27 +221,6 @@ export function ParcelForm({ parcel }: { parcel?: Parcel }) {
           </Button>
         </div>
         <Divider />
-        {(stock.length > 0 || fields.stockSku) && (
-          <Grid gap={3} min={190} className="items-start">
-            <Field {...label("stockSku")} optional={t(words.optional)} hint={fields.stockSku && t(business.reserve)}>
-              <Select name="stockSku" value={fields.stockSku}
-                onChange={event => {
-                  const sku = event.currentTarget.value;
-                  const name = stock.find(i => i.sku === sku)?.name;
-                  change({ stockSku: sku, stockQuantity: "1",
-                    contents: name && (!fields.contents || fields.contents === selectedProduct?.name) ? name : fields.contents });
-                }}
-                options={[{ value: "", label: t(words.unlinked) },
-                  ...(fields.stockSku && !selectedProduct ? [{ value: fields.stockSku, disabled: true,
-                    label: t(words.unavailableProduct, { sku: fields.stockSku }) }] : []),
-                  ...stock.map(i => ({ value: i.sku, disabled: i.quantity === 0,
-                    label: [i.name, i.sku, t(business.unit, { n: i.quantity })].join(" · ") }))]} />
-            </Field>
-            {fields.stockSku && <Field {...label("stockQuantity")}>
-              <TextInput {...input("stockQuantity")} type="number" inputMode="numeric" min={1} step={1} />
-            </Field>}
-          </Grid>
-        )}
         <Grid gap={3} min={190}>
           <Field {...label("contents")}><TextInput {...input("contents")} dir="auto" /></Field>
           <Field {...label("size")}>

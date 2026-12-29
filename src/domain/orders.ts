@@ -6,7 +6,7 @@ import type { Actor, AppState, DomainError, ParcelDraft } from "./types";
 export const maxOrders = 200;
 
 // A stable shop reference makes uploading the same sheet twice safe. Use the
-// single order writer so fees, stock, invoice checks and phone rules stay identical.
+// single order writer so fees, invoice checks and phone rules stay identical.
 function addOrder(ctx: Context, draft: ParcelDraft) {
   required(draft.invoiceNumber, "invoiceNumber");
   const area = ctx.state.areas.find(a => a.id === draft.buyer.areaId);

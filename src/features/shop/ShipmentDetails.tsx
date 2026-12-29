@@ -103,10 +103,6 @@ function ShipmentRecords({ parcel, panel }: Props) {
             ...(panel && buyer.mapPin ? [{ key: "pin", label: t(words.mapPin), value: <MapLink pin={buyer.mapPin} /> }] : []),
             { key: "size", label: t(words.size), value: t(parcelSize[parcel.size]) },
             ...(parcel.vehicles ? [{ key: "vehicle", label: t(carryWords.vehicle), value: vehicleList(parcel.vehicles, lang) }] : []),
-            ...(parcel.stock ? [
-              { key: "product", label: t(words.stockSku), value: <Ltr>{parcel.stock.sku}</Ltr> },
-              { key: "units", label: t(words.stockQuantity), value: parcel.stock.quantity },
-            ] : []),
             { key: "invoice", label: t(words.invoice), value: <Ltr>{parcel.invoiceNumber}</Ltr> },
           ]} />
           {!panel && <PackagePhoto parcel={parcel} />}

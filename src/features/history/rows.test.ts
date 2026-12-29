@@ -14,6 +14,13 @@ describe("settings history", () => {
     }
   });
 
+  it("still displays history when a saved action has been retired", () => {
+    const { s } = fixture(true);
+    const saved = JSON.parse(JSON.stringify(s));
+    saved.audit.push({ ...saved.audit[0], action: "retired" });
+    expect(historyRows(saved, user(owner), "ar")).toEqual(historyRows(s, user(owner), "ar"));
+  });
+
   it("names a person and the affected record in both languages and searches locally", () => {
     const f = fixture(true);
     for (const text of Object.values(sentences)) {

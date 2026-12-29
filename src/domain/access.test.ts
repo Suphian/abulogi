@@ -93,7 +93,6 @@ function examples(role: Role | "buyer") {
     saveShop: { type: "saveShop", shop: s.shops[0] }, saveArea: { type: "saveArea", area: s.areas[0] },
     saveSettings: { type: "saveSettings", settings: s.settings },
     optimizeRoute: { type: "optimizeRoute" },
-    saveStock: { type: "saveStock", sku: "ABC", name: "Shoes", quantity: 5, threshold: 1 },
     saveShopSettings: { type: "saveShopSettings", contactName: "Huda", phone: "0569000123", defaults: { size: "large" } },
     buyerComplaint: { type: "buyerComplaint", note: "Late" }, buyerRating: { type: "buyerRating", stars: 4 },
     buyerSupport: { type: "buyerSupport", note: "Where is it?" },
@@ -159,12 +158,6 @@ it("scopes every merchant read and command, including mixed batches and sign-out
     if (type === "sendChat") {
       const forged = { ...samples.sendChat, contact: "customer:" + foreign.id };
       expect(execute(s, a, forged, base.env)).toMatchObject({ ok: false, error: { code: "not_allowed" } });
-      continue;
-    }
-    if (type === "saveStock") {
-      const forged = { ...samples.saveStock, shopId: foreign.shopId };
-      const result = execute(s, a, forged, base.env);
-      expect(result.ok && result.value.inventory?.at(-1)?.shopId).toBe(mine.shopId);
       continue;
     }
     if (type === "importOrders") {

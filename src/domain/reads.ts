@@ -19,7 +19,6 @@ export function forDriver(p: Parcel, driverId: string): Parcel {
       (e.by === driverId && ["payment_collected", "part_payment", "balance_paid"].includes(e.type))),
   };
   delete result.feePayoutId;
-  delete result.stock;
   delete result.prepaidAgorot;
   if (!needsBuyer) {
     result.buyer = { name: "", phone: "", landmark: "", areaId: p.buyer.areaId, locality: p.buyer.locality };
@@ -44,9 +43,8 @@ function withoutNote<T extends { note?: string }>(item: T) {
 }
 
 export function visible(p: Parcel, user: User): Parcel {
-  if ((p.stock || p.prepaidAgorot !== undefined) && !(has(user, "merchant") && user.shopId === p.shopId)) {
+  if (p.prepaidAgorot !== undefined && !(has(user, "merchant") && user.shopId === p.shopId)) {
     p = { ...p };
-    delete p.stock;
     delete p.prepaidAgorot;
   }
   if (has(user, "dispatcher") && inArea(user, p.buyer.areaId)) return { ...p };

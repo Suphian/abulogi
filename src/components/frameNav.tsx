@@ -41,8 +41,18 @@ export function frameNav(menu: WorkspaceMenu, lang: Lang) {
   });
   section("office", ["reports", "money", "settings"]);
   section("driver", ["stops", "parcels", "shift"]);
-  section("shop", ["shopHome", "shipments", "newParcel", "shopRoutes", "services",
-    "shopCustomers", "shopInventory", "shopReports", "payouts"]);
+  section("shop", ["shopHome", "shipments", "services", "shopCustomers", "shopReports", "payouts"]);
+
+  // New parcel belongs to Shipments on desktop and has its own phone tab.
+  const shipments = byLabel.get("shipments");
+  const create = menu.visible.find(page => page.label === "newParcel");
+  if (shipments && create) {
+    const active = menu.current === create;
+    byLabel.set("shipments", { ...shipments, active: shipments.active && !active });
+    byLabel.set("newParcel", {
+      href: create.href, label: screens.newParcel[lang], active, icon: <Icon name={create.icon} play={false} />,
+    });
+  }
 
   // The desktop map is part of Today. On phones it has its own tab.
   const today = byLabel.get("route");
@@ -53,9 +63,11 @@ export function frameNav(menu: WorkspaceMenu, lang: Lang) {
       href: "/dispatch?view=map", label: screens.map[lang], active: map, icon: <Icon name="map" play={false} />,
     });
   }
-  const priority: Page[] = today ? ["route", "map", "exceptions", byLabel.has("money") ? "money" : "find"]
+  const shopTabs: Page[] = ["shopHome", "shipments", "newParcel", "payouts"];
+  const priority: Page[] = shipments && menu.current?.href.startsWith("/shop") ? shopTabs
+    : today ? ["route", "map", "exceptions", byLabel.has("money") ? "money" : "find"]
     : byLabel.has("stops") ? ["stops", "parcels", "shift"]
-    : byLabel.has("shipments") ? ["shopHome", "shipments", "newParcel", "payouts"]
+    : shipments ? shopTabs
     : ["reports", "money", "settings"];
   const tabs = priority.flatMap(key => byLabel.get(key) ?? []);
   return { sections, tabs };

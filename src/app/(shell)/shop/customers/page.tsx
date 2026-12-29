@@ -1,5 +1,1 @@
-import { Directory } from "@/features/shop/ShopTools";
-
-export default function Page() {
-  return <Directory by="customers" />;
-}
+export { CustomersScreen as default } from "@/features/shop/ShopTools";

@@ -64,14 +64,6 @@ describe("form data", () => {
     expect(amountFor({ ...fields, amountDueAgorot: "4.555" })).toBeNull();
   });
 
-  it("keeps the reserved SKU through edits and can explicitly unlink it", () => {
-    const stock = { sku: "BLUE", quantity: 2 };
-    const fields = fieldsFor({ ...submitted, stock });
-    expect(toDraft(fields).stock).toEqual(stock);
-    expect(toDraft({ ...fields, stockQuantity: "٣" }).stock?.quantity).toBe(3);
-    expect(toDraft({ ...fields, stockSku: "" }).stock).toBeUndefined();
-  });
-
   it("leaves the invoice number to AbuLogi until the merchant types one", () => {
     function created(invoiceNumber: string) {
       const area = state.areas.find(item => item.id === submitted.buyer.areaId);

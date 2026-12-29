@@ -13,7 +13,7 @@ const grants = (...commands: Command["type"][]) => (name: Command["type"]) => co
 
 const dispatch = ["Today", "Parcels", "Problems", "Karam", "Dana"];
 const driver = ["My stops", "Parcels", "End shift"];
-const shop = ["Overview", "Shipments", "New parcel", "Routes", "Services", "Customers", "Inventory", "Sales reports", "Payouts"];
+const shop = ["Overview", "Shipments", "Services", "Customers", "Sales reports", "Payouts"];
 const money = ["/office/money", "/office/close", "/office/settlements"];
 const settings = ["/office/users", "/office/shops", "/office/rates", "/office/history"];
 
@@ -45,7 +45,7 @@ describe("role menus", () => {
     expect(menu.current?.href).toBe("/shop/shipments");
     expect(menu.visible.map(item => item.href)).toEqual([
       "/driver", "/driver?view=parcels", "/driver/shift", "/shop", "/shop/shipments",
-      "/shop/routes", "/shop/customers", "/shop/inventory", "/shop/reports", "/shop/services", "/shop/returns", "/shop/new", "/shop/payouts",
+      "/shop/customers", "/shop/reports", "/shop/services", "/shop/returns", "/shop/new", "/shop/payouts",
     ]);
     expect(menu.permitted).toBe(true);
     expect(menuFor("driver-1", "/driver").drivers).toEqual([]);
@@ -94,9 +94,7 @@ const addresses: [string, string, string[]][] = [
   ["/driver/stops/ABU-1020", "My stops", drivers],
   ["/driver/stops/ABU-1020/complete", "My stops", drivers],
   ["/shop", "Overview", merchants],
-  ["/shop/routes", "Routes", merchants],
   ["/shop/customers", "Customers", merchants],
-  ["/shop/inventory", "Inventory", merchants],
   ["/shop/reports", "Sales reports", merchants],
   ["/shop/services", "Services", merchants],
   ["/shop/settings", "Overview", merchants],
@@ -106,7 +104,7 @@ const addresses: [string, string, string[]][] = [
   ["/shop/shipments/ABU-1031/label", "Shipments", merchants],
   ["/shop/returns", "Shipments", merchants],
   ["/shop/payouts", "Payouts", merchants],
-  ["/shop/new", "New parcel", merchants],
+  ["/shop/new", "Shipments", merchants],
 ];
 
 describe("bookmarks and permissions", () => {
@@ -154,6 +152,11 @@ describe("bookmarks and permissions", () => {
     }
     expect(navigation("/dispatch/import", ["dispatcher"], grants("assignParcels")).permitted).toBe(false);
     expect(navigation("/shops", ["merchant"], grants("createParcel")).permitted).toBe(false);
+  });
+
+  it("highlights just New parcel in the phone bar when creating a shipment", () => {
+    const { tabs } = frameNav(menuFor("shop-shoes", "/shop/new"), "ar");
+    expect(tabs.filter(t => t.active).map(t => t.href)).toEqual(["/shop/new"]);
   });
 
   it("activates only Map on phones, even with a day query before the view", () => {

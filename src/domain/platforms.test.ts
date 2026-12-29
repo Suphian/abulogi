@@ -3,7 +3,7 @@ import { dispatch, draft, driver, finance, fixture, other, owner, proof, receipt
 import { buyerView, dayOf, exceptionsFor, issuesFor, ownerReport, parcelFor, runFor } from "./index";
 import { conversationsFor } from "./conversations";
 import { driverHandovers } from "./reads";
-import { inventoryFor, salesFor } from "./merchant";
+import { salesFor } from "./merchant";
 import { deliveryPlan } from "./optimize";
 
 it("routes buyer requests to the customer thread and counts current ratings only once", () => {
@@ -75,18 +75,6 @@ it("keeps prepaid sales in the merchant's report and off the driver's collection
   expect(buyerView(f.s, f.parcel().buyerToken)?.amountDueAgorot).toBe(0);
   f.run(driver, { type: "completeDelivery", parcelId, ...proof });
   expect(salesFor(f.s, user(shop), "")).toMatchObject({ recorded: 24999, prepaidTotal: 24999, paid: 0, missingValues: 0 });
-});
-
-it("keeps stock separate and detects stale counts", () => {
-  const f = fixture();
-  const stock = { type: "saveStock", name: "Shoe", sku: "blue", quantity: 4, threshold: 1 } as const;
-  f.run(shop, stock);
-  f.blocked(shop, stock, "wrong_status");
-  f.blocked(shop, { ...stock, previous: 4, quantity: -1 }, "missing_field");
-  f.run(shop, { ...stock, previous: 4, quantity: 1 });
-  f.blocked(shop, { ...stock, previous: 4 }, "wrong_status");
-  expect(inventoryFor(f.s, user(shop))).toMatchObject([{ sku: "BLUE", quantity: 1 }]);
-  expect(inventoryFor(f.s, user("u-shop-phones"))).toEqual([]);
 });
 
 it("ties alerts, complaints and ratings to the private link and routes the complaint to dispatch", () => {

@@ -2,9 +2,7 @@ import type { Text2 } from "@/domain";
 
 export const screens = {
   shopHome: { en: "Overview", ar: "نظرة عامة" },
-  shopRoutes: { en: "Routes", ar: "المسارات" },
   shopCustomers: { en: "Customers", ar: "العملاء" },
-  shopInventory: { en: "Inventory", ar: "المخزون" },
   shopReports: { en: "Sales reports", ar: "تقارير المبيعات" },
   newParcel: { en: "New parcel", ar: "طرد جديد" },
   importOrders: { en: "Import orders", ar: "استيراد طلبات" },

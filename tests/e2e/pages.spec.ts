@@ -14,9 +14,7 @@ const roles = ["Sameer", "Karam", "Hala", "Nour", "Rami", "Yazan", "Maha"] as co
 type Route = { path: string; en: string; ar: string; allow: string[]; tab?: string };
 const routes: Route[] = [
   { path: "/shop", en: "Overview", ar: "نظرة عامة", allow: shop },
-  { path: "/shop/routes", en: "Routes", ar: "المسارات", allow: shop },
   { path: "/shop/customers", en: "Customers", ar: "العملاء", allow: shop },
-  { path: "/shop/inventory", en: "Inventory", ar: "المخزون", allow: shop },
   { path: "/shop/reports", en: "Sales reports", ar: "تقارير المبيعات", allow: shop },
   { path: "/shop/services", en: "Services", ar: "الخدمات", allow: shop },
   { path: "/shop/settings", en: "Shop settings", ar: "إعدادات المتجر", allow: shop },
@@ -153,6 +151,15 @@ async function checkPage(page: Page, lang: Language, path: string, title: string
 for (const lang of ["en", "ar"] as const) {
   test.describe(lang, () => {
     test.describe.configure({ timeout: 120_000 });
+
+    test("retired shop links open Shipments", async ({ page }) => {
+      await start(page, "Sameer", lang);
+      for (const path of ["/shop/routes", "/shop/inventory", "/shop?tool=inventory"]) {
+        await page.goto(path);
+        await expect(page).toHaveURL("/shop/shipments");
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText(lang === "en" ? "Shipments" : "الشحنات");
+      }
+    });
 
     test("public pages and the private buyer link without an account", async ({ page, context }) => {
       const errors = watchErrors(page);

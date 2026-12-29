@@ -12,6 +12,9 @@ test("import a real workbook, request pickup and show one QR per parcel", async 
   const files = unzipSync(await readFile(await (await download).path()));
   const path = "xl/worksheets/sheet1.xml";
   const original = strFromU8(files[path]);
+  expect(Array.from(original.matchAll(/<t>([^<]+)<\/t>/g), match => match[1])).toEqual([
+    "Invoice", "Name", "Phone", "Area", "Town", "Landmark", "Contents", "Size", "Payment", "Amount",
+  ]);
   const rows = [2, 3].map(n => {
     const values = ["BULK-" + n, "Example", "0599000011", "hebron", "Hebron", "School", "Boots", "small", "COD", "90"];
     return '<row r="' + n + '">' + values.map((v, i) => '<c r="' + String.fromCharCode(65 + i) + n +

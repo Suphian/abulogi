@@ -42,7 +42,8 @@ export function historyRows(state: AppState, actor: Actor | null, lang: Lang) {
     }
   }
 
-  return [...entries].reverse().sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).map(entry => {
+  // Older saves may include actions that have since been retired.
+  return entries.filter(entry => Object.hasOwn(sentences, entry.action)).reverse().sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).map(entry => {
     const { id, action, at, by } = entry;
     const { kind, id: target } = entry.subject;
     const personId = by === "buyer" ? "buyer-" + target : by;

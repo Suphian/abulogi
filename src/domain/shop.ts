@@ -4,29 +4,6 @@ import { feeFor, isAmount, mobile, nextInvoiceNumber, normalized, validPoint } f
 import type { Parcel, ParcelDraft } from "./types";
 import { allowedVehicles, releaseMisfit, vehicleKinds } from "./vehicles";
 
-// Quantity is available stock. An order reserves it once, before pickup.
-function reserveStock(ctx: Context, shopId: string, stock: ParcelDraft["stock"]) {
-  if (!stock) return;
-  const sku = required(stock.sku, "stockSku").toUpperCase();
-  const item = ctx.state.inventory?.find(i => i.shopId === shopId && i.sku === sku);
-  if (!item) fail("insufficient_stock", "stockSku");
-  const { quantity } = stock;
-  if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > item.quantity) {
-    fail("insufficient_stock", "stockQuantity");
-  }
-  item.quantity -= quantity;
-  return { sku, quantity };
-}
-
-// Only called on a successful transition, or on the draft copy before editing.
-export function restoreStock(ctx: Context, parcel: Parcel) {
-  const { stock, shopId } = parcel;
-  if (!stock) return;
-  const item = ctx.state.inventory?.find(i => i.shopId === shopId && i.sku === stock.sku);
-  if (!item || !Number.isSafeInteger(item.quantity + stock.quantity)) fail("insufficient_stock", "stockSku");
-  item.quantity += stock.quantity;
-}
-
 function order(ctx: Context, draft: ParcelDraft, shopId: string, editing?: Parcel) {
   const { state } = ctx;
   // An edit keeps its number. A new parcel gets the next one, unless the shop typed its own.
@@ -61,10 +38,8 @@ function order(ctx: Context, draft: ParcelDraft, shopId: string, editing?: Parce
       fail("area_unavailable", "areaId");
     }
   }
-  if (editing) restoreStock(ctx, editing);
   return { shopId, invoiceNumber, contents: required(draft.contents, "contents"), size,
     vehicles: allowedVehicles(draft.vehicles, size, false), fragile: draft.fragile || undefined,
-    stock: reserveStock(ctx, shopId, draft.stock),
     prepaidAgorot: draft.prepaidAgorot,
     buyer: { ...buyer, phone, name, landmark }, payment, amountDueAgorot,
     feeAgorot: feeFor(area, size, state.settings) };
@@ -78,27 +53,12 @@ export const shop = {
   inspectReturn(ctx, { parcelId, condition }) {
     const p = ctx.parcel(parcelId);
     status(p, "returned");
-    // Older versions already restored stock on hand-back. Only new hand-backs opt in.
     if (!p.inspectionPending || !p.returnedTo || p.holder.kind !== "shop" ||
       ctx.state.returnInspections?.some(item => item.parcelId === parcelId)) fail("wrong_status");
     if (!["sellable", "damaged", "missing"].includes(condition)) fail("missing_field", "condition");
-    if (condition === "sellable") restoreStock(ctx, p);
     p.inspectionPending = false;
     (ctx.state.returnInspections ??= []).push({ parcelId, condition, at: ctx.at, by: ctx.by });
     ctx.audit("parcel", parcelId, undefined, condition);
-  },
-  saveStock(ctx, data) {
-    const shopId = shopOf(ctx.state, ctx.user)?.id ?? fail("not_allowed");
-    const sku = required(data.sku, "sku").toUpperCase();
-    const name = required(data.name, "name");
-    const { quantity, threshold } = data;
-    if (![quantity, threshold].every(n => Number.isSafeInteger(n) && n >= 0)) fail("missing_field", "quantity");
-    const stock = ctx.state.inventory ??= [];
-    const item = stock.find(i => i.shopId === shopId && i.sku === sku);
-    if (item?.quantity !== data.previous) fail("wrong_status", "sku");
-    ctx.audit("shop", shopId, item?.quantity.toString(), sku + " · " + quantity);
-    if (item) Object.assign(item, { name, quantity, threshold });
-    else stock.push({ shopId, sku, name, quantity, threshold });
   },
   createParcel(ctx, { draft, submitKey }) {
     const { state } = ctx;
@@ -133,7 +93,6 @@ export const shop = {
   cancelParcel(ctx, { parcelId, reason }) {
     const p = ctx.parcel(parcelId);
     status(p, "submitted", "confirmed");
-    restoreStock(ctx, p);
     p.status = "cancelled";
     p.hold = null;
     ctx.event(p, "cancelled", { note: required(reason, "reason") });

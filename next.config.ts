@@ -11,6 +11,12 @@ const nextConfig: NextConfig = {
     return config;
   },
   poweredByHeader: false,
+  async redirects() {
+    return [
+      { source: "/shop/routes", destination: "/shop/shipments", permanent: false },
+      { source: "/shop/inventory", destination: "/shop/shipments", permanent: false },
+    ];
+  },
   async headers() {
     return [{
       source: "/:path*",

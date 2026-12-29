@@ -108,7 +108,6 @@ export const sentences: Record<Command["type"], Text2> = {
   saveArea: { en: "{who} saved the settings for {what}", ar: "{who} · حُفظت إعدادات منطقة {what}" },
   saveSettings: { en: "{who} updated company settings", ar: "{who} · عُدّلت إعدادات الشركة" },
   optimizeRoute: { en: "{who} planned a delivery route", ar: "{who} رتّب مسار التوصيل" },
-  saveStock: { en: "{who} updated stock for {what}", ar: "{who} حدّث مخزون {what}" },
   saveShopSettings: { en: "{who} updated the settings of shop {what}", ar: "{who} · عُدّلت إعدادات متجر {what}" },
   buyerComplaint: { en: "{who} filed a complaint for {what}", ar: "{who} قدّم شكوى عن {what}" },
   buyerSupport: { en: "{who} asked for help with {what}", ar: "{who} طلب مساعدة بخصوص {what}" },

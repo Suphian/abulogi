@@ -1,29 +1,19 @@
 import { expect, test } from "@playwright/test";
 import { assign, button, field, offlineTiles, start, switchPerson } from "./helpers";
 
-test("reserve stock, find the COD order, and scan the merchant’s screen as the assigned driver", async ({ page, context }) => {
+test("find the COD order, and scan the merchant’s screen as the assigned driver", async ({ page, context }) => {
   test.setTimeout(80_000);
   await offlineTiles(page);
   await page.clock.setFixedTime(new Date("2026-12-27T08:00:00Z"));
   await start(page, "Sameer");
-  await button(page, "Inventory").click();
   const dialog = page.getByRole("dialog");
-  await button(dialog, "Add product").click();
-  await field(dialog, "Product name").fill("Blue shoes");
-  await field(dialog, "Product code").fill("BLUE");
-  await dialog.getByLabel("Available units").fill("3");
-  await button(dialog, "Save").click();
-  await expect(dialog.getByText(/3 in stock/)).toBeVisible();
-
   await page.goto("/shop/new");
   await field(page, "Buyer name").fill("Sample Buyer");
   await field(page, "Buyer phone").fill("0569000999");
   await page.getByRole("combobox", { name: "Area" }).selectOption({ label: "Hebron" });
   await page.getByRole("combobox", { name: "Town or neighborhood" }).selectOption({ label: "Hebron" });
   await field(page, "Landmark").fill("Opposite the sample shop");
-  await page.getByRole("combobox", { name: /Inventory product/ }).selectOption("BLUE");
-  await page.getByLabel("Units in parcel").fill("2");
-  await expect(field(page, "What's inside")).toHaveValue("Blue shoes");
+  await field(page, "What's inside").fill("Blue shoes");
   await button(page, "Change").click();
   await field(page, "Invoice number").fill("TEST-BLUE");
   await field(page, "Amount due").fill("180");
@@ -40,9 +30,6 @@ test("reserve stock, find the COD order, and scan the merchant’s screen as the
   await merchant.goto("/shop/shipments/" + id + "/label");
   const waiting = merchant.getByRole("img", { name: "Parcel QR code" });
   await expect(waiting).toBeVisible();
-  await page.goto("/shop?tool=inventory");
-  await expect(dialog.getByText(/1 in stock/)).toBeVisible();
-  await expect(dialog.getByText("Low stock", { exact: true })).toBeVisible();
   await page.goto("/shop?tool=cod");
   await expect(dialog.getByText("TEST-BLUE")).toBeVisible();
   await page.goto("/shop?tool=sales");

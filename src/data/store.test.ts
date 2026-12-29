@@ -81,6 +81,19 @@ describe("the shared demo", () => {
     expect(createSeedState).not.toHaveBeenCalled();
   });
 
+  it.each([true, false])("keeps older shipments with retired fields (inventory saved: %s)", withInventory => {
+    const { store, write, read } = browser();
+    const saved = demo(env);
+    const first = saved.parcels[0];
+    const item = { sku: "BLUE", quantity: 2 };
+    const legacy = { ...saved, inventory: withInventory ? [item] : undefined, parcels: [{ ...first, stock: item }] };
+    write(legacy);
+    store.refresh();
+    expect(store.getSnapshot()?.state.parcels).toEqual([first]);
+    expect(read()).toEqual({ ...saved, parcels: [first] });
+    expect(createSeedState).not.toHaveBeenCalled();
+  });
+
   it("restores the full demo with its latest session instead of reseeding", () => {
     const { store, local, session, write } = browser();
     const initial = demo(env);

@@ -28,7 +28,7 @@ function Plan({ route, close }: { route: RunView; close: () => void }) {
       if (result.ok) close();
       else setError(t(errorText[result.error.code]));
     }}>{t(w.apply)}</Button>}
-    {order.map(({ id, buyer, window }, i) => <div className="ui-stock" key={id}>
+    {order.map(({ id, buyer, window }, i) => <div className="ui-summary-row" key={id}>
       <Stack gap={1}>
         <Text strong>{i + 1}. {t(buyer.locality)} · <Ltr>{id}</Ltr></Text>
         <Text size="small"><WindowText window={window} /></Text>

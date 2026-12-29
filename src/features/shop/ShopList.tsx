@@ -12,6 +12,7 @@ import {
 } from "@/ui";
 import { Icon } from "@/ui/icons";
 import { westernDigits } from "./draft";
+import { NewParcelButton } from "./NewParcelButton";
 import { changeParams } from "./panels";
 import { pickupQrPath } from "./pickupQr";
 import {
@@ -121,11 +122,14 @@ function ListView() {
 
   return (
     <Workspace title={selected.length ? t(words.selected, { count: selected.length }) : t(words.shipments)}
-      actions={canCheck && codes.length > 0 && (
-        <Button icon={<Icon name="scan" />} href={pickupQrPath(codes.map(p => p.id))}>
-          {t(codes.length === 1 ? words.showQr : words.showCodes)}
-        </Button>
-      )}
+      actions={<>
+        {canCheck && codes.length > 0 && (
+          <Button variant="secondary" icon={<Icon name="scan" />} href={pickupQrPath(codes.map(p => p.id))}>
+            {t(codes.length === 1 ? words.showQr : words.showCodes)}
+          </Button>
+        )}
+        {allowed("createParcel") && <NewParcelButton />}
+      </>}
       bar={(filtered || parcels.length > 0) && <>
         {canCheck && toRequest.length > 0 && (
           <Button variant="secondary" onClick={requestPickup}>
@@ -144,9 +148,8 @@ function ListView() {
       </>}>
       {error && <Notice tone="bad" title={t(errorText[error])} />}
       <GroupedList key={filter + Boolean(query)} label={t(words.shipments)} groups={groups} empty={
-        <EmptyState title={t(empty)} action={filtered
-          ? <Button variant="secondary" onClick={() => filterBy("all", "")}>{t(words.reset)}</Button>
-          : allowed("createParcel") && <Button href="/shop/new" icon={<Icon name="add" />}>{t(words.newParcel)}</Button>} />
+        <EmptyState title={t(empty)} action={filtered &&
+          <Button variant="secondary" onClick={() => filterBy("all", "")}>{t(words.reset)}</Button>} />
       } />
     </Workspace>
   );

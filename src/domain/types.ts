@@ -350,8 +350,6 @@ export interface ParcelEvent {
 export interface Parcel {
   /** Merchant's recorded prepaid invoice value, separate from money due at the door. */
   prepaidAgorot?: Agorot;
-  /** Units set aside from the merchant's available stock for this shipment. */
-  stock?: { sku: string; quantity: number };
   /** Shown as a QR code and used everywhere, e.g. "ABU-1042". */
   id: Id;
   shopId: Id;
@@ -392,7 +390,7 @@ export interface Parcel {
   /** The shop asked to cancel after pickup, or dispatch decided to send it back. */
   returnRequest: { at: IsoTime; by: Id; reason: string } | null;
   returnedTo?: { name: string; at: IsoTime };
-  /** Older returns were already restocked at hand-back. */
+  /** Set on hand-back until the shop records the condition. */
   inspectionPending?: boolean;
   pickedUpAt?: IsoTime;
   deliveredAt?: IsoTime;
@@ -533,14 +531,11 @@ export interface AuditEntry {
 
 // ---------- The whole state ----------
 
-export interface StockItem { shopId: Id; sku: string; name: string; quantity: number; threshold: number }
-
 export interface AppState {
   shiftCarry?: { driverId: Id; parcelIds: Id[]; until: Day; reason: string; at: IsoTime }[];
   balanceFollowUps?: { parcelId: Id; userId: Id; dueDay: Day; by: Id; at: IsoTime }[];
   returnInspections?: { parcelId: Id; condition: "sellable" | "damaged" | "missing"; by: Id; at: IsoTime }[];
   chats?: { id: Id; thread: string; sender: Id; text: string; at: IsoTime }[];
-  inventory?: StockItem[];
   feedback?: { token: string; stars?: number; ratedAt?: IsoTime; complaints: Id[]; support?: Id[] }[];
   /** Raise SCHEMA_VERSION when this shape changes. Browsers with older data start over. */
   schemaVersion: number;
@@ -564,7 +559,6 @@ export const SCHEMA_VERSION = 2;
 
 export interface ParcelDraft {
   prepaidAgorot?: Agorot;
-  stock?: Parcel["stock"];
   /** Only a number the shop typed. Empty means AbuLogi gives the next one. */
   invoiceNumber: string;
   contents: string;
@@ -683,7 +677,6 @@ export type Command =
   | { type: "saveSettings"; settings: Settings }
   // Buyer, from the private link
   | { type: "optimizeRoute"; expected?: Id[] }
-  | { type: "saveStock"; sku: string; name: string; quantity: number; threshold: number; previous?: number }
   | { type: "saveShopSettings"; contactName: string; phone: string; defaults: ParcelDefaults } // always the sender's own shop
   | { type: "buyerComplaint"; note: string }
   | { type: "buyerSupport"; note: string }
@@ -719,7 +712,6 @@ export type ErrorCode =
   | "area_full"
   | "retry_used"
   | "buyer_not_agreed"
-  | "insufficient_stock"
   | "signature_required"
   | "receipt_required"
   | "nothing_to_hand_over"
