@@ -42,6 +42,15 @@ export async function offlineTiles(page: Page) {
   });
 }
 
+// An empty file counts as no map at all. One empty layer lets the map draw, so a test can move it.
+export async function blankMap(page: Page) {
+  await offlineTiles(page);
+  await page.route("https://tiles.openfreemap.org/test/**", route => route.fulfill({
+    headers: { "Access-Control-Allow-Origin": "*" }, contentType: "application/x-protobuf",
+    body: Buffer.from([0x1a, 8, 0x0a, 1, 0x78, 0x28, 0x80, 0x20, 0x78, 2]),
+  }));
+}
+
 /** How every page writes a tracking number. */
 export const trackingNumber = /^\d{4} \d{4} \d{4}$/;
 
@@ -143,10 +152,9 @@ export async function fillOrder(page: Page) {
   await page.goto("/shop/new");
   await field(page, "Buyer name").fill("Test Buyer");
   await field(page, "Buyer phone").fill("0569000999");
-  await page.getByRole("combobox", { name: "Area" }).selectOption({ label: "Hebron" });
   await page.getByRole("combobox", { name: "Town or neighborhood" }).selectOption({ label: "Hebron" });
   await field(page, "Landmark").fill("Opposite the sample shop");
-  await field(page, "What's inside").fill("Running shoes");
+  await field(page, "Weight").fill("0.9");
   await expect(page.getByRole("radio", { name: "Payment on delivery" })).toBeChecked();
   await field(page, "Item price").fill("150");
 }

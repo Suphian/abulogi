@@ -7,7 +7,7 @@ import { PackagePhoto } from "@/components/PackagePhoto";
 import { useAppState, useCurrentUser, useRun } from "@/data";
 import { storedItem } from "@/data/storage";
 import { nextStep, type DomainError, type Parcel, type PaymentMethod } from "@/domain";
-import { errorText, parcelStatus, useLang } from "@/i18n";
+import { errorText, formatBox, parcelStatus, useLang } from "@/i18n";
 import {
   Button, Checkbox, EmptyState, Field, Ltr, MoneyInput, Notice, RadioCards, Row, SignaturePad,
   Stack, Text, TextInput, Workspace,
@@ -63,7 +63,7 @@ export function CompleteScreen({ id }: { id: string }) {
 function Collection({ draftKey, parcel, due, rest, onSaved }: {
   draftKey: string; parcel: Parcel; due: number; rest: boolean; onSaved: () => void;
 }) {
-  const { t, say } = useLang();
+  const { t, say, lang } = useLang();
   const run = useRun();
   const router = useRouter();
   const { settings } = useAppState();
@@ -111,7 +111,7 @@ function Collection({ draftKey, parcel, due, rest, onSaved }: {
       <Stack gap={3}>
         <Row>
           <Ltr>{parcel.id}</Ltr>
-          <Text tone="muted"><bdi>{say(parcel.buyer.name || parcel.contents)}</bdi></Text>
+          <Text tone="muted"><bdi>{say(parcel.buyer.name) || formatBox(parcel, lang)}</bdi></Text>
         </Row>
         {storage.memoryOnly && <Notice tone="warn" title={t(words.draftWarning)} />}
         <Row className="justify-between">

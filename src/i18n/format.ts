@@ -1,4 +1,5 @@
-import type { Agorot, DeliveryWindow, Lang } from "@/domain";
+import type { Agorot, DeliveryWindow, Lang, Parcel } from "@/domain";
+import { kilogram, parcelSize } from "./shared";
 
 const timeZone = "Asia/Hebron";
 
@@ -7,6 +8,7 @@ function formatters(locale: string) {
   return {
     whole: new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }),
     fractional: new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+    kilograms: new Intl.NumberFormat(locale, { maximumFractionDigits: 3 }),
     day: new Intl.DateTimeFormat(locale, { timeZone, weekday: "short", day: "numeric", month: "short" }),
     time: new Intl.DateTimeFormat(locale, { timeZone, hourCycle: "h23", hour: "2-digit", minute: "2-digit" }),
     relative: new Intl.RelativeTimeFormat(locale, { numeric: "auto" }),
@@ -19,6 +21,15 @@ const formats = { en: formatters("en-GB"), ar: formatters("ar-PS-u-nu-latn") };
 export function formatMoney(agorot: Agorot, lang: Lang) {
   const formatter = agorot % 100 === 0 ? formats[lang].whole : formats[lang].fractional;
   return `${agorot < 0 ? "-" : ""}₪${formatter.format(Math.abs(agorot) / 100)}`;
+}
+
+export function formatWeight(grams: number, lang: Lang) {
+  return formats[lang].kilograms.format(grams / 1000) + " " + kilogram[lang];
+}
+
+/** What people need to know about a box, in one short line. Older parcels have no weight. */
+export function formatBox({ size, weightGrams }: Pick<Parcel, "size" | "weightGrams">, lang: Lang) {
+  return parcelSize[size][lang] + (weightGrams ? " · " + formatWeight(weightGrams, lang) : "");
 }
 
 export function formatDay(value: Date | string, lang: Lang) {

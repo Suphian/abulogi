@@ -5,7 +5,7 @@ import { startTransition, Suspense, useEffect, useOptimistic, useState } from "r
 import { FragileNote, HolderText, parcelLine, useParcelOptions, When } from "@/components";
 import { words as common } from "@/components/strings";
 import { boardStatusFor, isEditable, parcelsFor, type Parcel } from "@/domain";
-import { driverUpdateKind, holdReason, searchLocalizedParcels, useLang } from "@/i18n";
+import { driverUpdateKind, formatBox, holdReason, searchLocalizedParcels, useLang } from "@/i18n";
 import {
   Button, EmptyState, GroupedList, SearchInput, Skeleton,
   StateIcon, Workspace, type LineGroup, type StateShape,
@@ -36,7 +36,7 @@ export function ShopList() {
 }
 
 function ListView() {
-  const { t, say } = useLang();
+  const { t, say, lang } = useLang();
   const router = useRouter();
   const { state, actor, shopId, allowed } = useShop();
   const params = useSearchParams();
@@ -106,8 +106,8 @@ function ListView() {
     return {
       ...row, key: p.id, icon,
       priorityNote: p.fragile,
-      note: <>{fragile}{received ? <bdi>{say(p.buyer.name)}</bdi> : reason || (delay ? t(driverUpdateKind[update.kind]) :
-        (travelling ? <HolderText parcel={p} shop /> : <bdi>{say(p.buyer.name)}</bdi>))}</>,
+      note: <>{fragile}{received ? formatBox(p, lang) : reason || (delay ? t(driverUpdateKind[update.kind]) :
+        (travelling ? <HolderText parcel={p} shop /> : formatBox(p, lang)))}</>,
       tags: p.hold ? undefined : row.tags,
       ...(received && {
         end: <bdi>{t(words.received, { name: say(received.name) })}</bdi>,

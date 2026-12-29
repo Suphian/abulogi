@@ -42,10 +42,9 @@ async function pickCarOrVan(page: Page) {
   await button(dialog, "Done").click();
 }
 
-const appDefaults = { area: "", town: "", size: "small", vehicle: "Any", fragile: false, payment: "Payment on delivery" };
+const appDefaults = { town: "", size: "small", vehicle: "Any", fragile: false, payment: "Payment on delivery" };
 
 async function expectForm(page: Page, start: typeof appDefaults) {
-  await expect(choice(page, "Area")).toHaveValue(start.area);
   await expect(choice(page, "Town or neighborhood")).toHaveValue(start.town);
   const handling = page.locator("details:not([open]) > summary").filter({ hasText: "Pickup & handling" });
   if (await handling.isVisible()) await handling.click();
@@ -71,7 +70,7 @@ test("a shop's usual choices fill every new parcel, and one parcel can differ", 
   await expect(button(page, "Vehicle Car or van")).toBeVisible();
   await expect(fragile(page)).toBeChecked();
 
-  const usual = { ...appDefaults, area: "hebron", town: "Ein Sara", size: "medium", vehicle: "Car or van", fragile: true };
+  const usual = { ...appDefaults, town: "hebron/Ein Sara", size: "medium", vehicle: "Car or van", fragile: true };
   await page.goto("/shop/new");
   await expectForm(page, usual);
   for (const name of ["Buyer name", "Buyer phone"]) {
@@ -108,14 +107,15 @@ test("a shop's usual choices fill every new parcel, and one parcel can differ", 
   await choice(page, "Town or neighborhood").selectOption({ label: "Dura" });
   await save(page);
   await page.goto("/shop/new");
-  await expectForm(page, { ...usual, area: "dura", town: "Dura" });
+  await expectForm(page, { ...usual, town: "dura/Dura" });
 
   // A returning buyer's address still replaces the usual town, once someone picks it.
   await field(page, "Buyer phone").fill("0569000101");
-  await expect(choice(page, "Area")).toHaveValue("dura");
+  await expect(choice(page, "Town or neighborhood")).toHaveValue("dura/Dura");
   await button(page, "Use this address").click();
-  await expect(choice(page, "Area")).toHaveValue("hebron");
-  await expect(field(page, "Landmark")).toHaveValue("Across from the bakery");
+  await expect(choice(page, "Town or neighborhood")).toHaveValue(/^hebron\//);
+  // Its pin comes along, so the landmark is optional.
+  await expect(field(page, "Landmark Optional")).toHaveValue("Across from the bakery");
 });
 
 test("a saved draft and an existing parcel never take the usual choices", async ({ page }) => {
@@ -152,7 +152,7 @@ test("a saved draft and an existing parcel never take the usual choices", async 
   await page.evaluate(() => sessionStorage.removeItem("abulogi.draft.shop-shoes.u-shop-shoes.new"));
   await page.goto("/shop/new");
   await expect(choice(page, "Size")).toHaveValue("medium");
-  await choice(page, "Size").selectOption({ label: "Small" });
+  await choice(page, "Size").selectOption({ label: "Small · up to 35 cm" });
   await openSettings(page);
   await expect(choice(page, "Size")).toHaveValue("medium");
   await page.goto("/shop/new");

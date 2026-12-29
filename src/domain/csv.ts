@@ -5,7 +5,7 @@ import { contactText } from "./identity";
 import { balanceOf, sharesFor, stopCollection } from "./money";
 import { parcelsFor } from "./reads";
 import { moneyLedger } from "./reports";
-import { isOpen } from "./rules";
+import { isOpen, coordinates } from "./rules";
 
 function cell(value: string | number | undefined) {
   if (typeof value === "number") return String(value);
@@ -52,5 +52,5 @@ export const manifestCsv: DomainApi["manifestCsv"] = (s, a, driverId, day) => {
     assigned(p, driverId) && p.window?.day === day).sort((x, y) => (x.stopOrder ?? 0) - (y.stopOrder ?? 0));
   return csv([["Stop", "Parcel", "Window", "Buyer", "Phone", "Locality", "Landmark", "Due ILS"],
     ...stops.map(p => [p.stopOrder ?? "", p.id, windowText(p.window), p.buyer.name, contactText(p.buyer),
-      p.buyer.locality.ar, p.buyer.landmark, shekels(stopCollection(p))])]);
+      p.buyer.locality.ar, p.buyer.landmark || (p.buyer.mapPin && coordinates(p.buyer.mapPin)), shekels(stopCollection(p))])]);
 };

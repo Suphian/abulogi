@@ -126,6 +126,11 @@ export function validWeight(grams?: number) {
   return grams === undefined || (Number.isSafeInteger(grams) && grams > 0);
 }
 
+/** A pin on paper, where nobody can tap it. Five decimals is about a metre. */
+export function coordinates({ lat, lng }: LatLng) {
+  return lat.toFixed(5) + ", " + lng.toFixed(5);
+}
+
 export function isAmount(value: number) {
   return Number.isSafeInteger(value) && value >= 0;
 }

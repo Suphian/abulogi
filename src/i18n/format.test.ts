@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDay, formatMoney, formatRelative, formatTime, formatWindow } from "./format";
+import { formatBox, formatDay, formatMoney, formatRelative, formatTime, formatWeight, formatWindow } from "./format";
 
 describe.each(["en", "ar"] as const)("%s formatting", (lang) => {
   it("keeps the shekel sign and Western digits, showing agorot only when needed", () => {
@@ -8,6 +8,15 @@ describe.each(["en", "ar"] as const)("%s formatting", (lang) => {
     expect(formatMoney(1, lang)).toBe("₪0.01");
     expect(formatMoney(0, lang)).toBe("₪0");
     expect(formatMoney(-123_456, lang)).toBe("-₪1,234.56");
+  });
+
+  it("shows whole grams as kilograms, and a box as its size and weight", () => {
+    const kg = lang === "ar" ? "كغم" : "kg";
+    expect([900, 7000, 1125, 30_000].map(grams => formatWeight(grams, lang)))
+      .toEqual(["0.9", "7", "1.125", "30"].map(number => number + " " + kg));
+    const small = lang === "ar" ? "صغير" : "Small";
+    expect(formatBox({ size: "small", weightGrams: 900 }, lang)).toBe(small + " · 0.9 " + kg);
+    expect(formatBox({ size: "small" }, lang)).toBe(small);
   });
 
   it("uses the Hebron calendar across midnight in winter and summer", () => {

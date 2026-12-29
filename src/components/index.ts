@@ -1,4 +1,4 @@
-export { Money, When, WindowText } from "./format";
+export { Money, Weight, When, WindowText } from "./format";
 export { ParcelStatusPill, MoneyStatusPill, ShopStatusPill, HoldPill } from "./status";
 export { FragileMark, FragileNote } from "./Fragile";
 export { ContactLinks, PhoneLink, MapLink, PersonLinks, type Contact } from "./links";
@@ -8,6 +8,7 @@ export { BalanceLine, MoneyTimeline, ParcelRow, HolderText, NextStepText } from 
 export { parcelGroups, parcelLine, ParcelStateIcon, useParcelOptions, type ParcelLineOptions } from "./parcelLine";
 export { ParcelTrack, trackGroups } from "./ParcelTrack";
 export { RunMap } from "./RunMap";
+export { TownSelect } from "./TownSelect";
 export { RunSummary } from "./RunSummary";
 export { ConfirmDialog, Disclosure, SimulatedNote, LanguageToggle } from "./common";
 export { PersonSwitcher } from "./PersonSwitcher";

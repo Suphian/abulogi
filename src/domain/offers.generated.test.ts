@@ -11,7 +11,7 @@ function day(seed: number, count: number, fleet: number) {
   const draw = (max: number) => (n = n * 16807 % 2147483647) % max;
   const f = fixture();
   f.now.setUTCDate(f.now.getUTCDate() + seed);
-  f.run(shop, { type: "createParcel", submitKey: "a", draft: { invoiceNumber: "a", contents: "a",
+  f.run(shop, { type: "createParcel", submitKey: "a", draft: { invoiceNumber: "a", weightGrams: 900,
     buyer: draft.buyer, size: "small", payment: "on_delivery", itemAgorot: 1000, feeAgorot: 2000 } });
   const s = f.s, sample = s.users.find(u => u.id === driver)!;
   const drivers = Array.from({ length: fleet }, (_, i) => ({ ...sample, id: "driver" + i, online: i !== 1 || fleet === 15,

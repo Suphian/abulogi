@@ -66,7 +66,7 @@ test("a shop limits who carries a fragile parcel, and dispatch can only pick a d
 test("a large box rules out bikes, and says so when no driver is left", async ({ page }) => {
   await start(page, "Sameer");
   await page.goto("/shop/new");
-  await page.getByRole("combobox", { name: "Size" }).selectOption({ label: "Large" });
+  await page.getByRole("combobox", { name: "Size" }).selectOption({ label: "Large · over 60 cm" });
   await openHandling(page);
   await button(page, "Vehicle Car, taxi or van").click();
   const choices = page.getByRole("dialog", { name: "Vehicle" });
@@ -82,6 +82,27 @@ test("a large box rules out bikes, and says so when no driver is left", async ({
   await driver.selectOption("carrier");
   await button(assign, "Save assignment").click();
   await expect(assign).toBeHidden();
+});
+
+test("a heavy box needs a car, a taxi or a van, until its weight is corrected", async ({ page }) => {
+  await start(page, "Sameer");
+  await page.goto("/shop/new");
+  await field(page, "Weight").fill("9");
+  await expect(button(page, "Vehicle Car, taxi or van")).toBeVisible();
+  await field(page, "Weight").fill("0.9");
+  await expect(button(page, "Vehicle Any")).toBeVisible();
+  const id = await createOrder(page);
+  await expect(page.getByRole("main")).not.toContainText("Car, taxi or van");
+
+  await page.goto("/shop/shipments/" + id + "/edit");
+  await field(page, "Weight").fill("9");
+  await button(page, "Save changes").click();
+  await expect(page).toHaveURL("/shop/shipments/" + id);
+  await expect(page.getByRole("main")).toContainText("Car, taxi or van");
+  // The limit came from the box, so it goes when the weight does.
+  await page.goto("/shop/shipments/" + id + "/edit");
+  await field(page, "Weight").fill("0.9");
+  await expect(button(page, "Vehicle Any")).toBeVisible();
 });
 
 test("staff set what a driver drives", async ({ page }) => {

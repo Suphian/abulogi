@@ -14,8 +14,8 @@ import { words } from "./strings";
 
 type Picture = { id: string; photo?: ParcelPhoto & { name?: Text2 }; blob?: Blob; sample?: boolean };
 
-export function PictureView({ picture, onOpen, count, contents, enlarge = w.open }: {
-  picture: Picture; onOpen?: () => void; count?: number; contents: string; enlarge?: Text2;
+export function PictureView({ picture, label, onOpen, count }: {
+  picture: Picture; label: string; onOpen?: () => void; count?: number;
 }) {
   const { t } = useLang();
   const { sample, id, blob } = picture;
@@ -42,13 +42,13 @@ export function PictureView({ picture, onOpen, count, contents, enlarge = w.open
   }, [id, blob, sample]);
 
   return <Photo src={url} fallback={t(failed ? w.readError : w.otherDevice)}
-    label={onOpen ? t(enlarge, { contents }) : contents} onOpen={onOpen} count={count} />;
+    label={label} onOpen={onOpen} count={count} />;
 }
 
 export function PackagePhoto({ parcel, driver = false, stage, children }: {
   parcel: Parcel; driver?: boolean; stage?: ParcelPhoto["stage"]; children?: ReactNode;
 }) {
-  const { t, say } = useLang();
+  const { t } = useLang();
   const view = usePackagePhotos(parcel.id);
   const [selected, setSelected] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -63,7 +63,6 @@ export function PackagePhoto({ parcel, driver = false, stage, children }: {
   const index = pictures.findIndex(p => p.id === selected);
   const current = pictures[index];
   const photo = current?.photo;
-  const contents = say(parcel.contents);
   const at = stage ?? (view.pickup || parcel.holder.kind === "shop" ? "pickup"
     : parcel.status === "attempt_failed" ? "problem"
     : parcel.status === "out_for_delivery" ? "delivery" : "other");
@@ -84,7 +83,7 @@ export function PackagePhoto({ parcel, driver = false, stage, children }: {
   return (
     <Stack gap={1}>
       {(latest || children) && <div className="flex items-center gap-3">
-        {latest && <PictureView key={latest.id} picture={latest} contents={contents}
+        {latest && <PictureView key={latest.id} picture={latest} label={t(w.open, { id: parcel.id })}
           count={pictures.length} onOpen={() => setSelected(latest.id)} />}
         <Stack gap={0} className="flex-1">
           {children}
@@ -95,7 +94,7 @@ export function PackagePhoto({ parcel, driver = false, stage, children }: {
       {(driver || !latest) && picker}
       {current && <Dialog open onClose={() => setSelected(undefined)} closeLabel={t(w.close)} title={t(w.label)}>
         <Stack gap={3}>
-          <PictureView key={current.id} picture={current} contents={contents} />
+          <PictureView key={current.id} picture={current} label={t(w.label)} />
           <div aria-live="polite">
             {photo ? <Row gap={2}>
               {photo.name && <Text strong><bdi>{t(photo.name)}</bdi></Text>}

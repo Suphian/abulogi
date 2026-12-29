@@ -1,5 +1,6 @@
 import { active, managesArea, shopOf } from "./access";
 import type { BoardStatus, DomainApi, FeeTrip } from "./api";
+import { isHeavy } from "./box";
 import { fail, type Handlers } from "./context";
 import { itemDue, pricesFor } from "./money";
 import { audience, noTakersAt } from "./offers";
@@ -27,7 +28,7 @@ function quote(state: AppState, shop: Shop, trip: FeeTrip | Parcel, now: Date) {
   const km = start ? distance(project(start), project(destination(trip.buyer, area))) : null;
   const hour = timeOf(trip.pickupAt ? new Date(trip.pickupAt) : now);
   const kg = Math.max(0, (trip.weightGrams ?? 0) / 1000 - 2);
-  const vehicles = allowedVehicles(trip.vehicles, trip.size, false);
+  const vehicles = allowedVehicles(trip.vehicles, trip.size, isHeavy(trip));
   const base = area.feeAgorot + state.settings.sizeSurchargeAgorot[trip.size] +
     Math.max(0, (km ?? 0) - pricing.includedKm) * pricing.perKm + kg * pricing.perExtraKg +
     (vehicles?.length === 1 && vehicles[0] === vehicleKinds.at(-1) ? pricing.largestOnly : 0) +

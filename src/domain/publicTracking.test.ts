@@ -31,7 +31,9 @@ describe("what anyone with the number can see", () => {
   });
 
   it("never names the recipient, the driver, the goods or the money, on any sample parcel", () => {
-    const { s } = fixture(true);
+    const seed = fixture(true).s;
+    // Shops used to say what is inside, and older parcels still do.
+    const s = { ...seed, parcels: seed.parcels.map(p => ({ ...p, contents: "Blue vase" })) };
     const people = s.users.flatMap(u => [u.id, u.name.en, u.name.ar]);
     for (const p of s.parcels) {
       const view = publicTracking(s, p.trackingNumber)!;

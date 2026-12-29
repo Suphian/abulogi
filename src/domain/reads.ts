@@ -25,6 +25,7 @@ export function forDriver(p: Parcel, driverId: string): Parcel {
   delete result.cancelledDrivers;
   delete result.feePayoutId;
   delete result.prepaidAgorot;
+  delete result.contents;
   result.buyer = { ...p.buyer };
   delete result.buyer.whatsapp;
   delete result.buyer.email;
@@ -139,7 +140,7 @@ export function buyerView(s: AppState, token: string): BuyerView | null {
   const support = requests(feedback?.support);
   const alerts = s.messages.filter(m => m.to.kind === "buyer" && m.parcelId === p.id && m.link === "/b/" + token)
     .map(({ at, template, values }) => ({ at, template, values })).reverse();
-  return { stars: feedback?.stars, complaints, support, alerts, parcelId: p.id, trackingNumber: p.trackingNumber, shopName: shop.name, contents: p.contents, status: p.status,
+  return { stars: feedback?.stars, complaints, support, alerts, parcelId: p.id, trackingNumber: p.trackingNumber, shopName: shop.name, size: p.size, weightGrams: p.weightGrams, status: p.status,
     onHold: !!p.hold, window: p.window, itemAgorot: itemDue(p), feeAgorot: p.feeAgorot,
     amountDueAgorot: p.amountDueAgorot, payment: p.payment,
     landmark: p.buyer.landmark, locality: p.buyer.locality, reply: p.buyerReply,

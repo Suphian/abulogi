@@ -90,10 +90,11 @@ test("switching while editing keeps the logo size and changes only untouched sam
   await expect(logo).toBeVisible();
   const size = await logo.boundingBox();
   await expect(field(page, "Buyer name")).toHaveValue("Kareem");
-  await field(page, "Landmark").fill("Unit 7");
+  const landmark = page.locator("input[name=landmark]");
+  await landmark.fill("Unit 7");
   await chooseLanguage(page, "ar");
   await expect(field(page, "اسم المستلم")).toHaveValue("كريم");
-  await expect(field(page, "أقرب معلم")).toHaveValue("Unit 7");
+  await expect(landmark).toHaveValue("Unit 7");
   const arabic = page.getByRole("img", { name: "أبو لوجي", exact: true });
   await expect(arabic).toBeVisible();
   expect(await arabic.boundingBox()).toMatchObject({ width: size?.width, height: size?.height });

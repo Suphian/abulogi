@@ -10,10 +10,9 @@ test("find the COD order, and scan the merchant’s screen as the assigned drive
   await page.goto("/shop/new");
   await field(page, "Buyer name").fill("Sample Buyer");
   await field(page, "Buyer phone").fill("0569000999");
-  await page.getByRole("combobox", { name: "Area" }).selectOption({ label: "Hebron" });
   await page.getByRole("combobox", { name: "Town or neighborhood" }).selectOption({ label: "Hebron" });
   await field(page, "Landmark").fill("Opposite the sample shop");
-  await field(page, "What's inside").fill("Blue shoes");
+  await field(page, "Weight").fill("1.2");
   await button(page, "Change").click();
   await field(page, "Invoice number").fill("TEST-BLUE");
   await field(page, "Item price").fill("180");
@@ -55,6 +54,7 @@ test("find the COD order, and scan the merchant’s screen as the assigned drive
     await expect(stop.getByText("Sample Buyer")).toBeVisible();
     await expect(stop.getByText("₪200", { exact: true })).toBeVisible();
   }
+  await expect(stop.getByText("Small · 1.2 kg", { exact: true })).toBeVisible();
   await expect(stop).toContainText("Sample Buyer");
   await expect(stop).toContainText("+970 56 900 0999");
   await expect(stop).toContainText("Ground floor, next to the juice shop");

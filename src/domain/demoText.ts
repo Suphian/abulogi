@@ -49,19 +49,6 @@ export const demoText = {
   bookshop: { en: "Next to the bookshop", ar: "بجانب المكتبة" },
   pharmacy: { en: "Above the pharmacy", ar: "فوق الصيدلية" },
   school: { en: "Second entrance near the school", ar: "المدخل الثاني قرب المدرسة" },
-  trainers: { en: "Running shoes", ar: "حذاء رياضي" },
-  leatherShoes: { en: "Men’s leather shoes", ar: "حذاء جلد رجالي" },
-  sandals: { en: "Children’s sandals", ar: "صندل أطفال" },
-  boots: { en: "Winter boots", ar: "بوط شتوي" },
-  slippers: { en: "Slippers", ar: "شبشب بيت" },
-  charger: { en: "Fast charger", ar: "شاحن سريع" },
-  headphones: { en: "Bluetooth headphones", ar: "سماعات بلوتوث" },
-  phoneCase: { en: "Case and screen protector", ar: "غطاء وحماية شاشة" },
-  powerBank: { en: "Power bank", ar: "بطارية متنقلة" },
-  cups: { en: "Set of cups", ar: "طقم أكواب" },
-  cooker: { en: "Pressure cooker", ar: "طنجرة ضغط" },
-  blanket: { en: "Winter blanket", ar: "بطانية شتوية" },
-  scale: { en: "Kitchen scale", ar: "ميزان مطبخ" },
   store: { en: "Store", ar: "المتجر" },
   warehouse: { en: "Warehouse", ar: "المستودع" },
   juiceShop: { en: "Ground floor, next to the juice shop", ar: "الطابق الأرضي، بجانب محل العصير" },
@@ -83,7 +70,6 @@ export const demoText = {
   arrival: { en: "When will the order arrive?", ar: "متى يصل الطلب؟" },
   damage: { en: "The box is damaged", ar: "العلبة مكسورة" },
   // Earlier demos can still have these in saved records.
-  chargerAndCase: { en: "Charger and phone case", ar: "شاحن وغطاء جوال" },
 } satisfies Record<string, Text2>;
 
 const samples = new Map<string, Text2>();

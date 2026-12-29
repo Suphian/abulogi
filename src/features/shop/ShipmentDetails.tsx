@@ -2,7 +2,7 @@
 
 import {
   ContactLinks, Disclosure, FragileMark, HolderText, MapLink, Money, MoneyTimeline, NextStepText, PriceSummary,
-  ShopStatusPill, When, WindowText,
+  ShopStatusPill, Weight, When, WindowText,
 } from "@/components";
 import { PackagePhoto, PackagePhotoTrack } from "@/components/PackagePhoto";
 import { updateText } from "@/components/ParcelTrack";
@@ -15,7 +15,8 @@ import { canChangePickup, pickupOf } from "@/domain/pickups";
 import { lateSince } from "@/domain/rules";
 import { TrackingNumber } from "@/features/tracking/TrackingNumber";
 import {
-  carryWords, failureOwner, failureReason, formatDay, holdReason, issueTopic, parcelSize, paymentMethod, runTiming, useLang, vehicleList,
+  carryWords, failureOwner, failureReason, formatBox, formatDay, holdReason, issueTopic, parcelSize, paymentMethod, runTiming,
+  useLang, vehicleList,
 } from "@/i18n";
 import { Divider, Facts, Ltr, Pill, Row, Section, SignatureView, Stack, Text } from "@/ui";
 import { useDesktop } from "@/ui/frame";
@@ -32,7 +33,7 @@ import { words } from "./strings";
 type Props = { parcel: Parcel; panel?: boolean };
 
 export function ShipmentDetails({ parcel, panel }: Props) {
-  const { t, say } = useLang();
+  const { t, lang, say } = useLang();
   const now = useNow();
   const desktop = useDesktop();
   const { state, actor } = useShop();
@@ -72,7 +73,7 @@ export function ShipmentDetails({ parcel, panel }: Props) {
         <ProgressFacts parcel={parcel} onBoard={!!pickup} board={board} compact />
         <Divider />
         <Disclosure title={<><bdi>{say(buyer.name)}</bdi> · <bdi>{t(buyer.locality)}</bdi>
-          <Text as="span" tone="muted" className="block pt-1"><bdi>{say(parcel.contents)}</bdi></Text>
+          <Text as="span" tone="muted" className="block pt-1">{formatBox(parcel, lang)}</Text>
         </>}>
           {contacts}
         </Disclosure>
@@ -93,7 +94,7 @@ export function ShipmentDetails({ parcel, panel }: Props) {
         {panel && <Text as="h2" strong className="hidden lg:block lg:ps-9"><Ltr>{parcel.id}</Ltr></Text>}
         {status}
         {pickup && <PickupStatus board={pickup} parcel={parcel} />}
-        <Text as="h2" strong size={panel ? "lead" : "title"}><bdi>{say(parcel.contents)}</bdi></Text>
+        <Text as="h2" strong size={panel ? "lead" : "title"}>{formatBox(parcel, lang)}</Text>
         <Section compact>
           <ProgressFacts parcel={parcel} onBoard={!!pickup} board={board} />
         </Section>
@@ -149,9 +150,10 @@ function ShipmentRecords({ parcel, panel }: Props) {
             ] : []),
             { key: "area", label: t(words.areaId), value: [area && t(area.name), t(buyer.locality)]
               .filter((part, i, parts) => part && parts.indexOf(part) === i).join(" · ") },
-            { key: "landmark", label: t(words.landmark), value: <bdi>{say(buyer.landmark)}</bdi> },
+            ...(buyer.landmark ? [{ key: "landmark", label: t(words.landmark), value: <bdi>{say(buyer.landmark)}</bdi> }] : []),
             ...(panel && buyer.mapPin ? [{ key: "pin", label: t(words.mapPin), value: <MapLink pin={buyer.mapPin} /> }] : []),
             { key: "size", label: t(words.size), value: t(parcelSize[parcel.size]) },
+            { key: "weight", label: t(words.weight), value: <Weight grams={parcel.weightGrams} /> },
             ...(parcel.vehicles ? [{ key: "vehicle", label: t(carryWords.vehicle), value: vehicleList(parcel.vehicles, lang) }] : []),
             { key: "invoice", label: t(words.invoice), value: <Ltr>{parcel.invoiceNumber}</Ltr> },
           ]} />

@@ -11,7 +11,7 @@ import { useActor, useAppState, useCurrentUser, useNow, useRun } from "@/data";
 import { pickupCancellation } from "@/domain/dispatch";
 import { driverEarnings } from "@/domain/reads";
 import { dayOf, pickupOf, shopsFor, type Parcel } from "@/domain";
-import { errorText, failureOwner, failureReason, holdReason, parcelSize, parcelStatus, useLang } from "@/i18n";
+import { errorText, failureOwner, failureReason, holdReason, formatBox, parcelStatus, useLang } from "@/i18n";
 import { Button, Dialog, Divider, Facts, IconButton, Ltr, Notice, PhoneNumber, QrCode, Row, Stack, Text, Workspace } from "@/ui";
 import { useDesktop } from "@/ui/frame";
 import { Icon } from "@/ui/icons";
@@ -56,7 +56,7 @@ function End({ name, landmark }: { name: string; landmark: string }) {
 }
 
 export function StopDetail({ parcel }: { parcel: Parcel }) {
-  const { t, say } = useLang();
+  const { t, say, lang } = useLang();
   const desktop = useDesktop();
   const { buyer, status, hold, returnedTo } = parcel;
   const driverId = useCurrentUser()!.id;
@@ -75,7 +75,7 @@ export function StopDetail({ parcel }: { parcel: Parcel }) {
   const checking = atShop && pickup;
   const failed = status === "attempt_failed" && parcel.attempts.at(-1);
   const from = shop && !atShop ? [{ key: "shop", label: t(words.shop), value: t(shop.name) }] : [];
-  const contents = <bdi>{say(parcel.contents)}</bdi>;
+  const contents = formatBox(parcel, lang);
   const facts = [
     ...(!checking ? [{ key: "parcel", label: t(words.parcel), value: contents }] : []),
     ...(pickup && parcel.pickupAt ? [
@@ -85,12 +85,8 @@ export function StopDetail({ parcel }: { parcel: Parcel }) {
       key: "place", label: t(placeLabel(parcel)), value: <End name={placeLine(place, t)} landmark={place.landmark} />,
     }] : []),
     ...(checking ? [
-      { key: "parcel", label: t(words.parcel), value: <Row gap={2}>
-        {contents}<Text tone="muted">{t(parcelSize[parcel.size])}</Text>
-      </Row> },
+      { key: "parcel", label: t(words.parcel), value: contents },
       { key: "invoice", label: t(words.invoice), value: <Ltr>{parcel.invoiceNumber}</Ltr> },
-    ] : pickup ? [
-      { key: "size", label: t(words.parcelSize), value: t(parcelSize[parcel.size]) },
     ] : []),
     ...(pickup ? [
       { key: "buyer", label: t(words.buyer), value: <Row gap={1}>

@@ -14,10 +14,10 @@ test("import immediate and scheduled pickups from Excel and show one QR per parc
   const path = "xl/worksheets/sheet1.xml";
   const original = strFromU8(files[path]);
   expect(Array.from(original.matchAll(/<t>([^<]+)<\/t>/g), match => match[1])).toEqual([
-    "Invoice", "Name", "Phone", "Area", "Town", "Landmark", "Contents", "Size", "Payment", "Item price", "Delivery fee", "Pickup time",
+    "Invoice", "Name", "Phone", "Area", "Town", "Landmark", "Size", "Weight (kg)", "Payment", "Item price", "Delivery fee", "Pickup time",
   ]);
   const rows = [2, 3].map(n => {
-    const values = ["BULK-" + n, "Example", "0599000011", "hebron", "Hebron", "School", "Boots", "small", n === 2 ? "COD" : "prepaid", "200", "20",
+    const values = ["BULK-" + n, "Example", "0599000011", "hebron", "Hebron", "School", "small", "0.9", n === 2 ? "COD" : "prepaid", "200", "20",
       n === 2 ? "" : "2026-12-26 16:45"];
     return '<row r="' + n + '">' + values.map((v, i) => '<c r="' + String.fromCharCode(65 + i) + n +
       '" t="inlineStr"><is><t>' + v + '</t></is></c>').join("") + "</row>";
@@ -46,13 +46,13 @@ test("import immediate and scheduled pickups from Excel and show one QR per parc
 test("a bad CSV row blocks the batch and lets the merchant replace it", async ({ page }) => {
   await start(page, "Sameer");
   await page.goto("/shop/new/import");
-  const sheet = "Invoice,Name,Phone,Area,Town,Landmark,Contents,Size,Payment,Item price,Delivery fee\n" +
-    "CSV-1,Sample,0599000011,Hebron,Hebron,School,Shoes,Small,COD,25,10\n";
+  const sheet = "Invoice,Name,Phone,Area,Town,Landmark,Size,Weight (kg),Payment,Item price,Delivery fee\n" +
+    "CSV-1,Sample,0599000011,Hebron,Hebron,School,Small,0.9,COD,25,10\n";
   await page.locator("input[type=file]").setInputFiles({ name: "test.csv", mimeType: "text/csv",
-    buffer: Buffer.from(sheet + "CSV-1,Sample,0599000011,Hebron,Hebron,School,Shoes,Small,COD,25,10") });
+    buffer: Buffer.from(sheet + "CSV-1,Sample,0599000011,Hebron,Hebron,School,Small,0.9,COD,25,10") });
   await expect(button(page, "Create 2 parcels")).toBeDisabled();
   await page.locator("input[type=file]").setInputFiles({ name: "fees.csv", mimeType: "text/csv",
-    buffer: Buffer.from(sheet + "CSV-2,Sample,0599000011,Hebron,Hebron,School,Shoes,Small,prepaid,90,0") });
+    buffer: Buffer.from(sheet + "CSV-2,Sample,0599000011,Hebron,Hebron,School,Small,0.9,prepaid,90,0") });
   await expect(page.getByRole("main")).toContainText(/Delivery fee · /);
   await expect(button(page, "Create 2 parcels")).toBeDisabled();
   for (const missing of [sheet.replace("Item price,Delivery fee", "Amount").replace(",25,10", ",25"),
@@ -62,7 +62,7 @@ test("a bad CSV row blocks the batch and lets the merchant replace it", async ({
     await expect(button(page, "Create parcel")).toBeDisabled();
   }
   const late = sheet.replace("Delivery fee", "Delivery fee,Pickup time") +
-    "CSV-2,Sample,0599000011,Hebron,Hebron,School,Shoes,Small,COD,25,10,2000-01-01 12:00";
+    "CSV-2,Sample,0599000011,Hebron,Hebron,School,Small,0.9,COD,25,10,2000-01-01 12:00";
   await page.locator("input[type=file]").setInputFiles({ name: "late.csv", mimeType: "text/csv", buffer: Buffer.from(late) });
   await expect(page.getByText(/Choose a pickup time within the next 14 days/)).toBeVisible();
   await expect(button(page, "Create 2 parcels")).toBeDisabled();

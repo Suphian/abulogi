@@ -18,7 +18,7 @@ import { batch as w, headers, sample } from "./strings";
 import type { SheetRow } from "./workbook";
 
 const fieldHeaders: Partial<Record<string, Text2>> = {
-  invoiceNumber: headers.invoice, name: headers.name, landmark: headers.landmark, contents: headers.contents,
+  invoiceNumber: headers.invoice, name: headers.name, landmark: headers.landmark, weight: headers.weight,
   itemAgorot: headers.item, prepaidAgorot: headers.item, feeAgorot: headers.fee,
 };
 
@@ -81,7 +81,8 @@ export function ImportOrders() {
     const { workbook } = await import("./workbook");
     const places = areas.flatMap(a => a.localities.map(l => [t(a.name), t(l)]));
     workbook([t(w.sheet), t(w.list)], columns, [
-      [t(headers.phone), t(w.phone)], [t(headers.size), t(w.size)], [t(headers.payment), t(w.methods)],
+      [t(headers.phone), t(w.phone)], [t(headers.size), t(w.size)], [t(headers.weight), t(w.weight)],
+      [t(headers.payment), t(w.methods)],
       [t(headers.item), t(w.item)], [t(headers.fee), t(w.fee)], [t(headers.pickupAt), t(w.pickupFormat)],
       [], [t(headers.area), t(headers.town)], ...places,
     ], lang === "ar");
@@ -92,7 +93,7 @@ export function ImportOrders() {
     const area = areas[0];
     replace([{ line: 1, fields: columns }, ...[sample.first, sample.second].map((name, i) => ({
       line: i + 2, fields: ["DEMO-" + (state.nextParcelNumber + i), t(name), "059900001" + i,
-        t(area.name), t(area.localities[0]), t(sample.landmark), t(sample.contents), t(sample.small),
+        t(area.name), t(area.localities[0]), t(sample.landmark), t(sample.small), "1",
         t(i ? sample.prepaid : sample.cod), "200", "20"],
     }))]);
   }

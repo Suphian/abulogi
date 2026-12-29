@@ -6,7 +6,7 @@ import {
   type Parcel, type Payout, type PayoutLine, type Shop,
 } from "@/domain";
 import { hasPayoutAccount } from "@/domain/signup";
-import { errorText } from "@/i18n";
+import { errorText, formatBox } from "@/i18n";
 import { Button, EmptyState, Facts, Field, GroupedList, Ltr, Notice, Row, Stack, Text, TextArea, TextInput } from "@/ui";
 import { Icon } from "@/ui/icons";
 import { change, download, Missing, Save, useAction, useOffice } from "./common";
@@ -28,12 +28,12 @@ function Amounts({ amounts }: { amounts: ReturnType<typeof totals> }) {
 
 function Lines({ lines, batch }: { lines: { parcel: Parcel; line: PayoutLine }[]; batch?: Payout }) {
   const options = useParcelOptions();
-  const { t, params, say } = useOffice();
+  const { t, lang, params } = useOffice();
   const rows = lines.map(({ parcel, line }) => ({ parcel, amounts: lineAmounts(parcel, line) }));
   const chosen = rows.find(r => r.parcel.id === params.get("line"));
   const items = rows.map(({ parcel, amounts }) => ({
     ...parcelLine(parcel, { ...options, selected: chosen?.parcel === parcel, onSelect: () => change({ line: parcel.id }) }),
-    key: parcel.id, title: <><Ltr>{parcel.id}</Ltr> <bdi>{say(parcel.contents)}</bdi></>,
+    key: parcel.id, title: <><Ltr>{parcel.id}</Ltr> {formatBox(parcel, lang)}</>,
     note: <>{t(w.fee)} <Money agorot={amounts.fee} /></>, endNote: null, end: <Money agorot={amounts.net} />,
   }));
   return <>
@@ -52,7 +52,7 @@ function Lines({ lines, batch }: { lines: { parcel: Parcel; line: PayoutLine }[]
 }
 
 export function ShopDetails({ shop, editable }: { shop?: Shop; editable?: boolean }) {
-  const { t, state, actor, now, allowed, params, say } = useOffice();
+  const { t, lang, state, actor, now, allowed, params, say } = useOffice();
   const { submit, feedback } = useAction();
   const options = useParcelOptions();
   if (!shop) return <Missing />;
@@ -77,7 +77,7 @@ export function ShopDetails({ shop, editable }: { shop?: Shop; editable?: boolea
         key: "due", title: t(w.overdueAmount), count: due.length, startsClosed: true,
         lines: due.map(p => ({
           key: p.id, ...parcelLine(p, { ...options, onSelect: () => change({ parcel: p.id }) }),
-          title: <><Ltr>{p.id}</Ltr> <bdi>{say(p.contents)}</bdi></>,
+          title: <><Ltr>{p.id}</Ltr> {formatBox(p, lang)}</>,
           endNote: null, end: p.deliveredAt && <Ltr>{dayOf(new Date(p.deliveredAt))}</Ltr>,
         })),
       }]} />}

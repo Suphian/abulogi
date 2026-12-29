@@ -74,9 +74,9 @@ test("the trip updates the suggested fee until the shop sets its own", async ({ 
   await expect(fee).toHaveValue("24");
   await page.getByRole("combobox", { name: "Size" }).selectOption("large");
   await expect(fee).toHaveValue("29");
-  if (!isMobile) await page.getByText("Pickup and weight", { exact: true }).click();
-  const weight = page.getByLabel(/Weight \(g\)/);
-  await weight.fill("6000");
+  await page.getByRole("radio", { name: "Scheduled" }).check();
+  const weight = field(page, "Weight");
+  await weight.fill("6");
   await expect(fee).toHaveValue("31");
   await page.getByLabel("Pickup time", { exact: true }).fill("2026-12-28T21:00");
   await expect(fee).toHaveValue("34");
@@ -92,7 +92,7 @@ test("the trip updates the suggested fee until the shop sets its own", async ({ 
   await pin("Deliver to");
   await expect(fee).toHaveValue("34");
   await fee.fill("27.35");
-  await weight.fill("3000");
+  await weight.fill("3");
   await expect(fee).toHaveValue("27.35");
   await page.reload();
   await expect(fee).toHaveValue("27.35");

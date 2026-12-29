@@ -6,7 +6,7 @@ import { FileUp, Search } from "lucide-react";
 import type {
   CheckboxProps, CodeInputProps, DayInputProps, FieldProps, FileDropProps,
   MoneyInputProps, PasswordInputProps, RadioCardsProps,
-  SearchInputProps, SelectOption, SelectProps, TextAreaProps, TextInputProps, TimeInputProps,
+  SearchInputProps, SelectOption, SelectProps, TextAreaProps, TextInputProps, TimeInputProps, WeightInputProps,
 } from "./types";
 
 export function Field({ label, optional, hint, error, children, className }: FieldProps) {
@@ -88,6 +88,23 @@ export function MoneyInput({ className, ...props }: MoneyInputProps) {
         inputMode="decimal"
         aria-describedby={clsx(signId, props["aria-describedby"])}
       />
+    </span>
+  );
+}
+
+export function WeightInput({ unit, className, ...props }: WeightInputProps) {
+  const unitId = useId();
+  return (
+    <span className={clsx("ui-input-wrap", className)} dir="ltr">
+      <TextInput
+        {...props}
+        className="ui-unit-input"
+        type="text"
+        dir="ltr"
+        inputMode="decimal"
+        aria-describedby={clsx(unitId, props["aria-describedby"])}
+      />
+      <span className="ui-input-mark ui-input-unit" id={unitId}>{unit}</span>
     </span>
   );
 }

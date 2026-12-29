@@ -12,7 +12,7 @@ import { driversFor, exceptionsFor, pickupOf, shopsFor, type LatLng, type Parcel
 import { contactText } from "@/domain/identity";
 import { buyerPayment } from "@/domain/money";
 import { buyerUrl, shopUrl } from "@/features/people/links";
-import { formatRelative, runTiming, useLang } from "@/i18n";
+import { formatBox, formatRelative, runTiming, useLang } from "@/i18n";
 import { Button, Dialog, Divider, Facts, IconButton, Line, Ltr, Menu, Pill, Row, Section, Stack, Text } from "@/ui";
 import { Icon } from "@/ui/icons";
 import { driverKey } from "./model";
@@ -22,11 +22,11 @@ import { Failure, OpenParcel, useDispatch } from "./shared";
 import { panelWords as w, s } from "./strings";
 
 function ParcelSummary({ parcel, late }: { parcel: Parcel; late: boolean }) {
-  const { t, say } = useLang();
+  const { t, lang } = useLang();
   return (
     <PackagePhoto parcel={parcel}>
       <Stack gap={1}>
-        <Text as="h2" strong size="lead"><bdi>{say(parcel.contents) || t(w.notSet)}</bdi></Text>
+        <Text as="h2" strong size="lead">{formatBox(parcel, lang)}</Text>
         <Row gap={1}>
           <ParcelStatusPill status={parcel.status} />
           {late && <Pill tone="warn">{t(runTiming.late)}</Pill>}

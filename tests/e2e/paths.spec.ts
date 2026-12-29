@@ -9,7 +9,7 @@ test("the shop can correct directions for an accepted scheduled pickup", async (
   await field(page, "Buyer phone").fill("");
   await button(page, "Email").click();
   await field(page, "Email").fill("library@example.test");
-  await field(page, "Landmark").fill("By the library");
+  await page.getByRole("textbox", { name: /^Landmark/ }).fill("By the library");
   await button(page, "Save changes").click();
   await expect(page).toHaveURL(path);
   await unfold(page);
@@ -260,7 +260,7 @@ test("a double tap on Create parcel creates just one shipment", async ({ page, h
   await page.getByRole("searchbox", { name: "Search shipments" }).fill("Test Buyer");
   const orders = page.getByRole("region", { name: "Shipments" }).getByRole("listitem");
   await expect(orders).toHaveCount(1);
-  await expect(orders.getByRole("link", { name: /Running shoes/ }))
+  await expect(orders.getByRole("link", { name: /Test Buyer/ }))
     .toHaveAttribute("href", new RegExp("^/shop/shipments/" + id + "(?:[?]|$)"));
 });
 

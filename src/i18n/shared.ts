@@ -3,6 +3,7 @@ import type {
   MoneyStatus, ParcelEventType, ParcelSize, ParcelStatus, PaymentMethod, PaymentType, Role, ShopLabel,
   Holder, NextStep, RunView, Text2, UserStatus, VehicleKind,
 } from "@/domain";
+import { maxWeightGrams } from "@/domain/box";
 
 export const holderText: Record<Holder["kind"], Text2> = {
   shop: { en: "At the shop", ar: "في المتجر" },
@@ -136,6 +137,15 @@ export const parcelSize: Record<ParcelSize, Text2> = {
   large: { en: "Large", ar: "كبير" },
 };
 
+/** The box's longest side, so a shop can tell which size to pick. */
+export const parcelSizeLimit: Record<ParcelSize, Text2> = {
+  small: { en: "up to 35 cm", ar: "حتى 35 سم" },
+  medium: { en: "up to 60 cm", ar: "حتى 60 سم" },
+  large: { en: "over 60 cm", ar: "أكثر من 60 سم" },
+};
+
+export const kilogram: Text2 = { en: "kg", ar: "كغم" };
+
 export const vehicleKind: Record<VehicleKind, Text2> = {
   foot: { en: "On foot", ar: "مشيًا" },
   bicycle: { en: "Bicycle", ar: "دراجة هوائية" },
@@ -260,6 +270,11 @@ export const errorText: Record<ErrorCode, Text2> = {
   amount_over_limit: {
     en: "The amount exceeds the limit. Check the amount or ask support.",
     ar: "المبلغ أعلى من الحد المسموح. راجع المبلغ أو تواصل مع الدعم.",
+  },
+  bad_weight: { en: "Enter the weight in kilograms, such as 1.5.", ar: "أدخل الوزن بالكيلوغرام، مثل 1.5." },
+  weight_over_limit: {
+    en: `We carry boxes up to ${maxWeightGrams / 1000} kg.`,
+    ar: `ننقل الطرود حتى ${maxWeightGrams / 1000} كغم.`,
   },
   amount_mismatch: {
     en: "Enter the total including delivery.",

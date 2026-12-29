@@ -54,8 +54,7 @@ test("someone new is saved, reused, updated and removed", async ({ page }) => {
   await page.getByRole("main").getByRole("link", { name: "New parcel" }).click();
   await expect(field(page, "Buyer name")).toHaveValue("Test Buyer");
   await expect(field(page, "Buyer phone")).toHaveValue("56 900 0999");
-  await expect(page.getByRole("combobox", { name: "Area" })).toHaveValue("hebron");
-  await expect(page.getByRole("combobox", { name: "Town or neighborhood" })).toHaveValue("Hebron");
+  await expect(page.getByRole("combobox", { name: "Town or neighborhood" })).toHaveValue("hebron/Hebron");
   await expect(field(page, "Landmark")).toHaveValue("Opposite the sample shop");
   // Their last address is already there, so there is nothing to offer.
   await expect(button(page, "Use this address")).toHaveCount(0);
@@ -66,7 +65,7 @@ test("someone new is saved, reused, updated and removed", async ({ page }) => {
   await field(page, "Landmark").fill("Behind the school");
   await expect(update).not.toBeChecked();
   await update.check();
-  await field(page, "What's inside").fill("Sandals");
+  await field(page, "Weight").fill("0.5");
   await field(page, "Item price").fill("90");
   await button(page, "Create parcel").click();
   await expect(page).toHaveURL(/\/shop\/shipments\/ABU-\d+$/);
@@ -163,7 +162,7 @@ test("suggestions work with a keyboard, by touch, in Arabic and with Arabic digi
   await expect(name).toHaveValue("كريم");
   await expect(name).toBeFocused();
   await expect(phone).toHaveValue("56 900 0131");
-  await expect(field(page, "أقرب معلم")).not.toHaveValue("");
+  await expect(field(page, "أقرب معلم اختياري")).not.toHaveValue("");
   await expect(page).toHaveURL("/shop/new");
 
   await name.fill("");

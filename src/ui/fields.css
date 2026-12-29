@@ -2,6 +2,7 @@
 .ui-radio-group {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  align-content: start;
   gap: 6px;
   min-inline-size: 0;
   overflow-wrap: anywhere;
@@ -81,6 +82,14 @@
 
 .ui-marked-input[type="search"] {
   padding-inline-start: 38px;
+}
+
+.ui-input-unit {
+  inset-inline: auto 10px;
+}
+
+.ui-unit-input {
+  padding-inline-end: 48px;
 }
 
 /* One box holds the flag, the code and the number, left to right in both languages. */

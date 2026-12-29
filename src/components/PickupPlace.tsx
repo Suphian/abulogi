@@ -44,13 +44,13 @@ export function PlacePhoto({ place, picture }: {
 }) {
   const { t } = useLang();
   const [open, setOpen] = useState(false);
-  const contents = t(place.name);
+  const name = t(place.name);
   return (
     <>
-      <PictureView key={picture.id} picture={picture} contents={contents} enlarge={w.enlarge} onOpen={() => setOpen(true)} />
+      <PictureView key={picture.id} picture={picture} label={t(w.enlarge, { name })} onOpen={() => setOpen(true)} />
       {open && (
         <Dialog open title={placeLine(place, t)} closeLabel={t(w.close)} onClose={() => setOpen(false)}>
-          <PictureView picture={picture} contents={t(w.photo, { contents })} />
+          <PictureView picture={picture} label={t(w.photo, { name })} />
         </Dialog>
       )}
     </>

@@ -1,4 +1,5 @@
 import { shopOf } from "./access";
+import { isHeavy, maxWeightGrams } from "./box";
 import { buyerContact } from "./contact";
 import { fail, required, status, type Context, type Handlers } from "./context";
 import { fileParcel } from "./customers";
@@ -24,7 +25,7 @@ function pickupWindow(ctx: Context, pickupAt?: string) {
 
 function carrying(draft: ParcelDraft) {
   if (draft.vehicles?.some(kind => !vehicleKinds.includes(kind))) fail("missing_field", "vehicles");
-  return { vehicles: allowedVehicles(draft.vehicles, draft.size, false), fragile: draft.fragile || undefined };
+  return { vehicles: allowedVehicles(draft.vehicles, draft.size, isHeavy(draft)), fragile: draft.fragile || undefined };
 }
 
 // A new vehicle restriction is checked separately against the assigned driver.
@@ -37,7 +38,6 @@ function checkAgreement(p: Parcel, draft: ParcelDraft) {
   if (draft.pickupAt !== p.pickupAt) fail("wrong_status", "pickupAt");
   if (draft.size !== p.size) fail("wrong_status", "size");
   if (draft.weightGrams !== p.weightGrams) fail("wrong_status", "weightGrams");
-  if (draft.contents.trim() !== p.contents) fail("wrong_status", "contents");
   if (draft.payment !== p.payment) fail("wrong_status", "payment");
   if (draft.prepaidAgorot !== p.prepaidAgorot) fail("wrong_status", "prepaidAgorot");
   if (draft.itemAgorot !== itemDue(p)) fail("wrong_status", "itemAgorot");
@@ -47,7 +47,7 @@ function checkAgreement(p: Parcel, draft: ParcelDraft) {
 function validateBuyer(buyer: ParcelDraft["buyer"]) {
   const contact = buyerContact(buyer);
   const name = required(buyer.name, "name");
-  const landmark = required(buyer.landmark, "landmark");
+  const landmark = buyer.mapPin ? buyer.landmark.trim() : required(buyer.landmark, "landmark");
   required(buyer.locality?.en, "locality");
   required(buyer.locality?.ar, "locality");
   if (buyer.mapPin && !validPoint(buyer.mapPin)) fail("missing_field", "mapPin");
@@ -67,7 +67,8 @@ function order(ctx: Context, draft: ParcelDraft, shopId: string, editing?: Parce
   if (!area?.active || area.paused) fail("area_unavailable", "areaId");
   const recipient = validateBuyer(buyer);
   if (!["small", "medium", "large"].includes(size)) fail("missing_field", "size");
-  if (!validWeight(weightGrams)) fail("bad_amount", "weightGrams");
+  if (weightGrams === undefined || !validWeight(weightGrams)) fail("bad_weight", "weight");
+  if (weightGrams > maxWeightGrams) fail("weight_over_limit", "weight");
   if (!isAmount(itemAgorot) || !(payment === "prepaid" ? itemAgorot === 0 : payment === "on_delivery" && itemAgorot > 0)) {
     fail("bad_amount", "itemAgorot");
   }
@@ -81,7 +82,7 @@ function order(ctx: Context, draft: ParcelDraft, shopId: string, editing?: Parce
     fail("bad_amount", "prepaidAgorot");
   }
 
-  return { shopId, invoiceNumber, contents: required(draft.contents, "contents"), size,
+  return { shopId, invoiceNumber, size,
     ...carrying(draft),
     prepaidAgorot: draft.prepaidAgorot,
     pickup: choosePlace(ctx, shopId, draft.pickup, editing),

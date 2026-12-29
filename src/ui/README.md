@@ -66,7 +66,7 @@ Set `data-theme` on the document element to `light` or `dark`. Remove it to foll
 | Component | Props |
 | --- | --- |
 | `Field` | `label`, `hint?`, `error?`, `optional?` (translated text), one direct control as the child |
-| `TextInput`, `TextArea`, `PasswordInput`, `DayInput`, `TimeInput`, `MoneyInput`, `CodeInput` | Native props and change events. Read `event.currentTarget.value`. Money stays a string until the screen parses it. Code accepts six digits. |
+| `TextInput`, `TextArea`, `PasswordInput`, `DayInput`, `TimeInput`, `MoneyInput`, `WeightInput`, `CodeInput` | Native props and change events. Read `event.currentTarget.value`. Money and weight stay strings until the screen parses them. Weight also takes a translated `unit`. Code accepts six digits. |
 | `PhoneInput` | Native input props. A flag and code open a short list, and the number groups itself. Callers and forms get the plain number: `0599000001`, or `+972599000001` for another code. `codes` changes the list. `orEmail` also takes an email. |
 | `SuggestInput` | Native text input props, `suggestions: { key, title, note? }[]`, `onChoose(key)` and translated `listLabel`, `countText` and `chosenText` for a screen reader. Pass at most five suggestions for the current value, and `control={PhoneInput}` for a number. The arrow keys, Enter and Escape work, and Enter still submits when nothing is highlighted. |
 | `SearchInput`, `Checkbox` | Native input props and `label?`. Checkbox also accepts children and uses `checked`. |

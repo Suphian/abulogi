@@ -19,7 +19,7 @@ it("allows a new trip while waiting and locks the agreed trip details after acce
   expect(f.parcel().window).toEqual({ ...window, from: "14:00", to: "17:00" });
   f.run(dispatch, accept);
   for (const diff of [{ size: "medium" }, { itemAgorot: 17000, feeAgorot: 1000 }, { pickupAt: undefined },
-    { feeAgorot: 1000 }, { itemAgorot: 1 }, { weightGrams: 2500 }, { contents: "Books" }, { buyer: draft.buyer },
+    { feeAgorot: 1000 }, { itemAgorot: 1 }, { weightGrams: 2500 }, { buyer: draft.buyer },
     { buyer: { ...changed.buyer, locality: draft.buyer.locality } }] satisfies Partial<ParcelDraft>[]) {
     f.blocked(shop, edit(diff), "wrong_status");
   }

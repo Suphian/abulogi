@@ -5,7 +5,8 @@ test("the merchant chooses whether to reuse the last drop-off for a matching pho
   await start(page, "Sameer");
   await page.goto("/shop/new");
   const phone = field(page, "Buyer phone");
-  const landmark = field(page, "Landmark");
+  // The reused address brings its pin along, which makes the landmark optional.
+  const landmark = page.getByRole("textbox", { name: /^Landmark/ });
   const reuse = button(page, "Use this address");
   const to = page.getByRole("group", { name: "Deliver to" });
   await phone.fill("0569000102"); // Another shop delivered this parcel.
@@ -15,7 +16,7 @@ test("the merchant chooses whether to reuse the last drop-off for a matching pho
   await expect(landmark).toHaveValue("");
   await reuse.click();
   await expect(landmark).toHaveValue("Across from the bakery");
-  await expect(page.getByRole("combobox", { name: "Area" })).toHaveValue("hebron");
+  await expect(page.getByRole("combobox", { name: "Town or neighborhood" })).toHaveValue(/^hebron\//);
   await expect(to.getByText("Pinned", { exact: true })).toBeVisible();
   await expect(field(page, "Buyer name")).toHaveValue("");
   await page.reload();

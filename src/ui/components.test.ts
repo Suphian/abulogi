@@ -2,7 +2,7 @@ import { createElement as h } from "react";
 import { renderToStaticMarkup as render } from "react-dom/server";
 import { expect, it } from "vitest";
 import { Button } from "./button";
-import { Field, TextInput } from "./fields";
+import { Field, Select, TextInput, WeightInput } from "./fields";
 import { Grid, Stack } from "./layout";
 import { DataTable } from "./list";
 import { PhoneInput } from "./phone-input";
@@ -19,6 +19,26 @@ it("associates a control with its label, existing description, hint and error", 
   expect(html).toContain('aria-invalid="true"');
   expect(html).toContain('id="example-hint"');
   expect(html).toContain('id="example-error"');
+});
+
+it("groups consecutive options under one heading and leaves the rest plain", () => {
+  const html = render(h(Select, { defaultValue: "b", options: [
+    { value: "", label: "Choose", disabled: true },
+    { value: "a", label: "A", group: "First" }, { value: "b", label: "B", group: "First" },
+    { value: "c", label: "C", group: "Second", disabled: true },
+  ] }));
+  expect(html).toBe('<select class="ui-control"><option value="" disabled="">Choose</option>' +
+    '<optgroup label="First"><option value="a">A</option><option value="b" selected="">B</option></optgroup>' +
+    '<optgroup label="Second"><option value="c" disabled="">C</option></optgroup></select>');
+});
+
+it("reads the unit of a weight with its label, and opens a decimal keypad", () => {
+  const html = render(h(Field, { label: "Weight", hint: "Hint", children: h(WeightInput, { id: "weight", unit: "kg" }) }));
+  const unit = html.match(/<span class="[^"]*" id="([^"]+)">kg<\/span>/)?.[1];
+  expect(unit).toBeTruthy();
+  expect(html).toContain('aria-describedby="' + unit + ' weight-hint"');
+  expect(html).toContain('inputMode="decimal"');
+  expect(html).toContain('type="text"');
 });
 
 it("shows a phone grouped behind its flag and code, and names both parts", () => {

@@ -169,6 +169,7 @@ export const s = {
   latest: { en: "Driver update", ar: "تحديث السائق" },
   invoice: { en: "Invoice", ar: "الفاتورة" },
   size: { en: "Size", ar: "الحجم" },
+  weight: { en: "Weight", ar: "الوزن" },
   fee: { en: "Delivery fee", ar: "أجرة التوصيل" },
   returnFee: { en: "Return fee", ar: "أجرة الإرجاع" },
   proof: { en: "Proof of delivery", ar: "إثبات التسليم" },

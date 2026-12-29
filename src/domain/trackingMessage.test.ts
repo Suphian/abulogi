@@ -43,7 +43,7 @@ describe("which contact gets the tracking", () => {
 describe("sending when the parcel is created", () => {
   it("records one message with the number and the private link", () => {
     const f = fixture();
-    f.run(shop, { ...sending, draft: { ...draft, contents: "Blue vase" } });
+    f.run(shop, sending);
     const p = f.parcel();
     expect(f.s.messages).toHaveLength(1);
     expect(f.s.messages[0]).toMatchObject({
@@ -51,8 +51,8 @@ describe("sending when the parcel is created", () => {
       to: { kind: "buyer", name: p.buyer.name, address: p.buyer.phone },
       values: { tracking: p.trackingNumber, support: f.s.settings.supportPhone },
     });
-    // Nothing about the goods or the money goes out with it.
-    expect(JSON.stringify(f.s.messages)).not.toMatch(/Blue vase|15000|Book shop|S-150/);
+    // Nothing about the box or the money goes out with it.
+    expect(JSON.stringify(f.s.messages)).not.toMatch(/small|15000|Book shop|S-150/);
     expect(buyerView(f.s, p.buyerToken)?.alerts).toHaveLength(1);
   });
 

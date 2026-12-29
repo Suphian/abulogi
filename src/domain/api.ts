@@ -33,7 +33,8 @@ export interface BuyerView {
   parcelId: Id;
   trackingNumber: string;
   shopName: Shop["name"];
-  contents: string;
+  size: Parcel["size"];
+  weightGrams?: number;
   status: Parcel["status"];
   onHold: boolean;
   window: Parcel["window"];
@@ -223,6 +224,18 @@ export interface DayPlace {
   parcels: Parcel[];
 }
 
+/** A town a parcel can go to, with the area that sets its price. */
+export interface ServedTown {
+  /** Unique, even when staff list one name in two areas. */
+  key: string;
+  area: Area;
+  town: Text2;
+  /** False while its area is paused. */
+  open: boolean;
+  /** Another area lists the same name, so show the area too. */
+  shared: boolean;
+}
+
 /** Work shown to one online driver. Worked out from the state, never stored. */
 export interface DriverOffer {
   id: string;
@@ -344,6 +357,10 @@ export interface DomainApi {
   dayBoard(state: AppState, actor: Actor, day: Day, now: Date): DayBoard | null;
   /** Where the next handoff of each open parcel happens. Pass parcels from a read above. */
   placesFor(parcels: readonly Parcel[], shops: readonly Shop[], areas: readonly Area[]): DayPlace[];
+  /** The towns a parcel can go to, in area order. */
+  servedTowns(areas: readonly Area[]): ServedTown[];
+  /** The town a map pin is in, or null outside the towns we serve. Check `open` before using it. */
+  nearestTown(areas: readonly Area[], at: LatLng): ServedTown | null;
   trackFor(state: AppState, actor: Actor, parcelId: Id): TrackEvent[];
   /** Dispatch, admins and owners only. Never buyers, shops or other drivers. */
   driverLocationsFor(state: AppState, actor: Actor): DriverLocation[];
@@ -353,6 +370,8 @@ export interface DomainApi {
 
   shopLabel(parcel: Parcel): ShopLabel;
   isOverdue(parcel: Parcel, settings: Settings, now: Date): boolean;
+  /** A parcel without a weight is never heavy. */
+  isHeavy(parcel: Pick<Parcel, "weightGrams">): boolean;
   /** What the next payout would hold for this parcel: unpaid entries and the fee if not charged yet. */
   payoutLineFor(parcel: Parcel): Payout["lines"][number];
   homePathFor(roles: Role[]): string;
@@ -367,4 +386,6 @@ export interface DomainApi {
 
   dayOf(date: Date): Day;
   parseShekels(input: string): Agorot | null;
+  /** Typed kilograms as whole grams. */
+  parseKilograms(input: string): number | null;
 }

@@ -9,6 +9,7 @@ import { windowText } from "@/domain/context";
 import { contactText } from "@/domain/identity";
 import { stopCollection } from "@/domain/money";
 import { pickupOf, placeTitle } from "@/domain/pickups";
+import { coordinates } from "@/domain/rules";
 import { csv } from "@/i18n/csv";
 import { formatDay, parcelStatus, shopLabelText } from "@/i18n";
 import { Button, DataTable, EmptyState, Ltr, PhoneNumber, Row, Skeleton, Text, Workspace, type Column } from "@/ui";
@@ -40,11 +41,13 @@ function Manifest({ driverId }: { driverId: string }) {
     const place = pickupOf(state, p);
     return placeText({ ...place, name: placeTitle(shop, place) }, { t, say });
   }
+  // Paper has no map to tap, so a stop with only a pin shows its coordinates.
+  const door = ({ buyer }: Parcel) => say(buyer.landmark) || (buyer.mapPin ? coordinates(buyer.mapPin) : "");
   // Only active deliveries and pickups need collection.
   const download = csv([
     [s.stop, s.parcel, s.window, s.buyer, s.phone, s.town, s.landmark, fileWords.due, placeWords.place].map(text => t(text)),
     ...stops.map(p => [p.stopOrder ?? "", p.id, windowText(p.window), say(p.buyer.name), contactText(p.buyer),
-      t(p.buyer.locality), say(p.buyer.landmark), (stopCollection(p) / 100).toFixed(2), shopEnd(p)]),
+      t(p.buyer.locality), door(p), (stopCollection(p) / 100).toFixed(2), shopEnd(p)]),
   ]);
   const total = stops.reduce((sum, p) => sum + stopCollection(p), 0);
   const columns: Column<Parcel>[] = [
@@ -58,7 +61,7 @@ function Manifest({ driverId }: { driverId: string }) {
     { key: "buyer", header: t(s.buyer), cell: p => <bdi>{say(p.buyer.name)}</bdi> },
     { key: "phone", header: t(s.phone), cell: p => <PhoneNumber value={contactText(p.buyer)} /> },
     { key: "town", header: t(s.town), cell: p => t(p.buyer.locality) },
-    { key: "landmark", header: t(s.landmark), cell: p => <bdi>{say(p.buyer.landmark)}</bdi> },
+    { key: "landmark", header: t(s.landmark), cell: p => <bdi>{door(p)}</bdi> },
     { key: "collect", header: t(s.collect), cell: p => stopCollection(p) ? <Money agorot={stopCollection(p)} />
       : t(p.hold ? shopLabelText.on_hold : parcelStatus[p.status]) },
     { key: "sign", header: t(s.signature), cell: () => <Ltr>{"__________"}</Ltr> },

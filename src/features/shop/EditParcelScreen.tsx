@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import { ContactFields } from "@/components";
 import { useRun } from "@/data";
-import { isEditable, itemDue, type Parcel, type Text2 } from "@/domain";
+import { isEditable, isHeavy, itemDue, type Parcel, type Text2 } from "@/domain";
 import { storedText } from "@/domain/demoText";
 import { contactFields } from "@/domain/phone";
 import { pickupOf } from "@/domain/pickups";
@@ -41,7 +41,7 @@ function ContactForm({ parcel }: { parcel: Parcel }) {
   const router = useRouter();
   const run = useRun();
   const [error, setError] = useState<{ field?: string; message: Text2 }>();
-  const [vehicles, setVehicles] = useState(() => chosenVehicles(parcel, false));
+  const [vehicles, setVehicles] = useState(() => chosenVehicles(parcel, isHeavy(parcel)));
   const [fragile, setFragile] = useState(!!parcel.fragile);
   const { state } = useShop();
   const [buyer, setBuyer] = useState(() => ({ ...parcel.buyer, ...contactFields(parcel.buyer) }));
@@ -68,9 +68,9 @@ function ContactForm({ parcel }: { parcel: Parcel }) {
       if (control instanceof HTMLElement) control.focus();
       setError({ field: control ? field : undefined, message });
     }
-    const { invoiceNumber, contents, size, payment, prepaidAgorot, feeAgorot, pickupAt, weightGrams } = parcel;
+    const { invoiceNumber, size, payment, prepaidAgorot, feeAgorot, pickupAt, weightGrams } = parcel;
     const result = run({ type: "editParcel", parcelId: parcel.id, updateCustomer, draft: {
-      invoiceNumber, contents, size, payment, prepaidAgorot, feeAgorot, pickupAt, weightGrams,
+      invoiceNumber, size, payment, prepaidAgorot, feeAgorot, pickupAt, weightGrams,
       itemAgorot: itemDue(parcel), buyer, vehicles, fragile,
     } }, { success: words.saved });
     if (!result.ok) return show(errorText[result.error.code], result.error.field);
@@ -97,9 +97,11 @@ function ContactForm({ parcel }: { parcel: Parcel }) {
           <ContactFields whatsapp={{ ...input("whatsapp"), error: problem("whatsapp") }}
             email={{ ...input("email"), error: problem("email") }} />
         </Stack>
-        <Field {...label("landmark")}><TextInput {...input("landmark")} required dir="auto" /></Field>
+        <Field {...label("landmark")} optional={buyer.mapPin && t(words.optional)}>
+          <TextInput {...input("landmark")} required={!buyer.mapPin} dir="auto" />
+        </Field>
         <CustomerUpdate buyer={buyer} chosen="" parcel={parcel} value={updateCustomer} onChange={setUpdateCustomer} />
-        <VehicleLine value={vehicles} size={parcel.size} heavy={false} onChange={setVehicles} />
+        <VehicleLine value={vehicles} size={parcel.size} heavy={isHeavy(parcel)} onChange={setVehicles} />
         <FragileSwitch checked={fragile} onChange={setFragile} />
         {error && !error.field && <Notice title={t(error.message)} tone="bad" />}
         <Button type="submit" size="large" className="sm:self-end">{t(words.save)}</Button>

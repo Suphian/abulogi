@@ -72,6 +72,16 @@ describe("which vehicles a box allows", () => {
     expect(f.parcel(limited).fragile).toBeUndefined();
     f.blocked(shop, edit(limited, { vehicles: ["rocket" as VehicleKind] }), "missing_field");
   });
+
+  it("limits a heavy box too, whatever its size, until the weight is corrected", () => {
+    const f = fixture();
+    const id = order(f, { weightGrams: 7001 });
+    expect(f.parcel(id).vehicles).toEqual(enclosed);
+    f.run(shop, edit(id, { weightGrams: 7000 }));
+    expect(f.parcel(id).vehicles).toBeUndefined();
+    f.run(shop, edit(id, { weightGrams: 8000, vehicles: ["foot", "van"] }));
+    expect(f.parcel(id).vehicles).toEqual(["van"]);
+  });
 });
 
 describe("who may carry a parcel", () => {

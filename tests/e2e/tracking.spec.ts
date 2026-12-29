@@ -82,7 +82,7 @@ test("a shop sends tracking, and the recipient follows the parcel and reaches th
     await expect(main).toContainText("Khutwa Shoes");
     await expect(main).toContainText("DestinationHebron");
     await expect(button(recipient, "Contact driver")).toHaveCount(0);
-    for (const secret of [id, "Test Buyer", "0569000999", "Opposite", "Running shoes", "₪", "/b/"]) {
+    for (const secret of [id, "Test Buyer", "0569000999", "Opposite", "0.9 kg", "₪", "/b/"]) {
       expect(await main.innerHTML(), secret).not.toContain(secret);
     }
   });

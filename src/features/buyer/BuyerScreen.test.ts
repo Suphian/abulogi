@@ -35,7 +35,7 @@ it("opens with parcel status and exposes tracking, notifications, reply and serv
   expect(visible).toContain("For help, call +970 59 900 0000.");
   expect(visible).not.toContain(f.s.settings.supportPhone);
   const number = showTrackingNumber(f.parcel().trackingNumber);
-  expect(visible).toMatch(new RegExp(`On the way.*12:00–15:00.*Due on delivery.*₪150.*Khutwa Shoes${number}`));
+  expect(visible).toMatch(new RegExp(`On the way.*12:00–15:00.*Due on delivery.*₪150.*Khutwa ShoesSmall · 0.9 kg${number}`));
   expect(visible).toMatch(/On the way.*Delivery notifications.*Confirm availability.*Reschedule delivery/);
   expect(visible).toMatch(/Tracking history.*Message support.*Submit a complaint.*Rate service/);
   f.run(buyer(), { type: "buyerReschedule", preferredDay: "2026-12-26" });
@@ -44,15 +44,15 @@ it("opens with parcel status and exposes tracking, notifications, reply and serv
   expect(page()).toContain("Keep the original time");
 });
 
-it("never shows what is inside the package", () => {
-  f = fixture();
-  f.out({ ...draft, contents: "Blue vase" });
+it("never shows what is inside a package saved while shops still had to say so", () => {
+  f = { ...f, s: { ...f.s, parcels: f.s.parcels.map(p => ({ ...p, contents: "Blue vase" })) } };
+  expect(page()).toContain("Khutwa Shoes");
   expect(page()).not.toContain("Blue vase");
 });
 
 it("shows only the number of stops ahead and removes it while a delivery is on hold", () => {
   expect(summary()).toContain("You’re next");
-  const other = f.out({ ...draft, invoiceNumber: "second", contents: "Other order" });
+  const other = f.out({ ...draft, invoiceNumber: "second" });
   f.run(dispatch, { type: "reorderStops", driverId: driver, parcelIds: [other, f.parcel().id] });
   expect(summary()).toContain("1 stop before you");
   expect(page()).not.toMatch(/Other order|ABU-2/);

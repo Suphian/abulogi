@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createSeedState, parcelsFor, type Customer, type ParcelDefaults } from "@/domain";
 import { fieldsFor, toDraft, type DraftFields } from "./draft";
-import { customerFields, fillUsual, ownPin } from "./prefill";
+import { chosenFields, customerFields, fillUsual, ownPin } from "./prefill";
 
 const usual: ParcelDefaults = {
   size: "medium", vehicles: ["car", "van"], fragile: true, payment: "prepaid",
@@ -81,6 +81,13 @@ describe("a saved customer", () => {
     expect(customerFields(noPlace, areas, {})).toMatchObject({ areaId: "", locality: "" });
   });
 
+  it("saved with only a pin goes to the town around it, never to the usual one", () => {
+    const pinned = (lat: number, lng: number) => customerFields({ ...noPlace, mapPin: { lat, lng } }, areas, usual);
+    expect(pinned(31.5075, 35.0272)).toMatchObject({ areaId: "dura", locality: "Dura", mapPin: "31.5075, 35.0272" });
+    // Outside every town, the shop picks one. The usual town would come with the wrong price.
+    expect(pinned(31.903, 35.204)).toMatchObject({ areaId: "", locality: "", mapPin: "31.903, 35.204" });
+  });
+
   it("is never sent to the usual town because theirs is no longer served", () => {
     const closed = areas.map(area => ({ ...area, active: area.id !== "dura" }));
     expect(customerFields(safa, closed, usual)).toMatchObject({ name: "Safa", areaId: "", locality: "", landmark: "" });
@@ -94,6 +101,40 @@ describe("a saved customer", () => {
     expect(ownPin({ mapPin: "31.5, 35" }, pinned)).toBe("31.5, 35");
     expect(ownPin({ mapPin }, pinned)).toBe("");
     expect(ownPin({ mapPin: "" }, pinned)).toBe("");
+  });
+
+  describe("chosen on the form", () => {
+    const form = fillUsual(opened(), usual).fields;
+    const choose = (values: Partial<DraftFields>, person = safa, earlier?: Customer) =>
+      chosenFields(person, { ...form, ...values }, areas, usual, earlier);
+    const theirs = { customerId: "c-1", name: "Safa", areaId: "dura", landmark: "Bakery", mapPin: "" };
+    const pin = { mapPin: "31.539, 35.049", areaId: "hebron", locality: "Taffuh" };
+    const other: Customer = { ...safa, id: "c-2", name: "Aya", landmark: "Pharmacy", mapPin: { lat: 31.539, lng: 35.049 } };
+
+    it("brings their place along", () => {
+      expect(choose({})).toMatchObject(theirs);
+      expect(choose({ areaId: "bethlehem", locality: "Beit Jala" })).toMatchObject(theirs);
+    });
+
+    it("never moves a pin set for this parcel, whoever was chosen before", () => {
+      const kept = { ...pin, customerId: "c-1", name: "Safa" };
+      expect(choose(pin)).toMatchObject({ ...kept, landmark: "" });
+      expect(choose({ ...pin, landmark: "Blue door" })).toMatchObject({ ...kept, landmark: "Blue door" });
+      // Only the landmark of the person before goes. It was never about this spot.
+      const before = { ...other, mapPin: undefined };
+      expect(choose({ ...pin, landmark: "Pharmacy" }, safa, before)).toMatchObject({ ...kept, landmark: "" });
+    });
+
+    it("keeps an address typed before anyone was chosen", () => {
+      expect(choose({ landmark: "Blue door" })).toMatchObject({ areaId: "hebron", locality: "Ein Sara", landmark: "Blue door" });
+      expect(choose({ areaId: "dura", locality: "Dura" }, noPlace)).toMatchObject({ name: "Safa", areaId: "dura", locality: "Dura" });
+    });
+
+    it("replaces a place that came with someone else", () => {
+      expect(choose({ ...pin, landmark: "Pharmacy" }, safa, other)).toMatchObject(theirs);
+      expect(choose({ ...pin, landmark: "Pharmacy" }, noPlace, other))
+        .toMatchObject({ areaId: "hebron", locality: "Ein Sara", landmark: "", mapPin: "" });
+    });
   });
 
   it("does not replace a half-typed draft", () => {

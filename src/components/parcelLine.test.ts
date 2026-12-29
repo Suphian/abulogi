@@ -5,7 +5,7 @@ import {
   createSeedState, dayBoard, dayOf, driversFor, shopsFor, type Actor, type Parcel, type ParcelStatus,
 } from "@/domain";
 import { sayText } from "@/domain/demoText";
-import { LanguageProvider } from "@/i18n";
+import { formatBox, LanguageProvider } from "@/i18n";
 import { Line } from "@/ui";
 import { parcelGroups, parcelLine } from "./parcelLine";
 
@@ -34,7 +34,7 @@ describe.each(["en", "ar"] as const)("parcel list in %s", lang => {
     expect(ids.length).toBe(new Set(ids).size);
   });
 
-  it("labels contents, shop, town, driver, amount and time in the line", () => {
+  it("labels size, weight, shop, town, driver, amount and time in the line", () => {
     const [driver] = drivers;
     const sample: Parcel = {
       ...parcel, assignee: { kind: "driver", userId: driver.id }, shopId: shops[0].id,
@@ -43,14 +43,28 @@ describe.each(["en", "ar"] as const)("parcel list in %s", lang => {
     };
     const line = parcelLine(sample, { ...options, late: true, href: "/parcel" });
     const markup = html(createElement(Line, line));
-    for (const part of [parcel.id, sayText(parcel.contents, lang), shops[0].name[lang], driver.name[lang],
+    for (const part of [parcel.id, formatBox(parcel, lang), shops[0].name[lang], driver.name[lang],
       parcel.buyer.locality[lang], "₪150", "10–13", lang === "ar" ? "متأخر" : "Late"]) {
       expect(markup).toContain(part);
     }
     expect(line.href).toBe("/parcel");
+    expect(parcel.weightGrams).toBeGreaterThan(0);
     expect(parcelLine(sample, { ...options, shop: true }).person).toBeUndefined();
     const prepaid = parcelLine({ ...sample, payment: "prepaid", amountDueAgorot: sample.feeAgorot }, options);
     expect(html(createElement(Line, prepaid))).toContain("₪20");
+  });
+
+  it("names the buyer in the shop's own list, where size and weight would look the same on every row", () => {
+    const line = html(parcelLine(parcel, { ...options, shop: true }).title);
+    expect(line).toContain(sayText(parcel.buyer.name, lang));
+    expect(line).not.toContain(formatBox(parcel, lang));
+  });
+
+  it("never shows what is inside, even on a parcel saved with it", () => {
+    const older: Parcel = { ...parcel, contents: "Blue lamp", weightGrams: undefined };
+    for (const shop of [true, false]) {
+      expect(html(createElement(Line, parcelLine(older, { ...options, shop })))).not.toContain("Blue lamp");
+    }
   });
 
   it("keeps the hold reason visible, and shows an empty avatar", () => {

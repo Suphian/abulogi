@@ -45,6 +45,7 @@ export type SelectProps = ComponentPropsWithRef<"select"> & {
   options: readonly SelectOption[];
 };
 export type MoneyInputProps = TextInputProps;
+export type WeightInputProps = TextInputProps & { unit: string };
 export type PhoneInputProps = TextInputProps & {
   /** Codes to offer, the usual one first. The default is +970 and +972. */
   codes?: readonly PhoneCode[];

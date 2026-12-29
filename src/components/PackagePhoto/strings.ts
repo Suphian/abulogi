@@ -7,7 +7,7 @@ export const photoWords = {
   draft: { en: "Attaches at pickup. Stays in this browser.", ar: "تُرفق عند الاستلام وتبقى في هذا المتصفح فقط." },
   sample: { en: "Sample photo", ar: "صورة توضيحية" },
   label: { en: "Package photo", ar: "صورة الطرد" },
-  open: { en: "Enlarge photo of {contents}", ar: "تكبير صورة الطرد، {contents}" },
+  open: { en: "Enlarge photo of {id}", ar: "تكبير صورة الطرد {id}" },
   previous: { en: "Previous photo", ar: "الصورة السابقة" },
   next: { en: "Next photo", ar: "الصورة التالية" },
   close: { en: "Close", ar: "إغلاق" },

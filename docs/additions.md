@@ -85,7 +85,7 @@ Suphian looked at the first full version and found too many side features, which
 
 ## Vehicles and fragile parcels (Dec 28, 2026)
 
-- **The shop says who may carry a parcel.** One line on the form, “Vehicle: Any”, opens six kinds: on foot, bicycle, motorbike, car, taxi and van. A large box always needs a car, a taxi or a van. The same rule is ready for heavy boxes.
+- **The shop says who may carry a parcel.** One line on the form, “Vehicle: Any”, opens six kinds: on foot, bicycle, motorbike, car, taxi and van. A large or heavy box always needs a car, a taxi or a van.
 - **Fragile is a yes or no.** Nobody is asked what is inside. The shop, dispatch and the driver see a word and a picture. The buyer sees neither.
 - **The limit is real.** `fits(driver, parcel)` in `src/domain/vehicles.ts` is the one rule. Dispatch sees which drivers fit, Plan day follows it, and the screen says when nobody does. It adds to the area rule. A driver with no vehicle on file gets only parcels anyone may carry. The outside carrier is not limited.
 - **A change before pickup** that rules out the chosen driver returns the shipment to Finding a driver. Record the removal and tell the shop and driver. The driver can qualify again without a cancellation on their record. A parcel already with a driver stays there.
@@ -163,3 +163,13 @@ Suphian looked at the first full version and found too many side features, which
 - **A card** shows pay, parcel sizes, the shop, pickup and delivery towns, whole kilometres between towns and ASAP or the pickup time. One card can hold several shipments. A pin without a town uses the nearest service area. The board uses town centres for both ends, including when ranking cards. The driver gets directions and exact pickup details after accepting.
 - **Answering a card** checks the terms again. A changed job needs a fresh answer. Raising the fee brings it back for drivers who declined. With a stop waiting, only the best card shows above it. Work accepted for another day waits in the list under its own time, such as “Tomorrow, 10:00”.
 - **Dispatch** sees who is online wherever drivers are listed or chosen, and how many shipments still need a driver.
+
+## A shorter parcel form (Dec 28, 2026)
+
+- **One place field.** The merchant picks a town. The area comes with it and still decides the price, the drivers and the daily limit. Towns of a paused area stay in the list, marked unavailable.
+- **Pin first.** The drop-off starts with “Pin this location”. The map moves under the pin, so the merchant can be anywhere. A pin fills in the town it is in, up to 5 km from the center, and so the price. A saved customer with only a pin gets that town too. Picking a town and typing a landmark is the second way.
+- **The merchant’s own pin stays** when they choose a saved customer after it, together with its town and price.
+- **A pin we can’t place.** Outside every town, the merchant picks one. In a paused area, the town shows as unavailable. The parcel never moves to a neighboring town by itself.
+- **Landmark or pin.** A landmark is needed only without a map pin. Printed papers then show the pin’s coordinates.
+- **Size and weight, not contents.** AbuLogi no longer asks or shows what is inside. Weight is stored in whole grams, up to 30 kg. Older parcels show “Not set”.
+- **Heavy boxes** over 7 kg need a car, taxi or van. The board suggests a fee based on weight, size and trip. The shop can change it.

@@ -6,7 +6,7 @@ import { PackagePhoto } from "@/components/PackagePhoto";
 import { placeFacts, placeLabel, PlaceLook, placeMap } from "@/components/PickupPlace";
 import { useActor, useAppState } from "@/data";
 import { pickupOf, shopsFor } from "@/domain";
-import { useLang } from "@/i18n";
+import { formatBox, useLang } from "@/i18n";
 import { Divider, Facts, Field, Ltr, Row, Select, Stack, Text } from "@/ui";
 import { useDesktop } from "@/ui/frame";
 import type { DriverDay } from "./driver";
@@ -20,7 +20,7 @@ export function NextStop({ day, map, secondary, selecting }: {
   day: DriverDay; map: boolean; secondary: boolean; selecting: boolean;
 }) {
   const { run, sections } = day;
-  const { t, say } = useLang();
+  const { t, say, lang } = useLang();
   const desktop = useDesktop();
   const state = useAppState();
   const actor = useActor();
@@ -42,7 +42,7 @@ export function NextStop({ day, map, secondary, selecting }: {
   const contents = [
     { key: "parcel", label: t(parcels.length > 1 ? words.parcels : words.parcel),
       value: parcels.length > 1 ? parcels.length : <Row gap={2}>
-        <bdi>{say(parcel.contents)}</bdi><Text size="small" tone="muted"><Ltr>{parcel.id}</Ltr></Text>
+        <span>{formatBox(parcel, lang)}</span><Text size="small" tone="muted"><Ltr>{parcel.id}</Ltr></Text>
       </Row> },
   ];
   const fragile = parcels.filter(p => p.fragile);
@@ -53,13 +53,13 @@ export function NextStop({ day, map, secondary, selecting }: {
       { key: "collect", label: t(words.collect), value: due
         ? <Text strong><Money agorot={due} /></Text> : t(words.paid) },
       { key: "earn", label: t(words.earn), value: <Money agorot={day.earnings.byParcel.get(parcel.id) ?? 0} /> },
-      { key: "landmark", label: t(words.landmark), value: <bdi>{say(buyer.landmark)}</bdi> },
+      ...(buyer.landmark ? [{ key: "landmark", label: t(words.landmark), value: <bdi>{say(buyer.landmark)}</bdi> }] : []),
     ];
   const photos = !secondary && !selecting && <>
     {stop && <PlaceLook place={stop} />}
     {parcels.length > 1 && <Field label={t(words.photoParcel)}>
       <Select value={forPhoto.id} onChange={event => setPhotoId(event.currentTarget.value)}
-        options={parcels.map(p => ({ value: p.id, label: `\u2066${p.id}\u2069 · ${say(p.contents)}` }))} />
+        options={parcels.map(p => ({ value: p.id, label: `\u2066${p.id}\u2069 · ${formatBox(p, lang)}` }))} />
     </Field>}
     <PackagePhoto key={forPhoto.id} parcel={forPhoto} driver />
   </>;

@@ -226,6 +226,7 @@ export interface Buyer {
   email?: string;
   areaId: Id;
   locality: Text2;
+  /** Empty when the shop gave a map pin and nothing else. */
   landmark: string;
   mapPin?: LatLng;
 }
@@ -418,7 +419,8 @@ export interface Parcel extends TripDetails {
   /** Set by the form, so a double tap on Submit creates one parcel. */
   submitKey: string;
   createdAt: IsoTime;
-  contents: string;
+  /** No longer asked for or shown. Parcels saved before that still hold it. */
+  contents?: string;
   size: ParcelSize;
   fragile?: boolean;
   buyer: Buyer;
@@ -668,7 +670,6 @@ export interface ParcelDraft extends TripDetails {
   prepaidAgorot?: Agorot;
   /** Only a number the shop typed. Empty means AbuLogi gives the next one. */
   invoiceNumber: string;
-  contents: string;
   size: ParcelSize;
   fragile?: boolean;
   buyer: Buyer;
@@ -824,6 +825,8 @@ export type ErrorCode =
   | "customer_saved" // the shop already keeps this contact
   | "bad_amount"
   | "amount_over_limit"
+  | "bad_weight"
+  | "weight_over_limit"
   | "amount_mismatch" // more than the amount due, or a carrier row that does not match
   | "part_payment_off"
   | "fee_changed"

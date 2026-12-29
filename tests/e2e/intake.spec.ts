@@ -1,0 +1,311 @@
+import { expect, test, type Page } from "@playwright/test";
+import { assign, blankMap, button, chooseLanguage, field, offlineTiles, start, switchPerson, unfold } from "./helpers";
+
+const place = (page: Page, name: string | RegExp = "Town or neighborhood") => page.getByRole("combobox", { name });
+const fee = (page: Page) => page.locator("input[name=feeAgorot]");
+
+const to = (page: Page, name = "Deliver to") => page.getByRole("main").getByRole("group", { name, exact: true });
+const pinMap = (page: Page, name = "Deliver to") => page.getByRole("dialog", { name, exact: true });
+// Without a map, a pasted link or the phone's location still has to work.
+test.beforeEach(({ page }) => offlineTiles(page));
+
+async function buyer(page: Page) {
+  await field(page, "Buyer name").fill("Test Buyer");
+  await field(page, "Buyer phone").fill("0569000999");
+}
+
+async function paste(page: Page, link: string) {
+  await button(to(page), /^(Pin this location|Change)$/).click();
+  await field(pinMap(page), "Or paste a map link").fill(link);
+  await button(pinMap(page), "Confirm location").click();
+  await expect(pinMap(page)).toHaveCount(0);
+  await expect(to(page).getByText("Pinned", { exact: true })).toBeVisible();
+}
+
+/** Drags the map, so the pin ends up that many pixels away from where it was. */
+async function moveMap(page: Page, right: number, up: number) {
+  const box = (await pinMap(page).locator("canvas").boundingBox())!;
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.mouse.move(x + right / 2, y - up / 2);
+  await page.mouse.down();
+  await page.mouse.move(x, y, { steps: 5 });
+  await page.mouse.move(x - right / 2, y + up / 2, { steps: 5 });
+  // Without this pause the map keeps gliding after the hand lets go.
+  await page.waitForTimeout(200);
+  await page.mouse.up();
+}
+
+test("one town sets the suggested price and weight sets vehicle limits", async ({ page }) => {
+  await start(page, "Sameer");
+  await page.goto("/shop/new");
+  await buyer(page);
+  await expect(page.getByRole("combobox", { name: "Area" })).toHaveCount(0);
+  await expect(page.getByText("What's inside")).toHaveCount(0);
+  await place(page).selectOption({ label: "Beit Sahour" });
+  const base = Number(await fee(page).inputValue());
+  expect(base).toBeGreaterThanOrEqual(25);
+  await field(page, "Landmark").fill("Opposite the sample shop");
+  await field(page, "Weight").fill("7");
+  await expect(button(page, "Vehicle Any")).toBeVisible();
+  await field(page, "Weight").fill("7.5");
+  const delivery = Number(await fee(page).inputValue());
+  expect(delivery).toBeGreaterThan(base);
+  await expect(button(page, "Vehicle Car, taxi or van")).toBeVisible();
+  await field(page, "Item price").fill("150");
+
+  await field(page, "Weight").fill("31");
+  await button(page, "Create parcel").click();
+  await expect(field(page, "Weight")).toBeFocused();
+  await expect(field(page, "Weight")).toHaveAccessibleDescription(/We carry boxes up to 30 kg\./);
+  await field(page, "Weight").fill("7.5");
+  await button(page, "Create parcel").click();
+  await expect(page).toHaveURL(/\/shop\/shipments\/ABU-\d+$/);
+  await expect(page.getByText("Small · 7.5 kg", { exact: true })).toBeVisible();
+  await unfold(page);
+  await expect(page.getByText("Bethlehem · Beit Sahour", { exact: true })).toBeVisible();
+  await expect(page.getByText("₪" + delivery, { exact: true }).first()).toBeVisible();
+});
+
+test("the merchant pins a door somewhere else on the map, and the town and price follow", async ({ page }) => {
+  await blankMap(page);
+  await start(page, "Sameer");
+  await page.goto("/shop/new");
+  await buyer(page);
+  // The first thing to do for the drop-off. The town and the landmark come after it.
+  const first = (await button(to(page), "Pin this location").boundingBox())!;
+  expect((await place(page).boundingBox())!.y).toBeGreaterThan(first.y + first.height);
+  if (page.viewportSize()!.width < 1024) expect(first.height).toBeGreaterThanOrEqual(44);
+  await button(to(page), "Pin this location").click();
+  const confirm = button(pinMap(page), "Confirm location");
+  await expect(pinMap(page).locator('[aria-busy="false"] canvas')).toBeVisible();
+  // Nobody has to share where they are.
+  await button(pinMap(page), "Use my location").click();
+  await expect(pinMap(page).getByText("Can’t get your location. Move the map to the right spot.")).toBeVisible();
+  await expect(confirm).toBeDisabled();
+  // From the shop in Hebron to Halhul, five kilometers north.
+  await button(pinMap(page), "Zoom out").click();
+  await page.waitForTimeout(400);
+  await button(pinMap(page), "Zoom out").click();
+  await page.waitForTimeout(400);
+  await moveMap(page, 0, 150);
+  await moveMap(page, 0, 150);
+  await confirm.click();
+  await expect(pinMap(page)).toHaveCount(0);
+  await expect(to(page).getByText("Pinned", { exact: true })).toBeVisible();
+  await expect(button(to(page), "Change")).toBeFocused();
+  await expect(place(page).locator("option:checked")).toHaveText("Halhul");
+  expect(Number(await fee(page).inputValue())).toBeGreaterThanOrEqual(23);
+
+  // A town chosen by hand is where the map opens next.
+  await button(to(page), "Remove pin").click();
+  await place(page).selectOption({ label: "Beit Sahour" });
+  await button(to(page), "Pin this location").click();
+  await expect(pinMap(page).locator('[aria-busy="false"] canvas')).toBeVisible();
+  await moveMap(page, 60, 60);
+  await confirm.click();
+  await expect(place(page).locator("option:checked")).toHaveText("Beit Sahour");
+
+  await field(page, "Weight").fill("0.9");
+  await field(page, "Item price").fill("150");
+  await button(page, "Create parcel").click();
+  await expect(page).toHaveURL(/\/shop\/shipments\/ABU-\d+$/);
+  await unfold(page);
+  await expect(page.getByText("Bethlehem · Beit Sahour", { exact: true })).toBeVisible();
+});
+
+test("choosing a saved customer never moves the pin the merchant just set", async ({ page }) => {
+  await start(page, "Sameer");
+  await page.goto("/shop/new");
+  await paste(page, "31.7001, 35.2161");
+  await expect(place(page).locator("option:checked")).toHaveText("Beit Sahour");
+  const quoted = await fee(page).inputValue();
+  expect(Number(quoted)).toBeGreaterThanOrEqual(25);
+  // The pin is still the merchant's own after a break.
+  await page.reload();
+  await field(page, "Buyer phone").fill("0569000131");
+  await page.getByRole("option", { name: /Kareem/ }).click();
+  await expect(field(page, "Buyer name")).toHaveValue("Kareem");
+  await expect(to(page).getByText("Pinned", { exact: true })).toBeVisible();
+  await expect(place(page).locator("option:checked")).toHaveText("Beit Sahour");
+  await expect(field(page, "Landmark Optional")).toHaveValue("");
+  await expect(fee(page)).toHaveValue(quoted);
+  // Also after choosing the wrong person first.
+  await field(page, "Buyer name").fill("Aya");
+  await page.getByRole("option", { name: /0122/ }).click();
+  await expect(field(page, "Buyer name")).toHaveValue("Aya");
+  await expect(place(page).locator("option:checked")).toHaveText("Beit Sahour");
+  // Without a pin of its own, the parcel goes to the address of whoever is chosen.
+  await button(to(page), "Remove pin").click();
+  await field(page, "Buyer name").fill("Kareem");
+  await page.getByRole("option", { name: /0131/ }).click();
+  await expect(to(page).getByText("Pinned", { exact: true })).toBeVisible();
+  await expect(field(page, "Landmark Optional")).not.toHaveValue("");
+});
+
+test("a merchant standing at the door uses the phone's own location", async ({ page, context }) => {
+  await context.grantPermissions(["geolocation"]);
+  await context.setGeolocation({ latitude: 31.5075, longitude: 35.0272 });
+  await start(page, "Sameer");
+  await page.goto("/shop/new");
+  await button(to(page), "Pin this location").click();
+  await button(pinMap(page), "Use my location").click();
+  await button(pinMap(page), "Confirm location").click();
+  await expect(place(page).locator("option:checked")).toHaveText("Dura");
+  expect(Number(await fee(page).inputValue())).toBeGreaterThanOrEqual(22);
+});
+
+test("a pin outside our towns or in a paused area never gets another town's price", async ({ page }) => {
+  await start(page, "Sameer");
+  await page.goto("/shop/new");
+  await buyer(page);
+  await field(page, "Weight").fill("0.9");
+  await field(page, "Item price").fill("150");
+  await paste(page, "31.539, 35.049");
+  await expect(place(page).locator("option:checked")).toHaveText("Taffuh");
+
+  await paste(page, "31.903, 35.204");
+  await expect(place(page)).toHaveValue("");
+  await expect(place(page)).toHaveAccessibleDescription("Outside our delivery towns");
+  await button(page, "Create parcel").click();
+  await expect(place(page)).toBeFocused();
+
+  await paste(page, "31.397, 35.066");
+  await expect(place(page).locator("option:checked")).toHaveText("As-Samu · unavailable");
+  await button(page, "Create parcel").click();
+  await expect(place(page)).toBeFocused();
+  await expect(page).toHaveURL("/shop/new");
+
+  // Without the pin, the driver needs a landmark again.
+  await button(to(page), "Remove pin").click();
+  await expect(button(to(page), "Pin this location")).toBeFocused();
+  await place(page).selectOption({ label: "Taffuh" });
+  await button(page, "Create parcel").click();
+  await expect(field(page, "Landmark")).toBeFocused();
+});
+
+test("a pin replaces the landmark on every screen and on paper", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-27T08:00:00Z"));
+  await start(page, "Sameer");
+  await page.goto("/shop/new");
+  await buyer(page);
+  await place(page).selectOption({ label: "Taffuh" });
+  await field(page, "Weight").fill("0.9");
+  await field(page, "Item price").fill("150");
+  await button(page, "Create parcel").click();
+  await expect(field(page, "Landmark")).toBeFocused();
+  await paste(page, "https://www.google.com/maps/place/Taffuh/@31.53,35.04,15z/data=!3m1!4b1!4m6!3m5!1s0!8m2!3d31.5391!4d35.0492");
+  await button(page, "Create parcel").click();
+  await expect(page).toHaveURL(/\/shop\/shipments\/ABU-\d+$/);
+  const id = new URL(page.url()).pathname.split("/").pop()!;
+  await unfold(page);
+  await expect(page.getByText("Landmark", { exact: true })).toHaveCount(0);
+
+  await switchPerson(page, "Hala");
+  await page.goto("/dispatch/parcels/" + id);
+  await expect(page.getByText("Taffuh", { exact: true })).toBeVisible();
+  const link = page.getByRole("link", { name: "Open buyer page" });
+  await expect(link).toHaveAttribute("href", /^\/b\/.+/);
+  const buyerPage = (await link.getAttribute("href"))!;
+  await assign(page, "Karam");
+  // The driver's printed list has no map to tap.
+  await page.goto("/dispatch/manifest/u-driver-1");
+  await expect(page.getByRole("main")).toContainText("31.53910, 35.04920");
+
+  await page.goto(buyerPage);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Khutwa Shoes");
+  await expect(page.getByText("Small · 0.9 kg", { exact: true })).toBeVisible();
+  await expect(page.getByRole("definition").filter({ hasText: /^Taffuh$/ })).toBeVisible();
+});
+
+test("drafts and parcels saved before this change keep their own town", async ({ page }) => {
+  await start(page, "Sameer");
+  await page.goto("/shop/new");
+  await expect(field(page, "Buyer name")).toBeVisible();
+  await page.evaluate(() => {
+    sessionStorage.setItem("abulogi.draft.shop-shoes.u-shop-shoes.new", JSON.stringify({ submitKey: "old-draft", fields: {
+      name: "Test Buyer", phone: "0569000999", areaId: "dura", locality: "Beit Awwa", landmark: "Sample shop", mapPin: "https://maps",
+      contents: "Running shoes", size: "small", invoiceNumber: "TEST-OLD", payment: "on_delivery", itemAgorot: "150",
+    } }));
+    // As saved before this change: no weight. Staff have since removed the town.
+    const state = JSON.parse(localStorage.getItem("abulogi.state")!);
+    const older = state.parcels.find((p: { id: string }) => p.id === "ABU-1031");
+    delete older.weightGrams;
+    older.contents = "Running shoes";
+    const hebron = state.areas.find((a: { id: string }) => a.id === "hebron");
+    hebron.localities = hebron.localities.filter((town: { en: string }) => town.en !== "Ras al-Jura");
+    localStorage.setItem("abulogi.state", JSON.stringify(state));
+  });
+  await page.reload();
+  await expect(field(page, "Buyer name")).toHaveValue("Test Buyer");
+  await expect(place(page)).toHaveValue("dura/Beit Awwa");
+  await expect(button(to(page), "Pin this location")).toBeVisible();
+  await expect(field(page, "Weight")).toHaveValue("");
+  await button(page, "Create parcel").click();
+  await expect(field(page, "Weight")).toBeFocused();
+  await field(page, "Weight").fill("8");
+  expect(Number(await fee(page).inputValue())).toBeGreaterThan(22);
+
+  await page.goto("/shop/shipments/ABU-1031");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("ABU-1031");
+  await unfold(page);
+  await expect(page.getByRole("definition").filter({ hasText: /^Not set$/ })).toBeVisible();
+  await expect(page.locator("body")).not.toContainText("Running shoes");
+  await page.goto("/shop/shipments/ABU-1031/edit");
+  await expect(place(page).locator("option:checked")).toHaveText("Ras al-Jura · unavailable");
+  await field(page, "Weight").fill("1.2");
+  await button(page, "Save changes").click();
+  await expect(place(page)).toBeFocused();
+  await place(page).selectOption({ label: "Ein Sara" });
+  await button(page, "Save changes").click();
+  await expect(page).toHaveURL("/shop/shipments/ABU-1031");
+  await expect(page.getByText("Small · 1.2 kg", { exact: true })).toBeVisible();
+});
+
+test("the town list and the weight work in Arabic, with Arabic digits", async ({ page }) => {
+  await start(page, "Omar", "ar");
+  await page.goto("/shop/shipments/ABU-1029/edit");
+  const town = place(page, "البلدة أو الحي");
+  await expect(town.locator("option:checked")).toHaveText("الكرمل · التوصيل متوقّف");
+  await expect(town.locator("optgroup").first()).toHaveAttribute("label", "منطقة الخليل");
+  await page.goto("/shop/new");
+  await town.selectOption({ label: "بيت أمر" });
+  await field(page, "الوزن").fill("٧٫٥");
+  await expect(field(page, "الوزن")).toHaveValue("7.5");
+  expect(Number(await fee(page).inputValue())).toBeGreaterThan(23);
+  await button(to(page, "التوصيل إلى"), "تحديد الموقع على الخريطة").click();
+  const dialog = pinMap(page, "التوصيل إلى");
+  await field(dialog, "أو الصق رابط خريطة").fill("٣١٫٩٠٣، ٣٥٫٢٠٤");
+  await button(dialog, "تأكيد الموقع").click();
+  await expect(town).toHaveAccessibleDescription("خارج البلدات التي نوصل إليها");
+  await town.selectOption({ label: "بيت أمر" });
+  await chooseLanguage(page, "en");
+  await expect(place(page).locator("option:checked")).toHaveText("Beit Ummar");
+});
+
+test("ASAP or a scheduled pickup with a valid time in Hebron", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-27T08:00:00Z"));
+  await start(page, "Sameer");
+  await page.goto("/shop/new");
+  const asap = page.getByRole("radio", { name: "ASAP" });
+  const schedule = page.getByRole("radio", { name: "Scheduled" });
+  const time = page.getByLabel("Pickup time", { exact: true });
+  await expect(asap).toBeChecked();
+  await expect(time).toHaveCount(0);
+  await schedule.check();
+  await time.fill("2026-12-26T10:45");
+  await buyer(page);
+  await place(page).selectOption({ label: "Hebron" });
+  await field(page, "Landmark").fill("By the school");
+  await field(page, "Weight").fill("1");
+  await field(page, "Item price").fill("150");
+  await button(page, "Create parcel").click();
+  await expect(time).toBeFocused();
+  await expect(time).toHaveAccessibleDescription(/Choose a pickup time within the next 14 days/);
+  await time.fill("2026-12-28T10:45");
+  await page.reload();
+  await expect(schedule).toBeChecked();
+  await expect(time).toHaveValue("2026-12-28T10:45");
+  await button(page, "Create parcel").click();
+  await expect(page).toHaveURL(/\/shop\/shipments\/ABU-\d+$/);
+  await expect(page.getByRole("main")).toContainText("10:45");
+});

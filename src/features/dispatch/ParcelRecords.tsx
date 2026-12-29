@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Money, MoneyStatusPill, When } from "@/components";
+import { Money, MoneyStatusPill, Weight, When } from "@/components";
 import { updateText } from "@/components/ParcelTrack";
 import { words } from "@/components/strings";
 import { balanceOf, driversFor, issuesFor, usersFor, type Issue, type Parcel, type ParcelEvent, type Shop, type Text2 } from "@/domain";
@@ -72,6 +72,7 @@ export function ParcelRecords({ parcel: p, shop, activeIssue, onResolve }: {
     <>
       <Records title={w.order} records={[{ key: "order", items: [
         row(s.invoice, <Ltr>{p.invoiceNumber}</Ltr>), row(s.size, t(parcelSize[p.size])),
+        row(s.weight, <Weight grams={p.weightGrams} />),
         ...(p.vehicles ? [row(carryWords.vehicle, vehicleList(p.vehicles, lang))] : []),
         amount(s.fee, p.feeAgorot), ...(p.returnFeeAgorot ? [amount(s.returnFee, p.returnFeeAgorot)] : []),
       ] }]} />

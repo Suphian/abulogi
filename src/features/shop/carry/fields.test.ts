@@ -21,6 +21,13 @@ it("does not mistake the limit of a large box for a choice", () => {
   expect(carryFields(saved({ size: "large", vehicles: ["van"] })).vehicles).toBe("van");
 });
 
+it("does not mistake the limit of a heavy box for a choice either", () => {
+  const box = saved({ weightGrams: 9000, vehicles: ["car", "taxi", "van"] });
+  expect(fieldsFor(box, true).vehicles).toBe("");
+  expect(fieldsFor(box, false).vehicles).toBe("car,taxi,van");
+  expect(fieldsFor({ ...box, vehicles: ["van"] }, true).vehicles).toBe("van");
+});
+
 it("reads only known vehicles from a draft kept in the browser", () => {
   expect(carryDraft({ vehicles: "van,rocket,,car", fragile: "no" })).toEqual({ vehicles: ["car", "van"], fragile: false });
 });

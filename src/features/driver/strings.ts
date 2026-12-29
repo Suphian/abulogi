@@ -37,7 +37,6 @@ export const words = {
   pickupAt: { en: "Pickup time", ar: "موعد الاستلام" },
   pickupDestination: { en: "Deliver to", ar: "التوصيل إلى" },
   dueAtDelivery: { en: "Due at delivery", ar: "المطلوب عند التسليم" },
-  parcelSize: { en: "Size", ar: "حجم الطرد" },
   invoice: { en: "Invoice", ar: "الفاتورة" },
   optimize: {"en":"Optimize stops","ar":"ترتيب المحطات"},
   estimate: {"en":"Estimated travel within delivery windows. Check roads and checkpoints before leaving.","ar":"تقدير ضمن مواعيد التسليم. تأكّد من الطرق والحواجز قبل الانطلاق."},

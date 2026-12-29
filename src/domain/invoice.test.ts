@@ -98,8 +98,8 @@ describe("numbering an order", () => {
     const f = fixture();
     f.run(shop, auto("one"));
     f.run(shop, auto("two"));
-    f.run(shop, { type: "editParcel", parcelId: "ABU-1", draft: { ...draft, invoiceNumber, contents: "Boots" } });
-    expect(f.parcel()).toMatchObject({ contents: "Boots", invoiceNumber: "INV-1" });
+    f.run(shop, { type: "editParcel", parcelId: "ABU-1", draft: { ...draft, invoiceNumber, weightGrams: 1800 } });
+    expect(f.parcel()).toMatchObject({ weightGrams: 1800, invoiceNumber: "INV-1" });
     expect(nextInvoiceFor(f.s, merchant)).toBe("INV-3");
   });
 });

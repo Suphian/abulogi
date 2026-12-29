@@ -10,7 +10,7 @@ export const searchLocalizedParcels: typeof searchParcels = (state, actor, query
   if (!term || !/\p{L}/u.test(term)) return results;
   const ids = new Set(results.map(parcel => parcel.id));
   return parcelsFor(state, actor).filter(p => ids.has(p.id) ||
-    [p.buyer.name, p.contents, p.buyer.landmark, p.buyer.locality.en, p.buyer.locality.ar].some(value =>
+    [p.buyer.name, p.buyer.landmark, p.buyer.locality.en, p.buyer.locality.ar].some(value =>
       normalized(sayText(value, "en")).includes(term) || normalized(sayText(value, "ar")).includes(term),
     ));
 };

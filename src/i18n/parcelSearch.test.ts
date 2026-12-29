@@ -11,7 +11,7 @@ const find = (query: string, actor = dispatch) => searchLocalizedParcels(state, 
 
 describe("parcel search", () => {
   it.each([
-    ["Huda", "هدى"], ["running shoes", "حذاء رياضي"], ["Across from the bakery", "مقابل المخبز"],
+    ["Huda", "هدى"], ["Across from the bakery", "مقابل المخبز"],
   ])("matches the same visible parcels for %s and %s", (en, ar) => {
     expect(find(en)).toContain("ABU-1001");
     expect(find(ar)).toEqual(find(en));
@@ -23,6 +23,11 @@ describe("parcel search", () => {
     for (const query of ["HUD", "هد", "INV-201", copy.parcels[0].buyer.phone!]) {
       expect(searchLocalizedParcels(copy, dispatch, query).map(p => p.id)).toContain("ABU-1001");
     }
+  });
+
+  it("does not match what older parcels say is inside, because no screen shows it", () => {
+    const older = { ...state, parcels: state.parcels.map(p => ({ ...p, contents: "Blue lamp" })) };
+    expect(searchLocalizedParcels(older, dispatch, "blue lamp")).toEqual([]);
   });
 
   it("cannot find a different shop’s orders or a driver’s redacted buyer", () => {

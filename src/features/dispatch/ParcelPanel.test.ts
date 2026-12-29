@@ -81,7 +81,7 @@ it("puts one labeled request above the same five details, three contacts and ope
   const visible = text(html);
   expect(html).toContain("/samples/parcel-box.webp");
   expect(visible).toContain("Parcel ABU-1020Open parcel");
-  expect(visible).toContain("Winter bootsOn the wayLateSample photo");
+  expect(visible).toContain("Small · 1.8 kgOn the wayLateSample photo");
   expect(visible).toContain("Needs actionQuestion fromKhutwa ShoesMessageWhen will the order arrive?Answer");
   expect(visible).toContain("DetailsNow withDriver KaramNext stepDeliver to the buyerDelivery timeToday, 14:00–17:00" +
     "Driver updateHeld at a checkpoint · 15 min agoPaymentNot paid ₪230");

@@ -2,13 +2,18 @@
 
 import type { Agorot, DeliveryWindow, IsoTime } from "@/domain";
 import { useNow } from "@/data";
-import { formatDay, formatMoney, formatRelative, formatTime, formatWindow, useLang } from "@/i18n";
+import { formatDay, formatMoney, formatRelative, formatTime, formatWeight, formatWindow, useLang } from "@/i18n";
 import { Ltr } from "@/ui";
 import { words } from "./strings";
 
 export function Money({ agorot }: { agorot: Agorot }) {
   const { lang } = useLang();
   return <Ltr>{formatMoney(agorot, lang)}</Ltr>;
+}
+
+export function Weight({ grams }: { grams?: number }) {
+  const { lang, t } = useLang();
+  return grams ? formatWeight(grams, lang) : t(words.notSet);
 }
 
 export function When({ at, relative = false }: { at: IsoTime | Date; relative?: boolean }) {

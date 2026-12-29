@@ -4,9 +4,9 @@ import { chosenVehicles, vehicleKinds } from "@/domain/vehicles";
 /** Text, like the rest of the form, so a half-typed parcel survives a reload. */
 export type CarryFields = { vehicles: string; fragile: string };
 
-export function carryFields(parcel?: Parcel): CarryFields {
+export function carryFields(parcel?: Parcel, heavy = false): CarryFields {
   return {
-    vehicles: parcel ? chosenVehicles(parcel, false).join(",") : "",
+    vehicles: parcel ? chosenVehicles(parcel, heavy).join(",") : "",
     fragile: parcel?.fragile ? "yes" : "",
   };
 }

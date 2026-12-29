@@ -3,7 +3,7 @@ export type * from "./types";
 export { Text, Ltr } from "./text";
 export { Button, IconButton } from "./button";
 export {
-  Field, TextInput, TextArea, Select, MoneyInput, DayInput,
+  Field, TextInput, TextArea, Select, MoneyInput, WeightInput, DayInput,
   TimeInput, CodeInput, PasswordInput, Checkbox, RadioCards, FileDrop, SearchInput,
 } from "./fields";
 export { ChoiceLine, Switch } from "./form-line";

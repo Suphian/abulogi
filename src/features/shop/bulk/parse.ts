@@ -1,4 +1,5 @@
 import type { Area, ParcelDraft, Text2 } from "@/domain";
+import { parseKilograms } from "@/domain/box";
 import { parseShekels } from "@/domain/rules";
 import { westernDigits } from "../draft";
 import { batch, headers, oldAmount } from "./strings";
@@ -36,7 +37,7 @@ export function orders(rows: SheetRow[], areas: Area[]) {
     const item = parseShekels(westernDigits(get("item"))) ?? NaN;
     const feeAgorot = parseShekels(westernDigits(get("fee"))) ?? NaN;
     const draft: ParcelDraft = {
-      invoiceNumber: get("invoice"), contents: get("contents"), size,
+      invoiceNumber: get("invoice"), size, weightGrams: parseKilograms(get("weight")) ?? 0,
       pickupAt: westernDigits(get("pickupAt")) || undefined,
       // Read like the form's number, so one that lost its 0 or + in Excel still works.
       buyer: { name: get("name"), phone: get("phone"), areaId: area?.id ?? "", landmark: get("landmark"),

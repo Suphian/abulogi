@@ -330,6 +330,8 @@ test("parcels and a draft saved before pickup locations still open", async ({ pa
   // The shop's address is its first location. A half-typed link leaves the pin to be set.
   await expect(chosen(page)).toHaveAccessibleName("Pick up from Khutwa Shoes · Hebron");
   await expect(button(end(page, "Deliver to"), "Pin this location")).toBeVisible();
+  // It is from before the weight, too.
+  await field(page, "Weight").fill("0.9");
   await create(page);
   await expect(chosen(page)).toHaveAccessibleName("Pick up from Khutwa Shoes · Hebron");
   await openList(page);

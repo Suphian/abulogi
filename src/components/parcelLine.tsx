@@ -7,7 +7,7 @@ import {
   type Parcel, type ParcelStatus, type Shop, type Text2, type User,
 } from "@/domain";
 import {
-  failureReason, formatDay, holdReason, parcelStatus, runTiming, shopLabelText, translate, useLang,
+  failureReason, formatBox, formatDay, holdReason, parcelStatus, runTiming, shopLabelText, translate, useLang,
 } from "@/i18n";
 import { Avatar, EmptyAvatar, Ltr, StateIcon, Tag, type LineProps, type StateShape } from "@/ui";
 import { Money } from "./format";
@@ -99,7 +99,8 @@ export function parcelLine(parcel: Parcel, options: ParcelLineOptions): LineProp
     ...interaction,
     icon: stateIcon(parcel, lang),
     id: <Ltr>{parcel.id}</Ltr>,
-    title: <bdi>{sayText(parcel.contents, lang)}</bdi>,
+    // A shop knows its parcels by buyer. Size and weight would look the same on every row.
+    title: <bdi>{shop ? sayText(parcel.buyer.name, lang) : formatBox(parcel, lang)}</bdi>,
     note: shops?.find(s => s.id === parcel.shopId)?.name[lang],
     tags: tags.length ? tags : undefined,
     meta: [{ key: "town", value: parcel.buyer.locality[lang], width: 78, phone: true }],

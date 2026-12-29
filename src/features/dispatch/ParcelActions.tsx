@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { type Command, type HoldReason, type Issue, type Parcel } from "@/domain";
 import { pickupCancellation } from "@/domain/dispatch";
-import { holdReason, issueTopic, useLang, useStoredField } from "@/i18n";
+import { formatBox, holdReason, issueTopic, useLang, useStoredField } from "@/i18n";
 import {
   Button, Checkbox, DayInput, Dialog, Field, Ltr, Row, Select, Stack, Text, TextArea, TimeInput,
 } from "@/ui";
@@ -74,7 +74,7 @@ const reasons: HoldReason[] = ["road_closed", "buyer_refused", "other"];
 function ParcelForm({ parcel, action, issue, onClose }: {
   parcel: Parcel; action: Action; issue?: Issue; onClose(): void;
 }) {
-  const { t, say } = useLang();
+  const { t, say, lang } = useLang();
   const { input: noteInput, raw: note } = useStoredField(action === "startReturn" ? parcel.returnRequest?.reason : undefined);
   const { save, error, reset } = useSave(onClose);
   const parcelId = parcel.id;
@@ -102,7 +102,7 @@ function ParcelForm({ parcel, action, issue, onClose }: {
     <Dialog open title={t(actions[action])} closeLabel={t(s.close)} onClose={onClose}>
       <form onSubmit={submit} onChange={reset}>
         <Stack>
-          <Row><Ltr>{parcelId}</Ltr><bdi>{say(parcel.contents)}</bdi></Row>
+          <Row><Ltr>{parcelId}</Ltr><span>{formatBox(parcel, lang)}</span></Row>
           {issue && <Text><bdi>{say(issue.note)}</bdi></Text>}
           {hasWindow && <WindowFields parcel={parcel} retry={action === "scheduleRetry"} />}
           {hasWindow && <Text tone="muted" size="small">{t(b.notify)}</Text>}

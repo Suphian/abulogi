@@ -10,7 +10,7 @@ test("a private shipment URL does not cross shops", async ({ page }) => {
   await switchPerson(page, "Sameer");
   await page.goto(path);
   await expect(page.getByRole("heading", { name: "Parcel not found" })).toBeVisible();
-  await expect(page.getByRole("main")).not.toContainText(/INV-223|56 ?900 ?0123|بطارية متنقلة|ABU-1023/);
+  await expect(page.getByRole("main")).not.toContainText(/INV-223|56 ?900 ?0123|ABU-1023/);
 });
 
 test("a driver cannot open the office", async ({ page }) => {

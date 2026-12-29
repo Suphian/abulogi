@@ -8,11 +8,13 @@ import * as reads from "./reads";
 import * as reports from "./reports";
 import * as money from "./money";
 import * as rules from "./rules";
+import * as box from "./box";
 import * as runs from "./runs";
 import * as planner from "./planner";
 import * as board from "./board";
 import * as offers from "./offers";
 import * as places from "./places";
+import * as towns from "./towns";
 
 export * from "./types";
 export { pickupOf } from "./pickups";
@@ -31,6 +33,8 @@ const api: DomainApi = {
   pricesFor: money.pricesFor, balanceOf: money.balanceOf, payoutLineFor: money.payoutLineFor, isOverdue: money.isOverdue,
   shopLabel: rules.shopLabel, homePathFor: rules.homePathFor,
   isEditable: rules.isEditable, dayOf: rules.dayOf, parseShekels: rules.parseShekels,
+  isHeavy: box.isHeavy, parseKilograms: box.parseKilograms,
+  servedTowns: towns.servedTowns, nearestTown: towns.nearestTown,
 };
 
 export const {
@@ -41,4 +45,5 @@ export const {
   runFor, dayBoard, placesFor, trackFor, driverLocationsFor, shopTotals, ownerReport, auditFor, shopLabel,
   isOverdue, payoutLineFor, homePathFor, isEditable, parseCarrierCsv,
   previewCarrierRows, statementCsv, ledgerCsv, manifestCsv, dayOf, parseShekels,
+  isHeavy, parseKilograms, servedTowns, nearestTown,
 } = api;

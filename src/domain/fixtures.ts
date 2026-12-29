@@ -10,7 +10,7 @@ export const shop = "u-shop-shoes", dispatch = "u-dispatch", driver = "u-driver-
 export const user = (userId: string): Actor => ({ kind: "user", userId });
 export const window = { day: "2026-12-25", from: "10:00", to: "13:00" };
 export const draft: ParcelDraft = {
-  invoiceNumber: "S-150", contents: "Shoes", size: "small", payment: "on_delivery", itemAgorot: 13000, feeAgorot: 2000,
+  invoiceNumber: "S-150", weightGrams: 900, size: "small", payment: "on_delivery", itemAgorot: 13000, feeAgorot: 2000,
   buyer: { areaId: "hebron", locality: { en: "Hebron", ar: "الخليل" }, name: "Safa", phone: "+970599000099",
     landmark: "Book shop" },
 };

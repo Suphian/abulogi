@@ -101,17 +101,16 @@ export function createSeedState(env: Env): AppState {
   const names = [demo.huda.ar, demo.basel.ar, demo.yasmin.ar, demo.jamal.ar,
     demo.rana.ar, demo.aya.ar, demo.kareem.ar, demo.wisam.ar];
   const landmarks = [demo.bakery.ar, demo.bookshop.ar, demo.pharmacy.ar, demo.school.ar];
-  // What each shop sells, with its usual price. A sale above can agree another amount.
-  const goods: Record<string, [contents: string, amountAgorot: number][]> = {
-    [shoes]: [[demo.trainers.ar, 15000], [demo.leatherShoes.ar, 24000], [demo.sandals.ar, 8500],
-      [demo.boots.ar, 21000], [demo.slippers.ar, 4500]],
-    [phones]: [[demo.charger.ar, 6500], [demo.headphones.ar, 13000], [demo.phoneCase.ar, 5500], [demo.powerBank.ar, 9500]],
-    [home]: [[demo.cups.ar, 11000], [demo.cooker.ar, 19000], [demo.blanket.ar, 16500], [demo.scale.ar, 7000]],
+  // What a box from each shop usually weighs and costs. A sale above can agree another amount.
+  const goods: Record<string, [weightGrams: number, amountAgorot: number][]> = {
+    [shoes]: [[900, 15000], [1200, 24000], [600, 8500], [1800, 21000], [400, 4500]],
+    [phones]: [[250, 6500], [350, 13000], [200, 5500], [450, 9500]],
+    [home]: [[3200, 11000], [4500, 19000], [2800, 16500], [2100, 7000]],
   };
   function order(shopId: string, areaId: string, price?: number, age = 1,
     extra?: Pick<ParcelDraft, "vehicles" | "fragile" | "pickupAt" | "pickup">) {
     const i = s.parcels.length;
-    const [contents, usual] = goods[shopId][s.parcels.filter(p => p.shopId === shopId).length % goods[shopId].length];
+    const [weightGrams, usual] = goods[shopId][s.parcels.filter(p => p.shopId === shopId).length % goods[shopId].length];
     const amount = price ?? usual;
     const area = s.areas.find(a => a.id === areaId)!;
     const locality = area.localities[i % area.localities.length];
@@ -120,7 +119,7 @@ export function createSeedState(env: Env): AppState {
       lat: center.lat + (i % 9 - 4) * 0.0008, lng: center.lng + (i % 7 - 3) * 0.001,
     };
     run("u-" + shopId, { type: "createParcel", submitKey: "order-" + i, draft: {
-      contents, invoiceNumber: "INV-" + (i < 39 ? 201 + i : 101 + i), size: shopId === home ? "large" : "small",
+      weightGrams, invoiceNumber: "INV-" + (i < 39 ? 201 + i : 101 + i), size: shopId === home ? "large" : "small",
       buyer: { name: names[i % names.length], locality, areaId, mapPin, phone: "0569000" + (101 + i),
         landmark: landmarks[i % landmarks.length] },
       payment: amount ? "on_delivery" : "prepaid", itemAgorot: amount, prepaidAgorot: amount ? undefined : usual,

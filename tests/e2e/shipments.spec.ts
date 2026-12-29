@@ -8,7 +8,7 @@ test("a shipment opens on its own page and returns to the filtered results", asy
   const results = "/shop/shipments?filter=moving&q=ABU-1020";
   await page.goto(results);
   const list = page.getByRole("region", { name: "Shipments" });
-  const row = list.getByRole("link", { name: /Winter boots/ });
+  const row = list.getByRole("link", { name: /Jamal/ });
   await row.click();
   await expect(page).toHaveURL(/\/shop\/shipments\/ABU-1020(?:\?|$)/);
   const main = page.getByRole("main");
@@ -51,7 +51,7 @@ test("an Arabic returns bookmark opens the shipment and links back to returns", 
   await expect(map.getByRole("img", { name: /^المستلم/ })).toBeVisible();
   await main.getByRole("link", { name: "المرتجعات" }).click();
   await expect(page).toHaveURL("/shop/returns");
-  await expect(main.getByRole("link", { name: /حذاء جلد رجالي/ }))
+  await expect(main.getByRole("link", { name: /هدى/ }))
     .toHaveAttribute("href", "/shop/shipments/ABU-1017?filter=returns");
 });
 

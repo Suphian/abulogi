@@ -52,7 +52,7 @@ describe("map pin", () => {
 describe("form data", () => {
   it("imports exact item and fee amounts, keeping a prepaid invoice out of the door total", () => {
     const columns = Object.values(headers).map(h => h.ar);
-    const cells = ["تجريبي", "0599000011", "الخليل", "الخليل", "المدرسة", "حذاء", "صغير"];
+    const cells = ["تجريبي", "0599000011", "الخليل", "الخليل", "المدرسة", "صغير", "٠٫٩"];
     const rows = orders([
       { line: 1, fields: columns },
       { line: 2, fields: ["NEW-1", ...cells, "عند الاستلام", "٢٠٠٫١٠", "٢٠٫٢٥"] },
@@ -73,7 +73,7 @@ describe("form data", () => {
     [["Item price", "Delivery fee", "Pickup time"], ["90", "  ", "2026-12-26 11:00"]],
   ])("flags missing delivery fees with columns %j", (extra, values) => {
     const columns = Object.values(headers).slice(0, 9).map(h => h.en);
-    const cells = ["NEW-4", "Sample", "0599000011", "Hebron", "Hebron", "School", "Shoes", "Small", "prepaid"];
+    const cells = ["NEW-4", "Sample", "0599000011", "Hebron", "Hebron", "School", "Small", "0.9", "prepaid"];
     const [row] = orders([{ line: 1, fields: [...columns, ...extra] }, { line: 2, fields: [...cells, ...values] }], state.areas);
     expect(row.problem).toEqual(batch.needsFee);
     expect(row.draft.feeAgorot).toBeNaN();
@@ -86,11 +86,11 @@ describe("form data", () => {
     const pickupAt = "2026-12-26T19:15:37.500Z";
     const original = { ...submitted, pickup, pickupAt, weightGrams: 4000 };
     const fields = fieldsFor(original);
-    expect(fields).toMatchObject({ pickup: "", pickupAt: "2026-12-26T21:15", weightGrams: "4000" });
+    expect(fields).toMatchObject({ pickup: "", pickupAt: "2026-12-26T21:15", pickupMode: "scheduled", weight: "4" });
     const draft = toDraft({ ...fields, itemAgorot: "250" }, undefined, original);
     expect(draft.pickup).toBeUndefined();
     expect(draft).toMatchObject({ pickupAt, itemAgorot: 25000, weightGrams: 4000 });
-    expect(toDraft({ ...fields, pickupAt: "2026-12-27T11:30", weightGrams: "٣٠٠٠" }, undefined, original))
+    expect(toDraft({ ...fields, pickupAt: "2026-12-27T11:30", weight: "٣" }, undefined, original))
       .toMatchObject({ pickupAt: "2026-12-27T09:30:00.000Z", weightGrams: 3000 });
   });
 
@@ -138,6 +138,19 @@ describe("form data", () => {
     const renamed = { ...buyer, locality: { en: "Old town", ar: "بلدة قديمة" } };
     expect(buyerFields(renamed, state.areas)).toEqual({ ...buyerFields(buyer), ...none });
     expect(buyerFields({ name: "Safa", landmark: "Bakery" }, state.areas).landmark).toBe("Bakery");
+  });
+
+  it("reads the weight as whole grams in either digit set and never guesses one", () => {
+    const area = state.areas[0];
+    expect(fieldsFor({ ...submitted, weightGrams: 1125 }).weight).toBe("1.125");
+    expect(fieldsFor({ ...submitted, weightGrams: undefined }).weight).toBe("");
+    const grams = (weight: string) => toDraft({ ...fieldsFor(), weight }, area).weightGrams;
+    expect(["1.5", "٢٫٥", "", "heavy"].map(grams)).toEqual([1500, 2500, 0, 0]);
+  });
+
+  it("copies nothing about what is inside from an older parcel", () => {
+    const fields = fieldsFor({ ...submitted, contents: "Blue lamp" });
+    expect(JSON.stringify([fields, toDraft(fields)])).not.toContain("Blue lamp");
   });
 
   it("uses the selected payment method, including a switch back from prepaid", () => {

@@ -6,7 +6,7 @@ import { useAppState } from "@/data";
 import { buyerView, type BuyerView } from "@/domain";
 import { showTrackingNumber } from "@/domain/trackingNumber";
 import { OneBrowserNote } from "@/features/tracking/OneBrowserNote";
-import { parcelStatus, plural, useLang } from "@/i18n";
+import { formatBox, parcelStatus, plural, useLang } from "@/i18n";
 import { Button, Divider, EmptyState, Facts, Ltr, Row, Stack, Text } from "@/ui";
 import { useDesktop } from "@/ui/frame";
 import { Icon } from "@/ui/icons";
@@ -18,7 +18,7 @@ import { next, stops, words } from "./strings";
 
 export function BuyerScreen({ token }: { token: string }) {
   const view = buyerView(useAppState(), token);
-  const { t, say } = useLang();
+  const { t, say, lang } = useLang();
   const desktop = useDesktop();
 
   return (
@@ -34,7 +34,10 @@ export function BuyerScreen({ token }: { token: string }) {
         <Stack gap={3} key={token}>
           <Row className="px-1">
             {desktop && <Icon name="parcel" size="large" />}
-            <Text as="h1" size="lead" strong className="flex-1"><bdi>{t(view.shopName)}</bdi></Text>
+            <Stack className="flex-1" gap={0}>
+              <Text as="h1" size="lead" strong><bdi>{t(view.shopName)}</bdi></Text>
+              <Text tone="muted">{formatBox(view, lang)}</Text>
+            </Stack>
             <Text tone="muted"><Ltr className="whitespace-nowrap">{showTrackingNumber(view.trackingNumber)}</Ltr></Text>
           </Row>
           {desktop && <div className="ui-tracking-actions grid grid-cols-2 gap-2">

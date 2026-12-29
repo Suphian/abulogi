@@ -91,7 +91,7 @@ test("two parcels in a row get their own numbers and keep them when edited", asy
   await page.goto("/shop/shipments/" + first + "/edit");
   await expectNumber(page);
   await expect(button(page, "Change")).toHaveCount(0);
-  await field(page, "What's inside").fill("Boots");
+  await field(page, "Weight").fill("1.8");
   await button(page, "Save changes").click();
   await expect(page).toHaveURL("/shop/shipments/" + first);
   await unfold(page);
@@ -136,6 +136,7 @@ test("only a number the merchant typed can be refused, even from a restored draf
   };
 
   await restore(" inv-237 ");
+  await field(page, "Weight").fill("0.9");
   await submit(page);
   await expect(invoiceField(page)).toBeFocused();
   await expect(invoiceField(page)).toHaveAccessibleDescription(/already in use/);
@@ -145,6 +146,8 @@ test("only a number the merchant typed can be refused, even from a restored draf
 
   await restore("");
   await expectNumber(page);
+  // That version did not ask for a weight yet.
+  await field(page, "Weight").fill("0.9");
   await submit(page);
   await expectCreated(page, next);
 });

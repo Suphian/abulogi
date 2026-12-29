@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useActor, useAppState } from "@/data";
 import { isEditable, type User } from "@/domain";
-import { searchLocalizedParcels, useLang } from "@/i18n";
+import { formatBox, searchLocalizedParcels, useLang } from "@/i18n";
 import { CommandMenu, type CommandItem } from "@/ui";
 import { Icon, type IconName } from "@/ui/icons";
 import { parcelHref, type WorkspaceMenu } from "./navigation";
@@ -58,7 +58,7 @@ export function Commands({ menu, user, onClose, onSwitch, onParcel }: Props) {
     const href = parcelHref(parcel, user, menu);
     const ref = "\u2066" + parcel.id + "\u2069";
     const result: CommandItem = {
-      key: parcel.id, title: ref, note: [say(parcel.buyer.name), say(parcel.contents)].filter(Boolean).join(" · "),
+      key: parcel.id, title: ref, note: [say(parcel.buyer.name), formatBox(parcel, lang)].filter(Boolean).join(" · "),
       // Keep matches from the domain even when the menu filters formatted numbers again.
       find: query, icon: <ParcelStateIcon parcel={parcel} />,
       onChoose: href ? jump(href) : () => onParcel(parcel.id),

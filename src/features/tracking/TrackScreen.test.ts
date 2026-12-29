@@ -1,7 +1,7 @@
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { create, dispatch, draft, driver, fixture, proof, receipt, shop } from "@/domain/fixtures";
+import { create, dispatch, driver, fixture, proof, receipt, shop } from "@/domain/fixtures";
 import { showTrackingNumber } from "@/domain/trackingNumber";
 import { holderText, LanguageProvider } from "@/i18n";
 import { TrackScreen } from "./TrackScreen";
@@ -21,14 +21,16 @@ function page(typed = f.parcel().trackingNumber) {
 }
 
 it("shows progress and one button, with nothing private anywhere in the page", () => {
-  f.out({ ...draft, contents: "Blue vase" });
+  f.out();
+  // Saved while shops still had to say what is inside.
+  f = { ...f, s: { ...f.s, parcels: f.s.parcels.map(p => ({ ...p, contents: "Blue vase" })) } };
   const { html, text } = page();
   const p = f.parcel();
   expect(text).toContain(`Khutwa Shoes ${showTrackingNumber(p.trackingNumber)}`);
   expect(text).toMatch(/On the way Where it is With the driver Delivery Fri 25 Dec, 12:00–15:00 Destination Hebron Contact driver/);
   expect(text).toContain("Today Finding a driver 12:00 Pickup confirmed 12:00 Picked up 12:00 On the way 12:00 Next Delivered Track");
   for (const secret of [p.id, p.buyerToken, "/b/", p.buyer.name, p.buyer.phone!, p.buyer.phone!.slice(-4), p.buyer.landmark,
-    p.contents, p.invoiceNumber, "₪", "Karam", f.s.users.find(u => u.id === driver)!.phone!, driver]) {
+    "Blue vase", p.invoiceNumber, "₪", "Karam", f.s.users.find(u => u.id === driver)!.phone!, driver]) {
     expect(html, secret).not.toContain(secret);
   }
   // Nothing here changes the parcel.
