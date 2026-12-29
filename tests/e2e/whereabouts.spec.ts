@@ -1,6 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { stateKey } from "../../src/data/storage";
-import { assign, button, buyerLink, chooseLanguage, deliver, offlineTiles, start, stop } from "./helpers";
+import { openDriverLocation, assign, button, buyerLink, chooseLanguage, deliver, offlineTiles, start, stop } from "./helpers";
 
 // A fixed morning, so "today by 12:00" is the same whenever the tests run.
 const morning = new Date("2026-12-27T08:00:00Z");
@@ -145,9 +145,6 @@ test("the shop and the driver never get the recipient's private link", async ({ 
 test("a driver is told that the next customer can see them", async ({ page }) => {
   await offlineTiles(page);
   await start(page, "Dana");
-  if (await page.evaluate(() => matchMedia("(width < 64rem)").matches)) {
-    await button(page, "Trip options").click();
-    await page.getByRole("menuitem", { name: "Location" }).click();
-  } else await button(page, "Location").click();
+  await openDriverLocation(page);
   await expect(page.getByRole("dialog", { name: "Location" })).toContainText("The next customer can see you on a map.");
 });

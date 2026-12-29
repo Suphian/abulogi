@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { assign, button, deliver, field, fillOrder, offlineTiles, start, stop, switchPerson, wholeDay } from "./helpers";
+import { openDriverLocation, assign, button, deliver, field, fillOrder, offlineTiles, start, stop, switchPerson, wholeDay } from "./helpers";
 
 test.beforeEach(async ({ page }) => {
   await page.clock.install({ time: new Date("2026-12-27T08:00:00Z") });
@@ -18,7 +18,7 @@ test("a shop raises the fee, sees a driver cancel and follows the next driver th
   await start(driver, "Dana");
   // Start from the default Hebron origin. The sample position in Bethlehem
   // puts this immediate delivery beyond the three-hour window.
-  await button(driver, "Location").click();
+  await openDriverLocation(driver);
   const location = driver.getByRole("dialog", { name: "Location" });
   await button(location, "Stop sharing").click();
   await button(location, "Close").click();

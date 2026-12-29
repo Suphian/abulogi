@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { stateKey } from "../../src/data/storage";
-import { button, createOrder, offlineTiles, start, stop, switchPerson, wholeDay } from "./helpers";
+import { openDriverLocation, button, createOrder, offlineTiles, start, stop, switchPerson, wholeDay } from "./helpers";
 
 const work = (page: Page) => page.getByRole("region", { name: "New work" });
 const online = (page: Page) => page.getByRole("switch", { name: "Online", exact: true });
@@ -240,10 +240,7 @@ test("going online offers location sharing without forcing it", async ({ page })
   await expect(accept(page).first()).toBeVisible();
   await expect(dialog).toHaveCount(0);
 
-  if (await page.evaluate(() => matchMedia("(width < 64rem)").matches)) {
-    await button(page, "Trip options").click();
-    await page.getByRole("menuitem", { name: "Location", exact: true }).click();
-  } else await button(page, "Location").click();
+  await openDriverLocation(page);
   await button(dialog, "Stop sharing").click();
   await button(dialog, "Close").click();
   await online(page).uncheck();

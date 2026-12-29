@@ -105,6 +105,13 @@ export async function start(page: Page, person?: Person, language: Language = "e
   }
 }
 
+export async function openDriverLocation(page: Page) {
+  if (await page.evaluate(() => matchMedia("(width < 64rem)").matches)) {
+    await button(page, "Trip options").click();
+    await page.getByRole("menuitem", { name: "Location", exact: true }).click();
+  } else await button(page, "Location").click();
+}
+
 export async function switchPerson(page: Page, person: Person) {
   // The command palette exposes the same switcher on phones and desktops.
   await page.keyboard.press("Control+k");
