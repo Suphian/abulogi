@@ -31,6 +31,14 @@
   aspect-ratio: 318 / 106;
   background-position-y: calc(100% * 692 / 918);
 }
+/* No z-index, opacity or transform here: the logo blends with the bar behind it. */
+.ui-home-link {
+  display: flex;
+  align-items: center;
+  min-block-size: 44px;
+  border-radius: var(--radius-control);
+}
+.ui-home-link:focus-visible { outline-color: var(--color-focus); }
 .ui-phone-brand { display: none; }
 .ui-masthead {
   position: relative;
@@ -167,7 +175,7 @@
 .ui-work-title h1 { font-weight: 650; }
 .ui-sidebar .ui-nav-link:not([aria-current]) :is([data-icon^="parcel"], [data-icon="newParcel"]) { color: var(--color-waiting); }
 .ui-sidebar .ui-nav-link:not([aria-current]) [data-icon="newParcel"] svg { fill: color-mix(in srgb, var(--ochre) 14%, transparent); }
-.ui-brand .ui-lockup { flex: 1; min-inline-size: 0; }
+.ui-brand :is(.ui-home-link, .ui-lockup) { flex: 1; min-inline-size: 0; }
 .ui-brand-header { display: none; }
 .ui-route-divider {
   inline-size: 100%;
@@ -356,7 +364,7 @@
     margin: 0;
     padding: 8px 18px;
   }
-  .ui-brand-header .ui-lockup { flex: none; }
+  .ui-brand-header :is(.ui-home-link, .ui-lockup) { flex: none; }
   .ui-brand-header .ui-icon-button {
     min-inline-size: 44px;
     min-block-size: 44px;
@@ -383,6 +391,8 @@
     isolation: isolate;
     --color-focus: var(--lime);
   }
+  /* The touch area grows past the small logo without making the bar taller. */
+  .ui-phone-brand .ui-home-link { margin-block: -10px; }
   .ui-phone-brand .ui-lockup { inline-size: 118px; }
   .ui-phone-brand .ui-button { color: var(--ivory); }
   .ui-phone-brand .ui-button:hover { background: #ffffff24; }

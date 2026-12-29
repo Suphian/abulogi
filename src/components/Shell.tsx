@@ -120,6 +120,7 @@ function SignedIn({ user, path, children }: { user: User; path: string; children
   const destination = path === "/dispatch" || path === "/driver" ? path + "?" + params : path;
   const menu = useMemo(() => workspaceFor(state, user, destination, now), [state, user, destination, now]);
   const nav = frameNav(menu, lang);
+  const home = landingPath(user.roles);
   const merchant = path === "/shop" || path.startsWith("/shop/");
   const headerNav = merchant && menu.permitted && (
     <nav className="ui-brand-nav" dir={lang === "ar" ? "rtl" : "ltr"} aria-label={t(words.shop)}>
@@ -163,8 +164,8 @@ function SignedIn({ user, path, children }: { user: User; path: string; children
         fullWidthBrand={merchant}
         key={path}
         {...nav}
-        brand={<><Brand label={t(words.app)} />{headerNav}{tools}</>}
-        banner={<PhoneBrand label={t(words.app)} action={tools || <LanguageToggle />}>{headerNav}</PhoneBrand>}
+        brand={<><Brand label={t(words.app)} href={home} />{headerNav}{tools}</>}
+        banner={<PhoneBrand label={t(words.app)} href={home} action={tools || <LanguageToggle />}>{headerNav}</PhoneBrand>}
         moreLabel={t(words.more)}
         closeLabel={t(words.close)}
         skipLabel={t(words.skip)}
@@ -243,7 +244,8 @@ export function Shell({ children }: { children: ReactNode }) {
   if (path !== "/sign-in" && path !== "/messages" && path !== "/features") redirect("/sign-in");
   const page = (
     <main className="flex flex-col gap-4 pb-4">
-      <Masthead label={t(words.app)} slogan={t(words.slogan)} badge={t(words.prototype)}
+      <Masthead label={t(words.app)} href={path === "/sign-in" ? undefined : "/sign-in"}
+        slogan={t(words.slogan)} badge={t(words.prototype)}
         action={<LanguageToggle />} compact={path !== "/sign-in"} />
       <div className={path === "/sign-in" ? "px-4" : "mx-auto w-full max-w-3xl px-4"}>
         {children}
