@@ -80,6 +80,7 @@ export const s = {
   noStops: { en: "No stops for this day", ar: "لا توجد محطات لهذا اليوم" },
   noAreas: { en: "No areas available", ar: "لا توجد مناطق متاحة" },
   select: { en: "Select {id}", ar: "تحديد {id}" },
+  selectParcels: { en: "Select parcels", ar: "تحديد الطرود" },
   selected: { en: "Selected", ar: "المحدّد" },
   clearSelection: { en: "Clear selection", ar: "إلغاء التحديد" },
   assign: { en: "Assign", ar: "تعيين سائق" },

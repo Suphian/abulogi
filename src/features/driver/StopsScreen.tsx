@@ -5,10 +5,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Money } from "@/components";
 import { useLang } from "@/i18n";
 import { Button, IconButton, SearchInput, Skeleton, Stack, Text, Workspace, useToast } from "@/ui";
+import { useDesktop } from "@/ui/frame";
 import { Icon } from "@/ui/icons";
 import { MissingStop, useDriverDay, useStop } from "./driver";
 import { DriverTools } from "./DriverTools";
-import { Location } from "./Location";
 import { NewWork } from "./online/NewWork";
 import { words as onlineWords } from "./online/strings";
 import { parcelId } from "./qr";
@@ -23,6 +23,7 @@ export function StopsScreen() {
 
 function Stops() {
   const { t } = useLang();
+  const desktop = useDesktop();
   const day = useDriverDay();
   const router = useRouter();
   const toast = useToast();
@@ -54,10 +55,10 @@ function Stops() {
     <Workspace title={title}
       actions={
         <Stack gap={0}>
-          <Button variant="quiet" href="/driver/shift">
+          {(desktop || parcelsView) && <Button variant="quiet" href="/driver/shift">
             <Text size="small" tone="muted">{t(words.cashInHand)}</Text>
             <Text strong><Money agorot={run.inHandAgorot} /></Text>
-          </Button>
+          </Button>}
           <Text tone="muted" size="small">{t(run.left === 1 ? words.oneLeft : words.left, { n: run.left })}</Text>
         </Stack>
       }
@@ -79,13 +80,11 @@ function Stops() {
           </form>
           {!!query.trim() && <IconButton label={t(words.find)} icon={<Icon name="forward" />}
             onClick={() => open(scanId(query))} />}
-          {!parcelsView && <>
-            {run.left > 0 && <IconButton label={t(map ? words.hideMap : words.map)} icon={<Icon name="map" />}
-              aria-expanded={map} onClick={() => setMap(!map)} />}
-            <Location route={run} open={!!location} setOpen={setLocation}
-              why={location === "online" ? t(onlineWords.closer) : undefined} />
-          </>}
-          <DriverTools route={run} open={open} parcelsView={parcelsView} />
+          {!parcelsView && run.left > 0 && <IconButton label={t(map ? words.hideMap : words.map)} icon={<Icon name="map" />}
+            aria-expanded={map} onClick={() => setMap(!map)} />}
+          <DriverTools route={run} open={open} parcelsView={parcelsView}
+            locationOpen={!!location} setLocationOpen={setLocation}
+            locationHint={location === "online" ? t(onlineWords.closer) : undefined} />
         </>
       }
       side={id === null ? undefined : {

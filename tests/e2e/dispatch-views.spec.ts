@@ -21,14 +21,17 @@ test("Week opens a driver's day by delivery time and returns to the seven days",
   await expect(page.getByRole("heading", { name: /No time set/ })).toHaveCount(0);
 });
 
-test("a shared Parcels link restores search, view, sorting, filters and the selected parcel", async ({ page }) => {
+test("a shared Parcels link restores search, view, sorting, filters and the selected parcel", async ({ page, isMobile }) => {
   await start(page, "Hala");
   await page.goto("/dispatch/parcels");
   const search = page.getByRole("searchbox", { name: "ID, phone, buyer or invoice" });
   await search.fill("ABU-1020");
-  await button(page, /^All open 1$/).click();
+  if (isMobile) {
+    await button(page, "Filter").click();
+    await page.getByRole("combobox", { name: "View", exact: true }).selectOption("open");
+  } else await button(page, /^All open 1$/).click();
   await page.getByRole("combobox", { name: "Sort by" }).selectOption("amount");
-  await button(page, "Filter").click();
+  if (!isMobile) await button(page, "Filter").click();
   await page.getByRole("combobox", { name: "Area" }).selectOption("hebron");
   await button(page, "Apply").click();
   await button(page.getByRole("region", { name: "Parcels" }), /ABU-1020/).click();
@@ -37,7 +40,9 @@ test("a shared Parcels link restores search, view, sorting, filters and the sele
   const panel = page.getByRole("dialog", { name: "ABU-1020" }).or(page.getByRole("complementary", { name: "ABU-1020" }));
   await button(panel, "Close").click();
   await expect(search).toHaveValue("ABU-1020");
+  if (isMobile) await button(page, "Filter").click();
   await expect(page.getByRole("combobox", { name: "Sort by" })).toHaveValue("amount");
+  if (isMobile) await button(page, "Apply").click();
   await expect(button(page, /^All open 1$/)).toHaveAttribute("aria-pressed", "true");
   await button(page, /Remove.*Hebron/).click();
   await expect(page).not.toHaveURL(/area=/);

@@ -18,7 +18,8 @@ import {
   carryWords, failureOwner, failureReason, formatDay, holdReason, issueTopic, parcelSize, paymentMethod, runTiming, useLang, vehicleList,
 } from "@/i18n";
 import { Divider, Facts, Ltr, Pill, Row, Section, SignatureView, Stack, Text } from "@/ui";
-import { ParcelActions } from "./ParcelActions";
+import { useDesktop } from "@/ui/frame";
+import { ParcelActions, ReturnedActions } from "./ParcelActions";
 import { BoardInfo, PickupStatus } from "./PickupStatus";
 import { pickupChoice } from "./places/choice";
 import { PickupMenu } from "./places/PickupMenu";
@@ -33,21 +34,64 @@ type Props = { parcel: Parcel; panel?: boolean };
 export function ShipmentDetails({ parcel, panel }: Props) {
   const { t, say } = useLang();
   const now = useNow();
+  const desktop = useDesktop();
   const { state, actor } = useShop();
   const board = boardStatusFor(state, actor, parcel.id, now);
   const pickup = isEditable(parcel) && !parcel.hold ? board : null;
   const { buyer } = parcel;
   const address = [t(buyer.locality), say(buyer.landmark)].filter(Boolean);
 
+  const status = (
+    <Row gap={1}>
+      <ShopStatusPill parcel={parcel} board={pickup} heading={!desktop} />
+      {lateSince(parcel, now) && <Pill tone="warn">{t(runTiming.late)}</Pill>}
+      {parcel.fragile && <FragileMark />}
+    </Row>
+  );
+  const contacts = (
+    <Row gap={2} className="justify-between">
+      {desktop && <Stack gap={0}>
+        <Text strong><bdi>{say(buyer.name)}</bdi></Text>
+        {!panel && <Text tone="muted"><bdi>{address.join(" · ")}</bdi></Text>}
+      </Stack>}
+      <Row gap={2}>
+        <ContactLinks contact={buyer} />
+        {!panel && <MapLink pin={buyer.mapPin} place={address.join(", ")}>{t(words.openMap)}</MapLink>}
+      </Row>
+    </Row>
+  );
+
+  if (!desktop) return (
+    <Stack gap={4} className={panel ? "p-4 pb-8" : undefined}>
+      {panel && <Row className="justify-end"><ParcelActions parcel={parcel} compact /></Row>}
+      <Stack gap={4} className="ui-shipment-summary">
+        <Stack gap={2}>
+          {status}
+          {pickup && <PickupStatus board={pickup} parcel={parcel} compact />}
+        </Stack>
+        <ProgressFacts parcel={parcel} onBoard={!!pickup} board={board} compact />
+        <Divider />
+        <Disclosure title={<><bdi>{say(buyer.name)}</bdi> · <bdi>{t(buyer.locality)}</bdi>
+          <Text as="span" tone="muted" className="block pt-1"><bdi>{say(parcel.contents)}</bdi></Text>
+        </>}>
+          {contacts}
+        </Disclosure>
+      </Stack>
+      {parcel.status === "returned" && <ReturnedActions parcel={parcel} />}
+      <Stack gap={2}>
+        <PackagePhotoTrack parcel={parcel} compactTitle={t(words.tracking)} />
+        <Disclosure title={t(words.shareTracking)}><TrackingNumber parcelId={parcel.id} /></Disclosure>
+      </Stack>
+      <ShipmentRecords parcel={parcel} panel={panel} />
+      {!panel && <ShipmentMap parcel={parcel} />}
+    </Stack>
+  );
+
   return (
     <div className={panel ? "grid grid-cols-1 gap-4 p-4 pb-8" : "grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-x-9"}>
       <Stack gap={3}>
         {panel && <Text as="h2" strong className="hidden lg:block lg:ps-9"><Ltr>{parcel.id}</Ltr></Text>}
-        <Row gap={1}>
-          <ShopStatusPill parcel={parcel} board={pickup} />
-          {lateSince(parcel, now) && <Pill tone="warn">{t(runTiming.late)}</Pill>}
-          {parcel.fragile && <FragileMark />}
-        </Row>
+        {status}
         {pickup && <PickupStatus board={pickup} parcel={parcel} />}
         <Text as="h2" strong size={panel ? "lead" : "title"}><bdi>{say(parcel.contents)}</bdi></Text>
         <Section compact>
@@ -57,16 +101,7 @@ export function ShipmentDetails({ parcel, panel }: Props) {
       {!panel && <ShipmentMap parcel={parcel} />}
       <Stack gap={3} className="lg:col-start-1">
         {!panel && <Divider className="hidden lg:block" />}
-        <Row gap={2} className="justify-between">
-          <Stack gap={0}>
-            <Text strong><bdi>{say(buyer.name)}</bdi></Text>
-            {!panel && <Text tone="muted"><bdi>{address.join(" · ")}</bdi></Text>}
-          </Stack>
-          <Row gap={2}>
-            <ContactLinks contact={buyer} />
-            {!panel && <MapLink pin={buyer.mapPin} place={address.join(", ")}>{t(words.openMap)}</MapLink>}
-          </Row>
-        </Row>
+        {contacts}
         <ParcelActions parcel={parcel} panel={panel} />
       </Stack>
       <Stack gap={2}>
@@ -83,6 +118,7 @@ export function ShipmentDetails({ parcel, panel }: Props) {
 function ShipmentRecords({ parcel, panel }: Props) {
   const { state, actor } = useShop();
   const { t, lang, say } = useLang();
+  const desktop = useDesktop();
   const { buyer, proof, id } = parcel;
   const area = state.areas.find(item => item.id === buyer.areaId);
   const issues = issuesFor(state, actor).filter(issue => issue.parcelId === id);
@@ -108,6 +144,9 @@ function ShipmentRecords({ parcel, panel }: Props) {
         )}
         <Disclosure title={t(words.details)}>
           <Facts items={[
+            ...(!desktop && (!isEditable(parcel) || parcel.hold) ? [
+              { key: "place", label: t(placeLabel(parcel)), value: <bdi>{placeLine(pickupOf(state, parcel), t)}</bdi> },
+            ] : []),
             { key: "area", label: t(words.areaId), value: [area && t(area.name), t(buyer.locality)]
               .filter((part, i, parts) => part && parts.indexOf(part) === i).join(" · ") },
             { key: "landmark", label: t(words.landmark), value: <bdi>{say(buyer.landmark)}</bdi> },
@@ -162,7 +201,7 @@ function ShipmentRecords({ parcel, panel }: Props) {
 
 const paymentLabels = { ...paymentWords, nothing_due: words.nothingDue, waived: common.waived };
 
-function ProgressFacts({ parcel, onBoard, board }: Props & { onBoard: boolean; board: BoardStatus | null }) {
+function ProgressFacts({ parcel, onBoard, board, compact }: Props & { onBoard: boolean; board: BoardStatus | null; compact?: boolean }) {
   const { t, lang, say } = useLang();
   const { state, allowed } = useShop();
   const run = useRun();
@@ -175,17 +214,18 @@ function ProgressFacts({ parcel, onBoard, board }: Props & { onBoard: boolean; b
   const latest = active && parcel.history.findLast(event => event.update && dayOf(new Date(event.at)) === today);
   const payment = buyerPayment(parcel);
   const paymentRow = payment.status === "unpaid" || payment.status === "part_paid"
-    ? { label: t(payment.status === "unpaid" ? words.door : common.balance),
+    ? { label: t(payment.status === "unpaid" ? compact ? words.dueAtDoor : words.door : common.balance),
         value: <Money agorot={balanceOf(parcel).balanceAgorot} /> }
     : { label: t(words.buyerPayment), value: <>{t(paymentLabels[payment.status])}
         {payment.amount != null && <> <Money agorot={payment.amount} /></>}</> };
   return (
     <Facts items={[
-      { key: "holder", label: t(words.holder), value: <HolderText parcel={parcel} shop /> },
-      { key: "place", label: t(placeLabel(parcel)), value: canChangePickup(parcel) && allowed("changePickup")
+      ...(!compact || (!onBoard && !(parcel.holder.kind === "driver" && board?.driver))
+        ? [{ key: "holder", label: t(words.holder), value: <HolderText parcel={parcel} shop /> }] : []),
+      ...(!compact || onBoard ? [{ key: "place", label: t(placeLabel(parcel)), value: canChangePickup(parcel) && allowed("changePickup")
         ? <div className="-my-2.5 -ms-2"><PickupMenu place={place} onChange={value => {
           run({ type: "changePickup", parcelId: parcel.id, pickup: pickupChoice(value)! }, { success: placesWords.changed });
-        }} /></div> : <bdi>{placeLine(place, t)}</bdi> },
+        }} /></div> : <bdi>{placeLine(place, t)}</bdi> }] : []),
       ...(!onBoard && board?.driver ? [
         { key: "driver", label: t(common.driver), value: <BoardInfo board={board} /> },
       ] : []),
@@ -199,7 +239,7 @@ function ProgressFacts({ parcel, onBoard, board }: Props & { onBoard: boolean; b
         { key: "update", label: t(words.driverUpdate), value: <>{updateText(latest.update, lang)}
           <Text tone="muted" className="block sm:inline-block sm:ms-2"><When at={latest.at} relative /></Text></> },
       ] : []),
-      ...(!onBoard || payment.status !== "unpaid" ? [{ key: "payment", ...paymentRow }] : []),
+      ...(compact || !onBoard || payment.status !== "unpaid" ? [{ key: "payment", ...paymentRow }] : []),
       ...(hold && hold.reason !== "buyer_refused" ? [
         { key: "hold", label: t(words.reason), value: t(holdReason[hold.reason]) },
       ] : []),

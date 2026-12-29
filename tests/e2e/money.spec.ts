@@ -1,6 +1,45 @@
 import { expect, test } from "@playwright/test";
 import { button, chooseLanguage, deliver, endShift, field, fillOrder, offlineTiles, start, stop, switchPerson, unfold } from "./helpers";
 
+test("on phones the sales total stays visible while fees and COD balances open on demand", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "Phone layout");
+  await page.setViewportSize({ width: 360, height: 740 });
+  await start(page, "Sameer");
+  await page.goto("/shop/reports");
+  const main = page.getByRole("main");
+  await expect(main.getByText("You get", { exact: true })).toBeVisible();
+  await expect(main.getByText("COD collected", { exact: true })).toBeHidden();
+  await main.getByText("Payment and fees", { exact: true }).click();
+  await expect(main.getByText("COD collected", { exact: true })).toBeVisible();
+  await button(main, "COD balances").click();
+  const balances = page.getByRole("dialog", { name: "COD balances" });
+  await expect(balances).toBeVisible();
+  await button(balances, "Close").click();
+  await main.getByRole("link", { name: "View payouts" }).click();
+  await expect(main.getByText("Owed to you", { exact: true })).toBeVisible();
+  await expect(button(main, "Download statement")).toBeEnabled();
+});
+
+test("finance can filter and export the money book without crowding the phone work queue", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "Phone layout");
+  await page.setViewportSize({ width: 360, height: 740 });
+  await start(page, "Yazan");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("link", { name: "Payment follow-ups" })).toBeVisible();
+  const csv = button(main, "Download CSV");
+  await expect(csv).toBeHidden();
+  await button(main, "Filter").click();
+  const search = main.getByRole("searchbox", { name: "Search" });
+  await search.fill("ABU-1001");
+  await expect(main.getByRole("button", { name: /Buyer payment.*ABU-1001/ }).first()).toBeVisible();
+  await expect(csv).toBeEnabled();
+  await button(main, "Filter").click();
+  await expect(csv).toBeHidden();
+  await expect(search).toHaveValue("ABU-1001");
+  await search.clear();
+  await expect(main.getByRole("link", { name: "Payment follow-ups" })).toBeVisible();
+});
+
 test("the two prices and the prepaid deduction fit a 360px shop screen in both languages", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-12-27T08:00:00Z"));
   await page.setViewportSize({ width: 360, height: 800 });
@@ -20,13 +59,14 @@ test("the two prices and the prepaid deduction fit a 360px shop screen in both l
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 });
 
-test("the trip updates the suggested fee until the shop sets its own", async ({ page }) => {
+test("the trip updates the suggested fee until the shop sets its own", async ({ page, isMobile }) => {
   await page.clock.setFixedTime(new Date("2026-12-27T08:00:00Z"));
   await offlineTiles(page);
   await start(page, "Sameer");
   await fillOrder(page);
   const fee = field(page, "Delivery fee");
   await expect(fee).toHaveValue("20");
+  if (isMobile) await page.getByText("Pickup & handling", { exact: true }).click();
   await button(page, "Vehicle Any").click();
   const choices = page.getByRole("dialog", { name: "Vehicle" });
   await choices.getByRole("checkbox", { name: "Van", exact: true }).check();
@@ -34,7 +74,7 @@ test("the trip updates the suggested fee until the shop sets its own", async ({ 
   await expect(fee).toHaveValue("24");
   await page.getByRole("combobox", { name: "Size" }).selectOption("large");
   await expect(fee).toHaveValue("29");
-  await page.getByText("Pickup and weight", { exact: true }).click();
+  if (!isMobile) await page.getByText("Pickup and weight", { exact: true }).click();
   const weight = page.getByLabel(/Weight \(g\)/);
   await weight.fill("6000");
   await expect(fee).toHaveValue("31");

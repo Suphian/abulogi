@@ -17,6 +17,7 @@ import {
   Button, Divider, EmptyState, Field, Grid, Ltr, MoneyInput, Notice,
   RadioCards, Row, Select, Stack, Text, TextInput, useToast,
 } from "@/ui";
+import { useDesktop } from "@/ui/frame";
 import { address } from "./address/strings";
 import { FragileSwitch } from "./carry/FragileSwitch";
 import { VehicleLine } from "./carry/VehicleLine";
@@ -73,6 +74,7 @@ function loadDraft(key: string, parcel?: Parcel) {
 export function ParcelForm({ parcel, customer }: { parcel?: Parcel; customer?: Customer }) {
   const { state, actor, allowed, user, shopId } = useShop();
   const { t, say } = useLang();
+  const desktop = useDesktop();
   const router = useRouter();
   const run = useRun();
   // A parcel started from a customer has its own draft, so another half-typed one is left alone.
@@ -216,6 +218,14 @@ export function ParcelForm({ parcel, customer }: { parcel?: Parcel; customer?: C
     try { sessionStorage.removeItem(storageKey); } catch { /* Nothing was stored. */ }
   }
 
+  const handling = (
+    <Grid gap={3}>
+      <VehicleLine value={draft.vehicles ?? []} size={fields.size} heavy={false}
+        onChange={kinds => change({ vehicles: kinds.join(",") })} />
+      <FragileSwitch checked={!!draft.fragile} onChange={on => change({ fragile: on ? "yes" : "" })} />
+    </Grid>
+  );
+
   return (
     <form onSubmit={submit} noValidate autoComplete="off" inert={!!destination}>
       <Stack gap={4}>
@@ -274,12 +284,10 @@ export function ParcelForm({ parcel, customer }: { parcel?: Parcel; customer?: C
             <Select {...input("size")} options={sizes.map(value => ({ value, label: t(parcelSize[value]) }))} />
           </Field>
         </Grid>
-        <Grid gap={3}>
-          <VehicleLine value={draft.vehicles ?? []} size={fields.size} heavy={false}
-            onChange={kinds => change({ vehicles: kinds.join(",") })} />
-          <FragileSwitch checked={!!draft.fragile} onChange={on => change({ fragile: on ? "yes" : "" })} />
-        </Grid>
-        <Disclosure title={t(words.pickupOptions)}>
+        {desktop && handling}
+        <Disclosure title={t(desktop ? words.pickupOptions : words.handling)}
+          open={!desktop && !!(initial.fields.vehicles || initial.fields.fragile || initial.fields.pickupAt || initial.fields.weightGrams)}>
+          {!desktop && handling}
           <Grid gap={3}>
             <Field {...label("pickupAt")} hint={t(words.pickupNow)}>
               <TextInput {...input("pickupAt")} required={false} type="datetime-local" dir="ltr" />

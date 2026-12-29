@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { button, chooseLanguage, offlineTiles, start, switchPerson, unfold } from "./helpers";
+import { button, chooseLanguage, offlineTiles, openPhoneMenu, start, switchPerson, unfold } from "./helpers";
 
 const item = /\/shop\/shipments\/ABU-\d+$/;
 
@@ -32,11 +32,16 @@ async function openAttention(page: Page) {
   await expect(page).toHaveURL(item);
 }
 
+async function openPayouts(page: Page) {
+  if (isPhone(page)) await openPhoneMenu(page);
+  await link(page, "Payouts").click();
+  await expect(page).toHaveURL("/shop/payouts");
+}
+
 test("overview, item, arrow: back to the overview, and Back does not reopen the item", async ({ page }) => {
   await smallPhone(page);
   await start(page, "Sameer");
-  await link(page, "Payouts").click();
-  await expect(page).toHaveURL("/shop/payouts");
+  await openPayouts(page);
   await link(page, "Overview").click();
   await openAttention(page);
   await arrow(page).click();
@@ -76,7 +81,11 @@ test("the list comes back with its filter and search", async ({ page }) => {
   await smallPhone(page);
   await start(page, "Sameer");
   await link(page, "Shipments").click();
-  await button(page, "Waiting").click();
+  const filter = button(page, /^Filter shipments/);
+  if (isPhone(page)) {
+    await filter.click();
+    await page.getByRole("menuitemcheckbox", { name: "Waiting" }).click();
+  } else await button(page, "Waiting").click();
   await expect(page).toHaveURL(/filter=waiting/);
   const search = page.getByRole("searchbox", { name: "Search shipments" });
   await search.fill("ABU-1031");
@@ -88,7 +97,8 @@ test("the list comes back with its filter and search", async ({ page }) => {
   await arrow(page).click();
   await expect(page).toHaveURL(list);
   await expect(search).toHaveValue("ABU-1031");
-  await expect(button(page, "Waiting")).toHaveAttribute("aria-pressed", "true");
+  if (isPhone(page)) await expect(filter).toHaveText("Waiting");
+  else await expect(button(page, "Waiting")).toHaveAttribute("aria-pressed", "true");
   await page.goBack();
   await expect(page).toHaveURL("/shop/shipments");
 });
@@ -152,12 +162,14 @@ test("New parcel, Import orders, arrow: back to the form, then to the page befor
 test("a saved form is not a place to go back to", async ({ page }) => {
   await smallPhone(page);
   await start(page, "Sameer");
-  await link(page, "Payouts").click();
-  await expect(page).toHaveURL("/shop/payouts");
+  await openPayouts(page);
   await find(page, "ABU-1031");
   await expect(page).toHaveURL("/shop/shipments/ABU-1031");
   await expect(arrow(page)).toHaveAccessibleName("Back to Payouts");
-  await link(page, "Edit").click();
+  if (isPhone(page)) {
+    await button(page, "Parcel actions").click();
+    await page.getByRole("menuitem", { name: "Edit parcel" }).click();
+  } else await link(page, "Edit").click();
   await expect(arrow(page)).toHaveAccessibleName("Back to Shipment details");
   await button(page, "Save changes").click();
   await expect(page).toHaveURL("/shop/shipments/ABU-1031");

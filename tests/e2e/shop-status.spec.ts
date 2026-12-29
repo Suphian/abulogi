@@ -5,7 +5,7 @@ test.beforeEach(async ({ page }) => {
   await page.clock.install({ time: new Date("2026-12-27T08:00:00Z") });
 });
 
-test("a shop raises the fee, sees a driver cancel and follows the next driver through delivery", async ({ page, context }) => {
+test("a shop raises the fee, sees a driver cancel and follows the next driver through delivery", async ({ page, context, isMobile }) => {
   test.setTimeout(120_000);
   await offlineTiles(page);
   await start(page, "Sameer");
@@ -36,7 +36,7 @@ test("a shop raises the fee, sees a driver cancel and follows the next driver th
   await expect(main.getByRole("link", { name: /Awaiting pickup/ })).toBeVisible();
   await page.clock.fastForward("05:00");
   await expect(notice).toHaveCount(1);
-  await expect(notice).toContainText(/Try raising the delivery fee to ₪[0-9]+/);
+  await expect(notice).toContainText(isMobile ? /No driver yet. Try ₪[0-9]+/ : /Try raising the delivery fee to ₪[0-9]+/);
   const suggestion = Number((await notice.innerText()).match(/₪(\d+)/)![1]);
   expect(suggestion).toBeGreaterThan(40);
   const total = "₪" + (150 + suggestion);
@@ -78,8 +78,10 @@ test("a shop raises the fee, sees a driver cancel and follows the next driver th
   await page.goto("/shop/shipments");
   const row = main.locator(".ui-line").filter({ hasText: id });
   await expect(row).toContainText("Skoda Fabia");
+  if (isMobile) await button(main, "Select").click();
   await expect(row.getByRole("checkbox")).toBeVisible();
   await stop(driver, id);
+  if (isMobile) await driver.getByText("More actions", { exact: true }).click();
   await button(driver, "Cancel pickup").click();
   await button(driver.getByRole("dialog", { name: "Cancel pickup?" }), "Cancel pickup").click();
   await expect(notice).toContainText("another driver");
@@ -119,6 +121,9 @@ test("a shop with no matching driver keeps the pickup code without a fee prompt"
   await offlineTiles(page);
   await start(page, "Sameer");
   await fillOrder(page);
+  if (await page.locator("summary").filter({ hasText: "Pickup & handling" }).isVisible()) {
+    await page.getByText("Pickup & handling", { exact: true }).click();
+  }
   await button(page, "Vehicle Any").click();
   const choices = page.getByRole("dialog", { name: "Vehicle" });
   await choices.getByRole("checkbox", { name: "Taxi", exact: true }).check();

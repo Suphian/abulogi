@@ -5,6 +5,7 @@ import type { ParcelLineOptions } from "@/components";
 import { sorts, statuses, views, type ParcelFilters, type parcelViews } from "@/domain/parcelViews";
 import { parcelStatus, runTiming, shopLabelText, useLang } from "@/i18n";
 import { Button, Chips, Dialog, Field, Row, SearchInput, Select, Stack, type SelectOption } from "@/ui";
+import { useDesktop } from "@/ui/frame";
 import { Icon } from "@/ui/icons";
 import { navigate } from "../shared";
 import { s } from "../strings";
@@ -21,6 +22,7 @@ export function ParcelTools({ filters, result, options }: {
   options: ParcelLineOptions;
 }) {
   const { t } = useLang();
+  const desktop = useDesktop();
   const [dialog, setDialog] = useState(false);
   const search = useRef<HTMLInputElement>(null);
   const query = filters.q ?? "";
@@ -51,45 +53,62 @@ export function ParcelTools({ filters, result, options }: {
     return { key, label: value ? [label, value].join(" · ") : label };
   });
   const removable = [...(query ? [{ key: "q", label: query }] : []), ...active];
+  const sortOptions = sorts.map(value => ({ value, label: t(p[value]) }));
   return <>
     <div className="flex w-full flex-wrap items-center gap-2">
-      <div className="w-full min-w-48 lg:max-w-xs lg:flex-1">
+      <div className="min-w-0 flex-1 lg:min-w-48 lg:max-w-xs">
         <SearchInput ref={search} label={t(s.query)} placeholder={t(s.query)} defaultValue={query}
           onChange={event => change({ q: event.currentTarget.value }, true)} />
       </div>
       <Button variant="secondary" onClick={() => setDialog(true)}>{t(s.filter)}</Button>
-      <div className="min-w-0 flex-1 lg:flex-none">
+      {desktop && <div className="min-w-0 flex-1 lg:flex-none">
         <Select aria-label={t(p.sort)} value={filters.sort}
-          options={sorts.map(value => ({ value, label: t(p[value]) }))}
+          options={sortOptions}
           onChange={e => navigate({ sort: e.currentTarget.value === "newest" ? null : e.currentTarget.value })} />
-      </div>
+      </div>}
       {(filters.view || removable.length > 0) && <Button variant="quiet" onClick={() => change(clear)}>{t(p.clear)}</Button>}
     </div>
-    <Row gap={1} className="w-full">
-      <Chips label={t(s.viewAs)} value={filters.view ?? ""} onChange={view => change({ view: filters.view === view ? null : view })}
-        options={views.map(value => ({
+    {(desktop || filters.view || active.length > 0) && <Row gap={1} className="w-full">
+      {(desktop || filters.view) && <Chips label={t(s.viewAs)} value={filters.view ?? ""} onChange={view => change({ view: filters.view === view ? null : view })}
+        options={views.filter(value => desktop || filters.view === value).map(value => ({
           value, label: <>
             {t(viewLabels[value])} {result.counts[value]}
             {filters.view === value && <Icon name="close" size="small" />}
           </>,
-        }))} />
+        }))} />}
       {removable.length > 0 && <Chips label={t(p.active)} value="" onChange={key => change({ [key]: null })}
-        options={removable.map(({ key, label }) => ({
+        options={(desktop ? removable : active).map(({ key, label }) => ({
           value: key, label: <>
             <span className="sr-only">{t(p.remove)}</span>
             <bdi className="max-w-48 truncate">{label}</bdi>
             <Icon name="close" size="small" />
           </>,
         }))} />}
-    </Row>
+    </Row>}
     {dialog && <Dialog open title={t(s.filter)} closeLabel={t(s.close)} onClose={() => setDialog(false)}>
       <form onSubmit={event => {
         event.preventDefault();
         const data = new FormData(event.currentTarget);
-        change(Object.fromEntries(fields.map(({ key }) => [key, String(data.get(key) ?? "")])));
+        const changes = Object.fromEntries(fields.map(({ key }) => [key, String(data.get(key) ?? "")]));
+        if (!desktop) {
+          changes.view = String(data.get("view") ?? "");
+          changes.sort = data.get("sort") === "newest" ? "" : String(data.get("sort"));
+        }
+        change(changes);
         setDialog(false);
       }}>
         <Stack>
+          {!desktop && <>
+            <Field label={t(s.viewAs)}>
+              <Select name="view" defaultValue={filters.view ?? ""} options={[
+                { value: "", label: t(s.all) },
+                ...views.map(value => ({ value, label: [t(viewLabels[value]), result.counts[value]].join(" ") })),
+              ]} />
+            </Field>
+            <Field label={t(p.sort)}>
+              <Select name="sort" defaultValue={filters.sort} options={sortOptions} />
+            </Field>
+          </>}
           {fields.map(({ key, label, options }) => (
             <Field key={key} label={label}>
               <Select name={key} defaultValue={filters[key] ?? ""} options={[{ value: "", label: t(s.all) }, ...options]} />

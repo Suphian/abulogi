@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
-  FragileMark, HolderText, MapLink, Money, ParcelStateIcon, PhoneLink, When, WindowText,
+  Disclosure, FragileMark, HolderText, MapLink, Money, ParcelStateIcon, PhoneLink, When, WindowText,
 } from "@/components";
 import { PackagePhoto } from "@/components/PackagePhoto";
 import { placeLine, placeLabel, PlaceLook, placeMap } from "@/components/PickupPlace";
@@ -12,7 +12,8 @@ import { pickupCancellation } from "@/domain/dispatch";
 import { driverEarnings } from "@/domain/reads";
 import { dayOf, pickupOf, shopsFor, type Parcel } from "@/domain";
 import { errorText, failureOwner, failureReason, holdReason, parcelSize, parcelStatus, useLang } from "@/i18n";
-import { Button, Dialog, Divider, Facts, Ltr, Notice, PhoneNumber, QrCode, Row, Stack, Text, Workspace } from "@/ui";
+import { Button, Dialog, Divider, Facts, IconButton, Ltr, Notice, PhoneNumber, QrCode, Row, Stack, Text, Workspace } from "@/ui";
+import { useDesktop } from "@/ui/frame";
 import { Icon } from "@/ui/icons";
 import { MissingStop, usePermission, useStop } from "./driver";
 import { Failure } from "./Failure";
@@ -33,9 +34,11 @@ export function StopScreen({ id }: { id: string }) {
 
 function HandoffCode({ id }: { id: string }) {
   const { t } = useLang();
+  const desktop = useDesktop();
   const [open, setOpen] = useState(false);
   return <>
-    <Button variant="secondary" icon={<Icon name="scan" />} onClick={() => setOpen(true)}>{t(words.showQr)}</Button>
+    {desktop ? <Button variant="secondary" icon={<Icon name="scan" />} onClick={() => setOpen(true)}>{t(words.showQr)}</Button>
+      : <IconButton className="ms-auto" label={t(words.showQr)} icon={<Icon name="scan" />} onClick={() => setOpen(true)} />}
     {open && <Dialog open onClose={() => setOpen(false)} closeLabel={t(words.close)} title={t(words.qr)}>
       <Stack className="items-center text-center">
         <Text strong size="title"><Ltr>{id}</Ltr></Text>
@@ -54,6 +57,7 @@ function End({ name, landmark }: { name: string; landmark: string }) {
 
 export function StopDetail({ parcel }: { parcel: Parcel }) {
   const { t, say } = useLang();
+  const desktop = useDesktop();
   const { buyer, status, hold, returnedTo } = parcel;
   const driverId = useCurrentUser()!.id;
   const assigned = ownParcel(parcel, driverId);
@@ -67,18 +71,28 @@ export function StopDetail({ parcel }: { parcel: Parcel }) {
   const allowed = usePermission();
   const amount = outstanding(parcel);
   const pickup = assigned && status === "confirmed";
+  const atShop = !desktop && !!place;
+  const checking = atShop && pickup;
   const failed = status === "attempt_failed" && parcel.attempts.at(-1);
-  const from = shop ? [{ key: "shop", label: t(words.shop), value: t(shop.name) }] : [];
+  const from = shop && !atShop ? [{ key: "shop", label: t(words.shop), value: t(shop.name) }] : [];
+  const contents = <bdi>{say(parcel.contents)}</bdi>;
   const facts = [
-    { key: "parcel", label: t(words.parcel), value: <bdi>{say(parcel.contents)}</bdi> },
+    ...(!checking ? [{ key: "parcel", label: t(words.parcel), value: contents }] : []),
     ...(pickup && parcel.pickupAt ? [
       { key: "pickupAt", label: t(words.pickupAt), value: <When at={parcel.pickupAt} /> },
     ] : []),
     ...(place ? [...from, {
       key: "place", label: t(placeLabel(parcel)), value: <End name={placeLine(place, t)} landmark={place.landmark} />,
     }] : []),
-    ...(pickup ? [
+    ...(checking ? [
+      { key: "parcel", label: t(words.parcel), value: <Row gap={2}>
+        {contents}<Text tone="muted">{t(parcelSize[parcel.size])}</Text>
+      </Row> },
+      { key: "invoice", label: t(words.invoice), value: <Ltr>{parcel.invoiceNumber}</Ltr> },
+    ] : pickup ? [
       { key: "size", label: t(words.parcelSize), value: t(parcelSize[parcel.size]) },
+    ] : []),
+    ...(pickup ? [
       { key: "buyer", label: t(words.buyer), value: <Row gap={1}>
         <bdi>{say(buyer.name)}</bdi>{buyer.phone && <PhoneNumber value={buyer.phone} />}
       </Row> },
@@ -103,8 +117,20 @@ export function StopDetail({ parcel }: { parcel: Parcel }) {
       { key: "owner", label: t(words.owner), value: t(failureOwner[failed.owner]) },
     ] : []),
   ];
+  const fold = !desktop && assigned && (pickup || inHand);
+  // Keep the pickup address and what to match on the package together. Collection is at the next stop.
+  const secondary = ({ key }: { key: string }) => key === "earn" || (key === "shop" && !place)
+    || (checking && ["buyer", "destination", "collect", "window", "holder"].includes(key));
+  const extraFacts = fold ? facts.filter(secondary) : [];
+  const tools = <>
+    {fold && place && <PlaceLook place={place} />}
+    {extraFacts.length > 0 && <Facts items={extraFacts} />}
+    <PackagePhoto parcel={parcel} driver stage={status === "picked_up" && !parcel.retryUsed ? "pickup" : undefined} />
+    <Updates parcels={[parcel]} />
+  </>;
+  const cancel = pickup && allowed("cancelPickup") && <CancelPickup parcel={parcel} />;
   return (
-    <Stack gap={4}>
+    <Stack gap={desktop ? 4 : 3}>
       <Row gap={2}>
         <ParcelStateIcon parcel={parcel} />
         <Ltr>{parcel.id}</Ltr>
@@ -113,6 +139,7 @@ export function StopDetail({ parcel }: { parcel: Parcel }) {
         {parcel.fragile && <FragileMark />}
       </Row>
       {hold && <Notice tone="warn" title={t(holdReason[hold.reason])}>{hold.note && say(hold.note)}</Notice>}
+      {atShop && shop && <Text as="h2" size="title" strong><bdi>{t(shop.name)}</bdi></Text>}
       {place && shop ? (
         <Row>
           <PhoneLink phone={shop.phone}>{t(words.call)}</PhoneLink>
@@ -132,17 +159,16 @@ export function StopDetail({ parcel }: { parcel: Parcel }) {
           </Row>}
         </Stack>
       )}
-      <Facts items={facts} />
-      {place && <PlaceLook place={place} />}
+      <Facts items={fold ? facts.filter(item => !secondary(item)) : facts} />
+      {!fold && place && <PlaceLook place={place} />}
       {assigned && (
         <>
-          <PackagePhoto parcel={parcel} driver stage={status === "picked_up" && !parcel.retryUsed ? "pickup" : undefined} />
-          <Updates parcels={[parcel]} />
+          {!fold && tools}
           <Stack gap={2}>
             <StopAction parcel={parcel} />
             <Failure parcel={parcel} />
           </Stack>
-          {status === "confirmed" && allowed("cancelPickup") && <CancelPickup parcel={parcel} />}
+          {fold ? <Disclosure key={status} title={t(words.moreActions)}>{tools}{cancel}</Disclosure> : cancel}
         </>
       )}
     </Stack>

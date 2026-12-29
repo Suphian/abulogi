@@ -51,6 +51,9 @@ test("WhatsApp opens the number and the code the merchant gave", async ({ page }
   await expect(code(page)).toContainText("+972");
   await expect(number(page)).toHaveValue("59 900 0088");
   const id = await create(page);
+  if (await page.evaluate(() => matchMedia("(width < 64rem)").matches)) {
+    await page.locator("summary").filter({ hasText: "Test Buyer" }).click();
+  }
   await expect(page.getByRole("link", { name: "+972 59 900 0088" })).toBeVisible();
   expect(await contacts(page, id)).toEqual(["tel:+972599000088", "https://wa.me/972599000088"]);
 

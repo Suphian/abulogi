@@ -79,6 +79,12 @@ export const channels: Record<Message["channel"], Text2> = {
   email: { en: "Email", ar: "بريد إلكتروني" },
 };
 
+export const shortNotice = {
+  pickup_accepted: { en: "{id} · Pickup confirmed", ar: "{id} · تأكّد الاستلام" },
+  pickup_cancelled_shop: { en: "{id} · Looking for another driver", ar: "{id} · نبحث عن سائق آخر" },
+  raise_fee_shop: { en: "{id} · No driver yet. Try {amount}", ar: "{id} · بانتظار سائق. جرّب {amount}" },
+};
+
 export const copy: Record<MessageTemplate, Text2> = {
   invite: {
     en: "You’re invited to AbuLogi ({roles}). Please sign in before {expiry} to accept.",

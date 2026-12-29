@@ -1,28 +1,29 @@
 import { expect, test } from "@playwright/test";
-import { start } from "./helpers";
+import { chooseLanguage, openPhoneMenu, start } from "./helpers";
 
-test("merchant mascot opens support from the sidebar or More", async ({ page }) => {
+test("merchant can reach support from the desktop sidebar or phone menu", async ({ page, isMobile }) => {
   await start(page, "Sameer", "en");
   for (const ar of [false, true]) {
-    const more = page.getByRole("button", { name: ar ? "المزيد" : "More", exact: true });
-    const mobile = await more.isVisible();
-    if (mobile) await more.locator("svg").click();
-    const card = page.getByRole("button", { name: /Support\s*الدعم/ });
-    await expect(card).toBeVisible();
-    const divider = page.locator(".ui-route-divider:visible");
-    await expect(divider).toBeVisible();
-    const band = await divider.boundingBox();
-    const button = await card.boundingBox();
-    expect(band!.x).toBe(button!.x);
-    expect(band!.width).toBe(button!.width);
-    expect(band!.y + band!.height).toBeLessThan(button!.y);
-    await expect.poll(() => card.locator("img").evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
-    if (!mobile) {
-      const box = await card.boundingBox();
-      expect(box!.y + box!.height).toBeGreaterThan(page.viewportSize()!.height - 48);
+    const support = ar ? "خدمة العملاء" : "Customer support";
+    if (isMobile) {
+      const menu = await openPhoneMenu(page);
+      await expect(menu.locator(".ui-route-divider, .ui-support-card")).toHaveCount(0);
+      await menu.getByRole("button", { name: support }).click();
+    } else {
+      const card = page.getByRole("button", { name: /Support\s*الدعم/ });
+      await expect(card).toBeVisible();
+      const divider = page.locator(".ui-route-divider:visible");
+      await expect(divider).toBeVisible();
+      const band = await divider.boundingBox();
+      const button = await card.boundingBox();
+      expect(band!.x).toBe(button!.x);
+      expect(band!.width).toBe(button!.width);
+      expect(band!.y + band!.height).toBeLessThan(button!.y);
+      await expect.poll(() => card.locator("img").evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+      expect(button!.y + button!.height).toBeGreaterThan(page.viewportSize()!.height - 48);
+      await card.click();
     }
-    await card.click();
-    const help = page.getByRole("dialog", { name: ar ? "خدمة العملاء" : "Customer support" });
+    const help = page.getByRole("dialog", { name: support });
     const portrait = help.locator('img[src*="abu-logi-support"]');
     await expect(portrait).toBeVisible();
     await expect.poll(() => portrait.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
@@ -41,8 +42,8 @@ test("merchant mascot opens support from the sidebar or More", async ({ page }) 
     await expect(help.locator('a[href="/shop/shipments"]')).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(help).toBeHidden();
-    if (mobile) await page.keyboard.press("Escape");
-    if (!ar) await page.getByRole("button", { name: "العربية", exact: true }).click();
+    if (isMobile) await page.keyboard.press("Escape");
+    if (!ar) await chooseLanguage(page, "ar");
   }
 });
 
@@ -51,42 +52,55 @@ test("merchant header controls stay together and work in both languages", async 
   const phone = (page.viewportSize()?.width ?? 1024) < 600;
   await page.setViewportSize({ width: phone ? 360 : 1024, height: 800 });
   await start(page, "Sameer", "en");
-  const tools = page.locator(".ui-brand-tools:visible");
+  const tools = page.locator(phone ? ".ui-phone-tools" : ".ui-brand-tools:visible");
   const buttons = tools.getByRole("button");
-  await expect(buttons).toHaveCount(5);
+  await expect(buttons).toHaveCount(phone ? 2 : 5);
   for (const ar of [false, true]) {
-    const labels = ar ? ["بحث", "الإعدادات", "الرسائل", "سمير", "English"]
+    const labels = phone ? (ar ? ["بحث", "القائمة"] : ["Search", "Menu"])
+      : ar ? ["بحث", "الإعدادات", "الرسائل", "سمير", "English"]
       : ["Search", "Settings", "Messages", "Sameer", "العربية"];
     for (const [index, name] of labels.entries()) await expect(buttons.nth(index)).toHaveAccessibleName(name);
     expect(await tools.evaluate(el => {
       const brand = el.parentElement!;
       const logo = brand.querySelector(".ui-lockup")!.getBoundingClientRect();
       const rect = el.getBoundingClientRect();
-      return rect.right <= window.innerWidth && rect.top < logo.bottom && logo.right <= rect.left;
+      const separate = getComputedStyle(el).direction === "rtl" ? rect.right <= logo.left : logo.right <= rect.left;
+      return rect.left >= 0 && rect.right <= window.innerWidth && rect.top < logo.bottom && separate;
     })).toBe(true);
     const boxes = await buttons.evaluateAll(items => items.map(item => item.getBoundingClientRect()));
+    boxes.sort((a, b) => a.left - b.left);
     for (let i = 1; i < boxes.length; i++) expect(boxes[i - 1].right).toBeLessThanOrEqual(boxes[i].left);
-    await buttons.nth(1).click();
+    if (phone) {
+      for (const box of boxes) expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+      const menu = await openPhoneMenu(page);
+      await menu.getByRole("button", { name: ar ? "سمير" : "Sameer" }).click();
+      await expect(menu.getByRole("menuitem", { name: ar ? "تبديل المستخدم" : "Switch person" })).toBeVisible();
+    } else await buttons.nth(1).click();
     await expect(page.getByRole("menuitemcheckbox")).toHaveCount(3);
     await page.getByRole("menuitemcheckbox").first().click();
-    await buttons.nth(3).click();
-    await expect(page.getByRole("menuitem").first()).toBeVisible();
+    if (!phone) {
+      await buttons.nth(3).click();
+      await expect(page.getByRole("menuitem").first()).toBeVisible();
+    }
     await page.keyboard.press("Escape");
     await buttons.first().click();
     await expect(page.getByRole("dialog")).toBeVisible();
     await page.keyboard.press("Escape");
-    if (!phone) {
+    if (phone) {
+      const menu = await openPhoneMenu(page);
+      await menu.getByRole("link", { name: ar ? "الرسائل" : "Messages" }).click();
+    } else {
       await buttons.nth(2).hover();
       await expect(tools.getByRole("link", { name: ar ? "خدمة العملاء" : "Customer support" })).toBeVisible();
+      await buttons.nth(2).click();
     }
-    await buttons.nth(2).click();
     await expect(page).toHaveURL("/messages?chat=inbox");
     await expect(page).toHaveTitle(ar ? "أبو لوجي التاجر" : "AbuLogi Merchant");
     await page.getByRole("main").getByRole("link", { name: ar ? "خدمة العملاء" : "Customer support" }).click();
     await expect(page).toHaveURL("/messages?chat=support");
     await expect(page.getByRole("textbox", { name: ar ? "اكتب رسالة" : "Write a message" })).toBeVisible();
     await page.goto("/shop/shipments");
-    await buttons.last().click();
+    await chooseLanguage(page, ar ? "en" : "ar");
     await expect(page.locator("html")).toHaveAttribute("lang", ar ? "en" : "ar");
     await expect(page).toHaveURL("/shop/shipments");
   }
@@ -98,14 +112,14 @@ for (const lang of ["en", "ar"] as const) {
     await start(page, "Sameer", lang);
     await expect(page.locator(".ui-brand-header nav, .ui-phone-brand nav")).toHaveCount(0);
     const header = page.locator(".ui-brand-header:visible, .ui-phone-brand:visible");
-    await expect(header.getByRole("button")).toHaveCount(5);
+    const phone = await page.locator(".ui-bottom").isVisible();
+    await expect(header.getByRole("button")).toHaveCount(phone ? 2 : 5);
     await expect(header.locator(".ui-profile-brand")).toHaveText(lang === "en" ? "Merchant" : "التاجر");
     await expect(page).toHaveTitle(lang === "en" ? "AbuLogi Merchant" : "أبو لوجي التاجر");
     await page.evaluate(() => document.fonts.ready);
     expect(await header.evaluate(el => el.scrollWidth <= el.clientWidth && el.clientHeight < 90)).toBe(true);
     const nav = page.locator(".ui-sidebar nav:visible, .ui-bottom:visible");
-    const phone = await page.locator(".ui-bottom").isVisible();
-    const paths = ["/shop/shipments", ...(phone ? ["/shop/new"] : []), "/shop/payouts", "/shop"];
+    const paths = ["/shop/shipments", phone ? "/shop/new" : "/shop/payouts", "/shop"];
     if (!phone) await expect(nav.locator('a[href="/shop/new"]')).toHaveCount(0);
     for (const path of paths) {
       const link = nav.locator(`a[href="${path}"]`);
@@ -115,9 +129,16 @@ for (const lang of ["en", "ar"] as const) {
       await expect(link).toHaveAttribute("aria-current", "page");
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     }
+    if (phone) {
+      await expect(nav.getByRole("link")).toHaveCount(3);
+      const menu = await openPhoneMenu(page);
+      await menu.locator('a[href="/shop/payouts"]').click();
+      await expect(page).toHaveURL("/shop/payouts");
+      await expect(menu).toBeHidden();
+    }
   });
 
-  test(lang + " merchant sidebar and More open the shop tools", async ({ page }) => {
+  test(lang + " merchant sidebar and phone menu open the shop tools", async ({ page, isMobile }) => {
     test.setTimeout(90000);
     await start(page, "Sameer", lang);
     for (const [path, en, ar] of [
@@ -125,14 +146,10 @@ for (const lang of ["en", "ar"] as const) {
       ["services", "Services", "الخدمات"],
       ["reports", "Sales reports", "تقارير المبيعات"],
     ]) {
-      const more = page.getByRole("button", { name: lang === "en" ? "More" : "المزيد", exact: true });
-      if (await page.evaluate(() => matchMedia("(width < 64rem)").matches)) {
-        // The local development badge can cover the label in RTL.
-        await more.locator("svg").click();
-      }
+      const navigation = isMobile ? await openPhoneMenu(page) : page.locator(".ui-sidebar nav");
       await expect(page.locator('a[href="/shop/routes"], a[href="/shop/inventory"]')).toHaveCount(0);
       const name = lang === "en" ? en : ar;
-      await page.getByRole("link", { name, exact: true }).click();
+      await navigation.getByRole("link", { name, exact: true }).click();
       await expect(page).toHaveURL("/shop/" + path);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
       const main = page.getByRole("main");
@@ -157,18 +174,23 @@ for (const lang of ["en", "ar"] as const) {
     await overview.locator("svg").click();
     await expect(page).toHaveURL("/shop");
     await expect(overview).toHaveAttribute("aria-current", "page");
-    await expect(page.locator(".ui-metrics")).toBeVisible();
+    await expect(page.locator(".ui-overview")).toBeVisible();
   });
 
-  test(lang + " merchant overview opens scoped lists and parcel details", async ({ page }) => {
+  test(lang + " merchant overview opens scoped lists and parcel details", async ({ page, isMobile }) => {
+    if (isMobile) await page.setViewportSize({ width: 360, height: 740 });
     await start(page, "Sameer", lang);
     const main = page.getByRole("main");
     await expect(main.getByRole("heading", { level: 1 })).toHaveText(lang === "en" ? "Overview" : "نظرة عامة");
-    const links = main.locator(".ui-metrics a");
-    await expect(links).toHaveCount(5);
-    for (const [i, path] of ["shipments?filter=waiting", "shipments?filter=moving",
-      "shipments?filter=problem", "returns", "payouts"].entries()) {
-      await links.nth(i).click();
+    if (isMobile) {
+      await expect(main.locator(".ui-metrics, .ui-summary")).toHaveCount(0);
+      await expect(main.locator(".ui-overview section").first().locator("h2")).toContainText(
+        lang === "en" ? "Needs attention" : "بحاجة لمتابعة");
+      expect(await main.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    } else await expect(main.locator(".ui-metrics a")).toHaveCount(5);
+    for (const path of ["shipments?filter=waiting", "shipments?filter=moving",
+      "shipments?filter=problem", "returns", "payouts"]) {
+      await main.locator(`a[href="/shop/${path}"]`).first().click();
       await expect(page).toHaveURL("/shop/" + path);
       await page.goto("/shop");
     }

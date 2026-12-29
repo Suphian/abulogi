@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { brokenNumbers, button, createOrder, field, start, switchPerson } from "./helpers";
+import { brokenNumbers, button, createOrder, field, openPhoneMenu, start, switchPerson } from "./helpers";
 
 const choice = (page: Page, name: string) => page.getByRole("combobox", { name, exact: true });
 const fragile = (page: Page) => page.getByRole("switch", { name: "Fragile" });
@@ -8,8 +8,13 @@ const drafts = (page: Page) => page.evaluate(() =>
   Object.keys(sessionStorage).filter(key => key.startsWith("abulogi.draft.")));
 
 async function openSettings(page: Page) {
-  await button(page, "Settings").click();
-  await page.getByRole("menuitem", { name: "Shop settings" }).click();
+  if (await page.evaluate(() => matchMedia("(width < 64rem)").matches)) {
+    const menu = await openPhoneMenu(page);
+    await menu.getByRole("link", { name: "Shop settings" }).click();
+  } else {
+    await button(page, "Settings").click();
+    await page.getByRole("menuitem", { name: "Shop settings" }).click();
+  }
   await expect(page).toHaveURL("/shop/settings");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Shop settings");
 }
@@ -42,6 +47,8 @@ const appDefaults = { area: "", town: "", size: "small", vehicle: "Any", fragile
 async function expectForm(page: Page, start: typeof appDefaults) {
   await expect(choice(page, "Area")).toHaveValue(start.area);
   await expect(choice(page, "Town or neighborhood")).toHaveValue(start.town);
+  const handling = page.locator("details:not([open]) > summary").filter({ hasText: "Pickup & handling" });
+  if (await handling.isVisible()) await handling.click();
   await expect(choice(page, "Size")).toHaveValue(start.size);
   await expect(button(page, "Vehicle " + start.vehicle)).toBeVisible();
   await expect(fragile(page)).toBeChecked({ checked: start.fragile });

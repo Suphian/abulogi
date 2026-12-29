@@ -1,6 +1,6 @@
 "use client";
 
-import { LanguageToggle, Money, ParcelTrack, PriceSummary, When, WindowText } from "@/components";
+import { Disclosure, LanguageToggle, Money, ParcelTrack, PriceSummary, When, WindowText } from "@/components";
 import { updateText } from "@/components/ParcelTrack";
 import { useAppState } from "@/data";
 import { buyerView, type BuyerView } from "@/domain";
@@ -8,6 +8,7 @@ import { showTrackingNumber } from "@/domain/trackingNumber";
 import { OneBrowserNote } from "@/features/tracking/OneBrowserNote";
 import { parcelStatus, plural, useLang } from "@/i18n";
 import { Button, Divider, EmptyState, Facts, Ltr, Row, Stack, Text } from "@/ui";
+import { useDesktop } from "@/ui/frame";
 import { Icon } from "@/ui/icons";
 import { Brand } from "@/ui/identity";
 import "@/ui/tracking-summary.css";
@@ -17,7 +18,8 @@ import { next, stops, words } from "./strings";
 
 export function BuyerScreen({ token }: { token: string }) {
   const view = buyerView(useAppState(), token);
-  const { t } = useLang();
+  const { t, say } = useLang();
+  const desktop = useDesktop();
 
   return (
     <main className="ui-tracking-page mx-auto flex max-w-xl flex-col gap-3 px-3 pb-6 pt-3">
@@ -31,19 +33,32 @@ export function BuyerScreen({ token }: { token: string }) {
       {view ? (
         <Stack gap={3} key={token}>
           <Row className="px-1">
-            <Icon name="parcel" size="large" />
+            {desktop && <Icon name="parcel" size="large" />}
             <Text as="h1" size="lead" strong className="flex-1"><bdi>{t(view.shopName)}</bdi></Text>
             <Text tone="muted"><Ltr className="whitespace-nowrap">{showTrackingNumber(view.trackingNumber)}</Ltr></Text>
           </Row>
-          <div className="ui-tracking-actions grid grid-cols-2 gap-2">
+          {desktop && <div className="ui-tracking-actions grid grid-cols-2 gap-2">
             <Button href="#tracking" variant="secondary" icon={<Icon name="parcelSearch" />}>{t(words.track)}</Button>
             <Button href="#support" variant="secondary" icon={<Icon name="message" />}>{t(words.contact)}</Button>
-          </div>
-          <Details view={view} />
-          <Alerts view={view} />
+          </div>}
+          <Stack gap={2}>
+            <Facts items={[
+              { key: "address", label: t(words.destination), value: (
+                <Row gap={2}><span>{t(view.locality)}</span><bdi>{say(view.landmark)}</bdi></Row>
+              ) },
+            ]} />
+            {desktop && <Payment view={view} />}
+          </Stack>
+          {desktop && <Alerts view={view} />}
           <Replies view={view} />
           <Divider />
-          <History view={view} />
+          <History view={view} desktop={desktop} />
+          {!desktop && <>
+            <Disclosure title={t(words.paymentDetails)}>
+              <Payment view={view} />
+            </Disclosure>
+            <Alerts view={view} />
+          </>}
           <Service view={view} />
         </Stack>
       ) : <EmptyState title={t(words.unavailable)} detail={t(words.check)} action={<OneBrowserNote />} />}
@@ -85,15 +100,10 @@ function CurrentStatus({ view }: { view: BuyerView }) {
   );
 }
 
-function Details({ view }: { view: BuyerView }) {
-  const { t, say } = useLang();
+function Payment({ view }: { view: BuyerView }) {
+  const { t } = useLang();
   return (
-    <Stack gap={2}>
-      <Facts items={[
-        { key: "address", label: t(words.destination), value: (
-          <Row gap={2}><span>{t(view.locality)}</span><bdi>{say(view.landmark)}</bdi></Row>
-        ) },
-      ]} />
+    <>
       <PriceSummary buyer={view} />
       {!!view.paidAgorot && <Facts items={[
         { key: "paid", label: t(words.paid), value: <Money agorot={view.paidAgorot} /> },
@@ -101,18 +111,19 @@ function Details({ view }: { view: BuyerView }) {
           { key: "refund", label: t(words.refund), value: <Money agorot={view.refundedAgorot} /> },
         ] : []),
       ]} />}
-    </Stack>
+    </>
   );
 }
 
-function History({ view }: { view: BuyerView }) {
+function History({ view, desktop }: { view: BuyerView; desktop: boolean }) {
   const { t } = useLang();
   const at = view.track.findLast(step => step.at !== null)?.at;
   return (
     <Stack gap={2} id="tracking" tabIndex={-1}>
       <Row className="justify-between" gap={1}>
         <Text as="h2" size="lead" strong>{t(words.history)}</Text>
-        {at && <Text tone="muted" size="small">{t(words.updated)} <When at={at} /></Text>}
+        {desktop ? at && <Text tone="muted" size="small">{t(words.updated)} <When at={at} /></Text>
+          : <Button href="#support" variant="quiet">{t(words.contact)}</Button>}
       </Row>
       {view.track.length ? <ParcelTrack events={view.track} parcelStatus={view.status} />
         : <EmptyState title={t(words.noEvents)} />}

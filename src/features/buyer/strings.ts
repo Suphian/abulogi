@@ -11,6 +11,8 @@ export const words = {
   track: { en: "Track parcel", ar: "تتبّع الطرد" },
   history: { en: "Tracking history", ar: "حركة الطرد" },
   contact: { en: "Contact support", ar: "تواصل مع الدعم" },
+  options: { en: "Delivery options", ar: "خيارات التوصيل" },
+  paymentDetails: { en: "Payment details", ar: "تفاصيل الدفع" },
   message: { en: "Message support", ar: "راسل الدعم" },
   messageLabel: { en: "How can we help?", ar: "كيف يمكننا مساعدتك؟" },
   questionTitle: { en: "Your question", ar: "سؤالك" },

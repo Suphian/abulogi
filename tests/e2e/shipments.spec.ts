@@ -14,6 +14,10 @@ test("a shipment opens on its own page and returns to the filtered results", asy
   const main = page.getByRole("main");
   await expect(main.getByRole("heading", { level: 1 })).toHaveText("ABU-1020");
   await expect(list).toBeHidden();
+  if (hasTouch) {
+    await main.locator('details:has(a[href="tel:0569000120"]) > summary').click();
+    await button(main, "Full timeline").click();
+  }
   await expect(main.getByRole("link", { name: "Open map" })).toHaveAttribute("href", /google\.com\/maps\/search/);
   await expect(main.getByRole("link", { name: "+970 56 900 0120" })).toHaveAttribute("href", "tel:0569000120");
   await expect(main.getByRole("list", { name: "Where the parcel is" })).toContainText("Held at a checkpoint");
@@ -30,7 +34,8 @@ test("a shipment opens on its own page and returns to the filtered results", asy
   await main.getByRole("link", { name: "Back to Shipments" }).click();
   await expect(page).toHaveURL(results);
   await expect(page.getByRole("searchbox", { name: "Search shipments" })).toHaveValue("ABU-1020");
-  await expect(button(page, "On the way")).toHaveAttribute("aria-pressed", "true");
+  if (hasTouch) await expect(button(page, /^Filter shipments/)).toHaveText("On the way");
+  else await expect(button(page, "On the way")).toHaveAttribute("aria-pressed", "true");
   await expect(row).toBeVisible();
 });
 
@@ -61,7 +66,7 @@ test("a waiting shipment already has a pickup code", async ({ page }) => {
   await expect(page.getByRole("img", { name: "Parcel QR code" })).toBeVisible();
 });
 
-test("the suggested fee follows the selected pickup until the shop sets its own price", async ({ page }) => {
+test("the suggested fee follows the selected pickup until the shop sets its own price", async ({ page, isMobile }) => {
   await page.clock.setFixedTime(new Date("2026-12-27T08:00:00Z"));
   await start(page, "Sameer");
   await fillOrder(page);
@@ -83,5 +88,5 @@ test("the suggested fee follows the selected pickup until the shop sets its own 
   await button(page, "Create parcel").click();
   await expect(page).toHaveURL(/\/shop\/shipments\/ABU-\d+$/);
   await expect(pickup).toHaveAccessibleName("Pick up from Warehouse · Halhul");
-  await expect(page.getByRole("main")).toContainText(/Buyer pays at the door\s*₪177/);
+  await expect(page.getByRole("main")).toContainText(isMobile ? /Due at door\s*₪177/ : /Buyer pays at the door\s*₪177/);
 });

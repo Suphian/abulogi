@@ -92,7 +92,7 @@
   border-block-start: var(--border-ui);
   padding-block-start: 12px;
 }
-.ui-summary-item > span:nth-child(2) { flex: 1; }
+.ui-summary .ui-summary-item > span:nth-child(2) { flex: 1; }
 .ui-summary .ui-bar-track { height: 9px; }
 .ui-summary .ui-bar-track > div { background: var(--ochre); }
 .ui-summary .ui-bar:nth-child(2) .ui-bar-track > div { background: var(--color-ink); }
@@ -107,10 +107,46 @@
   .ui-metrics { gap: 10px; font-size: 14px; }
   .ui-metrics a > span { gap: 6px; }
 }
-@media (width < 54rem), (64rem <= width < 70rem) {
+@media (64rem <= width < 70rem) {
   .ui-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ui-metrics a:last-child { grid-column: 1 / -1; flex-direction: row; align-items: center; }
   .ui-summary { grid-template-columns: minmax(0, 1fr); }
   .ui-summary-item > span:nth-child(2) { font-size: 14px; }
   .ui-summary-item .ui-pill { max-inline-size: 42%; }
 }
+
+/* Group related links on the phone, with the urgent parcels first. */
+.ui-phone-overview {
+  max-inline-size: 640px;
+  padding: 12px var(--panel-padding);
+}
+.ui-phone-overview section {
+  padding-inline: 16px;
+  min-inline-size: 0;
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+}
+.ui-phone-overview a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-block-size: 52px;
+  padding-block: 8px;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.ui-phone-overview h2 { font-size: var(--text-lead); font-weight: 650; }
+.ui-phone-overview h2 a > span:not(.ui-icon) { color: var(--color-warn); }
+.ui-phone-overview h2 .ui-icon { margin-inline-start: auto; }
+.ui-phone-overview section > a { border-block-start: var(--border-ui); }
+.ui-phone-overview section > a strong { color: var(--color-focus); }
+.ui-phone-overview section > a > span:first-child { flex: 1; }
+.ui-phone-overview .ui-icon { color: var(--color-muted); --icon-size: 16px; }
+.ui-phone-overview .ui-summary-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 8px;
+  padding-block: 12px;
+}
+.ui-phone-overview .ui-summary-item .ui-icon { grid-area: 1 / 2 / 3; }
+.ui-phone-overview .ui-pill { border: 0; padding: 0; }

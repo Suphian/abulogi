@@ -240,7 +240,10 @@ test("going online offers location sharing without forcing it", async ({ page })
   await expect(accept(page).first()).toBeVisible();
   await expect(dialog).toHaveCount(0);
 
-  await button(page, "Location").click();
+  if (await page.evaluate(() => matchMedia("(width < 64rem)").matches)) {
+    await button(page, "Trip options").click();
+    await page.getByRole("menuitem", { name: "Location", exact: true }).click();
+  } else await button(page, "Location").click();
   await button(dialog, "Stop sharing").click();
   await button(dialog, "Close").click();
   await online(page).uncheck();

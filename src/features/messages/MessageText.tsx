@@ -4,14 +4,15 @@ import { showTrackingNumber } from "@/domain/trackingNumber";
 import { Ltr, PhoneNumber } from "@/ui";
 import { ProfileLink } from "@/ui/profile";
 import { words } from "./strings";
-import { previewMessage, renderMessage, trackingTap, type MessageBody } from "./templates";
+import { noticeMessage, previewMessage, renderMessage, trackingTap, type MessageBody } from "./templates";
 
-export function MessageText({ message, language, links, preview }: {
-  message: MessageBody; language: Lang; links?: Map<string, string>; preview?: boolean;
+export function MessageText({ message, language, links, preview, compact }: {
+  message: MessageBody; language: Lang; links?: Map<string, string>; preview?: boolean; compact?: boolean;
 }) {
   const tap = trackingTap(message);
   const number = showTrackingNumber(message.values.tracking ?? "");
-  return (preview ? previewMessage : renderMessage)(message, language).split(/\u2066(.*?)\u2069/g)
+  const format = compact ? noticeMessage : preview ? previewMessage : renderMessage;
+  return format(message, language).split(/\u2066(.*?)\u2069/g)
     .map((part, i) => {
       if (i % 2 === 0) return part;
       const ids = part.split(", ");

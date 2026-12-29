@@ -3,13 +3,16 @@
 import { redirect, usePathname, useRouter, useSearchParams } from "next/navigation";
 import { startTransition, Suspense, useEffect, useOptimistic, useState } from "react";
 import { FragileNote, HolderText, parcelLine, useParcelOptions, When } from "@/components";
+import { words as common } from "@/components/strings";
 import { boardStatusFor, isEditable, parcelsFor, type Parcel } from "@/domain";
 import { driverUpdateKind, holdReason, searchLocalizedParcels, useLang } from "@/i18n";
 import {
-  Button, Chips, EmptyState, GroupedList, SearchInput, Skeleton,
+  Button, EmptyState, GroupedList, SearchInput, Skeleton,
   StateIcon, Workspace, type LineGroup, type StateShape,
 } from "@/ui";
+import { useDesktop } from "@/ui/frame";
 import { Icon } from "@/ui/icons";
+import { ResponsiveFilter } from "@/ui/responsive-filter";
 import { westernDigits } from "./draft";
 import { NewParcelButton } from "./NewParcelButton";
 import { changeParams } from "./panels";
@@ -38,14 +41,16 @@ function ListView() {
   const { state, actor, shopId, allowed } = useShop();
   const params = useSearchParams();
   const options = useParcelOptions();
-  const [checked, setChecked] = useState<string[]>([]);
+  const desktop = useDesktop();
+  // On a phone, null means the merchant has not entered selection mode.
+  const [checked, setChecked] = useState<string[] | null>(null);
   const filter = shipmentFilter(usePathname(), params.get("filter"));
   // Next publishes search params in a transition. Keep keystrokes synchronous
   // so an earlier render cannot overwrite a later character in Safari.
   const [query, setQuery] = useOptimistic(params.get("q") ?? "");
   useEffect(() => {
     function restore() {
-      setChecked([]);
+      setChecked(null);
     }
     window.addEventListener("popstate", restore);
     return () => window.removeEventListener("popstate", restore);
@@ -64,11 +69,12 @@ function ListView() {
     .map(p => [p.id, boardStatusFor(state, actor, p.id, options.now)]));
   const sections = shipmentSections(parcels, filter, query, null, boards);
   const editable = sections.flatMap(section => section.items).filter(isEditable);
-  const selected = editable.filter(p => checked.includes(p.id));
+  const selecting = editable.length > 1 && (desktop || checked !== null);
+  const selected = selecting ? editable.filter(p => checked?.includes(p.id)) : [];
   const codes = editable.length === 1 ? editable : selected;
 
   function filterBy(key: Filter, search = query) {
-    setChecked([]);
+    setChecked(null);
     startTransition(() => {
       setQuery(search);
       if (key === filter) changeParams({ q: search, parcel: null });
@@ -79,9 +85,9 @@ function ListView() {
   function line(p: Parcel) {
     const board = boards.get(p.id);
     const key = bucket(p, board);
-    const check = isEditable(p) && editable.length > 1 ? {
-      label: t(words.select, { id: p.id }), checked: checked.includes(p.id),
-      onChange: (on: boolean) => setChecked(ids => on ? [...ids, p.id] : ids.filter(id => id !== p.id)),
+    const check = selecting && isEditable(p) ? {
+      label: t(words.select, { id: p.id }), checked: checked?.includes(p.id) ?? false,
+      onChange: (on: boolean) => setChecked(ids => on ? [...(ids ?? []), p.id] : (ids ?? []).filter(id => id !== p.id)),
     } : undefined;
     const row = parcelLine(p, { ...options, shop: true, check, href: shipmentPath(p.id) + context });
     const icon = <StateIcon shape={shapes[key]} label={t(words[key])} />;
@@ -111,7 +117,7 @@ function ListView() {
   }
 
   const groups: LineGroup[] = sections.map(({ key, items, startsClosed }) => ({
-    key, icon: <StateIcon shape={shapes[key]} />, title: t(words[key]), count: items.length,
+    key, icon: desktop && <StateIcon shape={shapes[key]} />, title: t(words[key]), count: items.length,
     startsClosed, lines: items.map(line),
   }));
   const filtered = !!query || filter !== "all";
@@ -126,16 +132,21 @@ function ListView() {
             {t(codes.length === 1 ? words.showQr : words.showCodes)}
           </Button>
         )}
+        {!desktop && editable.length > 1 && (
+          <Button variant="quiet" onClick={() => setChecked(selecting ? null : [])}>
+            {t(selecting ? common.cancel : words.choose)}
+          </Button>
+        )}
         {allowed("createParcel") && <NewParcelButton />}
       </>}
       bar={(filtered || parcels.length > 0) && <>
         {(query || parcels.length > 1) && (
-          <div className="w-full lg:order-last lg:ms-auto lg:w-72">
-            <SearchInput label={t(words.search)} placeholder={t(words.searchBy)} value={query}
+          <div className="min-w-0 flex-1 lg:order-last lg:ms-auto lg:w-72 lg:flex-none">
+            <SearchInput label={t(words.search)} placeholder={t(desktop ? words.searchBy : common.search)} value={query}
               onChange={event => filterBy(filter, westernDigits(event.currentTarget.value))} />
           </div>
         )}
-        <Chips<Filter> label={t(words.filter)} value={filter}
+        <ResponsiveFilter<Filter> label={t(words.filter)} value={filter}
           options={choices.map(value => ({ value, label: t(words[value]) }))}
           onChange={filterBy} />
       </>}>

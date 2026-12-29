@@ -65,7 +65,7 @@ export function frameNav(menu: WorkspaceMenu, lang: Lang) {
       href: "/dispatch?view=map", label: screens.map[lang], active: map, icon: <Icon name="map" play={false} />,
     });
   }
-  const shopTabs: Page[] = ["shopHome", "shipments", "newParcel", "payouts"];
+  const shopTabs: Page[] = ["shopHome", "shipments", "newParcel"];
   const priority: Page[] = shipments && menu.current?.href.startsWith("/shop") ? shopTabs
     : today ? ["route", "map", "exceptions", byLabel.has("money") ? "money" : "find"]
     : byLabel.has("stops") ? ["stops", "parcels", "shift"]

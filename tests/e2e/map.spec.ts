@@ -108,7 +108,7 @@ test("a driver, a town and a shop on the map open the same panels as the list", 
   await expect(page).toHaveURL(/view=map/);
 });
 
-test("the Today filters decide what the map shows", async ({ page }) => {
+test("the Today filters decide what the map shows", async ({ page, isMobile }) => {
   await start(page, "Hala");
   await openMap(page);
   await closeDrivers(page);
@@ -116,7 +116,13 @@ test("the Today filters decide what the map shows", async ({ page }) => {
   const chips = page.getByRole("group", { name: "Parcels" });
   await expect(button(map, /^Taffuh/)).toBeVisible();
 
-  await button(chips, /^Pickups \d+$/).click();
+  async function filter(value: string, label: RegExp) {
+    if (!isMobile) return button(chips, label).click();
+    await button(page, "Filter").click();
+    await page.getByRole("combobox", { name: "Parcels" }).selectOption(value);
+    await button(page, "Apply").click();
+  }
+  await filter("pickups", /^Pickups \d+$/);
   // Each pickup location of a shop is a marker of its own.
   await expect(button(map, /^Wasla Phone Accessories · \d+ parcels · Store/)).toBeVisible();
   await expect(button(map, /^Wasla Phone Accessories · 1 parcel · Warehouse/)).toBeVisible();
@@ -126,7 +132,7 @@ test("the Today filters decide what the map shows", async ({ page }) => {
 
   await expect(page).toHaveURL(/view=map/);
 
-  await button(chips, /^All \d+$/).click();
+  await filter("all", /^All \d+$/);
   await expect(button(map, /^Taffuh/)).toBeVisible();
 });
 

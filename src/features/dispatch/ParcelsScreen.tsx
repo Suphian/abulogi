@@ -6,6 +6,7 @@ import { useParcelOptions } from "@/components";
 import { parcelViews } from "@/domain/parcelViews";
 import { errorText, searchLocalizedParcels } from "@/i18n";
 import { Button, EmptyState, GroupedList, Menu, Notice, Row, Skeleton, Workspace } from "@/ui";
+import { useDesktop } from "@/ui/frame";
 import { Icon } from "@/ui/icons";
 import { useListPanel } from "./ListPanel";
 import { batch, readFilters } from "./parcels/filters";
@@ -20,6 +21,7 @@ export function ParcelsScreen() {
 function Search() {
   const { t, state, actor, allowed, say, now } = useDispatch();
   const router = useRouter();
+  const desktop = useDesktop();
   const { side, interaction, params } = useListPanel();
   const options = useParcelOptions();
   const { filters, limit } = useMemo(() => readFilters(params), [params]);
@@ -28,6 +30,7 @@ function Search() {
   const found = result.parcels;
   const lines = found.slice(0, limit).map(p => {
     const line = dispatchLine(p, { ...options, ...interaction(p.id) });
+    if (!desktop) return { ...line, note: <><bdi>{say(p.buyer.name)}</bdi> · <bdi>{t(p.buyer.locality)}</bdi></> };
     return { ...line, note: <>{t(s.buyer)} <bdi>{say(p.buyer.name)}</bdi> · {line.note}</> };
   });
   return (

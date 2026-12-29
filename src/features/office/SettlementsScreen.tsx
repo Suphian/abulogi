@@ -8,8 +8,10 @@ import {
 } from "@/domain";
 import { overdueByShop } from "@/domain/money";
 import { plural } from "@/i18n";
-import { Button, Chips, EmptyState, GroupedList, Ltr, StateIcon, type LineGroup } from "@/ui";
+import { Button, EmptyState, GroupedList, Ltr, StateIcon, type LineGroup } from "@/ui";
+import { useDesktop } from "@/ui/frame";
 import { Icon } from "@/ui/icons";
+import { ResponsiveFilter } from "@/ui/responsive-filter";
 import { change, Office, useAction, useOffice } from "./common";
 import { OfficeWorkspace as Workspace } from "./OfficeWorkspace";
 import { ParcelDetails } from "./ParcelDetails";
@@ -58,6 +60,7 @@ const clear = { shop: null, payout: null, reject: null, parcel: null, line: null
 function Settlements() {
   const { state, actor, allowed, params, panel, shops, t, self } = useOffice();
   const { tasks } = useWorkspaceMenu();
+  const desktop = useDesktop();
   const { submit, feedback, done } = useAction();
   const makeBatch = useBatchLine();
   const shopLines = useShopLines();
@@ -110,8 +113,9 @@ function Settlements() {
         {done && <Icon name="check" play />}{t(w.notify)}
       </Button> });
   }
-  return <Workspace title={t(w.settlements)} side={side}
-    bar={<Chips label={t(w.status)} value={status} options={options} onChange={status => change({ ...clear, status, review: null })} />}>
+  const filter = <ResponsiveFilter label={t(w.status)} value={status} options={options}
+    onChange={status => change({ ...clear, status, review: null })} />;
+  return <Workspace title={t(w.settlements)} side={side} actions={!desktop && filter} bar={desktop && filter}>
     {feedback}
     <GroupedList key={status} label={t(w.settlements)} groups={[...groups, ...history]} empty={<EmptyState
       title={t(status === "overdue" ? w.noOverdue : status === "ready" ? w.noReady : w.noPayouts)}

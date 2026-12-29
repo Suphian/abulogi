@@ -5,7 +5,7 @@ import { useActor, useAppState, useNow, usePackagePhotos } from "@/data";
 import { photoStorage } from "@/data/photoStorage";
 import { trackFor, type Parcel, type ParcelPhoto, type Text2 } from "@/domain";
 import { useLang } from "@/i18n";
-import { Dialog, IconButton, Ltr, Photo, PhotoPicker, Row, Stack, Text, Track } from "@/ui";
+import { Button, Dialog, IconButton, Ltr, Photo, PhotoPicker, Row, Stack, Text, Track } from "@/ui";
 import { Icon } from "@/ui/icons";
 import { When } from "./format";
 import { photoWords as w, stageNames } from "./PackagePhoto/strings";
@@ -119,8 +119,9 @@ export function PackagePhoto({ parcel, driver = false, stage, children }: {
 
 /** Merge private events into the same chronological rail. The public buyer
  * timeline never receives a photo, an author or a file id. */
-export function PackagePhotoTrack({ parcel }: { parcel: Parcel }) {
+export function PackagePhotoTrack({ parcel, compactTitle }: { parcel: Parcel; compactTitle?: string }) {
   const { lang, t } = useLang();
+  const [expanded, setExpanded] = useState(false);
   const now = useNow();
   const events = trackFor(useAppState(), useActor(), parcel.id);
   const photos = usePackagePhotos(parcel.id)?.events ?? [];
@@ -132,5 +133,20 @@ export function PackagePhotoTrack({ parcel }: { parcel: Parcel }) {
       return name ? { ...item, title: <>{item.title} · <bdi>{t(name)}</bdi></> } : item;
     }),
   }));
-  return <Track label={t(words.parcelTrack)} groups={groups} />;
+  if (!compactTitle) return <Track label={t(words.parcelTrack)} groups={groups} />;
+  // Keep the current event and the next move on screen, including their day labels.
+  const recent = groups.flatMap(group => {
+    if (group.key === "next") return [{ ...group, items: group.items.slice(0, 1) }];
+    return group.items.some(item => item.state === "current") ? [{ ...group, items: group.items.slice(-2) }] : [];
+  });
+  const more = groups.length !== recent.length || groups.some((group, i) => group.items.length !== recent[i].items.length);
+  return <>
+    <Row className="justify-between" gap={1}>
+      <Text as="h2" strong size="lead">{compactTitle}</Text>
+      {more && <Button variant="quiet" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+        {t(expanded ? words.recentTracking : words.fullTracking)}
+      </Button>}
+    </Row>
+    <Track label={t(words.parcelTrack)} groups={expanded ? groups : recent} />
+  </>;
 }

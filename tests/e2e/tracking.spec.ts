@@ -140,6 +140,9 @@ test("with the switch off nothing is sent, and the shop can send it itself later
   await page.goto("/shop/new");
   await expect(toggle).toBeChecked();
   await page.goto("/shop/shipments/" + id);
+  if (await page.evaluate(() => matchMedia("(width < 64rem)").matches)) {
+    await page.getByText("Share tracking", { exact: true }).click();
+  }
   const shown = (await numberOn(page).textContent())!;
   const address = new URL("/track/" + shown.replaceAll(" ", ""), page.url()).href;
   await expect(page.getByText("Pretend: sent by")).toHaveCount(0);
@@ -184,7 +187,10 @@ test("a wrong number, a cancelled parcel and a returned one each get a plain ans
   await expect(status(guest, "Finding a driver")).toBeVisible();
 
   await page.goto("/shop/shipments/" + id);
-  await button(page, "Cancel parcel").click();
+  if (await page.evaluate(() => matchMedia("(width < 64rem)").matches)) {
+    await button(page, "Parcel actions").click();
+    await page.getByRole("menuitem", { name: "Cancel parcel" }).click();
+  } else await button(page, "Cancel parcel").click();
   await field(page.getByRole("dialog"), "Reason").fill("Exchange");
   await button(page.getByRole("dialog"), "Cancel parcel").click();
   await expect(status(guest, "Cancelled")).toBeVisible();

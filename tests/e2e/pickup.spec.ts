@@ -73,6 +73,9 @@ test("a location added inside the form reaches dispatch and the driver, never th
   await expect(field(page, "Buyer name")).toHaveValue("Test Buyer");
   await expect(field(page, "Item price")).toHaveValue("150");
   const id = await create(page);
+  if (await page.evaluate(() => matchMedia("(width < 64rem)").matches)) {
+    await page.getByText("Share tracking", { exact: true }).click();
+  }
   const number = await page.getByRole("link", { name: trackingNumber }).innerText();
   await expect(chosen(page)).toHaveAccessibleName("Pick up from Home · Taffuh");
 
@@ -88,8 +91,11 @@ test("a location added inside the form reaches dispatch and the driver, never th
   await stop(page, id);
   // Two landmarks, each at its own end of the trip.
   await expect(fact(page, "Pick up from")).toHaveText(/^Home · Taffuh\s*Opposite the park$/);
-  await expect(fact(page, "Deliver to")).toHaveText(/^Hebron\s*Opposite the sample shop$/);
   await expect(page.getByRole("link", { name: "Navigate" })).toHaveAttribute("href", /destination=31\.5297%2C35\.0533/);
+  if (await page.evaluate(() => matchMedia("(width < 64rem)").matches)) {
+    await page.getByText("More actions", { exact: true }).click();
+  }
+  await expect(fact(page, "Deliver to")).toHaveText(/^Hebron\s*Opposite the sample shop$/);
   await expect(page.getByRole("link", { name: "Street View" }))
     .toHaveAttribute("href", /map_action=pano&viewpoint=31\.5297%2C35\.0533/);
 
@@ -129,6 +135,9 @@ test("both ends can be pinned for one parcel, and a pinned pickup joins the list
   }
   await create(page);
   await expect(chosen(page)).toHaveAccessibleName("Pick up from Pinned spot");
+  if (await page.evaluate(() => matchMedia("(width < 64rem)").matches)) {
+    await page.getByRole("main").locator("summary").first().click();
+  }
   await expect(page.getByRole("link", { name: "Open map" })).toHaveAttribute("href", /31\.5123%2C35\.0911/);
 
   await chosen(page).click();

@@ -45,7 +45,7 @@ export function SimulatedNote({ children }: { children?: ReactNode }) {
   return <Text as="p" tone="muted">{children ?? t(words.pretend)}</Text>;
 }
 
-export function Disclosure({ title, children, open }: { title: string; children: ReactNode; open?: boolean }) {
+export function Disclosure({ title, children, open }: { title: ReactNode; children: ReactNode; open?: boolean }) {
   return (
     <details open={open} onInvalidCapture={event => { event.currentTarget.open = true; }}>
       <summary className="min-h-11 py-3"><Text strong>{title}</Text></summary>

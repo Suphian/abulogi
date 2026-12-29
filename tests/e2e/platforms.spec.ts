@@ -46,14 +46,24 @@ test("find the COD order, and scan the merchant’s screen as the assigned drive
   const stop = page.getByRole("complementary", { name: "Stop details" })
     .or(page.getByRole("dialog", { name: "Stop details" }));
   await expect(stop.getByText(id, { exact: true })).toBeVisible();
+  if (await page.evaluate(() => matchMedia("(width < 64rem)").matches)) {
+    await expect(stop.getByText("TEST-BLUE", { exact: true })).toBeVisible();
+    await expect(stop.getByText("Ground floor, next to the juice shop")).toBeVisible();
+    await expect(stop.getByText("Sample Buyer")).toBeHidden();
+    await expect(stop.getByText("₪200", { exact: true })).toBeHidden();
+    await stop.getByText("More actions", { exact: true }).click();
+    await expect(stop.getByText("Sample Buyer")).toBeVisible();
+    await expect(stop.getByText("₪200", { exact: true })).toBeVisible();
+  }
   await expect(stop).toContainText("Sample Buyer");
   await expect(stop).toContainText("+970 56 900 0999");
   await expect(stop).toContainText("Ground floor, next to the juice shop");
-  await expect(stop).not.toContainText("Opposite the sample shop");
+  await expect(stop.getByText("Deliver to", { exact: true }).locator("+ dd")).toContainText("Opposite the sample shop");
   await expect(stop).toContainText("₪200");
   await expect(button(stop, "Show QR code")).toHaveCount(0);
   await expect(waiting).toBeVisible();
   await button(stop, "Picked up").click();
+  await expect(stop.getByText("₪200", { exact: true })).toBeVisible();
   await expect(waiting).toHaveCount(0);
   await expect(merchant.getByText("Picked up", { exact: true })).toBeVisible();
   await button(stop, "Show QR code").click();
@@ -72,7 +82,12 @@ test("find the COD order, and scan the merchant’s screen as the assigned drive
 test("a driver's trip preview has directions and leaves stop order untouched on close", async ({ page }) => {
   await offlineTiles(page);
   await start(page, "Karam");
-  await button(page, "Optimize stops").click();
+  if (await page.evaluate(() => matchMedia("(width < 64rem)").matches)) {
+    await button(page, "Trip options").click();
+    await expect(page.getByRole("menuitem", { name: "Location" })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: /Cash in hand/ })).toBeVisible();
+    await page.getByRole("menuitem", { name: "Optimize stops" }).click();
+  } else await button(page, "Optimize stops").click();
   const dialog = page.getByRole("dialog", { name: "Optimize stops" });
   await expect(dialog.getByText("Current stop order")).toBeVisible();
   await expect(button(dialog, "Use this order")).toHaveCount(0);

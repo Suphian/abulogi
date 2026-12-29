@@ -13,7 +13,8 @@ import { useShopNotices } from "@/data/shopNotices";
 import { MessageText } from "@/features/messages/MessageText";
 import { shipmentPath } from "@/features/shop/shop";
 import { PhoneLink } from "./links";
-import { Brand, Masthead, PhoneBrand } from "@/ui/identity";
+import { useDesktop } from "@/ui/frame";
+import { Brand, Masthead } from "@/ui/identity";
 import { Icon } from "@/ui/icons";
 import { WaitingScreen } from "@/features/sign-up/WaitingScreen";
 import { Commands } from "./Commands";
@@ -94,8 +95,8 @@ function MerchantTools({ children, onSearch }: {
   </div>;
 }
 
-function AccountMenu({ user, onSwitch, onReset, compact }: {
-  user: User; onSwitch: () => void; onReset: () => void; compact?: boolean;
+function AccountMenu({ user, onSwitch, onReset, compact, phone }: {
+  user: User; onSwitch: () => void; onReset: () => void; compact?: boolean; phone?: boolean;
 }) {
   const { t } = useLang();
   const themes = useThemeItems();
@@ -109,7 +110,7 @@ function AccountMenu({ user, onSwitch, onReset, compact }: {
       </Row>
     } items={[
       { key: "switch", title: t(words.switch), icon: <Icon name="switchUser" />, onChoose: onSwitch },
-      { key: "messages", title: t(screens.messages), icon: <Icon name="messages" />, onChoose: () => router.push("/messages") },
+      ...(phone ? [] : [{ key: "messages", title: t(screens.messages), icon: <Icon name="messages" />, onChoose: () => router.push("/messages") }]),
       { key: "features", title: t(screens.featureMap), icon: <Icon name="featureMap" />, onChoose: () => router.push("/features") },
       ...(compact ? [] : themes),
       { key: "reset", title: t(words.reset), icon: <Icon name="reset" />, danger: true, onChoose: onReset },
@@ -122,11 +123,13 @@ type Overlay = "search" | "people" | "reset" | "support" | { parcelId: string } 
 
 function LiveMessage({ message }: { message: Message }) {
   const { lang } = useLang();
-  return <MessageText message={message} language={lang} preview />;
+  const desktop = useDesktop();
+  return <MessageText message={message} language={lang} preview compact={!desktop} />;
 }
 
 function SignedIn({ user, path, children }: { user: User; path: string; children: ReactNode }) {
   const { lang, t } = useLang();
+  const desktop = useDesktop();
   const state = useAppState();
   const actor = useActor();
   const now = useNow();
@@ -149,10 +152,31 @@ function SignedIn({ user, path, children }: { user: User; path: string; children
   const [overlay, setOverlay] = useState<Overlay>(null);
   const close = () => setOverlay(null);
   const switchPerson = () => setOverlay("people");
-  const account = <AccountMenu user={user} compact={showTools} onSwitch={switchPerson} onReset={() => setOverlay("reset")} />;
-  const tools = showTools && <MerchantTools onSearch={() => setOverlay("search")}>
+  const account = <AccountMenu user={user} compact={desktop && showTools} phone={!desktop}
+    onSwitch={switchPerson} onReset={() => setOverlay("reset")} />;
+  const tools = desktop && showTools && <MerchantTools onSearch={() => setOverlay("search")}>
     {account}
   </MerchantTools>;
+  const shopSettings = menu.visible.find(page => page.label === "shopSettings");
+  const shop = menu.visible.some(page => page.label === "shipments");
+  const phoneFooter = <>
+    <div className="ui-nav-section">
+      <Link className="ui-nav-link" href={shop ? "/messages?chat=inbox" : "/messages"} aria-current={path === "/messages" ? "page" : undefined}>
+        <Icon name="messages" />{t(screens.messages)}
+      </Link>
+      {shopSettings && (
+        <Link className="ui-nav-link" href={shopSettings.href} aria-current={menu.current === shopSettings ? "page" : undefined}>
+          <Icon name="settings" />{t(screens.shopSettings)}
+        </Link>
+      )}
+      {shop && (
+        <button type="button" className="ui-nav-link" aria-haspopup="dialog" onClick={() => setOverlay("support")}>
+          <Icon name="call" />{t(words.customerSupport)}
+        </button>
+      )}
+    </div>
+    <Row className="justify-between pt-3" gap={1}>{account}<LanguageToggle /></Row>
+  </>;
   const parcel = overlay && typeof overlay === "object" ? parcelFor(state, actor, overlay.parcelId) : null;
 
   useEffect(() => {
@@ -175,13 +199,13 @@ function SignedIn({ user, path, children }: { user: User; path: string; children
         key={path}
         {...nav}
         brand={<><Brand label={t(words.app)} href={home} profile={profile} />{tools}</>}
-        banner={<PhoneBrand label={t(words.app)} href={home} profile={profile} action={tools || <LanguageToggle />} />}
-        moreLabel={t(words.more)}
+        banner={<Brand label={t(words.app)} href={home} profile={profile} />}
+        moreLabel={t(words.menu)}
         closeLabel={t(words.close)}
         skipLabel={t(words.skip)}
         search={tools ? undefined : { label: t(words.search), onOpen: () => setOverlay("search") }}
         back={back}
-        footer={tools ? (<>
+        footer={!desktop ? phoneFooter : tools ? (<>
           <div className="ui-route-divider" aria-hidden="true" />
           <button type="button" className="ui-support-card" aria-haspopup="dialog" onClick={() => setOverlay("support")}>
             <Image src="/abu-logi-support.png" width={80} height={80} alt="" />

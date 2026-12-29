@@ -46,8 +46,9 @@ test("a dispatcher's approved road hold and release leave the other stops alone"
   await expect(page.getByRole("group", { name: "Dura", exact: true })).toBeVisible();
 });
 
-test("dispatch reviews revised times before releasing a road hold", async ({ page }) => {
+test("dispatch reviews revised times before releasing a road hold", async ({ page, isMobile }) => {
   await start(page, "Hala");
+  if (isMobile) await button(page, "Morning briefing").click();
   await button(page, /^Road disruptions/).click();
   const area = page.getByRole("group", { name: "Hebron", exact: true });
   const review = page.getByRole("dialog", { name: "Hebron", exact: true });

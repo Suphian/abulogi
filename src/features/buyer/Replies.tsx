@@ -1,14 +1,17 @@
 import { useState, type FormEvent } from "react";
+import { Disclosure } from "@/components";
 import { useActor, useAppState, useNow, useRun } from "@/data";
 import { can, dayOf, type BuyerView, type DomainError } from "@/domain";
 import { errorText, formatDay, useLang, useStoredField } from "@/i18n";
 import { Button, DayInput, Dialog, Field, Notice, Row, Stack, Text, TextArea } from "@/ui";
+import { useDesktop } from "@/ui/frame";
 import { Icon } from "@/ui/icons";
 import { words } from "./strings";
 
 type Form = "directions" | "reschedule" | "refuse";
 
 export function Replies({ view }: { view: BuyerView }) {
+  const desktop = useDesktop();
   const { t, lang, say } = useLang();
   const state = useAppState();
   const actor = useActor();
@@ -20,6 +23,19 @@ export function Replies({ view }: { view: BuyerView }) {
   const requested = reply.state === "reschedule_requested";
   const confirmed = reply.state === "confirmed";
   const refused = reply.state === "refused";
+  const options = <>
+    <div className="grid gap-2 min-[390px]:grid-cols-2">
+      {can(state, actor, "buyerDirections") && (
+        <Button variant="secondary" onClick={() => setForm("directions")}>{t(words.directions)}</Button>
+      )}
+      {can(state, actor, "buyerReschedule") && (
+        <Button variant="secondary" onClick={() => setForm("reschedule")}>{t(words.reschedule)}</Button>
+      )}
+    </div>
+    {can(state, actor, "buyerRefuse") && (
+      <Button variant="quiet" onClick={() => setForm("refuse")}>{t(words.refuse)}</Button>
+    )}
+  </>;
 
   function confirm() {
     const result = run({ type: "buyerConfirm" });
@@ -57,17 +73,7 @@ export function Replies({ view }: { view: BuyerView }) {
               {t(requested ? words.keepTime : words.confirm)}
             </Button>
           )}
-          <div className="grid gap-2 min-[390px]:grid-cols-2">
-            {can(state, actor, "buyerDirections") && (
-              <Button variant="secondary" onClick={() => setForm("directions")}>{t(words.directions)}</Button>
-            )}
-            {can(state, actor, "buyerReschedule") && (
-              <Button variant="secondary" onClick={() => setForm("reschedule")}>{t(words.reschedule)}</Button>
-            )}
-          </div>
-          {can(state, actor, "buyerRefuse") && (
-            <Button variant="quiet" onClick={() => setForm("refuse")}>{t(words.refuse)}</Button>
-          )}
+          {desktop ? options : <Disclosure title={t(words.options)}>{options}</Disclosure>}
           {form && <ReplyForm form={form} view={view} close={() => setForm(undefined)} />}
         </>
       )}

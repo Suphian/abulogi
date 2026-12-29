@@ -13,6 +13,8 @@ export const visit = {
 } satisfies Record<string, Text2>;
 
 export const words = {
+  tripOptions: { en: "Trip options", ar: "خيارات الرحلة" },
+  moreActions: { en: "More actions", ar: "إجراءات أخرى" },
   photoParcel: { en: "Parcel for the photo", ar: "الطرد المراد تصويره" },
   stops: { en: "My stops", ar: "محطاتي" },
   parcels: { en: "Parcels", ar: "الطرود" },
@@ -36,6 +38,7 @@ export const words = {
   pickupDestination: { en: "Deliver to", ar: "التوصيل إلى" },
   dueAtDelivery: { en: "Due at delivery", ar: "المطلوب عند التسليم" },
   parcelSize: { en: "Size", ar: "حجم الطرد" },
+  invoice: { en: "Invoice", ar: "الفاتورة" },
   optimize: {"en":"Optimize stops","ar":"ترتيب المحطات"},
   estimate: {"en":"Estimated travel within delivery windows. Check roads and checkpoints before leaving.","ar":"تقدير ضمن مواعيد التسليم. تأكّد من الطرق والحواجز قبل الانطلاق."},
   distance: {"en":"{n} km estimated","ar":"المسافة المقدّرة {n} كم"},

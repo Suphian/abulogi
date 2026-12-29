@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { IconButton } from "./button";
 import { useModal } from "./dialog";
-import { PhoneSearch, useBack, useDesktop } from "./frame";
+import { useBack, useDesktop } from "./frame";
 import { Icon } from "./icons";
 import type { BackLink, WorkspaceProps } from "./types";
 
@@ -68,7 +68,6 @@ export function Workspace({ title, back, actions, bar, children, side, width = "
           {back && <BackArrow {...(known ?? back)} />}
           <h1>{title}</h1>
           {actions}
-          <PhoneSearch />
         </header>
         {bar != null && typeof bar !== "boolean" && <div className="ui-work-bar">{bar}</div>}
         <div className="ui-work-scroll" ref={list}>

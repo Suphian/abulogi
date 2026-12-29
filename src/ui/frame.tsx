@@ -5,6 +5,7 @@ import { createContext, useContext, useId, useSyncExternalStore, type ReactNode 
 import { IconButton } from "./button";
 import { OverflowNav } from "./overflow-nav";
 import { Icon } from "./icons";
+import { PhoneBrand } from "./identity";
 import type { AppFrameProps, NavItem, NavSection as Section } from "./types";
 
 const wide = "(min-width: 64rem)";
@@ -15,13 +16,6 @@ function subscribe(update: () => void) {
 }
 export function useDesktop() {
   return useSyncExternalStore(subscribe, () => window.matchMedia(wide).matches, () => true);
-}
-
-const Search = createContext<AppFrameProps["search"]>(undefined);
-export function PhoneSearch() {
-  const search = useContext(Search);
-  return search && <IconButton className="ui-phone-search" label={search.label}
-    icon={<Icon name="search" size={21} />} onClick={search.onOpen} />;
 }
 
 const Back = createContext<AppFrameProps["back"]>(undefined);
@@ -65,19 +59,19 @@ export function AppFrame(props: AppFrameProps | PreviousFrame) {
     footer: props.topActions, moreLabel: props.moreLabel ?? props.skipLabel,
     closeLabel: props.moreLabel ?? props.skipLabel,
   } : props;
-  const overflow = tabs.length > 5 || footer != null ||
-    sections.some(s => s.items.some(i => !tabs.some(tab => tab.href === i.href)));
-  const visible = tabs.slice(0, overflow ? 4 : 5);
+  const visible = tabs.length === 1 ? [] : tabs.slice(0, 5);
   const remaining = sections.map(section => ({
     ...section, items: section.items.filter(item => !visible.some(tab => tab.href === item.href)),
   }));
   const unlisted = tabs.slice(visible.length).filter(tab =>
     !remaining.some(section => section.items.some(item => item.href === tab.href)));
   if (unlisted.length) remaining.push({ key: "overflow", items: unlisted });
+  const overflow = footer != null || remaining.some(section => section.items.length);
+  const searchButton = search && <IconButton label={search.label} icon={<Icon name="search" />} onClick={search.onOpen} />;
   const brandBar = (
     <div className="ui-brand">
       {brand}
-      {search && <IconButton label={search.label} icon={<Icon name="search" />} onClick={search.onOpen} />}
+      {searchButton}
     </div>
   );
 
@@ -95,24 +89,23 @@ export function AppFrame(props: AppFrameProps | PreviousFrame) {
         {desktop && footer != null && <div className="ui-sidebar-footer">{footer}</div>}
       </aside>
       <div className="ui-frame-body">
-        {banner}
-        <Search.Provider value={search}>
-          <main className="ui-main" id={contentId} tabIndex={-1}>
-            {search && <div className="ui-fallback-search"><PhoneSearch /></div>}
-            <Back.Provider value={back}>{children}</Back.Provider>
-          </main>
-        </Search.Provider>
-      </div>
-      {(visible.length > 0 || overflow) && (
-        <nav className="ui-bottom">
-          {visible.map(item => <NavLink key={item.href} {...item} />)}
+        <PhoneBrand brand={banner ?? brand}>
+          {searchButton}
           {overflow && !desktop && (
-            <OverflowNav label={moreLabel} accessibleName={moreLabel} closeLabel={closeLabel}
+            <OverflowNav label={moreLabel} closeLabel={closeLabel}
               active={remaining.some(s => s.items.some(item => item.active))}>
               {remaining.map(section => <NavSection {...section} key={section.key} />)}
               {footer != null && <div className="ui-sidebar-footer">{footer}</div>}
             </OverflowNav>
           )}
+        </PhoneBrand>
+        <main className="ui-main" id={contentId} tabIndex={-1}>
+          <Back.Provider value={back}>{children}</Back.Provider>
+        </main>
+      </div>
+      {visible.length > 0 && (
+        <nav className="ui-bottom">
+          {visible.map(item => <NavLink key={item.href} {...item} />)}
         </nav>
       )}
     </div>

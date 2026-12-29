@@ -2,9 +2,11 @@
 
 import { screens } from "@/components/strings";
 import { useLang } from "@/i18n";
-import { List, ListRow, Workspace } from "@/ui";
-import { Sales } from "./Business";
-import { words } from "./strings";
+import { Button, List, ListRow, Workspace } from "@/ui";
+import { useDesktop } from "@/ui/frame";
+import { BusinessDialog, Sales } from "./Business";
+import { changeParams } from "./panels";
+import { business, words } from "./strings";
 
 export function ServicesScreen() {
   const { t } = useLang();
@@ -19,7 +21,14 @@ export function ServicesScreen() {
 
 export function ReportsScreen() {
   const { t } = useLang();
-  return <Workspace width="reading" title={t(screens.shopReports)}><Sales /></Workspace>;
+  const desktop = useDesktop();
+  return <Workspace width="reading" title={t(screens.shopReports)} actions={!desktop &&
+    <Button variant="quiet" aria-haspopup="dialog" onClick={() => changeParams({ tool: "cod" })}>
+      {t(business.cod)}
+    </Button>}>
+    <Sales />
+    <BusinessDialog />
+  </Workspace>;
 }
 
 export { Customers as CustomersScreen } from "./Customers";

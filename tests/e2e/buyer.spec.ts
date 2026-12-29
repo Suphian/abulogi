@@ -26,10 +26,18 @@ test("a customer confirms availability and requests a new day from the tracking 
   await expect(summary.getByText("₪120", { exact: true })).toBeVisible();
   await expect(page.getByText("Wasla Phone Accessories", { exact: true })).toBeVisible();
   await expect(page.getByRole("main")).not.toContainText("Power bank");
-  await page.getByRole("link", { name: "Track parcel" }).click();
+  const phone = await page.evaluate(() => matchMedia("(width < 64rem)").matches);
+  const tracking = page.getByRole("link", { name: "Track parcel" });
+  if (phone) {
+    await expect(tracking).toHaveCount(0);
+    await expect(button(page, "Reschedule delivery")).toBeHidden();
+    await expect(button(page, "Refuse delivery")).toBeHidden();
+    await expect(page.getByText("Payment details", { exact: true })).toBeVisible();
+  } else await tracking.click();
   await expect(page.getByRole("list", { name: "Where the parcel is" })).toBeVisible();
   await button(page, "Confirm availability").click();
   await expect(page.getByText("Availability confirmed")).toBeVisible();
+  if (phone) await page.getByText("Delivery options", { exact: true }).click();
   await button(page, "Reschedule delivery").click();
   const dialog = page.getByRole("dialog", { name: "Reschedule delivery" });
   await expect(dialog.getByLabel("Preferred day")).toHaveAttribute("min", "2026-12-27");

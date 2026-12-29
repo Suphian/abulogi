@@ -3,8 +3,10 @@
 import { Money } from "@/components";
 import { dayOf, ownerReport, type FailureReason } from "@/domain";
 import { failureReason, formatDay } from "@/i18n";
-import { BarList, Button, Chips, DataTable, Divider, EmptyState, Ltr, Progress, Row, Section, Stack, Text, Workspace } from "@/ui";
+import { BarList, Button, DataTable, Divider, EmptyState, IconButton, Ltr, Progress, Row, Section, Stack, Text, Workspace } from "@/ui";
+import { useDesktop } from "@/ui/frame";
 import { Icon } from "@/ui/icons";
+import { ResponsiveFilter } from "@/ui/responsive-filter";
 import { change, Disclosure, download, Missing, Office, useOffice } from "./common";
 import { csv, startDay } from "./helpers";
 import { w } from "./strings";
@@ -15,6 +17,7 @@ export function ReportsScreen() {
 
 function Reports() {
   const { t, lang, state, actor, params, now } = useOffice();
+  const desktop = useDesktop();
   const range = params.get("days") ?? "7";
   const to = dayOf(now);
   const from = startDay(to, ["1", "7", "30"].includes(range) ? Number(range) : 7);
@@ -47,8 +50,10 @@ function Reports() {
     ]));
   }
   return <Workspace title={t(w.reports)}
-    actions={<Button variant="secondary" icon={<Icon name="download" />} onClick={exportReport}>{t(w.csv)}</Button>}
-    bar={<><Chips value={range} label={t(w.date)} onChange={days => change({ days })}
+    actions={desktop
+      ? <Button variant="secondary" icon={<Icon name="download" />} onClick={exportReport}>{t(w.csv)}</Button>
+      : <IconButton label={t(w.csv)} icon={<Icon name="download" />} onClick={exportReport} />}
+    bar={<><ResponsiveFilter value={range} label={t(w.date)} onChange={days => change({ days })}
       options={[{ value: "1", label: t(w.today) }, { value: "7", label: t(w.lastWeek) }, { value: "30", label: t(w.lastMonth) }]} />
       <Text tone="muted" className="ms-auto">{from === to ? formatDay(to, lang) : [formatDay(from, lang), formatDay(to, lang)].join(t(w.separator))}</Text></>}>
     {!active && <EmptyState title={t(w.noActivity)} />}
@@ -65,7 +70,7 @@ function Reports() {
       </div>}
       <div key={range}>
         <Divider />
-        <Disclosure title={t(w.customerService)} open={!!(ratings || complaints || supportRequests)}>
+        <Disclosure title={t(w.customerService)} open={!!(complaints || supportRequests || (desktop && ratings))}>
           <Stack gap={2}>{service.map(key => <Row key={key} className="justify-between">
             <Text tone="muted">{t(w[key])}</Text><Text strong>{measures[key]}</Text>
           </Row>)}</Stack>
@@ -79,7 +84,7 @@ function Reports() {
           </Stack>
         </Disclosure>
         <Divider />
-        <Disclosure title={t(w.earningsByArea)} open>
+        <Disclosure title={t(w.earningsByArea)} open={desktop}>
           <DataTable rows={byArea} label={t(w.earningsByArea)} rowKey={a => a.area.id}
             empty={<EmptyState title={t(w.noAreas)} />}
             columns={[

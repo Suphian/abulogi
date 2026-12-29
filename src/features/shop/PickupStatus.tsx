@@ -25,7 +25,7 @@ export function PickupTime({ parcel, compact }: { parcel: Parcel; compact?: bool
   return compact ? <Ltr>{formatTime(parcel.pickupAt, lang)}</Ltr> : <When at={parcel.pickupAt} />;
 }
 
-export function PickupStatus({ parcel, board }: { parcel: Parcel; board: BoardStatus }) {
+export function PickupStatus({ parcel, board, compact }: { parcel: Parcel; board: BoardStatus; compact?: boolean }) {
   const { t } = useLang();
   const cancelled = board.state === "finding" && parcel.history.some(e =>
     (e.type === "pickup_cancelled" || e.type === "unassigned") && e.at === board.since);
@@ -33,22 +33,22 @@ export function PickupStatus({ parcel, board }: { parcel: Parcel; board: BoardSt
     <Stack gap={2}>
       {cancelled && <Text>{t(words.lookingAgain)}</Text>}
       <Row gap={2} className="justify-between">
-        <Text strong><BoardInfo board={board} /></Text>
+        <Text strong={!compact} tone={compact && board.state !== "accepted" ? "muted" : "ink"}><BoardInfo board={board} /></Text>
         {(board.state === "accepted" || parcel.pickupAt) && <PickupTime parcel={parcel} />}
       </Row>
-      <Row gap={3}>
+      {(!compact || board.raiseToAgorot != null) && <Row gap={3}>
         <Text tone="muted">{t(words.feeAgorot)} <Money agorot={parcel.feeAgorot} /></Text>
-        <Text>{t(words.door)} <Money agorot={parcel.amountDueAgorot} /></Text>
-      </Row>
+        {!compact && <Text>{t(words.door)} <Money agorot={parcel.amountDueAgorot} /></Text>}
+      </Row>}
       {board.state === "no_takers" && board.raiseToAgorot !== undefined && (
-        <RaiseFee parcel={parcel} suggestion={board.raiseToAgorot} />
+        <RaiseFee parcel={parcel} suggestion={board.raiseToAgorot} compact={compact} />
       )}
     </Stack>
   );
 }
 
-export function RaiseFee({ parcel, suggestion, onRaised }: {
-  parcel: Parcel; suggestion: Agorot; onRaised?: () => void;
+export function RaiseFee({ parcel, suggestion, onRaised, compact }: {
+  parcel: Parcel; suggestion: Agorot; onRaised?: () => void; compact?: boolean;
 }) {
   const { t } = useLang();
   const { state, allowed } = useShop();
@@ -65,7 +65,7 @@ export function RaiseFee({ parcel, suggestion, onRaised }: {
       }}>
         {t(words.raise)} <Money agorot={suggestion} />
       </Button>
-      <Text strong>{t(words.newTotal)} <Money agorot={preview.amountDueAgorot} /></Text>
+      <Text strong={!compact}>{t(compact ? words.updatedTotal : words.newTotal)} <Money agorot={preview.amountDueAgorot} /></Text>
     </Row>
   );
 }

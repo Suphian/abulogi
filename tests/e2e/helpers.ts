@@ -54,12 +54,24 @@ export function field(scope: Page | Locator, name: string) {
   return scope.getByRole("textbox", { name, exact: true }).or(scope.getByRole("combobox", { name, exact: true }));
 }
 
+const menuName = /^(Menu|القائمة)$/;
+
+export async function openPhoneMenu(page: Page) {
+  await button(page.locator(".ui-phone-brand"), menuName).click();
+  const menu = page.getByRole("dialog", { name: menuName });
+  await expect(menu).toBeVisible();
+  return menu;
+}
+
 export async function chooseLanguage(page: Page, language: Language) {
   const toggle = language === "ar" ? "العربية" : "English";
   const other = language === "ar" ? "English" : "العربية";
-  await expect(button(page, /^(English|العربية)$/)).toBeVisible();
+  const menu = button(page.locator(".ui-phone-brand"), menuName);
+  await expect(button(page, /^(English|العربية)$/).or(menu)).toBeVisible();
+  const sheet = await menu.isVisible() ? await openPhoneMenu(page) : null;
   if (await button(page, toggle).isVisible()) await button(page, toggle).click();
   await expect(button(page, other)).toBeVisible();
+  if (sheet) await button(sheet, /^(Close|إغلاق)$/).click();
 }
 
 async function choosePerson(page: Page, scope: Locator, person: Person, language: Language) {

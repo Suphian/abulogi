@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { buyerLink, offlineTiles, start } from "./helpers";
+import { buyerLink, offlineTiles, openPhoneMenu, start } from "./helpers";
 
 async function send(page: Page, text: string) {
   await page.getByRole("textbox", { name: "Write a message" }).fill(text);
@@ -11,7 +11,11 @@ test("merchant and dispatch exchange support replies across tabs", async ({ page
   test.setTimeout(60000);
   await start(page, "Sameer");
   const messages = page.locator(".ui-brand-tools:visible").getByRole("button", { name: "Messages" });
-  if (await page.evaluate(() => matchMedia("(hover: hover)").matches)) {
+  if (await page.locator(".ui-phone-brand").isVisible()) {
+    const menu = await openPhoneMenu(page);
+    await menu.getByRole("link", { name: "Messages" }).click();
+    await page.getByRole("link", { name: "Customer support" }).click();
+  } else if (await page.evaluate(() => matchMedia("(hover: hover)").matches)) {
     await messages.hover();
     await page.getByRole("link", { name: "Customer support" }).click();
   } else {

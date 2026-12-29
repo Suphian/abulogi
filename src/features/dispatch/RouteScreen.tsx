@@ -65,6 +65,7 @@ function BoardList({ board, data }: {
   const desktop = useDesktop();
   const wide = useSyncExternalStore(watchWidth, () => window.matchMedia(roomForRun).matches, () => true);
   const [checked, setChecked] = useState<string[]>([]);
+  const [selecting, setSelecting] = useState(false);
   const [popup, setPopup] = useState<Popup>();
   const area = params.get("area"), shop = params.get("shop"), courier = params.get("courier");
   const map = params.get("view") === "map";
@@ -93,7 +94,7 @@ function BoardList({ board, data }: {
   const places = useDayPlaces(listed);
   const side = useBoardSide(board, places, wide, data);
   const compact = desktop && !!side.panel && !wide;
-  const quickFilters = (desktop && !compact) || chip === "late" || chip === "free" ? choices
+  const quickFilters = !compact || chip === "late" || chip === "free" ? choices
     : choices.filter(({ value }) => value !== "late" && value !== "free");
   const selected = map ? [] : listed.filter(p => checked.includes(p.id) && assignmentTarget(p));
   const planning = params.get("panel") === "plan" && allowed("applyPlan");
@@ -106,9 +107,11 @@ function BoardList({ board, data }: {
     navigate({ ...changes, ...viewParams(map, changes.chip), ...nothingChosen });
   }
   function close() { setPopup(undefined); }
-  function saved() { close(); setChecked([]); }
+  function saved() { close(); setChecked([]); setSelecting(false); }
   const changeDay = (value: string) => navigate({ day: value, parcel: null });
   const menu = [
+    ...(!desktop && !map && !selecting && allowed("assignParcels") && listed.some(assignmentTarget)
+      ? [{ key: "select", title: t(s.selectParcels), onChoose: () => setSelecting(true) }] : []),
     { key: "areas", title: t(s.areas), onChoose: areas },
     { key: "drivers", title: t(s.drivers), onChoose: selectDriver },
     ...(allowed("createParcel") ? [{ key: "new", title: t(s.newParcel), onChoose: () => router.push("/shop/new") }] : []),
@@ -136,21 +139,30 @@ function BoardList({ board, data }: {
             {t(s.assign)}{selected.length > 0 && <span aria-hidden>{selected.length}</span>}
           </Button>}
       </>}
-      bar={!selected.length ? <>
-        {(!desktop || compact) && <div className="flex w-full justify-center">{switcher}</div>}
+      bar={!selected.length && (desktop || !selecting || map) ? !desktop ? (
+        <Row gap={1} className="w-full justify-between">
+          {switcher}
+          <Row gap={1}>
+            {day === today && <BriefingBar compact />}
+            <Button variant="quiet" icon={<Icon name="settings" />} aria-label={t(s.filter)}
+              onClick={() => setPopup("filter")}>{filterCount + Number(chip !== "all") || null}</Button>
+          </Row>
+        </Row>
+      ) : <>
+        {compact && <div className="flex w-full justify-center">{switcher}</div>}
         <div className="flex w-full items-start justify-between gap-2">
           <Chips label={t(s.parcels)} value={chip} onChange={value => filter({ chip: value })} options={quickFilters} />
-          <div className="-me-3 shrink-0 lg:me-0">
-            {desktop ? <Button variant="secondary" onClick={() => setPopup("filter")}>
+          <div className="shrink-0">
+            <Button variant="secondary" onClick={() => setPopup("filter")}>
               {t(s.filter)}{filterCount || null}
-            </Button> : <Button variant="quiet" icon={<Icon name="settings" />} aria-label={t(s.filter)}
-              onClick={() => setPopup("filter")}>{filterCount || null}</Button>}
+            </Button>
           </div>
         </div>
         {day === today && <BriefingBar />}
       </> : <Row gap={1} className="w-full">
           <Text strong>{t(s.selected)} {selected.length}</Text>
-          <IconButton className="ms-auto" label={t(s.clearSelection)} icon={<Icon name="close" />} onClick={() => setChecked([])} />
+          <IconButton className="ms-auto" label={t(s.clearSelection)} icon={<Icon name="close" />}
+            onClick={() => { setChecked([]); setSelecting(false); }} />
         </Row>}
       side={side.panel}>
       {map ? (places.length || board.runs.some(run => run.position) ? (
@@ -175,7 +187,7 @@ function BoardList({ board, data }: {
             const line = dispatchLine(p, {
               ...options, late: late.has(p.id), selected: side.selected === p.id,
               onSelect: () => choose({ parcel: p.id }),
-              check: canAssign ? {
+              check: canAssign && (desktop || selecting) ? {
                 label: t(s.select, { id: p.id }), checked: checked.includes(p.id),
                 onChange: yes => {
                   if (planning) navigate({ panel: null }, true);
@@ -184,6 +196,7 @@ function BoardList({ board, data }: {
               } : undefined,
             });
             if (compact) line.end = undefined;
+            if (!desktop) line.icon = undefined;
             if (!desktop && (group.key === "confirmed" || group.key === "finding")) {
               const shop = group.key === "finding";
               const name = shop ? options.shops?.find(item => item.id === p.shopId)?.name

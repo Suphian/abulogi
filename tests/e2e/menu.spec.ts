@@ -22,7 +22,8 @@ for (const lang of ["en", "ar"] as const) {
       }
     }
     await checkAction();
-    await expect(page.locator('.ui-overview button[aria-haspopup="dialog"]')).toHaveCount(2);
+    await expect(page.locator('.ui-overview button[aria-haspopup="dialog"]')).toHaveCount(isMobile ? 0 : 2);
+    if (isMobile) await expect(container.getByRole("link")).toHaveCount(3);
     await page.goto("/shop/shipments");
     await checkAction();
     await page.getByRole("searchbox").fill("no-such-shipment");

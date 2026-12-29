@@ -10,8 +10,8 @@ export function Brand({ label, href, profile }: BrandProps) {
   return profile ? <span className="ui-profile-brand">{brand}<span className="ui-brand-role">{profile}</span></span> : brand;
 }
 
-export function PhoneBrand({ action, ...brand }: BrandProps & { action: ReactNode }) {
-  return <div className="ui-phone-brand"><Brand {...brand} />{action}</div>;
+export function PhoneBrand({ brand, children }: { brand: ReactNode; children: ReactNode }) {
+  return <header className="ui-phone-brand">{brand}<div className="ui-phone-tools">{children}</div></header>;
 }
 
 interface MastheadProps {

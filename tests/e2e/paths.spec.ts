@@ -53,6 +53,10 @@ test("a driver confirms cancellation and an old dialog cannot cancel the replace
   await button(office, "Cancel pickup").click();
   const original = office.getByRole("dialog");
   await expect(original).toBeVisible();
+  if (await page.evaluate(() => matchMedia("(width < 64rem)").matches)) {
+    await expect(button(page, "Cancel pickup")).toBeHidden();
+    await page.getByText("More actions", { exact: true }).click();
+  }
   await button(page, "Cancel pickup").click();
   const dialog = page.getByRole("dialog", { name: "Cancel pickup?" });
   await button(dialog, "Keep pickup").click();
@@ -217,6 +221,9 @@ test("the buyer refuses on the private page and dispatch sees the hold", async (
   const buyer = await context.newPage();
   await buyer.goto(link);
   await expect(buyer.getByRole("main")).toContainText("Wasla Phone Accessories");
+  if (await buyer.evaluate(() => matchMedia("(width < 64rem)").matches)) {
+    await buyer.getByText("Delivery options", { exact: true }).click();
+  }
   await button(buyer, "Refuse delivery").click();
   await field(buyer, "Reason").fill("Ordered by mistake");
   await button(buyer, "Confirm refusal").click();

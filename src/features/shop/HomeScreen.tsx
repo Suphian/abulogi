@@ -1,6 +1,6 @@
 "use client";
 
-import { Business } from "./Business";
+import { Business, BusinessDialog } from "./Business";
 import Link from "next/link";
 import { Money, ShopStatusPill } from "@/components";
 import { screens } from "@/components/strings";
@@ -9,6 +9,7 @@ import { boardStatusFor, dayOf, parcelsFor, shopsFor, shopTotals } from "@/domai
 import { hasPayoutAccount } from "@/domain/signup";
 import { useLang } from "@/i18n";
 import { BarList, Ltr, Text, Workspace } from "@/ui";
+import { useDesktop } from "@/ui/frame";
 import { Icon } from "@/ui/icons";
 import { NewParcelButton } from "./NewParcelButton";
 import { filterHref, shipmentSections, type Filter } from "./presentation";
@@ -18,6 +19,7 @@ import { words } from "./strings";
 export function HomeScreen() {
   const { state, actor, shopId, allowed } = useShop();
   const { t } = useLang();
+  const desktop = useDesktop();
   const now = useNow();
   const shop = shopsFor(state, actor).find(s => s.id === shopId);
   const totals = shop && shopTotals(state, actor, shop.id, now);
@@ -29,15 +31,50 @@ export function HomeScreen() {
   const waiting = rows("waiting");
   const moving = rows("moving");
   const attention = rows("problem");
-  const today = dayOf(now);
-  const delivered = rows("delivered").filter(p => p.deliveredAt && dayOf(new Date(p.deliveredAt)) === today);
   const metrics = [
     [words.pendingPickup, "parcel", waiting.length, filterHref("waiting", "")],
     [words.transit, "truck", moving.length, filterHref("moving", "")],
-    [words.problem, "exceptions", attention.length, filterHref("problem", "")],
+    ...(desktop ? [[words.problem, "exceptions", attention.length, filterHref("problem", "")] as const] : []),
     [words.returns, "returns", rows("returns").length, filterHref("returns", "")],
     [words.expected, "wallet", totals ? <Money key="amount" agorot={totals.owedAgorot} /> : null, "/shop/payouts"],
   ] as const;
+  const issues = attention.slice(0, 3).map(p => (
+    <Link key={p.id} className="ui-summary-item" href={shipmentPath(p.id)}>
+      {desktop && <Icon name="exceptions" />}
+      <span><Ltr>{p.id}</Ltr> · <bdi>{t(p.buyer.locality)}</bdi></span>
+      <ShopStatusPill parcel={p} board={boards.get(p.id)} />
+      <Icon name="forward" />
+    </Link>
+  ));
+
+  if (!desktop) return (
+    <Workspace title={t(screens.shopHome)} actions={shop &&
+      <Text tone="muted" size="small" className="max-w-1/2"><bdi>{t(shop.name)}</bdi></Text>}>
+      {shop && <BusinessDialog />}
+      <div className="ui-overview ui-phone-overview">
+        {attention.length > 0 && <section>
+          <h2><Link href={filterHref("problem", "")}>
+            {t(words.problem)} <span>{attention.length}</span><Icon name="forward" />
+          </Link></h2>
+          {issues}
+        </section>}
+        {parcels.length ? <section>
+          <h2><Link href="/shop/shipments">{t(words.allShipments)}<Icon name="forward" /></Link></h2>
+          {metrics.map(([label, , amount, href]) => (
+            <Link key={href} href={href}>
+              <span>{t(label)}
+                {href === "/shop/payouts" && needsBank && <Text className="block" tone="warn" size="small">{t(words.addBank)}</Text>}
+              </span>
+              <strong>{amount}</strong>
+            </Link>
+          ))}
+        </section> : <Text tone="muted">{t(words.empty)}</Text>}
+      </div>
+    </Workspace>
+  );
+
+  const today = dayOf(now);
+  const delivered = rows("delivered").filter(p => p.deliveredAt && dayOf(new Date(p.deliveredAt)) === today);
   const bars = [
     [words.finding, waiting.filter(p => p.status === "submitted").length],
     [words.pickup, waiting.filter(p => p.status === "confirmed").length],
@@ -70,14 +107,7 @@ export function HomeScreen() {
                 <Icon name="wallet" /><span>{t(words.addBank)}</span><Icon name="forward" />
               </Link>
             )}
-            {attention.slice(0, 3).map(p => (
-              <Link key={p.id} className="ui-summary-item" href={shipmentPath(p.id)}>
-                <Icon name="exceptions" />
-                <span><Ltr>{p.id}</Ltr> · <bdi>{t(p.buyer.locality)}</bdi></span>
-                <ShopStatusPill parcel={p} board={boards.get(p.id)} />
-                <Icon name="forward" />
-              </Link>
-            ))}
+            {issues}
           </section>
           <section>
             <h2>{t(words.statusChart)}</h2>

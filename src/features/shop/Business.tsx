@@ -1,12 +1,14 @@
 import { redirect, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
-import { Money } from "@/components";
+import { Disclosure, Money } from "@/components";
 import { useNow } from "@/data";
 import { dayOf } from "@/domain";
 import { codFor, salesCsv, salesFor } from "@/domain/merchant";
 import { formatDay, useLang } from "@/i18n";
-import { BarList, Button, DayInput, Dialog, Facts, Field, Grid, Ltr, Row, Stack, Text } from "@/ui";
+import { BarList, Button, DayInput, Dialog, Facts, Field, Grid, IconButton, Ltr, Row, Stack, Text } from "@/ui";
+import { useDesktop } from "@/ui/frame";
 import { Icon } from "@/ui/icons";
+import { ResponsiveFilter } from "@/ui/responsive-filter";
 import { downloadCsv } from "./download";
 import { changeParams } from "./panels";
 import { shipmentPath, useShop } from "./shop";
@@ -21,11 +23,15 @@ export function Business({ name }: { name: string }) {
         <Button key={tool} variant="secondary" icon={<Icon name={icon} />} aria-haspopup="dialog"
           onClick={() => changeParams({ tool })}>{t(b[tool])}</Button>)}
     </Row>
-    <Suspense fallback={null}><BusinessDialog /></Suspense>
+    <BusinessDialog />
   </Row>;
 }
 
-function BusinessDialog() {
+export function BusinessDialog() {
+  return <Suspense fallback={null}><ActiveTool /></Suspense>;
+}
+
+function ActiveTool() {
   const { t } = useLang();
   const tool = useSearchParams().get("tool");
   if (tool === "inventory") redirect("/shop/shipments");
@@ -61,18 +67,37 @@ function Balances() {
 export function Sales() {
   const { state, actor } = useShop();
   const { t, lang } = useLang();
+  const desktop = useDesktop();
   const today = dayOf(useNow());
-  const [period, setPeriod] = useState<"today" | "month" | "all" | "range">("all");
+  const periods = ["today", "month", "all", "range"] as const;
+  const [period, setPeriod] = useState<typeof periods[number]>("all");
   const [from, setFrom] = useState(today.slice(0, 8) + "01");
   const [to, setTo] = useState(today);
   const invalid = period === "range" && from && to && from > to;
   const since = period === "range" ? from : period === "today" ? today : period === "month" ? today.slice(0, 7) : "";
   const report = salesFor(state, actor, since, period === "range" ? to : today);
+  const net = { key: "net", label: t(words.receive), value: <Text strong><Money agorot={report.net} /></Text> };
+  const breakdown = <Facts items={[
+    ...(["paid", "refunds", "waived", "balance"] as const).map(key =>
+      ({ key, label: t(b[key]), value: <Money agorot={report[key]} /> })),
+    { key: "afterRefunds", label: t(b.net), value: <Money agorot={report.paid - report.refunds} /> },
+    { key: "driver", label: t(words.driverShare), value: <Money agorot={report.driverFees} /> },
+    { key: "service", label: t(words.service), value: <Money agorot={report.serviceFees} /> },
+    ...(desktop ? [net] : []),
+  ]} />;
+  const daily = <BarList items={report.days.map(([day, value]) => ({ label: formatDay(day, lang), value, display: value }))} />;
+  const download = () => downloadCsv(salesCsv(report), "AbuLogi-sales.csv");
   return <Stack className="ui-sales">
-    <Text tone="muted">{t(b.note)}</Text>
-    <Row gap={1} className="ui-sales-period">{(["today", "month", "all", "range"] as const).map(key =>
-      <Button key={key} variant={period === key ? "primary" : "quiet"} aria-pressed={period === key}
-        onClick={() => setPeriod(key)}>{t(b[key])}</Button>)}</Row>
+    {desktop ? <>
+      <Text tone="muted">{t(b.note)}</Text>
+      <Row gap={1} className="ui-sales-period">{periods.map(key =>
+        <Button key={key} variant={period === key ? "primary" : "quiet"} aria-pressed={period === key}
+          onClick={() => setPeriod(key)}>{t(b[key])}</Button>)}</Row>
+    </> : <Row className="justify-between">
+      <Text tone="muted">{t(b.note)}</Text>
+      <ResponsiveFilter label={t(b.note)} value={period} onChange={setPeriod}
+        options={periods.map(value => ({ value, label: t(b[value]) }))} />
+    </Row>}
     {period === "range" && <Grid gap={2} min={155} className="items-start">
       <Field label={t(b.from)}><DayInput value={from} onChange={e => setFrom(e.target.value)} /></Field>
       <Field label={t(b.to)} error={invalid && t(b.invalidRange)}>
@@ -88,24 +113,18 @@ export function Sales() {
         { key: "prepaid", label: t(b.prepaid), value: report.prepaid },
         ...(report.missingValues ? [{ key: "missing", label: t(b.missingValues), value: report.missingValues }] : []),
         { key: "prepaidTotal", label: t(b.prepaidTotal), value: <Money agorot={report.prepaidTotal} /> },
+        ...(!desktop ? [net] : []),
       ]} />
-      <Facts items={[
-        ...(["paid", "refunds", "waived", "balance"] as const).map(key =>
-          ({ key, label: t(b[key]), value: <Money agorot={report[key]} /> })),
-        { key: "afterRefunds", label: t(b.net), value: <Money agorot={report.paid - report.refunds} /> },
-        { key: "driver", label: t(words.driverShare), value: <Money agorot={report.driverFees} /> },
-        { key: "service", label: t(words.service), value: <Money agorot={report.serviceFees} /> },
-        { key: "net", label: t(words.receive), value: <Text strong><Money agorot={report.net} /></Text> },
-      ]} />
+      {desktop ? breakdown : <Disclosure title={t(words.payments)}>{breakdown}</Disclosure>}
+      {!desktop && report.count > 0 && <Disclosure title={t(b.daily)}>{daily}</Disclosure>}
       <Row gap={2} className="justify-between">
-        <Text className="flex-1" size="small" tone="muted">{t(b.payoutNote)}</Text>
+        {desktop && <Text className="flex-1" size="small" tone="muted">{t(b.payoutNote)}</Text>}
         <Button variant="quiet" href="/shop/payouts" icon={<Icon name="wallet" />}>{t(b.payouts)}</Button>
+        {!desktop && report.count > 0 && <IconButton icon={<Icon name="download" />} label={t(b.download)} onClick={download} />}
       </Row>
-      {report.count > 0 && <>
-        <Button variant="secondary" icon={<Icon name="download" />}
-          onClick={() => downloadCsv(salesCsv(report), "AbuLogi-sales.csv")}>{t(b.download)}</Button>
-        <Text strong>{t(b.daily)}</Text>
-        <BarList items={report.days.map(([day, value]) => ({ label: formatDay(day, lang), value, display: value }))} />
+      {desktop && report.count > 0 && <>
+        <Button variant="secondary" icon={<Icon name="download" />} onClick={download}>{t(b.download)}</Button>
+        <Text strong>{t(b.daily)}</Text>{daily}
       </>}
     </>}
   </Stack>;

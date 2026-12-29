@@ -155,13 +155,12 @@
 .ui-chips > button[aria-pressed="true"]::before { border-color: var(--leaf); }
 .ui-track-mark[data-state="current"] { box-shadow: 0 0 0 3px var(--lime); border-radius: 50%; }
 .ui-frame-body { box-shadow: 0 2px 16px #18391a0a; }
-.ui-bottom, .ui-brand {
+.ui-brand {
   background: var(--forest);
   color: var(--ivory);
   --color-focus: var(--lime);
 }
-.ui-bottom > .ui-nav-link, .ui-brand > .ui-icon-button { color: var(--ivory); }
-.ui-bottom > :is([aria-current], [data-active="true"], [aria-expanded="true"]) { color: var(--lime); }
+.ui-brand > .ui-icon-button { color: var(--ivory); }
 .ui-brand {
   padding: 12px;
   margin-block-end: 16px;
@@ -323,19 +322,6 @@
 }
 .ui-sidebar .ui-profile-brand .ui-lockup { flex: none; inline-size: 118px; }
 .ui-sidebar .ui-profile-brand > .ui-brand-role { border: none; margin: 0; padding: 0; }
-@media (width < 64rem) {
-  .ui-phone-brand:has(.ui-brand-tools) { direction: ltr; padding-inline: clamp(6px, 5vw - 12px, 20px); }
-  .ui-phone-brand .ui-language-slide { inline-size: 108px; font-size: 13px; }
-}
-@media (width < 34rem) {
-  .ui-phone-brand .ui-profile-brand {
-    flex-direction: column;
-    font-size: 12px;
-    gap: 1px;
-  }
-  .ui-phone-brand .ui-profile-brand .ui-lockup { inline-size: clamp(60px, 100vw - 306px, 88px); }
-  .ui-phone-brand .ui-profile-brand > .ui-brand-role { border: none; margin: 0; padding: 0; }
-}
 @media screen and (width >= 64rem) {
   .ui-frame[data-wide-brand] {
     grid-template-rows: auto minmax(0, 1fr);
@@ -377,16 +363,23 @@
     block-size: var(--brand-height);
     background: var(--forest);
     isolation: isolate;
+  }
+  .ui-phone-brand .ui-lockup { inline-size: clamp(86px, 28vw, 110px); }
+  .ui-phone-brand .ui-brand-role {
+    font-size: 14px;
+    font-weight: 500;
+    margin-inline-start: 12px;
+    padding-inline-start: 12px;
+  }
+  .ui-phone-tools { display: flex; margin-inline-end: -8px; }
+  .ui-phone-tools > .ui-button, .ui-phone-brand .ui-home-link {
     --color-focus: var(--lime);
+    --icon-size: 22px;
+    color: var(--ivory);
   }
-  /* The touch area grows past the small logo without making the bar taller. */
-  .ui-phone-brand .ui-home-link { margin-block: -10px; }
-  .ui-phone-brand .ui-lockup { inline-size: 118px; }
-  .ui-phone-brand .ui-button { color: var(--ivory); }
-  .ui-phone-brand .ui-button:hover { background: #ffffff24; }
-  .ui-phone-brand + .ui-main .ui-work-column:has(> .ui-work-scroll > [data-width="fill"]) {
-    block-size: calc(100dvh - env(safe-area-inset-top) - var(--brand-height) - 64px - max(29px, env(safe-area-inset-bottom)));
-  }
+  .ui-phone-tools > .ui-button:is([data-active="true"], [aria-expanded="true"]) { color: var(--lime); }
+  .ui-phone-tools > .ui-button:is(:hover,:active) { background: #ffffff24; }
+  .ui-phone-tools .ui-sidebar-footer { border-block-start: var(--border-ui); margin-block-start: 10px; padding-block-start: 10px; }
 }
 @media print {
   .ui-phone-brand { display: none; }

@@ -8,9 +8,10 @@ import {
 } from "@/domain";
 import { entryStage, formatDay, formatMoney, ledgerKind, paymentMethod } from "@/i18n";
 import {
-  BarList, Button, DayInput, EmptyState, Field, GroupedList, Ltr, Notice, SearchInput, Select,
+  BarList, Button, DayInput, EmptyState, Field, GroupedList, List, ListRow, Ltr, Notice, SearchInput, Select,
   Row, StateIcon, Text, type LineProps,
 } from "@/ui";
+import { useDesktop } from "@/ui/frame";
 import { Icon } from "@/ui/icons";
 import { change, Disclosure, download, Missing, Office, useOffice } from "./common";
 import { csv, matches } from "./helpers";
@@ -48,6 +49,7 @@ function useMoneySide() {
 
 function MoneyBook() {
   const { t, state, actor, params, now, shops, lang, say, users } = useOffice();
+  const desktop = useDesktop();
   const side = useMoneySide();
   const place = params.get("place");
   const from = params.get("from") || "";
@@ -116,13 +118,17 @@ function MoneyBook() {
       change({ q: value }, true);
     });
   }
+  const filterButton = <Button variant={desktop ? "secondary" : "quiet"}
+    aria-expanded={filters} onClick={() => setFilters(!filters)}>{t(w.filter)}</Button>;
+  const exportButton = <Button variant={desktop ? "secondary" : "quiet"} disabled={!lines.length}
+    icon={<Icon name="download" />} onClick={exportRows}>{t(w.csv)}</Button>;
   return <Workspace title={t(w.money)} side={side}
-    actions={<Button variant="secondary" disabled={!lines.length} icon={<Icon name="download" />} onClick={exportRows}>{t(w.csv)}</Button>}
-    bar={<>
+    actions={desktop ? exportButton : filterButton}
+    bar={(desktop || filters || searching) && <>
       <div className="min-w-0 max-w-sm flex-1">
         <SearchInput label={t(w.search)} placeholder={t(w.search)} value={search} onChange={e => searchBook(e.currentTarget.value)} />
       </div>
-      <Button variant="secondary" aria-expanded={filters} onClick={() => setFilters(!filters)}>{t(w.filter)}</Button>
+      {desktop && filterButton}
       {filtered && lines.length > 0 && <Button variant="quiet" onClick={clear}>{t(w.clear)}</Button>}
     </>}>
     {filters && <div className="grid grid-cols-2 gap-3 p-4 xl:grid-cols-4">
@@ -132,6 +138,7 @@ function MoneyBook() {
         options={[{ value: "", label: t(w.all) }, ...Object.entries(kinds).map(([value, text]) => ({ value, label: t(text) }))]} /></Field>
       <Field label={t(w.shop)}><Select value={shopId} onChange={e => change({ store: e.currentTarget.value }, true)}
         options={[{ value: "", label: t(w.all) }, ...shops.map(s => ({ value: s.id, label: t(s.name) }))]} /></Field>
+      {!desktop && <div className="col-span-2">{exportButton}</div>}
     </div>}
     {invalid && <Notice title={t(w.badDates)} tone="bad" />}
     {!searching && <>
@@ -148,15 +155,25 @@ function MoneyBook() {
 function MoneyBars({ totals }: { totals: Overview }) {
   const { t } = useOffice();
   const { counts } = useWorkspaceMenu();
+  const desktop = useDesktop();
+  const keys = Object.keys(places) as (keyof typeof places)[];
+  const overdue = totals.overdueShops > 0 && <Row>
+    <Button variant="secondary" onClick={() => change({ ...clearDetails, place: "overdue" })}>
+      {t(w.overdue)} <Text tone="bad">{totals.overdueShops}</Text>
+    </Button>
+  </Row>;
+  if (!desktop) return <div className="px-4">
+    {overdue && <div className="pt-3">{overdue}</div>}
+    <Disclosure title={t(w.places)} open={!counts.money && !overdue}>
+      <List>{keys.map(key => <ListRow key={key} title={t(places[key])}
+        trailing={<Money agorot={totals[key]} />} onClick={() => change({ ...clearDetails, place: key })} />)}</List>
+    </Disclosure>
+  </div>;
   return <div className="px-4">
     <Disclosure title={t(w.places)} open={!counts.money}>
-      {totals.overdueShops > 0 && <Row>
-        <Button variant="secondary" onClick={() => change({ ...clearDetails, place: "overdue" })}>
-          {t(w.overdue)} <Text tone="bad">{totals.overdueShops}</Text>
-        </Button>
-      </Row>}
+      {overdue}
       <div className="[&>ul]:grid! [&>ul]:gap-x-8! [&>ul]:gap-y-2! md:[&>ul]:grid-cols-2">
-        <BarList items={(Object.keys(places) as (keyof typeof places)[]).map(key => ({
+        <BarList items={keys.map(key => ({
           value: totals[key],
           label: <Button variant="quiet" onClick={() => change({ ...clearDetails, place: key })}>
             {t(places[key])}

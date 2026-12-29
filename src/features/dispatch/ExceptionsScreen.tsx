@@ -76,12 +76,11 @@ function Problems() {
         <span>{t(reason)}{preferred && " · " + formatDay(preferred, lang)}
           {selection.late && reason !== runTiming.late && <Text tone="warn"> · {t(runTiming.late)}</Text>}
         </span>
-        <Text tone="muted" size="small">{t(owner)} · {formatRelative(item.since, now, lang, "short")}</Text>
-        {detail && <Text size="small"><bdi>{say(detail)}</bdi></Text>}
-        <Text tone="muted" size="small" className="lg:hidden"><Ltr>{p.id}</Ltr> · {line.endNote}</Text>
+        {desktop && <Text tone="muted" size="small">{t(owner)} · {formatRelative(item.since, now, lang, "short")}</Text>}
+        {desktop && detail && <Text size="small"><bdi>{say(detail)}</bdi></Text>}
         <span className="sr-only">{line.title}</span>
       </span>,
-      note: line.note,
+      note: desktop ? line.note : <><Ltr>{p.id}</Ltr> · {t(owner)} · {formatRelative(item.since, now, lang, "short")}</>,
     };
   });
   return (

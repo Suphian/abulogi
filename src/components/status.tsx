@@ -4,7 +4,7 @@ import { Icon } from "@/ui/icons";
 import { shopLabel, type BoardStatus, type MoneyStatus, type Parcel, type ParcelStatus, type ShopLabel } from "@/domain";
 import { holdReason, moneyStatus, parcelStatus, shopLabelText, useLang } from "@/i18n";
 import { words as shipment } from "@/features/shop/strings";
-import { Pill, type Tone } from "@/ui";
+import { Pill, Text, type Tone } from "@/ui";
 
 const parcelTone: Record<ParcelStatus, Tone> = {
   submitted: "neutral",
@@ -50,14 +50,15 @@ export function MoneyStatusPill({ status }: { status: MoneyStatus }) {
   return <Pill tone={moneyTone[status]}>{t(moneyStatus[status])}</Pill>;
 }
 
-export function ShopStatusPill({ parcel, board }: { parcel: Parcel; board?: BoardStatus | null }) {
+export function ShopStatusPill({ parcel, board, heading }: { parcel: Parcel; board?: BoardStatus | null; heading?: boolean }) {
   const { t } = useLang();
   const label = shopLabel(parcel);
-  if (parcel.status === "delivered" && (label === "paid" || label === "refunded")) {
-    return <Pill tone={shopTone[label]}>{t(shipment.delivered)} · {t(shopLabelText[label])}</Pill>;
-  }
-  if (board?.state === "no_takers") return <Pill tone="warn">{t(shipment.noTakers)}</Pill>;
-  return <Pill tone={shopTone[label]}>{t(shopLabelText[label])}</Pill>;
+  const waiting = board?.state === "no_takers";
+  const delivered = parcel.status === "delivered" && (label === "paid" || label === "refunded");
+  const text = delivered ? [t(shipment.delivered), t(shopLabelText[label])].join(" · ")
+    : waiting ? t(shipment.noTakers) : t(shopLabelText[label]);
+  if (heading) return <Text as="h2" size="title" strong>{text}</Text>;
+  return <Pill tone={waiting ? "warn" : shopTone[label]}>{text}</Pill>;
 }
 
 export function HoldPill({ hold }: { hold: Parcel["hold"] }) {

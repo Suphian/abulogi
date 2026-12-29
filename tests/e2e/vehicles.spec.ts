@@ -1,6 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 import { button, createOrder, field, start, stop, switchPerson, unfold } from "./helpers";
 
+async function openHandling(page: Page) {
+  if (await page.evaluate(() => matchMedia("(width < 64rem)").matches)) {
+    await page.getByText("Pickup & handling", { exact: true }).click();
+  }
+}
+
 const today = "2026-12-27";
 const fragile = (page: Page) => page.getByRole("main").getByText("Fragile", { exact: true });
 
@@ -25,6 +31,7 @@ test("a shop limits who carries a fragile parcel, and dispatch can only pick a d
 
   await switchPerson(page, "Sameer");
   await page.goto("/shop/new");
+  await openHandling(page);
   await button(page, "Vehicle Any").click();
   const choices = page.getByRole("dialog", { name: "Vehicle" });
   await choices.getByRole("checkbox", { name: "Car" }).check();
@@ -60,6 +67,7 @@ test("a large box rules out bikes, and says so when no driver is left", async ({
   await start(page, "Sameer");
   await page.goto("/shop/new");
   await page.getByRole("combobox", { name: "Size" }).selectOption({ label: "Large" });
+  await openHandling(page);
   await button(page, "Vehicle Car, taxi or van").click();
   const choices = page.getByRole("dialog", { name: "Vehicle" });
   await expect(choices.getByRole("checkbox", { name: "Motorbike" })).toBeDisabled();
@@ -106,6 +114,7 @@ test("a parcel typed before vehicles existed still opens", async ({ page }) => {
   });
   await page.reload();
   await expect(field(page, "Buyer name")).toHaveValue("Half typed");
+  await openHandling(page);
   await expect(button(page, "Vehicle Any")).toBeVisible();
   await expect(page.getByRole("switch", { name: "Fragile" })).not.toBeChecked();
   await createOrder(page);

@@ -6,7 +6,7 @@ import {
   driverUpdateKind, failureOwner, failureReason, formatDay, formatMoney, formatTime,
   formatWindow, holdReason, role, translate, type Values,
 } from "@/i18n";
-import { copy, recipients, words } from "./strings";
+import { copy, recipients, shortNotice, words } from "./strings";
 
 type Raw = Message["values"];
 type Template = (values: Raw, lang: Lang) => string;
@@ -154,4 +154,14 @@ export function previewMessage(message: MessageBody, lang: Lang) {
   const text = templates[message.template](message.values, lang), { support } = message.values;
   const end = support ? help(support, lang) : "";
   return end && text.endsWith(end) ? text.slice(0, -end.length) : text;
+}
+
+export function noticeMessage(message: MessageBody, lang: Lang) {
+  const { template, values } = message;
+  if (template === "raise_fee_shop" || template === "pickup_accepted" || template === "pickup_cancelled_shop") {
+    return translate(shortNotice[template], lang, {
+      id: ltr(values.parcelId), amount: template === "raise_fee_shop" ? money(values.amount, lang) : "",
+    });
+  }
+  return previewMessage(message, lang);
 }

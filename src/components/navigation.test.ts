@@ -24,7 +24,7 @@ const menus = [
   ["approver", "/office/settlements", ["Money"], ["Money"]],
   ["admin", "/office/users", ["Money", "Settings"], ["Money", "Settings"]],
   ["driver-1", "/driver", driver, driver],
-  ["shop-shoes", "/shop", shop, ["Overview", "Shipments", "New parcel", "Payouts"]],
+  ["shop-shoes", "/shop", shop, ["Overview", "Shipments", "New parcel"]],
 ] as const;
 
 describe("role menus", () => {

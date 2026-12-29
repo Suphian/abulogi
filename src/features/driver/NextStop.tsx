@@ -1,13 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { FragileMark, MapLink, Money, PhoneLink, RunMap, WindowText } from "@/components";
+import { Disclosure, FragileMark, MapLink, Money, PhoneLink, RunMap, WindowText } from "@/components";
 import { PackagePhoto } from "@/components/PackagePhoto";
 import { placeFacts, placeLabel, PlaceLook, placeMap } from "@/components/PickupPlace";
 import { useActor, useAppState } from "@/data";
 import { pickupOf, shopsFor } from "@/domain";
 import { useLang } from "@/i18n";
 import { Divider, Facts, Field, Ltr, Row, Select, Stack, Text } from "@/ui";
+import { useDesktop } from "@/ui/frame";
 import type { DriverDay } from "./driver";
 import { Failure } from "./Failure";
 import { Move, StopAction } from "./Move";
@@ -20,6 +21,7 @@ export function NextStop({ day, map, secondary, selecting }: {
 }) {
   const { run, sections } = day;
   const { t, say } = useLang();
+  const desktop = useDesktop();
   const state = useAppState();
   const actor = useActor();
   const [follow, setFollow] = useState(false);
@@ -53,9 +55,18 @@ export function NextStop({ day, map, secondary, selecting }: {
       { key: "earn", label: t(words.earn), value: <Money agorot={day.earnings.byParcel.get(parcel.id) ?? 0} /> },
       { key: "landmark", label: t(words.landmark), value: <bdi>{say(buyer.landmark)}</bdi> },
     ];
+  const photos = !secondary && !selecting && <>
+    {stop && <PlaceLook place={stop} />}
+    {parcels.length > 1 && <Field label={t(words.photoParcel)}>
+      <Select value={forPhoto.id} onChange={event => setPhotoId(event.currentTarget.value)}
+        options={parcels.map(p => ({ value: p.id, label: `\u2066${p.id}\u2069 · ${say(p.contents)}` }))} />
+    </Field>}
+    <PackagePhoto key={forPhoto.id} parcel={forPhoto} driver />
+  </>;
+  const updates = <Updates parcels={run.deliveries} route />;
   return (
     <div className={map ? "grid lg:grid-cols-2" : "mx-auto max-w-2xl"}>
-      <div hidden={!map} className="[--ui-map-height:min(51vw,22svh)] lg:[--ui-map-height:18rem]">
+      <div hidden={!map} className="order-last lg:order-first [--ui-map-height:min(51vw,22svh)] lg:[--ui-map-height:18rem]">
         <RunMap runs={[run]} selected={follow ? day.driverId : null} onSelect={() => setFollow(!follow)} />
       </div>
       <div className="min-w-0">
@@ -84,24 +95,23 @@ export function NextStop({ day, map, secondary, selecting }: {
             <FragileMark />{(pickup ? pickup.total : parcels.length) > 1 && fragile.map(p => <Ltr key={p.id}>{p.id}</Ltr>)}
           </Row>}
           <Facts items={pickup ? details : [...contents, ...details]} />
-          {stop && !secondary && !selecting && <PlaceLook place={stop} />}
-          {!secondary && !selecting && <>
-            {parcels.length > 1 && <Field label={t(words.photoParcel)}>
-              <Select value={forPhoto.id} onChange={event => setPhotoId(event.currentTarget.value)}
-                options={parcels.map(p => ({ value: p.id, label: `\u2066${p.id}\u2069 · ${say(p.contents)}` }))} />
-            </Field>}
-            <PackagePhoto key={forPhoto.id} parcel={forPhoto} driver />
-          </>}
+          {desktop && photos}
         </Stack>
-        <Divider />
-        <Stack gap={2} className="px-4 py-2">
-          <Updates parcels={run.deliveries} route />
+        {desktop && <Divider />}
+        <Stack gap={2} className="px-4 pb-2 lg:pt-2">
+          {desktop && updates}
           {selecting ? null : kind === "stop" ? <>
             <StopAction parcel={parcel} secondary={secondary} />
             {!secondary && <Failure key={parcel.id} parcel={parcel} />}
           </> :
             <Move action="markPickedUp"
               parcels={parcels} secondary={secondary} />}
+          {!desktop && !secondary && !selecting && (
+            <Disclosure key={parcel.id} title={t(words.moreActions)}>
+              {photos}
+              {updates}
+            </Disclosure>
+          )}
         </Stack>
       </div>
     </div>

@@ -98,6 +98,15 @@ html:has(dialog[open]) { overflow: hidden; }
 .ui-toast a .ui-notice { min-block-size: 44px; }
 .ui-toast bdi { white-space: nowrap; }
 .ui-toast a:hover .ui-strong { text-decoration: underline; }
+@media (width < 64rem) {
+  .ui-toast {
+    inset-block-start: auto;
+    inset-block-end: calc(10px + var(--bottom-space, env(safe-area-inset-bottom)));
+    max-block-size: 32dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
 .ui-menu-trigger, .ui-menu button, .ui-options [role="option"], .ui-command-dismiss {
   display: flex;
   align-items: center;

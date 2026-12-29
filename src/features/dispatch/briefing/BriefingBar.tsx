@@ -128,11 +128,17 @@ function BriefingDialog({ data, view, select, close }: {
   </>;
 }
 
-export function BriefingBar() {
+export function BriefingBar({ compact }: { compact?: boolean }) {
   const { t, state, actor, now } = useDispatch();
   const data = useMemo(() => briefingFor(state, actor, now), [state, actor, now]);
   const [view, setView] = useState<View>();
   if (!data) return null;
+  if (compact) return <>
+    <Button variant="quiet" aria-label={t(b.briefing)} icon={<Icon name="calendar" />} onClick={() => setView("briefing")}>
+      {data.atRisk.length > 0 && <Text tone="warn">{data.atRisk.length}</Text>}
+    </Button>
+    {view && <BriefingDialog data={data} view={view} select={setView} close={() => setView(undefined)} />}
+  </>;
   return <Row gap={1} className="w-full">
     <Button variant="quiet" aria-label={t(b.briefing)} icon={<Icon name="calendar" />} onClick={() => setView("briefing")}>
       <span className="hidden lg:inline">{t(b.briefing)}</span><span className="lg:hidden">{t(b.short)}</span>

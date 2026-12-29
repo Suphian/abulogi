@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { start } from "./helpers";
+import { openPhoneMenu, start } from "./helpers";
 
 const app = { en: "Abu Logi", ar: "أبو لوجي" };
 
@@ -17,6 +17,20 @@ for (const lang of ["en", "ar"] as const) {
         const logo = page.getByRole("link", { name: app[lang], exact: true });
         await expect(logo).toHaveCount(1);
         expect((await logo.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        const header = page.locator(".ui-phone-brand");
+        if (await header.isVisible()) {
+          await expect(header.getByRole("button")).toHaveCount(2);
+          const search = header.getByRole("button", { name: lang === "en" ? "Search" : "بحث", exact: true });
+          await expect(search).toBeVisible();
+          await search.click();
+          await expect(page.getByRole("combobox", { name: lang === "en" ? "Search" : "بحث" })).toBeVisible();
+          await page.keyboard.press("Escape");
+          const menu = await openPhoneMenu(page);
+          await expect(menu.getByRole("link", { name: lang === "en" ? "Messages" : "الرسائل" })).toBeVisible();
+          await page.keyboard.press("Escape");
+          await expect(menu).toBeHidden();
+          await expect(header.getByRole("button", { name: lang === "en" ? "Menu" : "القائمة" })).toBeFocused();
+        }
         await logo.click();
         await expect(page).toHaveURL(home);
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();

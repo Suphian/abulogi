@@ -5,7 +5,8 @@ import { Money, parcelLine, SimulatedNote, useParcelOptions } from "@/components
 import { parcelsFor, parseShekels, remittancesFor, type Parcel } from "@/domain";
 import { canSettleFees } from "@/domain/money";
 import { errorText } from "@/i18n";
-import { Button, Chips, EmptyState, Field, GroupedList, Ltr, MoneyInput, Row, Stack, Text, TextInput, type LineGroup } from "@/ui";
+import { Button, EmptyState, Field, GroupedList, Ltr, MoneyInput, Row, Stack, Text, TextInput, type LineGroup } from "@/ui";
+import { ResponsiveFilter } from "@/ui/responsive-filter";
 import { change, Office, Save, useAction, useOffice } from "./common";
 import { value } from "./helpers";
 import { HandoverDetails, useHandoverLine } from "./Handover";
@@ -46,7 +47,7 @@ function DailyClose() {
       <span className="hidden min-[390px]:inline">{t(w.transfer)}</span>
       <span className="min-[390px]:hidden">{t(w.carrierTransfer)}</span>
     </Button>}
-    bar={<Chips label={t(w.status)} value={filter} onChange={status => change({ status, handover: null, parcel: null })}
+    bar={<ResponsiveFilter label={t(w.status)} value={filter} onChange={status => change({ status, handover: null, parcel: null })}
       options={[{ value: "open", label: t(w.pending) }, { value: "short", label: t(w.shortages) },
         { value: "submitted", label: t(w.waiting) }, { value: "matched", label: t(w.matched) }]} />}>
     <GroupedList label={t(w.closeDay)} groups={groups}
