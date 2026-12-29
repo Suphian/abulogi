@@ -526,3 +526,14 @@ it("scans every account, private link and snapshot for unauthorized contacts acr
     }
   }
 });
+
+it("keeps a verified shop number when another shop has an order for that number", () => {
+  const f = fixture(true);
+  const own = f.s.shops.find(row => row.id === "shop-shoes")!;
+  const otherOrder = f.s.parcels.find(p => p.shopId !== own.id && p.buyer.phone)!;
+  const phone = otherOrder.buyer.phone!;
+  const saved = { ...f.s, shops: f.s.shops.map(row => row === own ? { ...row, phone } : row) };
+  const visible = scopeContacts(saved, user(shop), f.now);
+  expect(visible.shops.find(row => row.id === own.id)?.phone).toBe(phone);
+  expect(visible.parcels.some(p => p.id === otherOrder.id)).toBe(false);
+});

@@ -184,5 +184,10 @@ export function scopeContacts(s: AppState, actor: Actor | null, now = new Date(0
       ({ stars, ratedAt, token: "", complaints: [] })) : undefined,
     currentIssues,
   };
-  return privateText(s, actor, view);
+  const safe = privateText(s, actor, view);
+  // An unrelated order can use the shop's own verified number. Redact copies
+  // in free text, but keep the shop's settings available to its merchant.
+  if (!own) return safe;
+  return { ...safe, shops: safe.shops.map(row => row.id === own.id
+    ? { ...row, phone: own.phone, whatsapp: own.whatsapp } : row) };
 }
