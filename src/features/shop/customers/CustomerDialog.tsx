@@ -4,12 +4,13 @@ import { useId, useState, type ChangeEvent, type FormEvent } from "react";
 import { ContactFields, Disclosure } from "@/components";
 import { useRun } from "@/data";
 import { nearestTown, servedTowns, type AppState, type Customer, type Text2 } from "@/domain";
+import { customerFor } from "@/domain/customers";
 import { storedText } from "@/domain/demoText";
 import { customersFor } from "@/domain/merchant";
 import { pickupPlacesFor } from "@/domain/pickups";
 import { errorText, useLang } from "@/i18n";
 import { Button, Dialog, Field, PhoneInput, Stack, Text, TextInput } from "@/ui";
-import { buyerFields, parseMapPin, westernDigits } from "../draft";
+import { buyerFields, parseMapPin, westernDigits, type DraftFields } from "../draft";
 import { mapStart, pinText } from "../places/choice";
 import { PinField } from "../places/PinPicker";
 import { useShop } from "../shop";
@@ -17,14 +18,16 @@ import { words } from "../strings";
 import { customers } from "./strings";
 
 /** Adds a customer, or edits the one it is given. */
-export function CustomerDialog({ customer, onClose, onSaved }: {
+export function CustomerDialog({ customer, contact, newParcel, onClose, onSaved }: {
+  newParcel?: boolean;
+  contact?: Pick<DraftFields, "name" | "phone" | "whatsapp" | "email">;
   customer?: Customer; onClose: () => void; onSaved: (saved: Customer, state: AppState) => void;
 }) {
   const formId = useId();
   const { state, actor } = useShop();
   const { t, say } = useLang();
   const run = useRun();
-  const [initial] = useState(() => buyerFields(customer));
+  const [initial] = useState(() => ({ ...buyerFields(customer), ...contact }));
   const [fields, setFields] = useState(initial);
   const [error, setError] = useState<{ field: string; message: Text2 }>();
 
@@ -72,7 +75,10 @@ export function CustomerDialog({ customer, onClose, onSaved }: {
       return;
     }
     const saved = customersFor(result.value, actor).all.map(row => row.customer);
-    onSaved(saved.find(person => person.id === customer?.id) ?? saved[0], result.value);
+    // A customer with a newer shipment may be first in the list.
+    const person = customer ? saved.find(person => person.id === customer.id)
+      : customerFor(saved, { name, phone, whatsapp, email });
+    if (person) onSaved(person, result.value);
   }
 
   return (
@@ -98,7 +104,8 @@ export function CustomerDialog({ customer, onClose, onSaved }: {
                 setError(undefined);
               }} />
             {pin && !place && <Text tone="warn">{t(customers.outside)}</Text>}
-            <Field label={t(words.landmark)}><TextInput {...input("landmark")} dir="auto" /></Field>
+            {(!newParcel || initial.landmark) &&
+              <Field label={t(words.landmark)}><TextInput {...input("landmark")} dir="auto" /></Field>}
           </Disclosure>
         </Stack>
       </form>

@@ -1,7 +1,7 @@
 import {
   ArrowLeft, ArrowRight, Building2, Check, ChevronDown, CircleAlert, CirclePause,
   ClipboardList, Construction, Ellipsis, FileUp, Info, LoaderCircle, LogOut, Map as MapIcon,
-  Mail, MapPin, MapPinned, MessagesSquare, Minus, Network, PersonStanding, RotateCcw, Tags, UsersRound, type LucideIcon,
+  Mail, MapPin, MapPinned, MessagesSquare, Minus, Network, Pencil, PersonStanding, RotateCcw, Tags, UsersRound, type LucideIcon,
 } from "lucide-react";
 import type { Variants } from "motion/react";
 import { circle as Circle, g as Group, path as Path, rect as Rect } from "motion/react-m";
@@ -426,6 +426,7 @@ export const drawings = {
   back: { Icon: ArrowLeft },
   forward: { Icon: ArrowRight },
   check: { Icon: Check },
+  edit: { Icon: Pencil },
   more: { Icon: Ellipsis },
   expand: { Icon: ChevronDown },
   loading: { Icon: LoaderCircle },

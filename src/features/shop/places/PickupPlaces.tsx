@@ -10,7 +10,7 @@ import { useLang } from "@/i18n";
 import { Button, Divider, Menu, Row, Stack, Tag, Text } from "@/ui";
 import { Icon } from "@/ui/icons";
 import { useShop } from "../shop";
-import { PlaceDialog } from "./PlaceDialog";
+import { EditPlaceButton, PlaceDialog } from "./PlaceDialog";
 import { placesWords as w } from "./strings";
 
 /** The signed-in merchant's pickup locations: see, add, edit, choose the default and remove.
@@ -42,13 +42,14 @@ export function PickupPlaces() {
                 </Text>
                 {!at && <Text size="small" tone="muted">{t(w.noPin)}</Text>}
               </Stack>
-              <Menu label={t(w.options, { name: t(name) })} trigger={<Icon name="more" />} items={[
-                { key: "edit", title: t(w.edit), onChoose: () => setEditing(place) },
-                ...(i > 0 ? [{ key: "default", title: t(w.makeDefault),
-                  onChoose: () => { run({ type: "setDefaultPickupPlace", placeId: id }, { success: w.defaultSaved }); } }] : []),
-                // The driver always needs somewhere to go.
-                ...(places.length > 1 ? [{ key: "remove", title: t(w.remove), danger: true, onChoose: () => setRemoving(place) }] : []),
-              ]} />
+              <div className="flex items-center">
+                <EditPlaceButton place={place} onEdit={setEditing} />
+                {places.length > 1 && <Menu label={t(w.options, { name: t(name) })} trigger={<Icon name="more" />} items={[
+                  ...(i > 0 ? [{ key: "default", title: t(w.makeDefault),
+                    onChoose: () => { run({ type: "setDefaultPickupPlace", placeId: id }, { success: w.defaultSaved }); } }] : []),
+                  { key: "remove", title: t(w.remove), danger: true, onChoose: () => setRemoving(place) },
+                ]} />}
+              </div>
             </div>
           </Fragment>
         );

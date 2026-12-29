@@ -101,7 +101,7 @@ describe("the drop-off part of the form", () => {
     })));
   }
 
-  it("asks for a pin without a separate town or area selector", () => {
+  it("keeps the pin and directions for edits of existing parcels", () => {
     const markup = html({});
     const places = ["Deliver to", 'name="mapPin"', "Pin this location", 'name="landmark"'].map(text => markup.indexOf(text));
     expect(markup).not.toContain("<select");
@@ -109,6 +109,19 @@ describe("the drop-off part of the form", () => {
     expect(places).not.toContain(-1);
     expect(places).toEqual([...places].sort((a, b) => a - b));
     expect(markup).not.toContain("Optional");
+  });
+
+  it("offers a town or a pin on a new parcel and drops the optional landmark field", () => {
+    const show = (fields: DraftFields) => renderToStaticMarkup(createElement(LanguageProvider, null,
+      createElement(DropOffPlace, { areas, fields, problem: () => undefined, onChange: () => {} })));
+    const blank = show(fieldsFor());
+    expect(blank).toContain('aria-label="Town or neighborhood"');
+    expect(blank).toContain('aria-label="Pin this location"');
+    expect(blank).not.toContain('name="landmark"');
+    const pinned = show({ ...fieldsFor(), ...dropOffAt(areas, townPins.Taffuh) });
+    expect(pinned).toContain("Taffuh");
+    expect(pinned).not.toContain("<select");
+    expect(pinned).not.toContain('name="landmark"');
   });
 
   it("needs no landmark once there is a pin", () => {

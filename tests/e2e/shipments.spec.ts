@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { button, field, fillOrder, offlineTiles, start, unfold } from "./helpers";
+import { button, field, fillOrder, goToStep, offlineTiles, start, unfold } from "./helpers";
 
 test("a shipment opens on its own page and returns to the filtered results", async ({ page, hasTouch }) => {
   if (hasTouch) await page.setViewportSize({ width: 360, height: 740 });
@@ -27,7 +27,12 @@ test("a shipment opens on its own page and returns to the filtered results", asy
   await expect(map.getByRole("img", { name: "Pickup location · Store · Hebron", exact: true })).toBeVisible();
   await expect(map.getByRole("img", { name: /^Buyer/ })).toBeVisible();
   await unfold(page);
-  await expect(main).toContainText(/Customer pays\s*₪230\s*Driver gets\s*₪20\s*AbuLogi 2.5%\s*₪5.75\s*You get\s*₪204.25/);
+  const summary = main.locator("dl").filter({ hasText: "Customer pays" });
+  await expect(summary.locator("dt")).toHaveText([
+    "Customer pays", "AbuLogi fee (2.5% of \u2066₪230\u2069)", "Subtotal after AbuLogi fee",
+    "Delivery fee to driver", "Merchant payout",
+  ]);
+  await expect(summary.locator("dd")).toHaveText(["₪230", "-₪5.75", "₪224.25", "-₪20", "₪204.25"]);
   await expect(main.getByText("INV-220", { exact: true })).toBeVisible();
   expect(await main.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
 
@@ -72,18 +77,20 @@ test("the suggested fee follows the selected pickup until the shop sets its own 
   await fillOrder(page);
   const fee = field(page, "Delivery fee");
   const pickup = button(page, /^Pick up from /);
-  async function choose(name: RegExp) {
+  async function choose(name: "Warehouse" | "Store") {
+    await goToStep(page, "Route");
     await pickup.click();
     await page.getByRole("menuitemcheckbox", { name }).click();
+    await expect(pickup).toHaveAccessibleName(name === "Warehouse" ? "Pick up from Warehouse · Halhul" : "Pick up from Store · Hebron");
+    await goToStep(page, "Payment");
   }
   await expect(fee).toHaveValue("20");
-  await choose(/^Warehouse/);
-  await expect(pickup).toHaveAccessibleName("Pick up from Warehouse · Halhul");
+  await choose("Warehouse");
   await expect.poll(async () => Number(await fee.inputValue())).toBeGreaterThan(20);
-  await choose(/^Store/);
+  await choose("Store");
   await expect(fee).toHaveValue("20");
   await fee.fill("27");
-  await choose(/^Warehouse/);
+  await choose("Warehouse");
   await expect(fee).toHaveValue("27");
   await button(page, "Create parcel").click();
   await expect(page).toHaveURL(/\/shop\/shipments\/ABU-\d+$/);

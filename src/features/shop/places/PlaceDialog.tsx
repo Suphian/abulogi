@@ -20,9 +20,19 @@ import { placesWords as w } from "./strings";
 
 const quickNames = [w.store, w.warehouse, w.home];
 
+export function EditPlaceButton({ place, onEdit }: { place: PickupPlace; onEdit(place: PickupPlace): void }) {
+  const { t } = useLang();
+  return (
+    <Button variant="quiet" icon={<Icon name="edit" />} className="shrink-0" aria-haspopup="dialog"
+      aria-label={t(w.editPlace, { name: t(place.name) })} onClick={() => onEdit(place)}>
+      {t(w.edit)}
+    </Button>
+  );
+}
+
 /** Set up a pickup location once. There is no <form> here, so it can open from inside one. */
-export function PlaceDialog({ place, at: pinned, onSaved, onClose }: {
-  place?: PickupPlace; at?: LatLng; onSaved?(id: string): void; onClose(): void;
+export function PlaceDialog({ place, at: pinned, newParcel, onSaved, onClose }: {
+  place?: PickupPlace; at?: LatLng; newParcel?: boolean; onSaved?(id: string): void; onClose(): void;
 }) {
   const { state, actor } = useShop();
   const { t, lang } = useLang();
@@ -36,6 +46,8 @@ export function PlaceDialog({ place, at: pinned, onSaved, onClose }: {
   const content = useRef<HTMLDivElement>(null);
   const { locality, error: pinError } = pickupAddress(state.areas, at, place);
   const needsLandmark = !at && !!locality;
+  const reviewDirections = newParcel && place?.landmark && at &&
+    (at.lat !== place.at?.lat || at.lng !== place.at?.lng);
   const error = (field: string) => problem?.field === field && t(problem.message);
   const clear = () => setProblem(undefined);
   const known = [...(place ? [place.name] : []), ...quickNames];
@@ -112,9 +124,10 @@ export function PlaceDialog({ place, at: pinned, onSaved, onClose }: {
             start={mapStart(state.areas, place ?? pickupPlacesFor(state, actor)[0])}>
             {at && <StreetViewLink pin={at} />}
           </PinField>
-          <Field label={t(words.landmark)} optional={needsLandmark ? undefined : t(words.optional)} error={error("landmark")}>
+          {(!newParcel || needsLandmark || reviewDirections) && <Field label={t(reviewDirections ? w.savedDirections : words.landmark)}
+            optional={needsLandmark || reviewDirections ? undefined : t(words.optional)} error={error("landmark")}>
             <TextInput name="landmark" required={needsLandmark} maxLength={120} dir="auto" autoComplete="off" {...landmark.input} />
-          </Field>
+          </Field>}
           <div className="flex items-center gap-2">
             {picture && <PlacePhoto place={{ name, locality }} picture={picture} />}
             <div className="min-w-0 flex-1">

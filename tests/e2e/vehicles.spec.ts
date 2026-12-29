@@ -1,11 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { button, createOrder, field, start, stop, switchPerson, unfold } from "./helpers";
-
-async function openHandling(page: Page) {
-  await expect(field(page, "Weight")).toBeVisible();
-  const handling = page.locator("details:not([open]) > summary").filter({ hasText: "Pickup & handling" });
-  if (await handling.isVisible()) await handling.click();
-}
+import { button, createOrder, field, goToStep, start, stop, switchPerson, unfold } from "./helpers";
 
 const today = "2026-12-27";
 const fragile = (page: Page) => page.getByRole("main").getByText("Fragile", { exact: true });
@@ -31,7 +25,8 @@ test("a shop limits who carries a fragile parcel, and dispatch can only pick a d
 
   await switchPerson(page, "Sameer");
   await page.goto("/shop/new");
-  await openHandling(page);
+  await goToStep(page, "Parcel");
+  await expect(field(page, "Weight")).toBeVisible();
   await button(page, "Vehicle Any").click();
   const choices = page.getByRole("dialog", { name: "Vehicle" });
   await choices.getByRole("checkbox", { name: "Car" }).check();
@@ -66,8 +61,8 @@ test("a shop limits who carries a fragile parcel, and dispatch can only pick a d
 test("a large box rules out bikes, and says so when no driver is left", async ({ page }) => {
   await start(page, "Sameer");
   await page.goto("/shop/new");
+  await goToStep(page, "Parcel");
   await page.getByRole("combobox", { name: "Size" }).selectOption({ label: "Large · over 60 cm" });
-  await openHandling(page);
   await button(page, "Vehicle Car, taxi or van").click();
   const choices = page.getByRole("dialog", { name: "Vehicle" });
   await expect(choices.getByRole("checkbox", { name: "Motorbike" })).toBeDisabled();
@@ -87,8 +82,8 @@ test("a large box rules out bikes, and says so when no driver is left", async ({
 test("a heavy box needs a car, a taxi or a van, until its weight is corrected", async ({ page }) => {
   await start(page, "Sameer");
   await page.goto("/shop/new");
+  await goToStep(page, "Parcel");
   await field(page, "Weight").fill("9");
-  await openHandling(page);
   await expect(button(page, "Vehicle Car, taxi or van")).toBeVisible();
   await field(page, "Weight").fill("0.9");
   await expect(button(page, "Vehicle Any")).toBeVisible();
@@ -104,7 +99,8 @@ test("a heavy box needs a car, a taxi or a van, until its weight is corrected", 
   // The limit came from the box, so it goes when the weight does.
   await page.goto("/shop/shipments/" + id + "/edit");
   await field(page, "Weight").fill("0.9");
-  await openHandling(page);
+  const handling = page.locator("details:not([open]) > summary").filter({ hasText: "Pickup & handling" });
+  if (await handling.isVisible()) await handling.click();
   await expect(button(page, "Vehicle Any")).toBeVisible();
 });
 
@@ -138,7 +134,7 @@ test("a parcel typed before vehicles existed still opens", async ({ page }) => {
   });
   await page.reload();
   await expect(field(page, "Buyer name")).toHaveValue("Half typed");
-  await openHandling(page);
+  await goToStep(page, "Parcel");
   await expect(button(page, "Vehicle Any")).toBeVisible();
   await expect(page.getByRole("switch", { name: "Fragile" })).not.toBeChecked();
   await createOrder(page);

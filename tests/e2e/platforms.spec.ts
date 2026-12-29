@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { assign, button, field, offlineTiles, pinAddress, start, switchPerson } from "./helpers";
+import { assign, button, field, goToStep, offlineTiles, pinAddress, start, switchPerson } from "./helpers";
 
 test("find the COD order, and scan the merchant’s screen as the assigned driver", async ({ page, context }) => {
   test.setTimeout(80_000);
@@ -10,9 +10,11 @@ test("find the COD order, and scan the merchant’s screen as the assigned drive
   await page.goto("/shop/new");
   await field(page, "Buyer name").fill("Sample Buyer");
   await field(page, "Buyer phone").fill("0569000999");
-  await pinAddress(page);
-  await field(page, "Landmark Optional").fill("Opposite the sample shop");
+  // A different neighborhood from the store makes the two stops easy to distinguish.
+  await pinAddress(page, "31.5421, 35.0931");
+  await goToStep(page, "Parcel");
   await field(page, "Weight").fill("1.2");
+  await goToStep(page, "Payment");
   await button(page.getByRole("group", { name: "Invoice number", exact: true }), "Change").click();
   await field(page, "Invoice number").fill("TEST-BLUE");
   await field(page, "Item price").fill("180");
@@ -23,7 +25,7 @@ test("find the COD order, and scan the merchant’s screen as the assigned drive
   const qr = page.getByRole("img", { name: "Parcel QR code" });
   await expect(qr).toBeVisible();
   const screenshot = await qr.screenshot();
-  await expect(page.getByRole("main")).not.toContainText(/Sample Buyer|56 ?900 ?0999|Opposite the sample shop|₪180|₪200/);
+  await expect(page.getByRole("main")).not.toContainText(/Sample Buyer|56 ?900 ?0999|Ein Sara|31\.5421|35\.0931|₪180|₪200/);
   const merchant = await context.newPage();
   await start(merchant, "Sameer");
   await merchant.goto("/shop/shipments/" + id + "/label");
@@ -52,16 +54,16 @@ test("find the COD order, and scan the merchant’s screen as the assigned drive
   await expect(stop.getByText("Ground floor, next to the juice shop")).toBeVisible();
   // A pickup shows the contact row, but the delivery address and amount stay folded.
   await expect(stop.getByText("Sample Buyer")).toBeVisible();
-  await expect(stop.getByText("Opposite the sample shop")).toBeHidden();
+  await expect(stop.getByText("Ein Sara", { exact: true })).toBeHidden();
   await expect(stop.getByText("₪200", { exact: true })).toBeHidden();
   await stop.getByText("More actions", { exact: true }).click();
-  await expect(stop.getByText("Opposite the sample shop")).toBeVisible();
+  await expect(stop.getByText("Ein Sara", { exact: true })).toBeVisible();
   await expect(stop.getByText("₪200", { exact: true })).toBeVisible();
   await expect(stop.getByText("Small · 1.2 kg", { exact: true })).toBeVisible();
   await expect(stop).toContainText("Sample Buyer");
   await expect(stop).not.toContainText(/56 ?900 ?0999/);
   await expect(stop).toContainText("Ground floor, next to the juice shop");
-  await expect(stop.getByText("Deliver to", { exact: true }).locator("+ dd")).toContainText("Opposite the sample shop");
+  await expect(stop.getByText("Deliver to", { exact: true }).locator("+ dd")).toContainText("Ein Sara");
   await expect(stop).toContainText("₪200");
   await expect(button(stop, "Show QR code")).toHaveCount(0);
   await expect(waiting).toBeVisible();
@@ -77,7 +79,8 @@ test("find the COD order, and scan the merchant’s screen as the assigned drive
   await button(relay, "Close").click();
   await button(stop, "Start delivery").click();
   await expect(stop).toContainText("On the way");
-  await expect(stop).toContainText("Opposite the sample shop");
+  await expect(stop.getByText("Ein Sara", { exact: true })).toBeVisible();
+  await expect(stop.getByRole("link", { name: "Navigate" })).toHaveAttribute("href", /destination=31\.5421%2C35\.0931/);
   await expect(stop).not.toContainText("Ground floor, next to the juice shop");
   await expect(button(stop, "Show QR code")).toBeVisible();
 });

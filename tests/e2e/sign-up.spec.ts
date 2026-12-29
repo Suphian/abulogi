@@ -95,8 +95,13 @@ test("a merchant signs up, sends a parcel and adds bank details later", async ({
   await expect(pickup(page)).toHaveAccessibleName("Pick up from Store · Halhul");
   // The only pickup location can be corrected, but not removed.
   await page.goto("/shop/settings");
-  await button(page, "Options for Store").click();
-  await expect(page.getByRole("menuitem")).toHaveText(["Edit"]);
+  await expect(button(page, "Edit Store")).toBeVisible();
+  await expect(button(page, "Options for Store")).toHaveCount(0);
+  await button(page, "Edit Store").click();
+  const edit = page.getByRole("dialog", { name: "Edit location" });
+  await expect(field(edit, "Name")).toHaveValue("Store");
+  await expect(button(edit, "Remove")).toHaveCount(0);
+  await button(edit, "Close").click();
   await page.goto("/shop/payouts");
   await field(page, "Bank").fill("Test Bank");
   await field(page, "Last 4 digits").fill("1234");

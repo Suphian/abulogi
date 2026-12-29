@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { button, createOrder, field, offlineTiles, start, switchPerson } from "./helpers";
+import { button, createOrder, field, offlineTiles, pinAddress, start, switchPerson } from "./helpers";
 
 const suggestions = (page: Page, list = "Customers") => page.getByRole("listbox", { name: list }).getByRole("option");
 const rows = (page: Page) => page.getByRole("main").locator("summary");
@@ -56,17 +56,19 @@ test("someone new is saved, reused, updated and removed", async ({ page }) => {
   await expect(field(page, "Buyer phone")).toHaveValue("56 900 0999");
   await expect(page.getByRole("combobox", { name: "Town or neighborhood" })).toHaveCount(0);
   await expect(page.getByRole("group", { name: "Deliver to" })).toContainText("Hebron");
-  await expect(field(page, "Landmark Optional")).toHaveValue("Opposite the sample shop");
+  await expect(page.getByRole("textbox", { name: /^Landmark/ })).toHaveCount(0);
   // Their last address is already there, so there is nothing to offer.
   await expect(button(page, "Use this address")).toHaveCount(0);
 
   // Something different needs one tick to reach the saved customer.
   const update = page.getByRole("checkbox", { name: "Update Test Buyer in Customers" });
   await expect(update).toHaveCount(0);
-  await field(page, "Landmark Optional").fill("Behind the school");
+  await pinAddress(page, "31.5391, 35.0492");
   await expect(update).not.toBeChecked();
   await update.check();
+  await button(page, "Continue").click();
   await field(page, "Weight").fill("0.5");
+  await button(page, "Continue").click();
   await field(page, "Item price").fill("90");
   await button(page, "Create parcel").click();
   await expect(page).toHaveURL(/\/shop\/shipments\/ABU-\d+$/);
@@ -75,7 +77,7 @@ test("someone new is saved, reused, updated and removed", async ({ page }) => {
 
   await find(page, "٠٥٦٩٠٠٠٩٩٩");
   await rows(page).click();
-  await expect(page.getByText("Behind the school")).toBeVisible();
+  await expect(rows(page)).toContainText("Taffuh");
   await expect(page.getByRole("link", { name: /^ABU-/ })).toHaveCount(2);
 
   await button(page, "Edit").click();
@@ -144,10 +146,10 @@ test("a saved address follows the pin, and removing the pin keeps the customer a
   await save();
   await page.getByRole("main").getByRole("link", { name: "New parcel" }).click();
   await expect(field(page, "Buyer name")).toHaveValue("Sample Pin Buyer");
-  await expect(page.getByRole("textbox", { name: /^Landmark/ })).toHaveValue("Blue gate");
   const destination = page.getByRole("group", { name: "Deliver to" });
+  await expect(destination.getByText("Blue gate")).toBeVisible();
   await expect(button(destination, "Pin this location")).toBeVisible();
-  await expect(destination).not.toContainText(/Dura|Hebron/);
+  await expect(field(destination, "Town or neighborhood")).toHaveValue("");
 });
 
 test("a customer needs a name and one way to reach them, and each shop has its own list", async ({ page, context }) => {
@@ -216,7 +218,8 @@ test("suggestions work with a keyboard, by touch, in Arabic and with Arabic digi
   await expect(name).toHaveValue("كريم");
   await expect(name).toBeFocused();
   await expect(phone).toHaveValue("56 900 0131");
-  await expect(field(page, "أقرب معلم اختياري")).not.toHaveValue("");
+  await expect(button(page, "تعديل بيانات العميل")).toBeVisible();
+  await expect(field(page, "أقرب معلم اختياري")).toHaveCount(0);
   await expect(page).toHaveURL("/shop/new");
 
   await name.fill("");
@@ -254,17 +257,70 @@ test("a draft from before customers were saved still opens", async ({ page }) =>
   await start(page, "Sameer");
   await page.goto("/shop/new");
   await field(page, "Buyer name").fill("Half Typed");
-  await field(page, "Landmark").fill("Blue door");
   await expect.poll(() => page.evaluate(() => {
     const key = Object.keys(sessionStorage).find(item => item.startsWith("abulogi.draft."));
     if (!key) return "";
     const draft = JSON.parse(sessionStorage.getItem(key)!);
     delete draft.fields.customerId;
     delete draft.fields.updateCustomer;
+    draft.fields.landmark = "Blue door";
     sessionStorage.setItem(key, JSON.stringify(draft));
     return draft.fields.landmark;
   })).toBe("Blue door");
   await page.reload();
   await expect(field(page, "Buyer name")).toHaveValue("Half Typed");
-  await expect(field(page, "Landmark")).toHaveValue("Blue door");
+  await expect(page.getByRole("group", { name: "Deliver to" }).getByText("Blue door")).toBeVisible();
+});
+
+test("add and edit a buyer from a new parcel without losing its route", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await start(page, "Sameer");
+  await page.goto("/shop/new");
+  const town = field(page, "Town or neighborhood");
+  await town.selectOption("Dura");
+  const name = field(page, "Buyer name");
+  await name.fill("Sample Buyer");
+  await button(page, "Add customer").click();
+  const dialog = page.getByRole("dialog");
+  await expect(field(dialog, "Name")).toHaveValue("Sample Buyer");
+  await button(dialog, "Save").click();
+  await expect(field(dialog, "Phone")).toBeFocused();
+  await field(dialog, "Phone").fill("0569000997");
+  await button(dialog, "Save").click();
+  await expect(dialog).toHaveCount(0);
+  await expect(field(page, "Buyer phone")).toHaveValue("56 900 0997");
+  await expect(town).toHaveValue("Dura");
+  await button(page, "Edit customer").click();
+  await field(dialog, "Name").fill("Closed edit");
+  await button(dialog, "Close").click();
+  await expect(name).toHaveValue("Sample Buyer");
+  await page.reload();
+  await button(page, "Edit customer").click();
+  await field(dialog, "Name").fill("Test Buyer");
+  await field(dialog, "Phone").fill("0569000998");
+  await field(dialog, "Name").press("Enter");
+  await expect(name).toHaveValue("Test Buyer");
+  await expect(field(page, "Buyer phone")).toHaveValue("56 900 0998");
+  await expect(town).toHaveValue("Dura");
+  await button(page, "Continue").click();
+  await field(page, "Weight").fill("1.5");
+  await button(page, "Back").click();
+  await expect(name).toHaveValue("Test Buyer");
+  await expect(town).toHaveValue("Dura");
+  await button(page, "Continue").click();
+  await expect(field(page, "Weight")).toHaveValue("1.5");
+  await find(page, "0569000998");
+  await expect(rows(page)).toHaveCount(1);
+  await expect(rows(page)).toContainText("Test Buyer");
+  // The customer page starts a separate draft. A contact edit changes the version used to restore it.
+  await rows(page).click();
+  await page.getByRole("main").getByRole("link", { name: "New parcel" }).click();
+  await town.selectOption("Hebron");
+  await button(page, "Edit customer").click();
+  await field(dialog, "Name").fill("Updated Buyer");
+  await button(dialog, "Save").click();
+  await expect(name).toHaveValue("Updated Buyer");
+  await page.reload();
+  await expect(town).toHaveValue("Hebron");
+  await expect(name).toHaveValue("Updated Buyer");
 });

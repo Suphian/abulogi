@@ -1,6 +1,8 @@
 import { expect, test as base, type Locator, type Page } from "@playwright/test";
 import { stateKey } from "../../src/data/storage";
-import { assign, button, chooseLanguage, createOrder, field, fillOrder, offlineTiles, pinAddress, start, stop, switchPerson, trackingNumber } from "./helpers";
+import {
+  assign, button, chooseLanguage, createOrder, field, fillOrder, goToStep, offlineTiles, pinAddress, start, stop, switchPerson, trackingNumber,
+} from "./helpers";
 
 // Chrome only draws the map without a graphics card when it is told to.
 const test = base.extend<object, { launchOptions: object }>({
@@ -53,12 +55,13 @@ async function choose(page: Page, place: string, action: string) {
   await option(page, action).click();
 }
 
-test("a location added inside the form reaches dispatch and the driver, never the buyer", async ({ page }) => {
+test("a pickup added and edited on the route reaches dispatch and the driver, never the buyer", async ({ page }) => {
   test.slow();
   await offlineTiles(page);
   await page.clock.setFixedTime(new Date("2026-12-27T08:00:00Z"));
   await start(page, "Sameer");
   await fillOrder(page);
+  await goToStep(page, "Route");
   await expect(chosen(page)).toHaveAccessibleName("Pick up from Store · Hebron");
   await chosen(page).click();
   await option(page, "Add a location").click();
@@ -67,16 +70,27 @@ test("a location added inside the form reaches dispatch and the driver, never th
   await expect(field(add, "Name")).toBeFocused();
   await button(add, "Home").click();
   await expect(add.getByText("This field is required.")).toHaveCount(0);
-  await pin(page, add, "Map pin", "https://www.google.com/maps?q=31.5297,35.0533");
+  await pin(page, add, "Map pin", "31.507, 35.027");
   await expect(add.getByRole("combobox", { name: "Town or neighborhood" })).toHaveCount(0);
-  await expect(add.getByText("Taffuh", { exact: true })).toBeVisible();
-  await field(add, "Landmark Optional").fill("Opposite the park");
+  await expect(add.getByText("Dura", { exact: true })).toBeVisible();
+  await expect(field(add, "Landmark Optional")).toHaveCount(0);
   await button(add, "Save location").click();
   await expect(add).toHaveCount(0);
 
-  // It is chosen at once, and nothing typed before is lost.
+  await expect(chosen(page)).toHaveAccessibleName("Pick up from Home · Dura");
+  await button(page, "Edit Home").click();
+  const edit = dialog(page, "Edit location");
+  await expect(field(edit, "Name")).toHaveValue("Home");
+  await expect(edit.getByText("Dura", { exact: true })).toBeVisible();
+  await expect(field(edit, "Landmark Optional")).toHaveCount(0);
+  await pin(page, edit, "Map pin", "https://www.google.com/maps?q=31.5297,35.0533");
+  await button(edit, "Save location").click();
+  await expect(edit).toHaveCount(0);
+  await expect(button(page, "Edit Home")).toBeFocused();
+  // The corrected place stays selected and nothing typed before is lost.
   await expect(chosen(page)).toHaveAccessibleName("Pick up from Home · Taffuh");
   await expect(field(page, "Buyer name")).toHaveValue("Test Buyer");
+  await goToStep(page, "Payment");
   await expect(field(page, "Item price")).toHaveValue("150");
   const id = await create(page);
   if (await page.evaluate(() => matchMedia("(width < 64rem)").matches)) {
@@ -84,6 +98,12 @@ test("a location added inside the form reaches dispatch and the driver, never th
   }
   const number = await page.getByRole("link", { name: trackingNumber }).innerText();
   await expect(chosen(page)).toHaveAccessibleName("Pick up from Home · Taffuh");
+  await openList(page);
+  await expect(button(page, "Edit Home")).toHaveCount(1);
+  await button(page, "Edit Home").click();
+  await field(edit, "Landmark Optional").fill("Opposite the park");
+  await button(edit, "Save location").click();
+  await expect(edit).toHaveCount(0);
 
   await switchPerson(page, "Hala");
   await page.goto("/dispatch?view=map");
@@ -95,11 +115,11 @@ test("a location added inside the form reaches dispatch and the driver, never th
 
   await switchPerson(page, "Karam");
   await stop(page, id);
-  // Two landmarks, each at its own end of the trip.
+  // The saved landmark belongs to the pickup alone.
   await expect(fact(page, "Pick up from")).toHaveText(/^Home · Taffuh\s*Opposite the park$/);
   await expect(page.getByRole("link", { name: "Navigate" })).toHaveAttribute("href", /destination=31\.5297%2C35\.0533/);
   await page.getByText("More actions", { exact: true }).click();
-  await expect(fact(page, "Deliver to")).toHaveText(/^Hebron\s*Opposite the sample shop$/);
+  await expect(fact(page, "Deliver to")).toHaveText("Hebron");
   await expect(page.getByRole("link", { name: "Street View" }))
     .toHaveAttribute("href", /map_action=pano&viewpoint=31\.5297%2C35\.0533/);
 
@@ -114,7 +134,7 @@ test("a location added inside the form reaches dispatch and the driver, never th
   for (const path of [buyerPage!, "/track/" + digits]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 }).locator("..").getByText(number, { exact: true })).toBeVisible();
-    if (path === buyerPage) await expect(page.getByText("Opposite the sample shop", { exact: false })).toBeVisible();
+    if (path === buyerPage) await expect(fact(page, "Address")).toHaveText("Hebron");
     const seen = await page.content();
     for (const secret of ["Opposite the park", "Home · Taffuh", "31.5297", "35.0533"]) expect(seen).not.toContain(secret);
   }
@@ -124,6 +144,7 @@ test("both ends can be pinned for one parcel, and a pinned pickup joins the list
   await offlineTiles(page);
   await start(page, "Sameer");
   await fillOrder(page);
+  await goToStep(page, "Route");
   // Clear the sample delivery pin to check both controls before either end has a pin.
   await button(end(page, "Deliver to"), "Remove pin").click();
   const first = page.locator("form").getByRole("button", { name: "Pin this location" });
@@ -132,11 +153,13 @@ test("both ends can be pinned for one parcel, and a pinned pickup joins the list
   for (const pin of await first.all()) expect((await pin.boundingBox())!.y).toBeLessThan(name.y);
 
   await pin(page, end(page, "Pick up from"), "Pick up from", "31.5391, 35.0492");
+  await expect(button(page, "Edit Store")).toHaveCount(0);
   await pin(page, end(page, "Deliver to"), "Deliver to", "31.5123, 35.0911");
   await page.reload();
   for (const side of ["Pick up from", "Deliver to"] as const) {
     await expect(end(page, side).getByText("Pinned", { exact: true })).toBeVisible();
   }
+  await goToStep(page, "Payment");
   await create(page);
   await expect(chosen(page)).toHaveAccessibleName("Pick up from Pinned spot");
   await openContacts(page, "Test Buyer");
@@ -185,7 +208,9 @@ test("a customer's address is pinned the same way, and the pin comes along to a 
   await pin(page, to, "Deliver to", "31.5391, 35.0492");
   await customer("Kareem", /0131/);
   await expect(to.getByText("Pinned", { exact: true })).toBeVisible();
+  await goToStep(page, "Parcel");
   await field(page, "Weight").fill("0.9");
+  await goToStep(page, "Payment");
   await field(page, "Item price").fill("150");
   await create(page);
   await openContacts(page, "Kareem");
@@ -274,11 +299,19 @@ test("Shop settings keeps the locations, and parcels already created keep theirs
   await choose(page, "Home", "Make default");
   await page.goto("/shop/new");
   await expect(chosen(page)).toHaveAccessibleName("Pick up from Home · Dura");
+  await button(page, "Edit Home").click();
+  const edit = dialog(page, "Edit location");
+  await field(edit, "Name").fill("My house");
+  await button(edit, "Save location").click();
+  await expect(chosen(page)).toHaveAccessibleName("Pick up from My house · Dura");
+  await page.reload();
+  await expect(button(page, "Edit My house")).toBeVisible();
+  await openList(page);
+  await expect(main.getByText("Dura · Blue door by the school", { exact: true })).toBeVisible();
+  await expect(button(page, "Edit Home")).toHaveCount(0);
 
   // A correction reaches a parcel that still waits for a driver. Removing the location does not.
-  await openList(page);
-  await choose(page, "Store", "Edit");
-  const edit = dialog(page, "Edit location");
+  await button(page, "Edit Store").click();
   await field(edit, "Name").fill("Main shop");
   await button(edit, "Save location").click();
   await expect(edit).toHaveCount(0);
@@ -290,9 +323,8 @@ test("Shop settings keeps the locations, and parcels already created keep theirs
     await button(dialog(page, `Remove ${place}?`), "Remove").click();
     await expect(button(page, "Options for " + place)).toHaveCount(0);
   }
-  await button(page, "Options for Home").click();
-  await expect(option(page, "Edit")).toBeVisible();
-  await expect(option(page, "Remove")).toHaveCount(0);
+  await expect(button(page, "Edit My house")).toBeVisible();
+  await expect(button(page, "Options for My house")).toHaveCount(0);
   await page.goto("/shop/shipments/" + id);
   await expect(chosen(page)).toHaveAccessibleName("Pick up from Main shop · Hebron");
 
@@ -318,6 +350,23 @@ test("one shop's two locations are two stops, for dispatch and for the driver", 
   await expect(fact(page, "Pick up from")).toContainText("Store · Bethlehem");
 });
 
+test("moving a saved pickup pin lets the merchant correct old directions", async ({ page }) => {
+  await offlineTiles(page);
+  await start(page, "Sameer");
+  await page.goto("/shop/new");
+  await button(page, "Edit Store").click();
+  const edit = dialog(page, "Edit location");
+  const directions = field(edit, "Saved directions");
+  await expect(directions).toHaveCount(0);
+  await pin(page, edit, "Map pin", "31.507, 35.027");
+  await expect(directions).toHaveValue(/.+/);
+  await directions.fill("By the library");
+  await button(edit, "Save location").click();
+  await expect(edit).toHaveCount(0);
+  await openList(page);
+  await expect(page.getByText("Dura · By the library", { exact: true })).toBeVisible();
+});
+
 test("an older pickup without a pin keeps its locality while the shop corrects its landmark", async ({ page }) => {
   await offlineTiles(page);
   await start(page, "Sameer");
@@ -330,7 +379,8 @@ test("an older pickup without a pin keeps its locality while the shop corrects i
   }, stateKey);
   await page.reload();
   await expect(page.getByText("Not pinned", { exact: true })).toBeVisible();
-  await choose(page, "Store", "Edit");
+  await page.goto("/shop/new");
+  await button(page, "Edit Store").click();
   const edit = dialog(page, "Edit location");
   await expect(edit.getByText("Hebron", { exact: true })).toBeVisible();
   await field(edit, "Landmark").clear();
@@ -339,6 +389,7 @@ test("an older pickup without a pin keeps its locality while the shop corrects i
   await field(edit, "Landmark").fill("Beside the library");
   await button(edit, "Save location").click();
   await expect(edit).toHaveCount(0);
+  await openList(page);
   await expect(page.getByText("Hebron · Beside the library", { exact: true })).toBeVisible();
   await expect(page.getByText("Not pinned", { exact: true })).toBeVisible();
 });
@@ -366,11 +417,13 @@ test("parcels and a draft saved before pickup locations still open", async ({ pa
   await expect(button(end(page, "Deliver to"), "Pin this location")).toBeVisible();
   await pinAddress(page);
   // It is from before the weight, too.
+  await goToStep(page, "Parcel");
   await field(page, "Weight").fill("0.9");
+  await goToStep(page, "Payment");
   await create(page);
   await expect(chosen(page)).toHaveAccessibleName("Pick up from Khutwa Shoes · Hebron");
   await openList(page);
-  await expect(button(page, "Options for Khutwa Shoes")).toBeVisible();
+  await expect(button(page, "Edit Khutwa Shoes")).toBeVisible();
   await switchPerson(page, "Dana");
   await expect(page.locator(".ui-next-task").getByText("Wasla Phone Accessories", { exact: true })).toBeVisible();
 });
@@ -404,6 +457,12 @@ test("pinning and saving read in Arabic and fit a small phone", async ({ page })
   await expect(add.getByText("تفوح", { exact: true })).toBeVisible();
   await check(add);
   await button(add, "حفظ الموقع").click();
+  await expect(from).toHaveAccessibleName("الاستلام من البيت · تفوح");
+  await button(page, "تعديل البيت").click();
+  const edit = dialog(page, "تعديل الموقع");
+  await check(edit);
+  await button(edit, "المستودع").click();
+  await button(edit, "إغلاق").click();
   await expect(from).toHaveAccessibleName("الاستلام من البيت · تفوح");
   await chooseLanguage(page, "en");
   await expect(chosen(page)).toHaveAccessibleName("Pick up from Home · Taffuh");

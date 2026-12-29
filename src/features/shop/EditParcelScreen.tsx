@@ -99,7 +99,7 @@ function ContactForm({ parcel }: { parcel: Parcel }) {
             error={sameStop ? problem("mapPin") : t(address.keepPin, { place: t(parcel.buyer.locality) })}
             start={mapStart(state.areas, buyer)}
             onChange={at => {
-              setBuyer(previous => ({ ...previous, mapPin: at ?? undefined }));
+              setBuyer(previous => ({ ...previous, mapPin: at ?? undefined, general: at ? undefined : parcel.buyer.general }));
               setError(undefined);
             }} />
         </Grid>
@@ -109,9 +109,10 @@ function ContactForm({ parcel }: { parcel: Parcel }) {
           <ContactFields whatsapp={{ ...input("whatsapp"), error: problem("whatsapp") }}
             email={{ ...input("email"), error: problem("email") }} />
         </Stack>
-        <Field {...label("landmark")} optional={buyer.mapPin && t(words.optional)}>
-          <TextInput {...input("landmark")} required={!buyer.mapPin} dir="auto" />
-        </Field>
+        {(!buyer.general || parcel.buyer.landmark) &&
+          <Field {...label("landmark")} optional={buyer.mapPin || buyer.general ? t(words.optional) : undefined}>
+            <TextInput {...input("landmark")} required={!buyer.mapPin && !buyer.general} dir="auto" />
+          </Field>}
         <CustomerUpdate buyer={buyer} chosen="" parcel={parcel} value={updateCustomer} onChange={setUpdateCustomer} />
         <VehicleLine value={vehicles} size={parcel.size} heavy={isHeavy(parcel)} onChange={setVehicles} />
         <FragileSwitch checked={fragile} onChange={setFragile} />

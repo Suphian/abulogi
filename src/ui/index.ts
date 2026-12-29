@@ -26,3 +26,4 @@ export { StateIcon, Avatar, EmptyAvatar, Tag, Facts, Progress, Meter, Kbd } from
 export { VehicleArt } from "./vehicle-art";
 export { Menu, CommandMenu } from "./menus";
 export { SuggestInput, type Suggestion, type SuggestInputProps } from "./suggest";
+export { FormSteps } from "./form-steps";

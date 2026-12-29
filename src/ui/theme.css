@@ -1,5 +1,6 @@
 @import "./base.css" layer(components);
 @import "./fields.css" layer(components);
+@import "./form-steps.css" layer(components);
 @import "./suggest.css" layer(components);
 @import "./lists.css" layer(components);
 @import "./status.css" layer(components);

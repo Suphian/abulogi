@@ -1,47 +1,12 @@
-import { itemDue, parseKilograms, parseShekels, type Area, type LatLng, type Parcel, type ParcelDraft, type ParcelSize, type PaymentType } from "@/domain";
+import { parseMapPin } from "@/components/PinDialog/parse";
+import { itemDue, parseKilograms, parseShekels, type Area, type Parcel, type ParcelDraft, type ParcelSize, type PaymentType } from "@/domain";
 import { importedPickup } from "@/domain/orders";
 import type { ContactDetails } from "@/domain/customers";
 import { contactFields } from "@/domain/phone";
 import { dayOf, timeOf } from "@/domain/rules";
 import { carryDraft, carryFields, type CarryFields } from "./carry/fields";
 
-const number = "([+-]?\\d{1,3}(?:\\.\\d+)?)";
-const pair = new RegExp("^" + number + "\\s*,\\s*" + number + "$");
-
-export function westernDigits(text: string) {
-  return text.replace(/[٠-٩۰-۹]/g, digit => String(digit.charCodeAt(0) % 16)).replaceAll("٫", ".");
-}
-
-function coordinates(match: RegExpMatchArray | null): LatLng | null {
-  if (!match) return null;
-  const lat = Number(match[1]);
-  const lng = Number(match[2]);
-  return Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : null;
-}
-
-export function parseMapPin(input: string): LatLng | null {
-  const text = westernDigits(input.trim()).replace("،", ",");
-  const direct = text.match(pair);
-  if (direct) return coordinates(direct);
-  try {
-    const url = new URL(text);
-    if (!/^https?:$/.test(url.protocol) ||
-        !/^(?:www\.|maps\.)?google\.(?:com|ps|co\.il|[a-z]{2}|com\.[a-z]{2}|co\.[a-z]{2})$/i.test(url.hostname) ||
-        !(url.hostname.startsWith("maps.") || /^\/maps(?:\/|$)/.test(url.pathname))) return null;
-    const path = decodeURIComponent(url.pathname);
-    // The marker in a place link is more precise than the viewport after @.
-    const marker = path.match(new RegExp("!3d" + number + "!4d" + number + "(?=!|/|$)"));
-    if (marker) return coordinates(marker);
-    for (const key of ["destination", "query", "q", "ll", "center"]) {
-      const value = url.searchParams.get(key);
-      if (value) return coordinates(value.replace(/^loc:/, "").trim().match(pair));
-    }
-    const pin = path.match(new RegExp("/(?:place/|search/|@)" + number + ",\\s*" + number + "(?=[,/]|$)"));
-    return coordinates(pin);
-  } catch {
-    return null;
-  }
-}
+export { parseMapPin, westernDigits } from "@/components/PinDialog/parse";
 
 export interface DraftFields extends CarryFields {
   /** Empty for the usual pickup place. places/choice.ts reads the rest. */
@@ -113,6 +78,7 @@ export function amountFor(fields: DraftFields) {
 export function toDraft(fields: DraftFields, area?: Area, original?: Parcel): ParcelDraft {
   const { name, phone, whatsapp, email, areaId, landmark, size, invoiceNumber, payment } = fields;
   const locality = area?.localities.find(item => item.en === fields.locality);
+  const mapPin = parseMapPin(fields.mapPin) ?? undefined;
   // Preserve the exact instant (including seconds) when editing another field.
   const pickupAt = fields.pickupMode === "asap" ? undefined : fields.pickupAt === pickupTime(original?.pickupAt) ? original?.pickupAt
     : importedPickup(fields.pickupAt) ?? (fields.pickupAt ? "" : undefined);
@@ -126,7 +92,8 @@ export function toDraft(fields: DraftFields, area?: Area, original?: Parcel): Pa
     buyer: {
       name, phone: phone || undefined, whatsapp: whatsapp || undefined, email: email || undefined,
       areaId, landmark, locality: locality ?? { en: "", ar: "" },
-      mapPin: parseMapPin(fields.mapPin) ?? undefined,
+      mapPin,
+      ...(!mapPin && locality && (!original || original.buyer.general) && { general: true }),
     },
   };
 }

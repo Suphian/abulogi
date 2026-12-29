@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { button, createOrder, field, fillOrder, start, unfold } from "./helpers";
+import { button, createOrder, field, fillOrder, goToStep, start, unfold } from "./helpers";
 import { stateKey } from "../../src/data/storage";
 
 // Sameer's shop has used INV-237 in the sample data.
@@ -31,6 +31,7 @@ test("every way into New parcel already has the invoice number", async ({ page }
     await test.step(way, async () => {
       await open();
       await expect(page).toHaveURL("/shop/new");
+      await goToStep(page, "Payment");
       await expectNumber(page, number);
     });
   }
@@ -134,10 +135,13 @@ test("only a number the merchant typed can be refused, even from a restored draf
     await page.evaluate(([key, value]) => sessionStorage.setItem(key, value), [draftKey, draft(invoiceNumber)]);
     await page.goto("/shop/new");
     await expect(field(page, "Buyer name")).toHaveValue("Test Buyer");
+    await goToStep(page, "Parcel");
+    // That version did not ask for a weight yet.
+    await field(page, "Weight").fill("0.9");
+    await goToStep(page, "Payment");
   };
 
   await restore(" inv-237 ");
-  await field(page, "Weight").fill("0.9");
   await submit(page);
   await expect(invoiceField(page)).toBeFocused();
   await expect(invoiceField(page)).toHaveAccessibleDescription(/already in use/);
@@ -147,8 +151,6 @@ test("only a number the merchant typed can be refused, even from a restored draf
 
   await restore("");
   await expectNumber(page);
-  // That version did not ask for a weight yet.
-  await field(page, "Weight").fill("0.9");
   await submit(page);
   await expectCreated(page, next);
 });
@@ -177,6 +179,7 @@ test("a number taken meanwhile is replaced, and the confirmation shows the one u
 test("the number reads the same in Arabic and can be changed", async ({ page }) => {
   await start(page, "Sameer", "ar");
   await page.goto("/shop/new");
+  await goToStep(page, "Payment");
   const number = page.getByRole("main").getByText(next, { exact: true });
   await expect(number).toBeVisible();
   await expect(number).toHaveAttribute("dir", "ltr");

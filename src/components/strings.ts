@@ -184,7 +184,9 @@ export const priceWords = {
   delivery: { en: "Delivery", ar: "التوصيل" },
   total: { en: "Total", ar: "المجموع" },
   customer: { en: "Customer pays", ar: "يدفع الزبون" },
-  driver: { en: "Driver gets", ar: "للسائق" },
-  service: { en: "AbuLogi {rate}%", ar: "لأبو لوجي {rate}%" },
-  shop: { en: "You get", ar: "لك" },
+  driver: { en: "Delivery fee to driver", ar: "أجرة التوصيل للسائق" },
+  service: { en: "AbuLogi fee ({rate}% of {total})", ar: "عمولة أبو لوجي ({rate}% من {total})" },
+  subtotal: { en: "Subtotal after AbuLogi fee", ar: "المجموع بعد خصم عمولة أبو لوجي" },
+  shop: { en: "Merchant payout", ar: "صافي المتجر" },
+  deduction: { en: "Deducted from next payout", ar: "يُخصم من الدفعة القادمة للمتجر" },
 };

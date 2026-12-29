@@ -5,29 +5,33 @@ test("the merchant chooses whether to reuse the last drop-off for a matching pho
   await start(page, "Sameer");
   await page.goto("/shop/new");
   const phone = field(page, "Buyer phone");
-  // The reused address brings its pin along, which makes the landmark optional.
-  const landmark = page.getByRole("textbox", { name: /^Landmark/ });
   const reuse = button(page, "Use this address");
   const to = page.getByRole("group", { name: "Deliver to" });
+  const directions = to.getByText("Across from the bakery");
+  const town = to.getByRole("combobox", { name: "Town or neighborhood" });
+  const pin = to.getByRole("status");
   await phone.fill("0569000102"); // Another shop delivered this parcel.
   await expect(reuse).toHaveCount(0);
   await phone.fill("+970 569 000 101");
   await expect(reuse).toBeVisible();
-  await expect(landmark).toHaveValue("");
+  await expect(town).toHaveValue("");
+  await expect(directions).toHaveCount(0);
   await reuse.click();
-  await expect(landmark).toHaveValue("Across from the bakery");
-  await expect(page.getByRole("combobox", { name: "Town or neighborhood" })).toHaveCount(0);
-  await expect(to).toContainText("Hebron");
-  await expect(to.getByRole("status")).toContainText("Pinned");
+  await expect(directions).toBeVisible();
+  await expect(page.getByRole("textbox", { name: /^Landmark/ })).toHaveCount(0);
+  await expect(town).toHaveCount(0);
+  await expect(pin).toContainText("Hebron");
+  await expect(pin).toContainText("Pinned");
   await expect(button(to, "Change")).toBeVisible();
   await expect(field(page, "Buyer name")).toHaveValue("");
   await page.reload();
-  await expect(to).toContainText("Hebron");
-  await expect(landmark).toHaveValue("Across from the bakery");
+  await expect(pin).toContainText("Hebron");
+  await expect(directions).toBeVisible();
   await phone.fill("0569000102");
-  await expect(landmark).toHaveValue("");
+  await expect(directions).toHaveCount(0);
   await expect(button(to, "Pin this location")).toBeVisible();
-  await expect(to).not.toContainText("Hebron");
+  await expect(town).toHaveValue("");
+  await expect(pin).not.toContainText("Hebron");
 });
 
 test("an existing damage claim prevents a second claim after inspection", async ({ page }) => {

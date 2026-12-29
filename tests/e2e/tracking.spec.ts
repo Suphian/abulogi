@@ -1,7 +1,7 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { stateKey } from "../../src/data/storage";
 import {
-  assign, button, buyerLink, createOrder, deliver, field, start, stop, switchPerson, trackingNumber, type Person,
+  assign, button, buyerLink, createOrder, deliver, field, goToStep, start, stop, switchPerson, trackingNumber, type Person,
 } from "./helpers";
 
 // 10:00 in Hebron, so an immediate pickup has a 10:00–13:00 window.
@@ -51,6 +51,7 @@ test("a shop sends tracking, and the recipient follows the parcel and reaches th
   const id = await test.step("Sameer creates a parcel with the switch on", async () => {
     await start(page, "Sameer");
     await page.goto("/shop/new");
+    await goToStep(page, "Payment");
     await expect(page.getByRole("switch", { name: "Send tracking" })).toBeChecked();
     return createOrder(page);
   });
@@ -82,7 +83,7 @@ test("a shop sends tracking, and the recipient follows the parcel and reaches th
     await expect(main).toContainText("Khutwa Shoes");
     await expect(main).toContainText("DestinationHebron");
     await expect(button(recipient, "Contact driver")).toHaveCount(0);
-    for (const secret of [id, "Test Buyer", "0569000999", "Opposite", "0.9 kg", "₪", "/b/"]) {
+    for (const secret of [id, "Test Buyer", "0569000999", "31.5326", "35.0998", "0.9 kg", "₪", "/b/"]) {
       expect(await main.innerHTML(), secret).not.toContain(secret);
     }
   });
@@ -131,13 +132,17 @@ test("with the switch off nothing is sent, and the shop can send it itself later
   await page.clock.setFixedTime(morning);
   await start(page, "Sameer");
   await page.goto("/shop/new");
+  await goToStep(page, "Payment");
   const toggle = page.getByRole("switch", { name: "Send tracking" });
   await toggle.click();
   // The choice is kept with the draft, even when nothing else was typed. The next parcel starts with it on.
-  await page.goto("/shop/new");
+  await page.reload();
+  await expect(button(page, "Route")).toHaveAttribute("aria-current", "step");
+  await goToStep(page, "Payment");
   await expect(toggle).not.toBeChecked();
   const id = await createOrder(page);
   await page.goto("/shop/new");
+  await goToStep(page, "Payment");
   await expect(toggle).toBeChecked();
   await page.goto("/shop/shipments/" + id);
   if (await page.evaluate(() => matchMedia("(width < 64rem)").matches)) {

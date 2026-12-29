@@ -166,6 +166,13 @@ export async function pinAddress(page: Page, link = "31.5326, 35.0998", name: "D
   await expect(button(place, "Change")).toBeVisible();
 }
 
+export async function goToStep(page: Page, step: "Route" | "Parcel" | "Payment") {
+  const ar = { Route: "المسار", Parcel: "الطرد", Payment: "الدفع" };
+  const control = button(page.getByRole("main"), new RegExp(`^(${step}|${ar[step]})$`));
+  await control.click();
+  await expect(control).toHaveAttribute("aria-current", "step");
+}
+
 // Everything a merchant has to fill in. The invoice number is not part of it.
 export async function fillOrder(page: Page) {
   await offlineTiles(page);
@@ -173,8 +180,9 @@ export async function fillOrder(page: Page) {
   await field(page, "Buyer name").fill("Test Buyer");
   await field(page, "Buyer phone").fill("0569000999");
   await pinAddress(page);
-  await field(page, "Landmark Optional").fill("Opposite the sample shop");
+  await button(page, "Continue").click();
   await field(page, "Weight").fill("0.9");
+  await button(page, "Continue").click();
   await expect(page.getByRole("radio", { name: "Payment on delivery" })).toBeChecked();
   await field(page, "Item price").fill("150");
 }

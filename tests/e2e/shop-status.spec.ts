@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { openDriverLocation, assign, button, deliver, field, fillOrder, offlineTiles, start, stop, switchPerson, wholeDay } from "./helpers";
+import { openDriverLocation, assign, button, deliver, field, fillOrder, goToStep, offlineTiles, start, stop, switchPerson, wholeDay } from "./helpers";
 
 test.beforeEach(async ({ page }) => {
   await page.clock.install({ time: new Date("2026-12-27T08:00:00Z") });
@@ -127,14 +127,13 @@ test("a shop with no matching driver keeps the pickup code without a fee prompt"
   await offlineTiles(page);
   await start(page, "Sameer");
   await fillOrder(page);
-  if (await page.locator("summary").filter({ hasText: "Pickup & handling" }).isVisible()) {
-    await page.getByText("Pickup & handling", { exact: true }).click();
-  }
+  await goToStep(page, "Parcel");
   await button(page, "Vehicle Any").click();
   const choices = page.getByRole("dialog", { name: "Vehicle" });
   await choices.getByRole("checkbox", { name: "Taxi", exact: true }).check();
   await button(choices, "Done").click();
   await page.getByRole("switch", { name: "Fragile" }).check();
+  await goToStep(page, "Payment");
   await button(page, "Create parcel").click();
   await page.waitForURL(/\/shop\/shipments\/ABU-\d+$/);
   const main = page.getByRole("main");

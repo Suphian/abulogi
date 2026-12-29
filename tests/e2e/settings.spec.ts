@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { brokenNumbers, button, createOrder, field, openPhoneMenu, start, switchPerson } from "./helpers";
+import { brokenNumbers, button, createOrder, field, goToStep, openPhoneMenu, start, switchPerson } from "./helpers";
 
 const choice = (page: Page, name: string) => page.getByRole("combobox", { name, exact: true });
 const fragile = (page: Page) => page.getByRole("switch", { name: "Fragile" });
@@ -46,17 +46,17 @@ async function pickCarOrVan(page: Page) {
 const appDefaults = { size: "small", vehicle: "Any", fragile: false, payment: "Payment on delivery" };
 
 async function expectForm(page: Page, start: typeof appDefaults) {
-  await expect(choice(page, "Town or neighborhood")).toHaveCount(0);
+  await expect(choice(page, "Town or neighborhood")).toHaveValue("");
   await expect(button(page.getByRole("group", { name: "Deliver to" }), "Pin this location")).toBeVisible();
-  const handling = page.locator("details:not([open]) > summary").filter({ hasText: "Pickup & handling" });
-  if (await handling.isVisible()) await handling.click();
+  await goToStep(page, "Parcel");
   await expect(choice(page, "Size")).toHaveValue(start.size);
   await expect(button(page, "Vehicle " + start.vehicle)).toBeVisible();
   await expect(fragile(page)).toBeChecked({ checked: start.fragile });
+  await goToStep(page, "Payment");
   await expect(page.getByRole("radio", { name: start.payment })).toBeChecked();
 }
 
-test("a shop's usual choices fill every new parcel and each address comes from its own pin", async ({ page }) => {
+test("a new parcel starts with the shop’s usual choices and an empty destination", async ({ page }) => {
   await start(page, "Sameer");
   await page.goto("/shop/new");
   await expectForm(page, appDefaults);
@@ -73,13 +73,13 @@ test("a shop's usual choices fill every new parcel and each address comes from i
 
   const usual = { ...appDefaults, size: "medium", vehicle: "Car or van", fragile: true };
   await page.goto("/shop/new");
-  await expectForm(page, usual);
   for (const name of ["Buyer name", "Buyer phone"]) {
     await expect(field(page, name)).toHaveValue("");
     // A field without its own answer follows its form, so the shop's own details are never offered here.
     expect(await field(page, name).evaluate((input: HTMLInputElement) =>
       input.autocomplete || input.form?.autocomplete)).toBe("off");
   }
+  await expectForm(page, usual);
   expect(await drafts(page)).toEqual([]);
 
   // Pinning this buyer's address leaves the next parcel's destination empty.
@@ -110,13 +110,14 @@ test("a shop's usual choices fill every new parcel and each address comes from i
   await expectForm(page, { ...usual, fragile: false });
 
   // The last address is applied only when the merchant asks for it.
+  await goToStep(page, "Route");
   const destination = page.getByRole("group", { name: "Deliver to" });
   await field(page, "Buyer phone").fill("0569000101");
   await expect(button(destination, "Pin this location")).toBeVisible();
   await button(page, "Use this address").click();
-  await expect(destination).toContainText("Hebron");
-  // Its pin comes along, so the landmark is optional.
-  await expect(field(page, "Landmark Optional")).toHaveValue("Across from the bakery");
+  await expect(destination.getByRole("status")).toContainText("Hebron");
+  await expect(destination.getByText("Across from the bakery")).toBeVisible();
+  await expect(page.getByRole("textbox", { name: /^Landmark/ })).toHaveCount(0);
 });
 
 test("a saved draft and an existing parcel never take the usual choices", async ({ page }) => {
@@ -152,6 +153,7 @@ test("a saved draft and an existing parcel never take the usual choices", async 
   // Picking today's own default is a choice too.
   await page.evaluate(() => sessionStorage.removeItem("abulogi.draft.shop-shoes.u-shop-shoes.new"));
   await page.goto("/shop/new");
+  await goToStep(page, "Parcel");
   await expect(choice(page, "Size")).toHaveValue("medium");
   await choice(page, "Size").selectOption({ label: "Small · up to 35 cm" });
   await openSettings(page);

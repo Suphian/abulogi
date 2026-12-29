@@ -1,8 +1,8 @@
 "use client";
 
 import { pricesFor, split, type Agorot, type BuyerView, type Settings } from "@/domain";
-import { useLang } from "@/i18n";
-import { Facts, Row, Stack, Text } from "@/ui";
+import { formatMoney, useLang } from "@/i18n";
+import { Facts, Text } from "@/ui";
 import { Money } from "./format";
 import { priceWords } from "./strings";
 
@@ -16,7 +16,7 @@ interface Props {
 type CustomerPrices = Pick<BuyerView, "payment" | "itemAgorot" | "feeAgorot" | "amountDueAgorot">;
 
 export function PriceSummary(props: Props | { buyer: CustomerPrices }) {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   if ("buyer" in props) {
     const { buyer } = props;
     return <Facts items={[
@@ -31,18 +31,21 @@ export function PriceSummary(props: Props | { buyer: CustomerPrices }) {
   const { netAgorot } = split(price.amountDueAgorot, price.feeAgorot, price.serviceFeeAgorot);
   const rows = [
     [t(priceWords.customer), price.amountDueAgorot],
-    [t(priceWords.driver), price.feeAgorot],
-    [t(priceWords.service, { rate: settings.serviceFeeBps / 100 }), price.serviceFeeAgorot],
-    [t(priceWords.shop), netAgorot],
+    [t(priceWords.service, {
+      rate: settings.serviceFeeBps / 100, total: `\u2066${formatMoney(price.amountDueAgorot, lang)}\u2069`,
+    }), -price.serviceFeeAgorot],
+    [t(priceWords.subtotal), price.amountDueAgorot - price.serviceFeeAgorot],
+    [t(priceWords.driver), -price.feeAgorot],
+    [t(netAgorot < 0 ? priceWords.deduction : priceWords.shop), netAgorot],
   ] as const;
   return (
-    <Stack gap={1} aria-live="polite">
-      {rows.map(([label, amount], i) => (
-        <Row key={label} className="justify-between">
-          <Text strong={i === 3}>{label}</Text>
-          <Text strong={i === 3}><Money agorot={amount} /></Text>
-        </Row>
+    <dl className="ui-receipt" aria-live="polite" aria-atomic="true">
+      {rows.map(([label, amount]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd><Money agorot={amount} /></dd>
+        </div>
       ))}
-    </Stack>
+    </dl>
   );
 }

@@ -98,6 +98,18 @@ describe("form data", () => {
     expect(westernDigits("طلب ١۵۰٫٢٥")).toBe("طلب 150.25");
   });
 
+  it("lets the buyer finish a town-only address and preserves the choice through a contact edit", () => {
+    const area = state.areas.find(item => item.id === submitted.buyer.areaId)!;
+    const fields = { ...fieldsFor(submitted), mapPin: "", landmark: "" };
+    const { buyer } = toDraft(fields, area);
+    expect(buyer.general).toBe(true);
+    expect(buyer.mapPin).toBeUndefined();
+    const updated = { ...submitted, buyer: { ...buyer, landmark: "Blue door" } };
+    const typed = { ...fieldsFor(updated), name: "Sample Buyer" };
+    expect(toDraft(typed, area, updated).buyer.general).toBe(true);
+    expect(toDraft({ ...typed, mapPin: "31.539, 35.049" }, area, updated).buyer.general).toBeUndefined();
+  });
+
   it("round trips the saved locality, pin and exact agorot", () => {
     const area = state.areas.find(item => item.id === submitted.buyer.areaId);
     const fields = fieldsFor({ ...submitted, amountDueAgorot: 15009 });
