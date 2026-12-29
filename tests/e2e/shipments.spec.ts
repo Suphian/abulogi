@@ -21,6 +21,7 @@ test("a shipment opens on its own page and returns to the filtered results", asy
   await expect(map.getByRole("img", { name: /^Shop/ })).toBeVisible();
   await expect(map.getByRole("img", { name: /^Buyer/ })).toBeVisible();
   await unfold(page);
+  await expect(main).toContainText(/Customer pays\s*₪230\s*Driver gets\s*₪20\s*AbuLogi 2.5%\s*₪5.75\s*You get\s*₪204.25/);
   await expect(main.getByText("INV-220", { exact: true })).toBeVisible();
   expect(await main.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
 

@@ -32,7 +32,6 @@ export const words = {
   paid: { en: "Paid", ar: "المدفوع" },
   balance: { en: "Balance due", ar: "المتبقي" },
   refund: { en: "Refunded", ar: "أُعيد لك" },
-  fee: { en: "No extra delivery charge at the door", ar: "لا تدفع أي أجرة توصيل إضافية عند الاستلام" },
   support: { en: "Call support", ar: "اتصل بالدعم" },
   updated: { en: "Last updated", ar: "آخر تحديث" },
   paused: { en: "Delivery on hold", ar: "التوصيل معلّق" },

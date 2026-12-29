@@ -3,6 +3,7 @@ import { mobile } from "./phone";
 import { townPins } from "./places";
 import { shiftDay } from "./week";
 import { applyCommand } from "./execute";
+import { shiftAmounts } from "./money";
 import { dayOf, timeOf, windowEnd } from "./rules";
 import {
   SCHEMA_VERSION, type AppState, type Area, type Command, type Env, type LatLng, type Parcel,
@@ -41,7 +42,7 @@ const { hebron, bethlehem, dura, halhul, yatta } = demo;
 function areas(): Area[] {
   function area(id: string, name: Text2, localities: Text2[], lat: number, lng: number, feeAgorot: number): Area {
     return { id, name, localities: [name, ...localities], center: { lat, lng }, feeAgorot,
-      costAgorot: feeAgorot - 750, active: true, paused: null, dailyCapacity: 45, cutoff: "14:00" };
+      active: true, paused: null, dailyCapacity: 45, cutoff: "14:00" };
   }
   return [
     area("hebron", hebron, [demo.einSara, demo.rasAlJura, demo.taffuh], 31.5326, 35.0998, 2000),
@@ -146,7 +147,8 @@ export function createSeedState(env: Env): AppState {
       contents, invoiceNumber: "INV-" + (i < 38 ? 201 + i : 101 + i), size: shopId === home ? "large" : "small",
       buyer: { name: names[i % names.length], locality, areaId, mapPin, phone: "0569000" + (101 + i),
         landmark: landmarks[i % landmarks.length] },
-      payment: amount ? "on_delivery" : "prepaid", amountDueAgorot: amount, ...extra,
+      payment: amount ? "on_delivery" : "prepaid", itemAgorot: amount, prepaidAgorot: amount ? undefined : usual,
+      feeAgorot: area.feeAgorot, ...extra,
     } }, age);
     return s.parcels.at(-1)!;
   }
@@ -163,18 +165,18 @@ export function createSeedState(env: Env): AppState {
     return p;
   }
 
-  function sale(shop: string, area: string, amount: number, age: number, paid = amount, driver = d1) {
+  function sale(shop: string, area: string, amount: number, age: number, balance = 0, driver = d1) {
     const p = trip(order(shop, area, amount, age + 1.5), driver, "out");
     run(driver, { type: "completeDelivery", parcelId: p.id, signedBy: p.buyer.name,
       signaturePath: "M12 90 Q64 12 92 68 T170 66 L246 47",
-      receipt: paid ? { amountAgorot: paid, method: "cash", number: "R-" + p.id, paper: false } : undefined,
-      partReason: paid < amount ? demo.balance.ar : undefined }, age);
+      receipt: { amountAgorot: p.amountDueAgorot - balance, method: amount ? "cash" : "electronic",
+        number: "R-" + p.id, paper: false },
+      partReason: balance ? demo.balance.ar : undefined }, age);
     return p;
   }
 
   function shift(driver: string, age: number, difference = 0, match = true) {
-    const held = s.parcels.flatMap(p => p.entries).filter(e => e.by === driver && e.stage === "held" && e.method === "cash");
-    const countedAgorot = held.reduce((sum, e) => sum + e.amountAgorot, 0) - difference;
+    const countedAgorot = shiftAmounts(s, driver).handOverAgorot - difference;
     run(driver, { type: "endShift", countedAgorot, note: difference ? demo.cashDifference.ar : undefined }, age);
     if (match) run(finance, { type: "matchRemittance", remittanceId: s.remittances.at(-1)!.id }, age - 0.5);
   }
@@ -208,24 +210,25 @@ export function createSeedState(env: Env): AppState {
   const approved = sale(phones, "hebron", 12500, 56);
   const before = sale(shoes, "hebron", 16000, 55);
   const full = sale(home, "yatta", 7800, 54);
-  const later = sale(phones, "bethlehem", 9000, 52, 6000);
-  const waived = sale(shoes, "dura", 11000, 51, 10500);
+  const later = sale(phones, "bethlehem", 9000, 52, 3000);
+  const waived = sale(shoes, "dura", 11000, 51, 500);
   shift(d1, 49);
   run(finance, { type: "recordPayment", parcelId: later.id,
     receipt: { number: "OFF-01", amountAgorot: 3000, method: "electronic", paper: false } }, 45);
   run(finance, { type: "waiveBalance", parcelId: waived.id, reason: demo.approval.ar }, 44);
   refund(before, 2000, 43);
-  refund(full, 7800, 42);
+  refund(full, full.amountDueAgorot, 42);
   batch(prepared, "prepared", 38);
   batch(approved, "approved", 37);
   sale(phones, "hebron", 0, 35);
-  sale(home, "bethlehem", 14200, 33, 14200, d2);
+  shift(d1, 34);
+  sale(home, "bethlehem", 14200, 33, 0, d2);
   shift(d2, 30, 500);
   sale(shoes, "hebron", 14500, 24);
   shift(d1, 20, 0, false);
-  sale(shoes, "hebron", 15000, 1, 10000, d1);
-  sale(phones, "dura", 6900, 1, 6900, d2);
-  sale(home, "halhul", 11800, 1, 11800, dispatch);
+  sale(shoes, "hebron", 15000, 1, 5000, d1);
+  sale(phones, "dura", 6900, 1, 0, d2);
+  sale(home, "halhul", 11800, 1, 0, dispatch);
 
   const back = trip(order(phones, "hebron", undefined, 10), d2, "picked_up");
   run(dispatch, { type: "startReturn", parcelId: back.id, reason: demo.changeOrder.ar }, 8);

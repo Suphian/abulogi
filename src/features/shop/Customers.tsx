@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { ContactLinks, ParcelStateIcon, PhoneLink, ShopStatusPill, WindowText } from "@/components";
+import { ContactLinks, Money, ParcelStateIcon, PhoneLink, ShopStatusPill, WindowText } from "@/components";
 import { screens, words as shared } from "@/components/strings";
+import { balanceOf } from "@/domain";
 import { contactText } from "@/domain/identity";
 import { customersFor } from "@/domain/merchant";
 import { formatDay, useLang } from "@/i18n";
@@ -71,10 +72,15 @@ export function Customers() {
                 </span>
               </summary>
               {(buyer.whatsapp || buyer.email) && <Row gap={2} className="p-3"><ContactLinks contact={buyer} /></Row>}
-              <List>{parcels.map(p => <ListRow key={p.id} href={shipmentPath(p.id)}
-                title={<Ltr>{p.id}</Ltr>}
-                detail={<Stack gap={1}><bdi>{t(p.buyer.locality)}</bdi><WindowText window={p.window} /></Stack>}
-                trailing={<ShopStatusPill parcel={p} />} />)}</List>
+              <List>{parcels.map(p => {
+                const { balanceAgorot } = balanceOf(p);
+                return <ListRow key={p.id} href={shipmentPath(p.id)} title={<Ltr>{p.id}</Ltr>}
+                  detail={<Stack gap={1}>
+                    <bdi>{t(p.buyer.locality)}</bdi><WindowText window={p.window} />
+                    {balanceAgorot > 0 && <span>{t(shared.balance)} <Money agorot={balanceAgorot} /></span>}
+                  </Stack>}
+                  trailing={<ShopStatusPill parcel={p} />} />;
+              })}</List>
             </details>
             <PhoneLink phone={buyer.phone}>
               <span className="sr-only">{t(shared.call)} <bdi>{name}</bdi> <PhoneNumber value={buyer.phone ?? ""} /></span>

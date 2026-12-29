@@ -2,7 +2,7 @@ import { active, assigned, dispatchScope, has, seesShopMoney } from "./access";
 import type { DomainApi } from "./api";
 import { windowText } from "./context";
 import { contactText } from "./identity";
-import { balanceOf, feeDue } from "./money";
+import { balanceOf, sharesFor } from "./money";
 import { parcelsFor } from "./reads";
 import { moneyLedger } from "./reports";
 import { isOpen } from "./rules";
@@ -19,17 +19,21 @@ export function csv(rows: (string | number | undefined)[][]) {
   return "\uFEFF" + rows.map(row => row.map(cell).join(",")).join("\r\n");
 }
 
-function shekels(amount: number) { return (amount / 100).toFixed(2); }
+// Keep deductions numeric. A minus sign in a text cell is escaped as a possible formula.
+export function shekels(amount: number) {
+  return amount < 0 ? amount / 100 : (amount / 100).toFixed(2);
+}
 
 export const statementCsv: DomainApi["statementCsv"] = (s, a, shopId) => {
   if (!seesShopMoney(s, active(s, a), shopId)) return null;
   const parcels = parcelsFor(s, a).filter(p => p.shopId === shopId);
-  return csv([["Parcel", "Invoice", "Status", "Money", "Paid ILS", "Refund ILS", "Fee ILS", "Net ILS", "References"],
+  return csv([["Parcel", "Invoice", "Status", "Money", "Paid ILS", "Refund ILS", "Driver ILS", "AbuLogi ILS", "Net ILS", "References"],
     ...parcels.map(p => {
       const b = balanceOf(p);
+      const shares = sharesFor(p);
       const refs = s.payouts.filter(batch => batch.status === "paid" && batch.lines.some(l => l.parcelId === p.id));
       return [p.id, p.invoiceNumber, p.status, p.money, shekels(b.paidAgorot), shekels(b.refundedAgorot),
-        shekels(feeDue(p)), shekels(b.paidAgorot - b.refundedAgorot - feeDue(p)), refs.map(b => b.reference).join(", ")];
+        shekels(shares.feeAgorot), shekels(shares.serviceFeeAgorot), shekels(shares.netAgorot), refs.map(b => b.reference).join(", ")];
     })]);
 };
 
@@ -48,5 +52,5 @@ export const manifestCsv: DomainApi["manifestCsv"] = (s, a, driverId, day) => {
     assigned(p, driverId) && p.window?.day === day).sort((x, y) => (x.stopOrder ?? 0) - (y.stopOrder ?? 0));
   return csv([["Stop", "Parcel", "Window", "Buyer", "Phone", "Locality", "Landmark", "Due ILS"],
     ...stops.map(p => [p.stopOrder ?? "", p.id, windowText(p.window), p.buyer.name, contactText(p.buyer),
-      p.buyer.locality.ar, p.buyer.landmark, shekels(p.amountDueAgorot)])]);
+      p.buyer.locality.ar, p.buyer.landmark, shekels(balanceOf(p).balanceAgorot)])]);
 };

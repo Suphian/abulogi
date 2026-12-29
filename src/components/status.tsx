@@ -19,7 +19,6 @@ const parcelTone: Record<ParcelStatus, Tone> = {
 
 const moneyTone: Record<MoneyStatus, Tone> = {
   to_collect: "neutral",
-  nothing_to_collect: "neutral",
   part_paid: "warn",
   collected: "info",
   short: "bad",

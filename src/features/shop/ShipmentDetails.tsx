@@ -1,14 +1,14 @@
 "use client";
 
 import {
-  ContactLinks, Disclosure, FragileMark, HolderText, MapLink, Money, MoneyTimeline, NextStepText,
+  ContactLinks, Disclosure, FragileMark, HolderText, MapLink, Money, MoneyTimeline, NextStepText, PriceSummary,
   ShopStatusPill, When, WindowText,
 } from "@/components";
 import { PackagePhoto, PackagePhotoTrack } from "@/components/PackagePhoto";
 import { updateText } from "@/components/ParcelTrack";
 import { paymentWords, words as common } from "@/components/strings";
 import { useNow } from "@/data";
-import { balanceOf, dayOf, issuesFor, nextStep, type Parcel } from "@/domain";
+import { balanceOf, dayOf, itemDue, issuesFor, nextStep, type Parcel } from "@/domain";
 import { buyerPayment } from "@/domain/money";
 import { lateSince } from "@/domain/rules";
 import {
@@ -76,7 +76,8 @@ function ShipmentRecords({ parcel, panel }: Props) {
   const { buyer, proof, id } = parcel;
   const area = state.areas.find(item => item.id === buyer.areaId);
   const issues = issuesFor(state, actor).filter(issue => issue.parcelId === id);
-  const { fee, net, back } = parcelAmounts(parcel);
+  const balance = balanceOf(parcel);
+  const { fee, service, net, back } = parcelAmounts(parcel);
 
   return (
     <div className="min-w-0">
@@ -108,15 +109,21 @@ function ShipmentRecords({ parcel, panel }: Props) {
           {!panel && <PackagePhoto parcel={parcel} />}
         </Disclosure>
         <Disclosure title={t(words.payments)}>
-          <Facts items={[
-            { key: "amount", label: t(words.amountDueAgorot), value: parcel.payment === "prepaid"
-              ? t(words.prepaid) : <Money agorot={parcel.amountDueAgorot} /> },
-            ...(parcel.prepaidAgorot !== undefined ? [{ key: "prepaid", label: t(words.prepaidAgorot),
-              value: <Money agorot={parcel.prepaidAgorot} /> }] : []),
-            { key: "fee", label: t(back ? words.returnFee : words.fee), value: <Money agorot={fee} /> },
-            { key: "net", label: t(net < 0 ? words.netDeduction : words.receive),
-              value: <Text strong><Money agorot={Math.abs(net)} /></Text> },
-          ]} />
+          {parcel.prepaidAgorot !== undefined && <Facts items={[
+            { key: "prepaid", label: t(words.prepaidAgorot), value: <Money agorot={parcel.prepaidAgorot} /> },
+          ]} />}
+          {parcel.status !== "delivered" && balance.balanceAgorot > 0 ? (
+            <PriceSummary itemAgorot={itemDue(parcel)} feeAgorot={parcel.feeAgorot} prepaid={parcel.payment === "prepaid"}
+              settings={{ ...state.settings, serviceFeeBps: parcel.serviceFeeBps }} />
+          ) : <Facts items={[
+            { key: "amount", label: t(parcel.status === "delivered" ? words.collected : words.door),
+              value: <Money agorot={parcel.status === "delivered" ? balance.paidAgorot : balance.balanceAgorot} /> },
+            ...(balance.refundedAgorot ? [{ key: "refund", label: t(words.refund),
+              value: <Money agorot={-balance.refundedAgorot} /> }] : []),
+            { key: "fee", label: t(back ? words.returnFee : words.driverShare), value: <Money agorot={fee} /> },
+            { key: "service", label: t(words.service), value: <Money agorot={service} /> },
+            { key: "net", label: t(words.receive), value: <Text strong><Money agorot={net} /></Text> },
+          ]} />}
           <MoneyTimeline parcel={parcel} showTitle={false} />
           {parcel.entries.length > 0 && <Facts items={parcel.entries.map(entry => ({
             key: entry.id, label: t(entry.kind === "refund" ? words.refund : paymentMethod[entry.method]),
@@ -155,7 +162,7 @@ function ProgressFacts({ parcel }: Props) {
   const latest = active && parcel.history.findLast(event => event.update && dayOf(new Date(event.at)) === today);
   const payment = buyerPayment(parcel);
   const paymentRow = payment.status === "unpaid" || payment.status === "part_paid"
-    ? { label: t(payment.status === "unpaid" ? words.amountDueAgorot : common.balance),
+    ? { label: t(payment.status === "unpaid" ? words.door : common.balance),
         value: <Money agorot={balanceOf(parcel).balanceAgorot} /> }
     : { label: t(words.buyerPayment), value: <>{t(paymentLabels[payment.status])}
         {payment.amount != null && <> <Money agorot={payment.amount} /></>}</> };

@@ -1,4 +1,4 @@
-import { balanceOf, payoutLineFor, type Parcel, type PayoutLine } from "@/domain";
+import type { Parcel, PayoutLine } from "@/domain";
 
 export const filters = ["all", "problem", "returns", "waiting", "moving", "delivered"] as const;
 export type Filter = typeof filters[number] | "returned";
@@ -64,23 +64,7 @@ export function shipmentSections(parcels: Parcel[], filter: Filter, query: strin
   });
 }
 
-export function parcelAmounts(parcel: Parcel) {
-  const { dueAgorot, paidAgorot, refundedAgorot } = balanceOf(parcel);
-  const back = parcel.status === "returning" || parcel.status === "returned";
-  const fee = back ? parcel.returnFeeAgorot : parcel.status === "cancelled" ? 0 : parcel.feeAgorot;
-  const amount = parcel.status === "delivered" ? paidAgorot - refundedAgorot :
-    back || parcel.status === "cancelled" ? 0 : dueAgorot;
-  return { back, fee, net: amount - fee };
-}
-
-// A payment can still be with the driver when a second payment or a refund
-// reaches finance. Show both on the pending line, excluding earlier batches.
-export function pendingAmount(parcel: Parcel) {
-  const ready = payoutLineFor(parcel);
-  const inTransit = parcel.entries.filter(entry =>
-    entry.stage === "held" || entry.stage === "handed_over" || entry.stage === "short");
-  return inTransit.reduce((net, entry) => net + entry.amountAgorot, ready.netAgorot);
-}
+export { shipmentAmounts as parcelAmounts, pendingAmount } from "@/domain";
 
 // Only entries included in this batch count. A later refund belongs on a different statement.
 export function payoutBreakdown(lines: PayoutLine[], parcels: Parcel[]) {

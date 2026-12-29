@@ -2,7 +2,7 @@
 
 import { Money, parcelLine, useParcelOptions } from "@/components";
 import {
-  balanceOf, moneyLedger, parcelsFor, payableParcels, payoutsFor, remittancesFor, type Parcel,
+  balanceOf, moneyLedger, parcelsFor, matchedShares, payoutsFor, remittancesFor, type Parcel,
 } from "@/domain";
 import { balanceFollowUpsFor, followUpStages } from "@/domain/balanceFollowUps";
 import { formatDay, ledgerKind } from "@/i18n";
@@ -15,7 +15,7 @@ import { useBatchLine, useShopLines } from "./SettlementsScreen";
 import { places, w } from "./strings";
 
 export function PlaceRows({ place, side }: { place: string; side: WorkspaceProps["side"] }) {
-  const { t, shops, state, actor, params, allowed, now, lang } = useOffice();
+  const { t, state, actor, params, allowed, now, lang } = useOffice();
   const options = useParcelOptions();
   const batchLine = useBatchLine();
   const handoverLine = useHandoverLine();
@@ -24,7 +24,6 @@ export function PlaceRows({ place, side }: { place: string; side: WorkspaceProps
   const back = { href: "/office/money", label: t(w.back) };
   if (!label) return <Workspace title={t(w.money)} back={back}><Missing /></Workspace>;
   const title = t(label);
-  const payable = new Set(shops.flatMap(s => payableParcels(state, actor, s.id).map(p => p.id)));
   const parcels = parcelsFor(state, actor);
   const open = (values: Record<string, string>) => change({
     parcel: null, shop: null, line: null, payout: null, handover: null, action: null, ...values,
@@ -87,10 +86,20 @@ export function PlaceRows({ place, side }: { place: string; side: WorkspaceProps
       lines = payoutsFor(state, actor).filter(p => place === "paidToShopsAgorot" ? p.status === "paid"
         : p.status === "prepared" || p.status === "approved").map(p => batchLine(p, () => open({ payout: p.id })));
       break;
+    case "driverOwedAgorot":
+      lines = remittancesFor(state, actor).filter(r => r.driverOwedAgorot && !r.driverPaid)
+        .map(r => handoverLine(r, () => open({ handover: r.id }), place));
+      break;
+    case "feesEarnedAgorot":
+    case "driverEarningsAgorot":
+      lines = parcels.flatMap(p => {
+        const shares = matchedShares(p);
+        const amount = place === "feesEarnedAgorot" ? shares.serviceFeeAgorot : shares.feeAgorot;
+        return amount ? [parcelAmount(p, amount)] : [];
+      });
+      break;
     default: {
-      const charged = new Set(parcels.filter(p => p.feePayoutId || payable.has(p.id)).map(p => p.id));
-      lines = moneyLedger(state, actor).filter(r => place === "refundedAgorot" ? r.kind === "refund" :
-        r.kind === "fee" && charged.has(r.parcelId!)).map(row => ({
+      lines = moneyLedger(state, actor).filter(r => r.kind === "refund").map(row => ({
           key: row.id, icon: <StateIcon shape={row.kind === "refund" ? "back" : "closed"} />,
           title: <Ltr>{row.parcelId}</Ltr>, note: t(ledgerKind[row.kind]), endNote: row.number && <Ltr>{row.number}</Ltr>,
           end: <Money agorot={Math.abs(row.amountAgorot)} />, selected: params.get("parcel") === row.parcelId,

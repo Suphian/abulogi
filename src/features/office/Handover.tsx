@@ -22,18 +22,19 @@ function useSource() {
 export function useHandoverLine() {
   const { t, params } = useOffice();
   const source = useSource();
-  return (item: Remittance, onSelect: () => void, place?: "shortAgorot" | "waitingForMatchAgorot"): LineProps & { key: string } => {
+  return (item: Remittance, onSelect: () => void, place?: "shortAgorot" | "waitingForMatchAgorot" | "driverOwedAgorot"): LineProps & { key: string } => {
     const short = item.status === "short";
     const difference = item.expectedAgorot - item.receivedAgorot;
     const amount = place === "shortAgorot" ? difference :
-      place === "waitingForMatchAgorot" && !short ? item.expectedAgorot : item.receivedAgorot;
+      place === "driverOwedAgorot" ? item.driverOwedAgorot ?? 0 :
+      place === "waitingForMatchAgorot" ? (short ? item.receivedAgorot : item.expectedAgorot) + (item.keptAgorot ?? 0) : item.receivedAgorot;
     return {
       key: item.id, icon: <StateIcon shape={short ? "stopped" : item.status === "matched" ? "done" : "empty"} />,
       title: source(item.source), note: item.method === "electronic" ? t(paymentMethod.electronic) : item.reference ? <Ltr>{item.reference}</Ltr> : <When at={item.createdAt} />,
       endNote: short ? <Text tone="bad">{t(difference > 0 ? w.shortage : w.extra)}
         {place !== "shortAgorot" && <> <Money agorot={Math.abs(difference)} /></>}</Text> :
         item.reference && <Ltr>{item.day}</Ltr>,
-      meta: amount !== item.expectedAgorot ? [{ key: "expected", value: <>{t(w.expected)} <Money agorot={item.expectedAgorot} /></>, width: 148 }] : [],
+      meta: !place && amount !== item.expectedAgorot ? [{ key: "expected", value: <>{t(w.expected)} <Money agorot={item.expectedAgorot} /></>, width: 148 }] : [],
       end: <Money agorot={amount} />, onSelect, selected: params.get("handover") === item.id,
     };
   };
@@ -56,11 +57,21 @@ export function HandoverDetails({ item, editable }: { item?: Remittance; editabl
     <Row className="justify-between"><Text strong>{source(item.source)}{item.method && <> · {t(paymentMethod[item.method])}</>}</Text><When at={item.createdAt} /></Row>
     {item.reference && <SimulatedNote>{t(w.simulated)} <Ltr>{item.reference}</Ltr></SimulatedNote>}
     <Facts items={[
+      ...(item.keptAgorot ? [{ key: "kept", label: t(w.kept), value: <Money agorot={item.keptAgorot} /> }] : []),
+      ...(item.driverOwedAgorot ? [{ key: "owed", label: t(item.driverPaid ? w.paidDriver : w.owedDriver),
+        value: <Money agorot={item.driverOwedAgorot} /> }] : []),
       { key: "expected", label: t(w.expected), value: <Money agorot={item.expectedAgorot} /> },
       { key: "received", label: t(w.received), value: <Money agorot={item.receivedAgorot} /> },
       ...(difference ? [{ key: "difference", label: t(difference > 0 ? w.shortage : w.extra),
         value: <Text tone={item.status === "matched" ? "muted" : "bad"}><Money agorot={Math.abs(difference)} /></Text> }] : []),
     ]} />
+    {!!item.driverOwedAgorot && item.status === "matched" && <>
+      <SimulatedNote>{t(w.simulated)} {item.driverPaid && <When at={item.driverPaid.at} />}</SimulatedNote>
+      {!item.driverPaid && allowed("markDriverPaid") &&
+        <Button onClick={() => submit({ type: "markDriverPaid", remittanceId }, {
+          confirm: { title: w.markPaid, detail: <Money agorot={item.driverOwedAgorot!} /> },
+        })}>{t(w.markPaid)}</Button>}
+    </>}
     {item.note && <Text><bdi>{say(item.note)}</bdi></Text>}
     {item.status === "matched" && <Row><Icon name="verified" play={done} /><Text tone="good">{t(w.matched)}</Text>
       {item.matchedAt && <When at={item.matchedAt} />}</Row>}

@@ -55,9 +55,11 @@ it("shows only the number of stops ahead and removes it while a delivery is on h
 
 it("distinguishes prepayment from an amount to collect at the door", () => {
   f = fixture();
-  f.out({ ...draft, payment: "prepaid", amountDueAgorot: 0 });
-  expect(summary()).toContain("Prepaid");
-  expect(summary()).not.toMatch(/Due on delivery|Balance due/);
+  f.out({ ...draft, payment: "prepaid", itemAgorot: 0, prepaidAgorot: 20000 });
+  expect(summary()).toMatch(/Due on delivery.*₪20/);
+  const visible = page().replace(/<[^>]*>/g, "");
+  expect(visible).toMatch(/ItemPaidDelivery₪20Total₪20/);
+  expect(visible).not.toMatch(/₪200|2.5%|You get/);
 });
 
 it("keeps the handoff time and outstanding balance separate from later payments", () => {

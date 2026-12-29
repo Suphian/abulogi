@@ -2,9 +2,9 @@ import { shopOf } from "./access";
 import { buyerContact } from "./contact";
 import { fail, required, status, type Context, type Handlers } from "./context";
 import { buyerKeys } from "./identity";
-import { pricesFor } from "./money";
+import { itemDue, pricesFor } from "./money";
 import { pickupOf } from "./places";
-import { dayOf, timeOf, feeFor, isAmount, nextInvoiceNumber, normalized, validPoint } from "./rules";
+import { dayOf, timeOf, isAmount, nextInvoiceNumber, normalized, validPoint } from "./rules";
 import type { Parcel, ParcelDraft } from "./types";
 import { allowedVehicles, releaseMisfit, vehicleKinds } from "./vehicles";
 
@@ -31,17 +31,15 @@ function checkAgreement(p: Parcel, draft: ParcelDraft) {
   if (buyer.locality?.en !== p.buyer.locality.en || buyer.locality?.ar !== p.buyer.locality.ar) {
     fail("wrong_status", "locality");
   }
-  // The shop address is the only pickup place in this copy.
-  if ("pickup" in draft && draft.pickup !== undefined) fail("wrong_status", "pickup");
+  if (JSON.stringify(draft.pickup) !== JSON.stringify(p.pickup)) fail("wrong_status", "pickup");
   if (draft.pickupAt !== p.pickupAt) fail("wrong_status", "pickupAt");
   if (draft.size !== p.size) fail("wrong_status", "size");
   if (draft.weightGrams !== p.weightGrams) fail("wrong_status", "weightGrams");
   if (draft.contents.trim() !== p.contents) fail("wrong_status", "contents");
-  if (draft.payment !== p.payment || draft.prepaidAgorot !== p.prepaidAgorot ||
-    draft.amountDueAgorot !== p.amountDueAgorot || (draft.feeAgorot !== undefined && draft.feeAgorot !== p.feeAgorot) ||
-    (draft.itemAgorot !== undefined && draft.itemAgorot !== p.amountDueAgorot - p.feeAgorot)) {
-    fail("wrong_status", "amountDueAgorot");
-  }
+  if (draft.payment !== p.payment) fail("wrong_status", "payment");
+  if (draft.prepaidAgorot !== p.prepaidAgorot) fail("wrong_status", "prepaidAgorot");
+  if (draft.itemAgorot !== itemDue(p)) fail("wrong_status", "itemAgorot");
+  if (draft.feeAgorot !== p.feeAgorot) fail("wrong_status", "feeAgorot");
 }
 
 function validateBuyer(buyer: ParcelDraft["buyer"]) {
@@ -61,23 +59,21 @@ function order(ctx: Context, draft: ParcelDraft, shopId: string, editing?: Parce
   if (!editing && state.parcels.some(p => p.shopId === shopId && p.status !== "cancelled" &&
     normalized(p.invoiceNumber) === normalized(invoiceNumber))) fail("duplicate_invoice", "invoiceNumber");
 
-  const { buyer, size, payment, pickupAt, weightGrams } = draft;
+  const { buyer, size, payment, itemAgorot, feeAgorot, pickupAt, weightGrams } = draft;
   const window = editing && pickupAt === editing.pickupAt ? editing.window : pickupWindow(ctx, pickupAt);
   const area = state.areas.find(a => a.id === buyer.areaId);
   if (!area?.active || area.paused) fail("area_unavailable", "areaId");
   const recipient = validateBuyer(buyer);
   if (!["small", "medium", "large"].includes(size)) fail("missing_field", "size");
-  // The existing form sends the door total until it has separate item and fee fields.
-  const fee = draft.feeAgorot ?? feeFor(area, size, state.settings);
-  const prices = draft.itemAgorot === undefined
-    ? { ...pricesFor(draft.amountDueAgorot, 0, state.settings), feeAgorot: fee }
-    : pricesFor(draft.itemAgorot, fee, state.settings);
-  const { amountDueAgorot } = prices;
-  if (!isAmount(amountDueAgorot) ||
-    !(payment === "prepaid" ? amountDueAgorot === 0 : payment === "on_delivery" && amountDueAgorot > 0)) {
-    fail("bad_amount", "amountDueAgorot");
+  if (!isAmount(itemAgorot) || !(payment === "prepaid" ? itemAgorot === 0 : payment === "on_delivery" && itemAgorot > 0)) {
+    fail("bad_amount", "itemAgorot");
   }
-  if (amountDueAgorot > state.settings.maxAmountDueAgorot) fail("amount_over_limit", "amountDueAgorot");
+  if (!isAmount(feeAgorot) || !feeAgorot) fail("bad_amount", "feeAgorot");
+  const serviceFeeBps = editing?.serviceFeeBps ?? state.settings.serviceFeeBps;
+  const prices = pricesFor(itemAgorot, feeAgorot, { ...state.settings, serviceFeeBps });
+  if (prices.amountDueAgorot > state.settings.maxAmountDueAgorot) {
+    fail("amount_over_limit", feeAgorot >= state.settings.maxAmountDueAgorot ? "feeAgorot" : "itemAgorot");
+  }
   if (draft.prepaidAgorot !== undefined && (payment !== "prepaid" || !isAmount(draft.prepaidAgorot))) {
     fail("bad_amount", "prepaidAgorot");
   }
@@ -85,7 +81,7 @@ function order(ctx: Context, draft: ParcelDraft, shopId: string, editing?: Parce
   return { shopId, invoiceNumber, contents: required(draft.contents, "contents"), size,
     ...carrying(draft),
     prepaidAgorot: draft.prepaidAgorot,
-    buyer: recipient, payment, pickupAt, window, weightGrams, ...prices };
+    buyer: recipient, payment, serviceFeeBps, pickup: draft.pickup, pickupAt, window, weightGrams, ...prices };
 }
 
 export function shopTown(ctx: Context, p: Parcel) {
@@ -113,7 +109,7 @@ export const shop = {
     }
     const p: Parcel = {
       ...order(ctx, draft, shopId), id: `ABU-${state.nextParcelNumber++}`, submitKey,
-      createdAt: ctx.at, status: "submitted", money: "to_collect", returnFeeAgorot: 0,
+      createdAt: ctx.at, boardSince: ctx.at, status: "submitted", money: "to_collect", returnFeeAgorot: 0,
       hold: null, assignee: null, stopOrder: null,
       holder: { kind: "shop" }, holderSince: ctx.at,
       buyerToken: ctx.env.newId(), buyerReply: { state: "waiting" }, attempts: [], retryUsed: false,
@@ -126,7 +122,7 @@ export const shop = {
     const p = ctx.parcel(parcelId);
     status(p, "submitted", "confirmed");
     // Keep trip fields omitted by older forms. Explicit changes still go through the agreement.
-    const fields = { pickupAt: p.pickupAt, weightGrams: p.weightGrams, ...draft };
+    const fields = { pickup: p.pickup, pickupAt: p.pickupAt, weightGrams: p.weightGrams, ...draft };
     // Corrections never re-price a confirmed trip.
     if (p.status === "confirmed") checkAgreement(p, fields);
     const next = p.status === "confirmed"

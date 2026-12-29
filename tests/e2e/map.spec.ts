@@ -171,7 +171,7 @@ test("a stop a driver fails in another tab changes the open map and panel", asyn
   const other = await context.newPage();
   await start(other, "Dana");
   await stop(other, "ABU-1021");
-  await deliver(other, 80, "LIVE-80");
+  await deliver(other, 105, "LIVE-105");
   await expect(second.getByRole("definition").filter({ hasText: /^Buyer$/ })).toBeVisible();
   await backToMap(page, second);
   await expect(button(map, /^Beit Sahour/)).toHaveCount(0);
@@ -185,8 +185,8 @@ test("Karam delivers ABU-1020 and dispatch sees the buyer payment in the open pa
   const payment = details.locator('dt:text-is("Payment") + dd');
   const tracking = details.getByRole("list", { name: "Where the parcel is" });
   const steps = tracking.locator(":scope > li > ol > li");
-  await expect(payment).toHaveText("Not paid ₪210");
-  await expect(steps.last()).toHaveText("Payment ₪210");
+  await expect(payment).toHaveText("Not paid ₪230");
+  await expect(steps.last()).toHaveText("Payment ₪230");
   await expect(details.getByRole("heading", { name: "Tracking" })).toBeVisible();
   if (wide(page)) await expect(tracking).toBeInViewport();
 
@@ -194,14 +194,14 @@ test("Karam delivers ABU-1020 and dispatch sees the buyer payment in the open pa
   await offlineTiles(phone);
   await start(phone, "Karam");
   await stop(phone, "ABU-1020");
-  await deliver(phone, 210, "LIVE-210");
+  await deliver(phone, 230, "LIVE-230");
 
-  await expect(payment).toHaveText("Paid ₪210");
+  await expect(payment).toHaveText("Paid ₪230");
   await expect(steps.last()).toHaveAttribute("aria-current", "step");
-  await expect(steps.last()).toHaveText(/^Paid ₪210\s*\d\d:\d\d$/);
+  await expect(steps.last()).toHaveText(/^Paid ₪230\s*\d\d:\d\d$/);
   await expect(steps.nth(-2)).toHaveText(/^Delivered in Taffuh\s*\d\d:\d\d$/);
-  await expect(tracking).not.toContainText("LIVE-210");
-  await expect(tracking).not.toContainText("Payment ₪210");
+  await expect(tracking).not.toContainText("LIVE-230");
+  await expect(tracking).not.toContainText("Payment ₪230");
 });
 
 test("the map's one-second timer stops when the tab is hidden or the map is closed", async ({ page }) => {

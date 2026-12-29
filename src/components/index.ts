@@ -11,3 +11,4 @@ export { RunSummary } from "./RunSummary";
 export { ConfirmDialog, Disclosure, SimulatedNote, LanguageToggle } from "./common";
 export { PersonSwitcher } from "./PersonSwitcher";
 export { NeedsRole } from "./Shell";
+export { PriceSummary } from "./PriceSummary";

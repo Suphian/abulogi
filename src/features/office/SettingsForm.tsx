@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { parseShekels } from "@/domain";
 import { errorText, parcelSize } from "@/i18n";
 import { Checkbox, Field, MoneyInput, PhoneInput, Row, Stack, Text, TimeInput } from "@/ui";
@@ -12,17 +13,20 @@ export function SettingsForm({ view }: { view: "service" | "prices" }) {
   const { t, state: { settings } } = useOffice();
   const { submit, setError, feedback, done } = useAction();
   const prices = view === "prices";
+  const [rateError, setRateError] = useState(false);
   const surcharge = settings.sizeSurchargeAgorot;
   return <form onSubmit={event => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     if (prices) {
+      const serviceFeeBps = parseShekels(value(data, "rate"));
+      if (serviceFeeBps === null || serviceFeeBps > 10000) return setRateError(true);
       const [small, medium, large, returnFeeAgorot, maxAmountDueAgorot] =
         ["small", "medium", "large", "returnFee", "max"].map(key => parseShekels(value(data, key)));
       if (small === null || medium === null || large === null || returnFeeAgorot === null || maxAmountDueAgorot === null)
         return setError(errorText.bad_amount);
       submit({ type: "saveSettings", settings: {
-        ...settings, sizeSurchargeAgorot: { small, medium, large }, returnFeeAgorot, maxAmountDueAgorot,
+        ...settings, serviceFeeBps, sizeSurchargeAgorot: { small, medium, large }, returnFeeAgorot, maxAmountDueAgorot,
         allowPartPayment: data.has("part"), payoutDueDays: Number(value(data, "due")),
       } });
     } else {
@@ -37,6 +41,10 @@ export function SettingsForm({ view }: { view: "service" | "prices" }) {
   }}>
     <Stack gap={5}>
       {prices ? <>
+        <Field label={t(w.rate)} error={rateError && t(w.rateError)}>
+          <NumericInput decimal name="rate" required defaultValue={settings.serviceFeeBps / 100}
+            onInput={() => setRateError(false)} />
+        </Field>
         <Text as="h2" strong>{t(w.surcharges)}</Text>
         <div className="grid grid-cols-3 gap-3">
           {(["small", "medium", "large"] as const).map(key => <Field label={t(parcelSize[key])} key={key}>

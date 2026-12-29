@@ -1,6 +1,7 @@
 import { active, has, seesShopMoney } from "./access";
 import type { DomainApi, LedgerRow, Overview } from "./api";
-import { balanceOf, feeDue, isOverdue, outstanding, payable, payoutLineFor, signed } from "./money";
+import { balanceOf, receiptShare, sharesFor, isOverdue, outstanding, payable, payoutLineFor, signed } from "./money";
+import type { Parcel } from "./types";
 import { areaLoad, dayOf, timeOf } from "./rules";
 
 export const shopTotals: DomainApi["shopTotals"] = (s, a, shopId, now) => {
@@ -8,17 +9,24 @@ export const shopTotals: DomainApi["shopTotals"] = (s, a, shopId, now) => {
   const parcels = s.parcels.filter(p => p.shopId === shopId);
   const paidAgorot = s.payouts.reduce((sum, b) =>
     b.shopId === shopId && b.status === "paid" ? sum + b.netAgorot : sum, 0);
-  let collectedAgorot = 0, feesAgorot = 0, overdueAgorot = 0;
+  let collectedAgorot = 0, driverFeesAgorot = 0, serviceFeesAgorot = 0, overdueAgorot = 0;
   for (const p of parcels) {
-    for (const e of p.entries) collectedAgorot += signed(e);
-    feesAgorot += feeDue(p);
+    const amounts = sharesFor(p);
+    collectedAgorot += amounts.collectedAgorot;
+    driverFeesAgorot += amounts.feeAgorot;
+    serviceFeesAgorot += amounts.serviceFeeAgorot;
     if (isOverdue(p, s.settings, now)) overdueAgorot += outstanding(p);
   }
-  return { deliveredCount: parcels.filter(p => p.status === "delivered").length,
+  const feesAgorot = driverFeesAgorot + serviceFeesAgorot;
+  return { driverFeesAgorot, serviceFeesAgorot, deliveredCount: parcels.filter(p => p.status === "delivered").length,
     returnedCount: parcels.filter(p => p.status === "returned").length,
     collectedAgorot, feesAgorot, owedAgorot: collectedAgorot - feesAgorot - paidAgorot,
     paidAgorot, overdueAgorot };
 };
+
+export function matchedShares(p: Parcel) {
+  return sharesFor(p, e => ["reconciled", "in_payout", "settled"].includes(e.stage));
+}
 
 export const overview: DomainApi["overview"] = (s, a, now) => {
   if (!has(active(s, a), "owner", "admin", "finance")) return null;
@@ -27,7 +35,7 @@ export const overview: DomainApi["overview"] = (s, a, now) => {
       delivered: 0, returning: 0, returned: 0, cancelled: 0 },
     onHold: 0, buyersStillOweAgorot: 0, withDriversAgorot: 0, withCarrierAgorot: 0, waitingForMatchAgorot: 0,
     shortAgorot: 0, readyForShopsAgorot: 0, inPayoutsAgorot: 0, paidToShopsAgorot: 0,
-    refundedAgorot: 0, feesEarnedAgorot: 0, overdueShops: 0,
+    refundedAgorot: 0, feesEarnedAgorot: 0, driverEarningsAgorot: 0, driverOwedAgorot: 0, overdueShops: 0,
   };
   const overdue = new Set<string>();
   for (const p of s.parcels) {
@@ -42,13 +50,17 @@ export const overview: DomainApi["overview"] = (s, a, now) => {
         else totals.waitingForMatchAgorot += e.amountAgorot;
       }
     }
-    // Recognize the fee alongside its first payable line, including fee-only returns.
-    if (p.feePayoutId || payable(p)) totals.feesEarnedAgorot += feeDue(p);
+    const matched = matchedShares(p);
+    totals.feesEarnedAgorot += matched.serviceFeeAgorot;
+    totals.driverEarningsAgorot += matched.feeAgorot;
     if (payable(p)) totals.readyForShopsAgorot += payoutLineFor(p).netAgorot;
     if (isOverdue(p, s.settings, now)) overdue.add(p.shopId);
   }
   totals.overdueShops = overdue.size;
   for (const r of s.remittances) {
+    if (!r.driverPaid) totals.driverOwedAgorot += r.driverOwedAgorot ?? 0;
+    // Receipts waiting for reconciliation include the portion retained at close.
+    if (r.status !== "matched") totals.waitingForMatchAgorot += r.keptAgorot ?? 0;
     if (r.status === "submitted") totals.waitingForMatchAgorot += r.expectedAgorot;
     if (r.status === "short") {
       // Keep counted funds separate from the unresolved difference until finance clears both.
@@ -71,22 +83,30 @@ export const moneyLedger: DomainApi["moneyLedger"] = (s, a, filter = {}) => {
     let paid = 0;
     for (const e of p.entries) {
       const part = e.kind === "payment" && (paid > 0 || e.amountAgorot < p.amountDueAgorot);
-      if (e.kind === "payment") paid += e.amountAgorot;
+      const share = receiptShare(p, e, paid);
+      paid = share.paid;
       rows.push({ ...ids, ...e, amountAgorot: signed(e), movesCash: true, part });
+      for (const [kind, amountAgorot] of [["driver_fee", share.driver], ["fee", share.service]] as const) {
+        if (amountAgorot) rows.push({ ...ids, id: e.id + "-" + kind, kind, amountAgorot, movesCash: false, part: false,
+          at: e.at, by: e.by, payoutId: e.payoutId });
+      }
     }
     const waiver = p.balanceWaived;
     if (waiver) rows.push({ ...ids, id: p.id + "-waiver", at: waiver.at, by: waiver.by,
       kind: "waived", amountAgorot: waiver.amountAgorot, note: waiver.reason, movesCash: false, part: false });
-    const fee = feeDue(p);
-    if (fee) {
-      const e = p.history.findLast(e => e.type === "delivered" || e.type === "returned");
-      rows.push({ ...ids, id: p.id + "-fee", kind: "fee", amountAgorot: fee, movesCash: false, part: false,
-        at: e?.at ?? p.createdAt, by: e?.by ?? p.shopId, payoutId: p.feePayoutId });
+    if (p.returnedTo && p.returnFeeAgorot) {
+      const event = p.history.findLast(e => e.type === "returned");
+      rows.push({ ...ids, id: p.id + "-return", kind: "driver_fee", amountAgorot: p.returnFeeAgorot,
+        movesCash: false, part: false, at: p.returnedTo.at, by: event?.by ?? p.shopId, payoutId: p.feePayoutId });
     }
   }
   for (const r of s.remittances) {
     // Handovers move existing money internally. Never count them as new receipts.
     if (!filter.shopId) {
+      if (r.keptAgorot) rows.push({ id: r.id + "-kept", kind: "driver_payment", remittanceId: r.id,
+        at: r.createdAt, by: r.createdBy, amountAgorot: -r.keptAgorot, movesCash: true, part: false });
+      if (r.driverPaid && r.driverOwedAgorot) rows.push({ id: r.id + "-paid", kind: "driver_payment", remittanceId: r.id,
+        at: r.driverPaid.at, by: r.driverPaid.by, amountAgorot: -r.driverOwedAgorot, movesCash: true, part: false });
       rows.push({ id: r.id, kind: "handover", remittanceId: r.id, amountAgorot: r.receivedAgorot,
         at: r.createdAt, by: r.createdBy, movesCash: false, part: false, number: r.reference, note: r.note });
     } else {
@@ -144,10 +164,8 @@ export const ownerReport: DomainApi["ownerReport"] = (s, a, from, to) => {
     failedAttempts: attempts.length, reasons: Array.from(counts, ([reason, count]) => ({ reason, count })),
     byArea: s.areas.map(area => {
       const trips = delivered.filter(p => p.buyer.areaId === area.id);
-      const revenueAgorot = [...trips, ...returned.filter(p => p.buyer.areaId === area.id)]
-        .reduce((total, p) => total + feeDue(p), 0);
-      const costAgorot = trips.length * area.costAgorot;
-      return { area, delivered: trips.length, revenueAgorot, costAgorot, profitAgorot: revenueAgorot - costAgorot,
+      const revenueAgorot = trips.reduce((total, p) => total + sharesFor(p).serviceFeeAgorot, 0);
+      return { area, delivered: trips.length, revenueAgorot,
         load: areaLoad(s.parcels, area.id, from, to), capacity: area.dailyCapacity * days };
     }),
   };

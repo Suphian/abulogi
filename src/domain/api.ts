@@ -24,7 +24,7 @@ export type TrackEvent = {
   | { at: null; type: "payment_due"; amountAgorot: Agorot }
 );
 
-/** The only fields a buyer may see. No fee, no shop phone, no staff names, no driver position. */
+/** The only fields a buyer may see. No service fee, no shop phone, no staff names, no driver position. */
 export interface BuyerView {
   stars?: number;
   complaints: Pick<Issue, "note" | "status" | "resolution" | "openedAt" | "resolvedAt">[];
@@ -36,6 +36,8 @@ export interface BuyerView {
   status: Parcel["status"];
   onHold: boolean;
   window: Parcel["window"];
+  itemAgorot: Agorot;
+  feeAgorot: Agorot;
   amountDueAgorot: Agorot;
   payment: Parcel["payment"];
   landmark: string;
@@ -66,7 +68,7 @@ export interface Balance {
 export interface LedgerRow {
   id: Id;
   at: IsoTime;
-  kind: "payment" | "refund" | "fee" | "waived" | "handover" | "payout";
+  kind: "payment" | "refund" | "driver_payment" | "driver_fee" | "fee" | "waived" | "handover" | "payout";
   /** Money in is above 0, money out is below 0. Fees and waived amounts move no cash. */
   amountAgorot: Agorot;
   movesCash: boolean;
@@ -96,6 +98,8 @@ export interface Overview {
   paidToShopsAgorot: Agorot;
   refundedAgorot: Agorot;
   feesEarnedAgorot: Agorot;
+  driverEarningsAgorot: Agorot;
+  driverOwedAgorot: Agorot;
   overdueShops: number;
 }
 
@@ -118,6 +122,8 @@ export interface ShopTotals {
   deliveredCount: number;
   returnedCount: number;
   collectedAgorot: Agorot;
+  driverFeesAgorot: Agorot;
+  serviceFeesAgorot: Agorot;
   feesAgorot: Agorot;
   /** Net still to be paid to the shop. */
   owedAgorot: Agorot;
@@ -139,7 +145,7 @@ export interface OwnerReport {
   medianHoursToDeliver: number | null;
   failedAttempts: number;
   reasons: { reason: string; count: number }[];
-  byArea: { area: Area; delivered: number; revenueAgorot: Agorot; costAgorot: Agorot; profitAgorot: Agorot; load: number; capacity: number }[];
+  byArea: { area: Area; delivered: number; revenueAgorot: Agorot; load: number; capacity: number }[];
 }
 
 /** What has to happen next to a parcel. */
@@ -283,7 +289,10 @@ export interface DomainApi {
   /** Parcels ready for a shop's next payout. */
   payableParcels(state: AppState, actor: Actor, shopId: Id): Parcel[];
   /** Receipts a driver has not handed over yet. The total counts cash only. */
-  cashInHand(state: AppState, driverId: Id): { entries: { parcel: Parcel; entry: MoneyEntry }[]; totalAgorot: Agorot };
+  cashInHand(state: AppState, driverId: Id): ReturnType<typeof import("./money").shiftAmounts> & {
+    entries: { parcel: Parcel; entry: MoneyEntry }[];
+  };
+  pricesFor: typeof import("./money").pricesFor;
   balanceOf(parcel: Parcel): Balance;
   moneyLedger(state: AppState, actor: Actor, filter?: { from?: Day; to?: Day; shopId?: Id }): LedgerRow[];
   overview(state: AppState, actor: Actor, now: Date): Overview | null;

@@ -145,7 +145,7 @@ describe("a change after a driver was chosen", () => {
     const booked = f.parcel(id).window;
     f.run(shop, edit(id, { vehicles: carOrVan }));
     expect(f.parcel(id)).toMatchObject({ status: "submitted", window: booked, assignee: null, stopOrder: null });
-    expect(f.parcel(id).offerPasses ?? []).toEqual([]);
+    expect(f.parcel(id).cancelledDrivers ?? []).toEqual([]);
     expect(f.s.messages.slice(-2).map(m => m.template)).toEqual(["pickup_cancelled_driver", "pickup_cancelled_shop"]);
     expect(f.parcel(id).history.slice(-2).map(e => e.type)).toEqual(["edited", "unassigned"]);
     expect(dayBoard(f.s, user(dispatch), window.day, f.now)!.unassigned.map(p => p.id)).toEqual([id]);
@@ -180,7 +180,7 @@ describe("a change after a driver was chosen", () => {
     f.run(admin, { type: "setVehicle", userId: driver, vehicle: { kind: "motorbike" } });
     expect(f.parcel(held).assignee).toEqual(courier(driver));
     expect(f.parcel(waiting)).toMatchObject({ status: "submitted", assignee: null, stopOrder: null });
-    expect(f.parcel(waiting).offerPasses ?? []).toEqual([]);
+    expect(f.parcel(waiting).cancelledDrivers ?? []).toEqual([]);
     expect(f.s.messages.at(-1)).toMatchObject({ parcelId: waiting, template: "pickup_cancelled_shop" });
     expect(dayBoard(f.s, user(dispatch), window.day, f.now)!.finding.map(p => p.id)).toEqual([waiting]);
     expect(f.parcel(open).assignee).toEqual(courier(driver));

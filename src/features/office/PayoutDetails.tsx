@@ -21,7 +21,7 @@ function Statement({ shop }: { shop: Shop }) {
 
 function Amounts({ amounts }: { amounts: ReturnType<typeof totals> }) {
   const { t } = useOffice();
-  return <Facts items={(["collected", "refunds", "fee", "net"] as const).map(key => ({
+  return <Facts items={(["collected", "refunds", "fee", "serviceCharge", "net"] as const).map(key => ({
     key, label: t(w[key]), value: <Text strong={key === "net"}><Money agorot={amounts[key]} /></Text>,
   }))} />;
 }

@@ -42,7 +42,7 @@ function BuyerPayment({ parcel }: { parcel: Parcel }) {
   const { t } = useLang();
   const payment = buyerPayment(parcel);
   const status = payment.status;
-  const tone = status === "paid" || status === "paid_to_shop" ? "good" : status === "part_paid" ? "warn" : "neutral";
+  const tone = status === "paid" ? "good" : status === "part_paid" ? "warn" : "neutral";
   return <>
     <Pill tone={tone}>{t(paymentLabels[status])}</Pill>
     {payment.amount != null && <> <Money agorot={payment.amount} /></>}

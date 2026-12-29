@@ -27,7 +27,7 @@ test("Dana collects and delivers the same shipment", async ({ page }) => {
   await expect(page.getByText("With Dana", { exact: true })).toBeVisible();
   await expect(button(page, "Cancel pickup")).toHaveCount(0);
   await button(page, "Start delivery").click();
-  await deliver(page, 95, "TRIP-95");
+  await deliver(page, 120, "TRIP-120");
 
   await switchPerson(page, "Hala");
   await page.goto("/dispatch/parcels/" + id);
@@ -88,7 +88,7 @@ test("dispatch schedules a buyer-agreed retry after a failed stop", async ({ pag
   await stop(page, id);
   await expect(page.getByRole("main")).toContainText("15:00–17:00");
   await button(page, "Start delivery").click();
-  await deliver(page, 210, "RETRY-210");
+  await deliver(page, 230, "RETRY-230");
 });
 
 test("a return reaches the shop with a named recipient", async ({ page }) => {
@@ -109,7 +109,7 @@ test("a part payment leaves a balance that can be collected later", async ({ pag
   await page.clock.setFixedTime(new Date("2026-12-27T08:00:00Z"));
   await start(page, "Karam");
   await stop(page, id);
-  await deliver(page, 210, "PART-150", 150);
+  await deliver(page, 230, "PART-170", 170);
   await expect(page.getByRole("main")).toContainText("₪60");
   await switchPerson(page, "Sameer");
   await page.goto("/shop/shipments/" + id);
@@ -129,8 +129,8 @@ test("a part payment leaves a balance that can be collected later", async ({ pag
   await unfold(page);
   const main = page.getByRole("main");
   await expect(main).toContainText("Delivered · payout pending");
-  await expect(main).toContainText(/Paid\s*₪210\s*Still due\s*₪0/);
-  await expect(main.getByText("PART-150", { exact: true })).toBeVisible();
+  await expect(main).toContainText(/Paid\s*₪230\s*Still due\s*₪0/);
+  await expect(main.getByText("PART-170", { exact: true })).toBeVisible();
   await expect(main.getByText("REST-60", { exact: true })).toBeVisible();
 });
 
@@ -161,8 +161,8 @@ test("finance refunds ₪25 on a paid shipment and the shop sees it", async ({ p
 test("a ₪10 cash shortage requires a note and reaches finance", async ({ page }) => {
   await start(page, "Karam");
   await page.goto("/driver/shift");
-  await expect(page.getByRole("main")).toContainText(/Expected cash\s*₪100/);
-  await field(page, "Cash counted").fill("90");
+  await expect(page.getByRole("main")).toContainText(/Hand over\s*₪100/);
+  await field(page, "Cash handed over").fill("90");
   await expect(page.getByRole("main").getByRole("status")).toContainText("-₪10");
   await button(page, "End shift").click();
   await expect(page.getByText("Explain the difference.")).toBeVisible();
@@ -186,7 +186,7 @@ test("a duplicate carrier CSV row is flagged and only one delivery is imported",
   await button(page, "Use the sample file").click();
   const csv = field(page, "Paste CSV");
   const [, row, duplicate] = (await csv.inputValue()).trim().split(/\r?\n/);
-  expect(row).toContain("ABU-1024,delivered,190.00,");
+  expect(row).toContain("ABU-1024,delivered,212.00,");
   expect(duplicate).toBe(row);
   await expect(page.getByText("Duplicate parcel in this file", { exact: true })).toBeVisible();
   await expect(button(page, "Import results")).toHaveCount(0);
@@ -218,17 +218,17 @@ test("the buyer refuses on the private page and dispatch sees the hold", async (
 test("a driver counts cash only and finance matches the electronic payment", async ({ page }) => {
   await start(page, "Karam");
   await stop(page, "ABU-1020");
-  await deliver(page, 210, "BANK-210", 210, "Electronic");
+  await deliver(page, 230, "BANK-230", 230, "Electronic");
   await page.goto("/driver/shift");
   const main = page.getByRole("main");
-  await expect(main.getByText("BANK-210", { exact: true })).toBeVisible();
-  await expect(main.getByText("Count cash only. Electronic payments go to finance.")).toBeVisible();
-  await field(page, "Cash counted").fill("100");
+  await expect(main.getByText("BANK-230", { exact: true })).toBeVisible();
+  await expect(main).toContainText(/You keep\s*₪40\s*Hand over\s*₪80/);
+  await field(page, "Cash handed over").fill("80");
   await expect(main.getByRole("status")).toContainText("₪0");
   await endShift(page);
   await switchPerson(page, "Yazan");
   await page.goto("/office/close");
-  await button(page, /^Karam .*Electronic payment.*₪210$/).click();
+  await button(page, /^Karam .*Electronic payment.*₪230$/).click();
   await button(page, "Match").click();
   await expect(button(page, "Match")).toBeHidden();
 });

@@ -143,7 +143,7 @@ it("applies location grants, area limits and the driver's own-run exception to e
     expect(b.runs).toHaveLength(3);
     for (const id of [driver, other, null]) expect(b.runs).toContainEqual(runFor(s, a, id, day, f.now));
     expect(runFor(s, a, null, day, f.now)).toMatchObject({ who: { kind: "carrier" }, position: null,
-      load: { max: null }, inHandAgorot: 11800 });
+      load: { max: null }, inHandAgorot: 14100 });
   }
   const limited = { ...s, users: s.users.map(u => u.id === dispatch ? { ...u, areaIds: ["bethlehem"] } : u) };
   const board = dayBoard(limited, dispatcher, day, f.now)!;

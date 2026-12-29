@@ -85,7 +85,7 @@ describe.each(["en", "ar"] as const)("buyer steps in %s", lang => {
 
   it("marks prepaid orders as paid to the shop", () => {
     const steps = trackGroups([{ id: "shop", at, type: "paid_to_shop" }], "submitted", lang, now);
-    expect(title(steps[0].items[0])).toBe(en ? "Paid to shop" : "مدفوع للمتجر");
+    expect(title(steps[0].items[0])).toBe(en ? "Item paid to shop" : "دُفع ثمن الطلب للمتجر");
     expect(steps[0].items[0]).toMatchObject({ tone: "good", state: "current" });
   });
 });

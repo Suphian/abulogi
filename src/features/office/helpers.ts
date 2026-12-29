@@ -36,12 +36,12 @@ export { csv } from "@/i18n/csv";
 export function lineAmounts(parcel: Parcel, line: PayoutLine) {
   const entries = parcel.entries.filter(e => line.entryIds.includes(e.id));
   const { paidAgorot, refundedAgorot } = balanceOf({ ...parcel, entries });
-  return { collected: paidAgorot, refunds: refundedAgorot, fee: line.feeAgorot, net: line.netAgorot };
+  return { collected: paidAgorot, refunds: refundedAgorot, fee: line.feeAgorot, serviceCharge: line.serviceFeeAgorot, net: line.netAgorot };
 }
 
 export function totals(lines: ReturnType<typeof lineAmounts>[]) {
   return lines.reduce((sum, row) => ({
     collected: sum.collected + row.collected, refunds: sum.refunds + row.refunds,
-    fee: sum.fee + row.fee, net: sum.net + row.net,
-  }), { collected: 0, refunds: 0, fee: 0, net: 0 });
+    fee: sum.fee + row.fee, serviceCharge: sum.serviceCharge + row.serviceCharge, net: sum.net + row.net,
+  }), { collected: 0, refunds: 0, fee: 0, serviceCharge: 0, net: 0 });
 }

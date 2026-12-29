@@ -49,8 +49,8 @@ describe.each(["en", "ar"] as const)("parcel list in %s", lang => {
     }
     expect(line.href).toBe("/parcel");
     expect(parcelLine(sample, { ...options, shop: true }).person).toBeUndefined();
-    expect(parcelLine({ ...sample, payment: "prepaid", amountDueAgorot: 0 }, options).end)
-      .toBe(lang === "ar" ? "مدفوع" : "Paid");
+    const prepaid = parcelLine({ ...sample, payment: "prepaid", amountDueAgorot: sample.feeAgorot }, options);
+    expect(html(createElement(Line, prepaid))).toContain("₪20");
   });
 
   it("keeps the hold reason visible, and shows an empty avatar", () => {

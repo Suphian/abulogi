@@ -10,18 +10,18 @@ it("allows a new trip while waiting and locks the agreed trip details after acce
   const f = fixture();
   f.run(shop, create);
   const changed: ParcelDraft = { ...draft, pickupAt: "2026-12-25T12:00:00Z", size: "large",
-    weightGrams: 3000, vehicles: ["van"], amountDueAgorot: 18000,
+    weightGrams: 3000, vehicles: ["van"], itemAgorot: 16000,
     buyer: { ...draft.buyer, areaId: "dura", locality: f.s.areas[2].name } };
   const edit = (changes: Partial<ParcelDraft>) => ({ type: "editParcel", parcelId, draft: { ...changed, ...changes } } as const);
   f.run(shop, edit({}));
   expect(f.parcel().window).toEqual({ ...window, from: "14:00", to: "17:00" });
   f.run(dispatch, accept);
-  for (const diff of [{ size: "medium" }, { amountDueAgorot: 19000 }, { pickupAt: undefined },
+  for (const diff of [{ size: "medium" }, { itemAgorot: 17000, feeAgorot: 1000 }, { pickupAt: undefined },
     { feeAgorot: 1000 }, { itemAgorot: 1 }, { weightGrams: 2500 }, { contents: "Books" }, { buyer: draft.buyer },
     { buyer: { ...changed.buyer, locality: draft.buyer.locality } }] satisfies Partial<ParcelDraft>[]) {
     f.blocked(shop, edit(diff), "wrong_status");
   }
-  f.blocked(shop, edit({ pickup: { id: "other-place" } } as Partial<ParcelDraft>), "wrong_status");
+  f.blocked(shop, edit({ pickup: { id: "other-place" } }), "wrong_status");
   const token = f.parcel().buyerToken;
   const buyer = { ...changed.buyer, name: "Safa A", phone: "0599000098", landmark: "School" };
   f.now.setTime(Date.parse(changed.pickupAt!) + 1000);
@@ -80,5 +80,5 @@ it("keeps the accepted price when correcting directions after a settings change"
   const result = execute(state, user(shop), { type: "editParcel", parcelId, draft: { ...draft, buyer } }, f.env);
   expect(result).toMatchObject({ ok: true, value: { parcels: [{ buyer: { mapPin: buyer.mapPin },
     amountDueAgorot: f.parcel().amountDueAgorot, feeAgorot: f.parcel().feeAgorot,
-    serviceFeeAgorot: f.parcel().serviceFeeAgorot }] } });
+    serviceFeeAgorot: f.parcel().serviceFeeAgorot, serviceFeeBps: 250 }] } });
 });

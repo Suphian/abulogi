@@ -42,7 +42,6 @@ export const parcelStatus: Record<ParcelStatus, Text2> = {
 
 export const moneyStatus: Record<MoneyStatus, Text2> = {
   to_collect: { en: "To collect", ar: "بانتظار التحصيل" },
-  nothing_to_collect: { en: "Nothing to collect", ar: "لا يوجد مبلغ للتحصيل" },
   part_paid: { en: "Part paid", ar: "دفع المستلم جزءًا من المبلغ" },
   collected: { en: "Collected", ar: "تم التحصيل" },
   short: { en: "Shortage", ar: "نقص في المبلغ" },
@@ -65,7 +64,9 @@ export const entryStage: Record<MoneyEntry["stage"], Text2> = {
 export const ledgerKind: Record<LedgerRow["kind"], Text2> = {
   payment: { en: "Buyer payment", ar: "دفعة من المستلم" },
   refund: { en: "Refund", ar: "مبلغ مُعاد للمستلم" },
-  fee: { en: "Fee", ar: "رسوم" },
+  fee: { en: "AbuLogi fee", ar: "عمولة أبو لوجي" },
+  driver_payment: { en: "Paid to driver", ar: "دُفع للسائق" },
+  driver_fee: { en: "Driver earnings", ar: "أجرة السائق" },
   waived: { en: "Balance waived", ar: "إعفاء من المبلغ المتبقي" },
   handover: { en: "Handover", ar: "تسليم المبلغ للشركة" },
   payout: { en: "Shop payout", ar: "تحويل مستحقات المتجر" },
@@ -255,8 +256,8 @@ export const errorText: Record<ErrorCode, Text2> = {
     ar: "المبلغ أعلى من الحد المسموح. راجع المبلغ أو تواصل مع الدعم.",
   },
   amount_mismatch: {
-    en: "Enter the exact amount due. Don’t add a delivery fee.",
-    ar: "أدخل المبلغ المطلوب بالضبط دون إضافة أجرة التوصيل.",
+    en: "Enter the total including delivery.",
+    ar: "أدخل المجموع مع أجرة التوصيل.",
   },
   part_payment_off: {
     en: "Part payment is off. Collect the full amount or report a failed delivery.",

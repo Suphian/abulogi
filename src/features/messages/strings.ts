@@ -54,7 +54,6 @@ export const words = {
   stopped: { en: "Delivery is on hold.", ar: "التوصيل معلّق الآن." },
   noAnswer: { en: "We couldn’t reach you", ar: "لم نتمكن من التواصل معك" },
   paused: { en: "Deliveries in the area are paused", ar: "التوصيل متوقف مؤقتًا في المنطقة" },
-  prepaid: { en: "Already paid. Nothing to pay at the door.", ar: "طلبك مدفوع مسبقًا ولا يلزمك دفع أي مبلغ عند الاستلام." },
   due: { en: "Please pay {amount} at the door.", ar: "المطلوب عند الاستلام {amount}." },
   shopAction: { en: "Please contact dispatch.", ar: "يرجى التواصل مع منسّق التوصيل." },
   buyerAction: { en: "Please contact us.", ar: "يرجى التواصل معنا." },
@@ -101,8 +100,8 @@ export const copy: Record<MessageTemplate, Text2> = {
     ar: "محطات جديدة ({count}) · {stops}.",
   },
   buyer_confirm_request: {
-    en: "Hello! Please confirm delivery of {id} from {shop} for {window}. {payment} No extra delivery charge.",
-    ar: "أهلًا! أكّد موعد استلام طلبك {id} من {shop} يوم {window}. {payment} لا توجد أجرة توصيل إضافية.",
+    en: "Hello! Please confirm delivery of {id} from {shop} for {window}. {payment}",
+    ar: "أهلًا! أكّد موعد استلام طلبك {id} من {shop} يوم {window}. {payment}",
   },
   buyer_out_for_delivery: {
     en: "Your order {id} from {shop} is on the way. Expect it {window}. {payment}",

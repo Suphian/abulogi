@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { FragileNote, parcelLine, useParcelOptions } from "@/components";
+import { FragileNote, Money, parcelLine, useParcelOptions } from "@/components";
 import type { Parcel } from "@/domain";
 import { useLang } from "@/i18n";
 import { Button, EmptyState, GroupedList, IconButton, Ltr, Row, StateIcon, type LineGroup, type StateShape } from "@/ui";
@@ -67,7 +67,8 @@ export function StopsList({ day, selected, parcelsView, map, open }: Props) {
           } : undefined,
         });
         const reference = pickup || parcelsView;
-        const paid = parcel.payment === "prepaid" || (parcel.status === "delivered" && !outstanding(parcel));
+        const paid = parcel.status === "delivered" && !outstanding(parcel);
+        const pay = day.earnings.byParcel.get(id);
         return {
           ...line, key: id, person: undefined,
           title: <>{route && <span className="me-1"><Ltr>{t(words.number, { n: number })}</Ltr></span>}
@@ -78,6 +79,7 @@ export function StopsList({ day, selected, parcelsView, map, open }: Props) {
             : line.note}</>,
           meta: line.meta?.map(column => ({ ...column, phone: !buyer.landmark })),
           end: paid ? t(words.paid) : line.end,
+          endNote: pay !== undefined && <>{t(words.earn)} <Money agorot={pay} /></>,
         };
       }),
     });

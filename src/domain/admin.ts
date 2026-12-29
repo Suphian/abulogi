@@ -159,9 +159,10 @@ export const admin = {
     name(area.name);
     if (!isTime(area.cutoff)) fail("missing_field", "cutoff");
     if (!validPoint(area.center)) fail("missing_field", "center");
-    if (![area.costAgorot, area.feeAgorot, area.dailyCapacity].every(isAmount)) fail("bad_amount");
+    if (!isAmount(area.feeAgorot) || !area.feeAgorot) fail("bad_amount", "feeAgorot");
+    if (!isAmount(area.dailyCapacity)) fail("bad_amount", "dailyCapacity");
     const id = current?.id ?? ctx.env.newId();
-    const price = (a: typeof area) => [a.feeAgorot, a.costAgorot, a.dailyCapacity, a.cutoff, a.active].join(" ");
+    const price = (a: typeof area) => [a.feeAgorot, a.dailyCapacity, a.cutoff, a.active].join(" ");
     ctx.audit("area", id, current ? price(current) : "", price(area));
     const next = { ...area, id, paused: current?.paused ?? null };
     if (current) Object.assign(current, next);
@@ -171,6 +172,7 @@ export const admin = {
     if (!isTime(settings.openFrom) || !isTime(settings.openTo) || settings.openFrom >= settings.openTo) {
       fail("missing_field", "openFrom");
     }
+    if (!isAmount(settings.serviceFeeBps) || settings.serviceFeeBps > 10000) fail("bad_amount", "serviceFeeBps");
     if (![settings.maxAmountDueAgorot, settings.returnFeeAgorot, settings.payoutDueDays,
       ...Object.values(settings.sizeSurchargeAgorot)].every(isAmount)) fail("bad_amount");
     const old = ctx.state.settings;

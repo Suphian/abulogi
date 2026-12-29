@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { buyerView, trackFor, type Actor, type ParcelStatus } from "./index";
+import { balanceOf, parcelFor, buyerView, trackFor, type Actor, type ParcelStatus } from "./index";
 import { dispatch, draft, driver, finance, fixture, other, proof, receipt, shop, user } from "./fixtures";
 import { buyerPayment } from "./money";
 
 function delivery() {
   const f = fixture();
-  const parcelId = f.out({ ...draft, amountDueAgorot: 21000 });
+  const parcelId = f.out({ ...draft, itemAgorot: 19000 });
   const token = f.parcel().buyerToken;
   const buyer: Actor = { kind: "buyer", token };
   function tracking(actor: Actor = buyer) {
@@ -51,8 +51,10 @@ describe("buyer payments on the parcel timeline", () => {
       f.now.setTime(+f.now + 60_000);
       f.run(finance, { type: "recordPayment", parcelId, receipt: { ...receipt, amountAgorot,
         number: "PRIVATE-" + amountAgorot, method: "electronic" } });
-      const own = tracking(user(driver)).filter(e => "amountAgorot" in e);
-      expect(own).toMatchObject([{ type: "part_paid", amountAgorot: 10000 }]);
+      const own = tracking(user(driver));
+      expect(balanceOf(parcelFor(f.s, user(driver), parcelId)!).balanceAgorot).toBe(amountAgorot === 4000 ? 7000 : 0);
+      const visible = own.filter(e => "amountAgorot" in e);
+      expect(visible).toMatchObject([{ type: "part_paid", amountAgorot: 10000 }]);
     }
     expect(tracking().slice(-3)).toMatchObject([
       { type: "part_paid", amountAgorot: 10000 }, { type: "part_paid", amountAgorot: 4000 },
@@ -67,14 +69,14 @@ describe("buyer payments on the parcel timeline", () => {
 
   it("puts prepayment immediately after submission and keeps the shop payout separate", () => {
     const f = fixture();
-    const id = f.out({ ...draft, payment: "prepaid", amountDueAgorot: 0 });
-    f.run(driver, { type: "completeDelivery", parcelId: id, ...proof });
+    const id = f.out({ ...draft, payment: "prepaid", itemAgorot: 0 });
+    f.run(driver, { type: "completeDelivery", parcelId: id, ...proof, receipt: { ...receipt, amountAgorot: 2000 } });
     const steps = buyerView(f.s, f.parcel().buyerToken)!.track;
-    expect(steps.map(e => e.type)).toEqual(["submitted", "paid_to_shop", "confirmed", "picked_up", "out_for_delivery", "delivered"]);
+    expect(steps.map(e => e.type)).toEqual(["submitted", "paid_to_shop", "confirmed", "picked_up", "out_for_delivery", "delivered", "paid"]);
     expect(steps[1].at).toBe(steps[0].at);
-    expect(steps.some(e => "amountAgorot" in e)).toBe(false);
+    expect(steps.at(-1)).toMatchObject({ type: "paid", amountAgorot: 2000 });
     const history = trackFor(fixture(true).s, user(shop), "ABU-1001");
-    expect(history.filter(e => "amountAgorot" in e)).toMatchObject([{ type: "paid", amountAgorot: 15000 }]);
+    expect(history.filter(e => "amountAgorot" in e)).toMatchObject([{ type: "paid", amountAgorot: 17000 }]);
     expect(history.at(-1)?.type).toBe("paid");
   });
 

@@ -68,7 +68,7 @@ function buyer(key: MessageTemplate, values: (v: Raw, lang: Lang) => Values): Te
 
 const delivery = (v: Raw, lang: Lang) => ({
   window: windowText(v.window, lang),
-  payment: v.amount === "0" ? words.prepaid[lang] : translate(words.due, lang, { amount: money(v.amount, lang) }),
+  payment: translate(words.due, lang, { amount: money(v.amount, lang) }),
 });
 const payment = (v: Raw, lang: Lang) => ({ amount: money(v.amount, lang), balance: money(v.balance, lang) });
 const refund = (v: Raw, lang: Lang) => ({ amount: money(v.amount, lang), number: ltr(v.number) });

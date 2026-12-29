@@ -6,8 +6,9 @@ import {
   FragileMark, HolderText, MapLink, Money, ParcelStateIcon, PhoneLink, When, WindowText,
 } from "@/components";
 import { PackagePhoto } from "@/components/PackagePhoto";
-import { useActor, useAppState, useCurrentUser, useRun } from "@/data";
-import { pickupOf, shopsFor, type Parcel } from "@/domain";
+import { useActor, useAppState, useCurrentUser, useNow, useRun } from "@/data";
+import { driverEarnings } from "@/domain/reads";
+import { dayOf, pickupOf, shopsFor, type Parcel } from "@/domain";
 import { errorText, failureOwner, failureReason, holdReason, parcelSize, parcelStatus, useLang } from "@/i18n";
 import { Button, Dialog, Divider, Facts, Ltr, Notice, PhoneNumber, QrCode, Row, Stack, Text, Workspace } from "@/ui";
 import { Icon } from "@/ui/icons";
@@ -50,7 +51,9 @@ export function StopDetail({ parcel }: { parcel: Parcel }) {
   const assigned = ownParcel(parcel, driverId);
   const inHand = parcel.holder.kind === "driver" && parcel.holder.userId === driverId;
   const state = useAppState();
-  const shop = pickupOf({ shops: shopsFor(state, useActor()) }, parcel);
+  const actor = useActor();
+  const pay = driverEarnings(state, actor, dayOf(useNow())).byParcel.get(parcel.id);
+  const shop = pickupOf({ shops: shopsFor(state, actor) }, parcel);
   const target = assigned && destination(parcel);
   const allowed = usePermission();
   const amount = outstanding(parcel);
@@ -72,6 +75,7 @@ export function StopDetail({ parcel }: { parcel: Parcel }) {
       key: "collect", label: t(pickup ? words.dueAtDelivery : status === "delivered" ? words.still : words.collect),
       value: amount ? <Text strong><Money agorot={amount} /></Text> : t(words.paid),
     }] : []),
+    ...(pay !== undefined ? [{ key: "earn", label: t(words.earn), value: <Money agorot={pay} /> }] : []),
     ...(buyer.landmark ? [{ key: "landmark", label: t(words.landmark), value: <bdi>{say(buyer.landmark)}</bdi> }] : []),
     ...(parcel.window && !returnedTo ? [{
       key: "window", label: t(words.window), value: <WindowText window={parcel.window} />,

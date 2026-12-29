@@ -16,7 +16,7 @@ test("find the COD order, and scan the merchant’s screen as the assigned drive
   await field(page, "What's inside").fill("Blue shoes");
   await button(page, "Change").click();
   await field(page, "Invoice number").fill("TEST-BLUE");
-  await field(page, "Amount due").fill("180");
+  await field(page, "Item price").fill("180");
   await button(page, "Create parcel").click();
   await expect(page).toHaveURL(/\/shop\/shipments\/ABU-\d+$/);
   const id = new URL(page.url()).pathname.split("/").pop()!;
@@ -24,7 +24,7 @@ test("find the COD order, and scan the merchant’s screen as the assigned drive
   const qr = page.getByRole("img", { name: "Parcel QR code" });
   await expect(qr).toBeVisible();
   const screenshot = await qr.screenshot();
-  await expect(page.getByRole("main")).not.toContainText(/Sample Buyer|56 ?900 ?0999|Opposite the sample shop|₪180/);
+  await expect(page.getByRole("main")).not.toContainText(/Sample Buyer|56 ?900 ?0999|Opposite the sample shop|₪180|₪200/);
   const merchant = await context.newPage();
   await start(merchant, "Sameer");
   await merchant.goto("/shop/shipments/" + id + "/label");
@@ -49,7 +49,7 @@ test("find the COD order, and scan the merchant’s screen as the assigned drive
   await expect(stop).toContainText("Sample Buyer");
   await expect(stop).toContainText("+970 56 900 0999");
   await expect(stop).toContainText("Opposite the sample shop");
-  await expect(stop).toContainText("₪180");
+  await expect(stop).toContainText("₪200");
   await expect(button(stop, "Show QR code")).toHaveCount(0);
   await expect(waiting).toBeVisible();
   await button(stop, "Picked up").click();

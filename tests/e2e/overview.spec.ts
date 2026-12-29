@@ -146,6 +146,7 @@ for (const lang of ["en", "ar"] as const) {
       } else if (path === "services") {
         await expect(main.getByRole("link")).toHaveCount(3);
       } else if (path === "reports") {
+        await expect(main).toContainText(lang === "en" ? "You get" : "لك");
         const viewPayouts = main.getByRole("link", { name: lang === "en" ? "View payouts" : "عرض المستحقات" });
         await viewPayouts.click();
         await expect(page).toHaveURL("/shop/payouts");

@@ -1,9 +1,9 @@
 import { active, assigned, dispatchScope, has, inArea, seesDriver, seesParcel, seesShopMoney, shopOf } from "./access";
 import type { BuyerView, DomainApi, ExceptionItem, TrackEvent } from "./api";
 import { canReply } from "./buyer";
-import { balanceOf, payable, paymentSteps } from "./money";
+import { balanceOf, itemDue, payable, paymentSteps, sharesFor, shiftAmounts } from "./money";
 import { phoneMatches } from "./phone";
-import { isOpen, lateSince, nextStep, normalized } from "./rules";
+import { dayOf, isOpen, lateSince, nextStep, normalized } from "./rules";
 import type { Actor, AppState, MoneyEntry, Parcel, User } from "./types";
 
 function driverEntry(e: MoneyEntry): MoneyEntry {
@@ -14,12 +14,13 @@ function driverEntry(e: MoneyEntry): MoneyEntry {
 export function forDriver(p: Parcel, driverId: string): Parcel {
   const needsBuyer = assigned(p, driverId) && ["confirmed", "picked_up", "out_for_delivery"].includes(p.status);
   const result: Parcel = {
-    ...p, buyerToken: "", submitKey: "", serviceFeeAgorot: 0, feeAgorot: 0, returnFeeAgorot: 0,
+    ...p, buyerToken: "", submitKey: "", serviceFeeAgorot: 0, serviceFeeBps: 0,
+    collectionBalanceAgorot: balanceOf(p).balanceAgorot,
     entries: p.entries.filter(e => e.kind === "payment" && e.by === driverId).map(driverEntry),
     history: p.history.filter(e => e.track === "parcel" ||
       (e.by === driverId && ["payment_collected", "part_payment", "balance_paid"].includes(e.type))),
   };
-  delete result.offerPasses;
+  delete result.cancelledDrivers;
   delete result.feePayoutId;
   delete result.prepaidAgorot;
   result.buyer = { ...p.buyer };
@@ -36,7 +37,7 @@ export function forDriver(p: Parcel, driverId: string): Parcel {
     result.balanceWaived = p.balanceWaived && { ...p.balanceWaived, reason: "" };
   }
   result.money = p.status === "cancelled" || p.status === "returned" ? "closed"
-    : p.payment === "prepaid" ? "nothing_to_collect" : !result.entries.length ? "to_collect"
+    : !result.entries.length ? "to_collect"
     : balanceOf(p).balanceAgorot ? "part_paid" : "collected";
   return result;
 }
@@ -55,7 +56,7 @@ export function visible(p: Parcel, user: User): Parcel {
   if (has(user, "dispatcher") && inArea(user, p.buyer.areaId)) return { ...p };
   if (has(user, "owner", "finance", "admin", "payout_approver")) return { ...p, buyerToken: "" };
   if (has(user, "merchant") && user.shopId === p.shopId) {
-    return { ...p, offerPasses: undefined, buyerToken: "", hold: p.hold && withoutNote(p.hold),
+    return { ...p, cancelledDrivers: undefined, buyerToken: "", hold: p.hold && withoutNote(p.hold),
       history: p.history.map(withoutNote), attempts: p.attempts.map(withoutNote),
       entries: p.entries.map(withoutNote), balanceWaived: p.balanceWaived && { ...p.balanceWaived, reason: "" } };
   }
@@ -90,9 +91,9 @@ function track(p: Parcel, canForecast = true): TrackEvent[] {
     if (step) events.push({ id, at, type: step, place, update });
   }
   // Stable ties put prepayment immediately after submission and collection after delivery.
-  const payments = paymentSteps(p, canForecast);
-  if (p.payment === "prepaid") events.splice(events.findIndex(e => e.type === "submitted") + 1, 0, ...payments);
-  else events.push(...payments);
+  if (p.payment === "prepaid") events.splice(events.findIndex(e => e.type === "submitted") + 1, 0,
+    { id: "prepaid", type: "paid_to_shop", at: p.createdAt });
+  events.push(...paymentSteps(p, canForecast));
   return events.sort((a, b) => (a.at ? Date.parse(a.at) : Infinity) - (b.at ? Date.parse(b.at) : Infinity));
 }
 
@@ -131,7 +132,8 @@ export function buyerView(s: AppState, token: string): BuyerView | null {
   const alerts = s.messages.filter(m => m.to.kind === "buyer" && m.parcelId === p.id && m.link === "/b/" + token)
     .map(({ at, template, values }) => ({ at, template, values })).reverse();
   return { stars: feedback?.stars, complaints, support, alerts, parcelId: p.id, shopName: shop.name, contents: p.contents, status: p.status,
-    onHold: !!p.hold, window: p.window, amountDueAgorot: p.amountDueAgorot, payment: p.payment,
+    onHold: !!p.hold, window: p.window, itemAgorot: itemDue(p), feeAgorot: p.feeAgorot,
+    amountDueAgorot: p.amountDueAgorot, payment: p.payment,
     landmark: p.buyer.landmark, locality: p.buyer.locality, reply: p.buyerReply,
     supportPhone: s.settings.supportPhone, canReply: canReply(p), track: steps, stopsAhead,
     latestUpdate: latest?.update && latest.at ? { update: latest.update, at: latest.at } : null,
@@ -215,8 +217,8 @@ export function driverHandovers(state: AppState, actor: Actor, day: string) {
   if (!user || !has(user, "driver")) return [];
   return state.remittances
     .filter(r => r.day === day && r.source.kind === "driver" && r.source.userId === user.id)
-    .map(({ id, createdAt, method, expectedAgorot, receivedAgorot, status, entryIds }) =>
-      ({ id, createdAt, method, expectedAgorot, receivedAgorot, status, entryIds: [...entryIds] }));
+    .map(({ id, createdAt, method, expectedAgorot, receivedAgorot, status, entryIds, driverOwedAgorot, driverPaid }) =>
+      ({ id, createdAt, method, expectedAgorot, receivedAgorot, status, driverOwedAgorot, paid: !!driverPaid, entryIds: [...entryIds] }));
 }
 
 export const payoutsFor: DomainApi["payoutsFor"] = (s, a) => {
@@ -234,7 +236,22 @@ export const cashInHand: DomainApi["cashInHand"] = (s, driverId) => {
   const entries = !has(d, "driver") ? [] : s.parcels
     .flatMap(p => p.entries.filter(e => e.by === driverId && e.stage === "held")
       .map(entry => ({ parcel: forDriver(p, driverId), entry: driverEntry(entry) })));
-  return { entries, totalAgorot: entries.reduce((sum, x) => sum + (x.entry.method === "cash" ? x.entry.amountAgorot : 0), 0) };
+  return { entries, ...shiftAmounts(s, has(d, "driver") ? driverId : "") };
 };
+
+export function driverEarnings(state: AppState, actor: Actor, day: string) {
+  const user = active(state, actor);
+  let todayAgorot = 0;
+  const byParcel = new Map<string, number>();
+  if (user && has(user, "driver")) for (const p of state.parcels) {
+    if (!assigned(p, user.id)) continue;
+    const onDay = (at: string) => dayOf(new Date(at)) === day;
+    todayAgorot += sharesFor(p, e => onDay(e.at), !!p.returnedTo && onDay(p.returnedTo.at)).feeAgorot;
+    const fee = p.status === "returning" ? state.settings.returnFeeAgorot :
+      p.status === "delivered" || p.status === "returned" ? sharesFor(p).feeAgorot : p.feeAgorot;
+    byParcel.set(p.id, fee);
+  }
+  return { todayAgorot, byParcel };
+}
 
 export const auditFor: DomainApi["auditFor"] = (s, a) => has(active(s, a), "owner", "admin") ? s.audit : [];

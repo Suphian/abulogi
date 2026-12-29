@@ -10,8 +10,8 @@ These count as much as `spec.md`. Where they differ from the spec, these win.
 
 1. **Tracking.** Buyers see the journey on their private page. Shops see the timeline on the parcel.
 2. **Payments, part payments and refunds.** The app accounts for when a person paid, paid part, or got money back. The office has one place that shows everything.
-   - A driver can take part of the amount, with a reason. The rest stays open as a balance until it is paid or waived. Admins can turn part payment off.
-   - Finance records refunds, with a reason. A refund after the shop was paid comes out of the shop's next payout.
+   - A driver can take part of the amount, with a reason. Each payment covers any unpaid delivery fee first, then the item. The rest stays open as a balance until it is paid or waived. Admins can turn part payment off.
+   - Finance records refunds, with a reason. Refunds come from the shop’s share, including its next payout if already paid. They do not reopen the buyer balance or reduce earned fees.
 3. **Live location from phones.** Drivers' phones only, to be confirmed. Dispatch sees where drivers are. Buyers only see how many stops come before theirs.
    - Simulated here: there is no server, so a position stays in the browser it came from. A web page can only read the location while it is open on the screen. Following a driver with the phone in a pocket would need a native app.
 4. **Quick driver messages.** One tap: on my way, on time, running late, arriving soon, held at a checkpoint, road closed. The buyer and dispatch get it. The list is open.
@@ -69,14 +69,14 @@ Suphian looked at the first full version and found too many side features, which
 ## Paperless pickup and the daily run (Dec 28, 2026)
 
 - **Show QR code** on a merchant shipment opens a phone handoff. The QR contains only the parcel ID. An assigned driver scans it or enters the ID, checks the current details and confirms pickup. Scanning alone never moves a parcel. The driver can show the QR while holding it. For identical packages, check the invoice and take a pickup photo. Demo changes only reach other tabs in the same browser.
-- **Import orders** under New parcel accepts the first sheet of an Excel workbook or a CSV. Use the template, one unique invoice per parcel and up to 200 rows. Review the whole file before saving. Saving publishes every row immediately. Show one QR code at a time. Leave the optional Pickup time column blank for immediate pickup or enter local Hebron time as YYYY-MM-DD HH:mm. Excel dates and ISO timestamps also work.
+- **Import orders** under New parcel accepts the first sheet of an Excel workbook or a CSV. Use the template, up to 200 rows with a unique invoice, item price and positive delivery fee. A prepaid price records the shop’s earlier sale. Flag missing fees for review. Review the whole file before saving. Saving publishes every row immediately. Show one QR code at a time. Leave the optional Pickup time column blank for immediate pickup or enter local Hebron time as YYYY-MM-DD HH:mm. Excel dates and ISO timestamps also work.
 - **Morning briefing** on Today and Problems links to scheduled work, open returns, driver capacity and expected cash on delivery.
 - **Readiness** shows missing directions, unconfirmed buyers, requests to move a delivery and other issues that need attention before departure.
 - **At risk** uses the planned travel time and current driver updates to estimate which promised windows may be missed.
 - **Road disruptions** groups reported and nearby stops. Dispatch reviews each selection and can resume stops with a shared delivery window. If the revised window is invalid, every hold stays in place. Changes to stop order need their own approval. Notices are simulated.
-- **End shift** checks parcels still in the driver's custody alongside the receipts. Finish the stop or record the parcels staying with the driver, a reason and a handover date. Dispatch can follow up in Problems.
+- **End shift** checks parcels still in the driver's custody alongside the receipts. No money is due on parcels kept for later. Finish the stop or record the parcels staying with the driver, a reason and a handover date. Dispatch can follow up in Problems.
 - **Address reuse** offers the last successful drop-off for the same phone number at this shop. The merchant chooses whether to apply it.
-- **Payment follow-ups** in Money assign a collector and due date to a remaining balance. Due and overdue reminders clear when the balance is paid or waived.
+- **Payment follow-ups** in Money assign a collector and due date to a remaining balance. This includes unpaid delivery on prepaid items. Due and overdue reminders clear when the balance is paid or waived.
 - **Return inspection** records sellable, damaged or missing. A shop can review a claim for a damaged or missing item.
 
 ## Vehicles and fragile parcels (Dec 28, 2026)
@@ -110,4 +110,14 @@ Suphian looked at the first full version and found too many side features, which
 - **Cancel pickup** is available to dispatch and the assigned driver until collection. The driver confirms separately from scanning. Record the cancellation, clear the assignment, return the shipment to the board and send the shop `pickup_cancelled_shop`. Skip that driver on future offers for this shipment.
 - **Shop edits** can change any shipment detail while waiting. The invoice remains its permanent reference. Once accepted, a shop can correct the customer's name, contact and directions including the destination pin. Changes to vehicle limits and fragile handling follow the rules above. Lock the pickup place and time, town, parcel size and weight and amounts. A shop cancellation before pickup closes the shipment and tells the assigned driver.
 - **Stops** group pickups by place first, followed by drop-offs in `stopOrder`. A driver records collection before starting delivery. Each delivery or return keeps the same driver.
-- **Prices** use whole agorot. A positive delivery fee goes to the driver. For a prepaid item with ₪20 delivery the customer pays ₪20. AbuLogi deducts ₪0.50 from the shop's next payout.
+
+## Shipment prices and settlement (Dec 28, 2026)
+
+- The shop sets the outstanding item price and delivery fee in whole agorot. The item is zero only for an already-paid item. Delivery must be positive. The maximum applies to their sum. The shop can replace a suggested fee before sending.
+- Every delivery needs a receipt. The manifest, simulated buyer messages and driver show one total. A prepaid invoice value is private to the shop and is excluded from the door total.
+- Settings starts at 2.5% (250 basis points). A rate change applies to new shipments only. Edits and fee increases keep the original rate. AbuLogi earns its percentage of cumulative receipts, rounded to the nearest agora, halves up. Each installment adds only the change in that rounded amount. Waiving a balance creates no receipt or fee.
+- For a ₪200 item and ₪20 delivery the customer pays ₪220, the driver earns ₪20, AbuLogi earns ₪5.50 and the shop gets ₪194.50. For the same prepaid item the customer pays ₪20, the driver earns ₪20 and AbuLogi earns ₪0.50. The shop’s −₪0.50 carries to its next positive transfer. The shop sees each share on its statement.
+- Sales reports separate invoice values from payments at the door. They show refunds, driver fees, AbuLogi fees and shop proceeds for deliveries in the selected period. Payouts show the transfers and any outstanding deductions.
+- At shift close show cash and bank receipts, fees the driver keeps from cash and the remaining handover. Electronic receipts go directly to AbuLogi. Their fees also come from cash. When cash runs out, finance sees what is owed and marks it paid once, after matching. Record a difference against the expected cash handover and require a reason. Match bank receipts separately. Transfers are simulated.
+- A return earns nothing by default. A configured return fee goes from the shop to the driver who brings it back. No AbuLogi commission applies.
+- Finance tracks customer payments less refunds as the sum of shop proceeds, driver earnings and AbuLogi earnings. A shortage holds the affected receipts for review. A payout moves the shop’s share from pending to paid without charging either fee again. Owner reports show AbuLogi earnings by delivery area.

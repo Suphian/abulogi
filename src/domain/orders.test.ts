@@ -4,10 +4,14 @@ import { importedPickup, maxOrders, previewOrders } from "./orders";
 
 it("previews with merchant rules, then saves the whole file exactly once", () => {
   const f = fixture();
-  const rows = [draft, { ...draft, invoiceNumber: "Bulk-2", payment: "prepaid" as const, amountDueAgorot: 0 }];
+  const rows = [draft, { ...draft, invoiceNumber: "Bulk-2", payment: "prepaid" as const, itemAgorot: 0, prepaidAgorot: 20000 }];
   const order = { type: "importOrders", rows } as const;
   const preview = (source = rows) => previewOrders(f.s, user(shop), source, f.now);
   expect(preview()).toEqual([null, null]);
+  expect(preview([{ ...draft, feeAgorot: 0 }, { ...rows[1], feeAgorot: 0 }])).toEqual([
+    { code: "bad_amount", field: "feeAgorot" }, { code: "bad_amount", field: "feeAgorot" },
+  ]);
+  expect(preview([{ ...draft, itemAgorot: f.s.settings.maxAmountDueAgorot }])[0]?.code).toBe("amount_over_limit");
   expect(preview([draft, { ...draft, invoiceNumber: " s-150 " }])).toEqual([null, { code: "duplicate_invoice", field: "invoiceNumber" }]);
   f.blocked(shop, { ...order, rows: [draft, draft] }, "duplicate_invoice");
   f.blocked(shop, { ...order, rows: [{ ...draft, invoiceNumber: "" }] }, "missing_field");
@@ -16,6 +20,10 @@ it("previews with merchant rules, then saves the whole file exactly once", () =>
   expect(f.s.parcels).toHaveLength(0);
   f.run(shop, order);
   expect(f.s.parcels.map(p => p.id)).toEqual(["ABU-1", "ABU-2"]);
+  expect(f.s.parcels).toMatchObject([
+    { amountDueAgorot: 15000, feeAgorot: 2000, serviceFeeAgorot: 375 },
+    { amountDueAgorot: 2000, feeAgorot: 2000, serviceFeeAgorot: 50, prepaidAgorot: 20000 },
+  ]);
   expect(f.s.parcels[0].buyerToken).not.toBe(f.s.parcels[1].buyerToken);
   f.blocked(shop, order, "duplicate_invoice");
   expect(f.s.nextParcelNumber).toBe(3);

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Money, parcelLine, SimulatedNote, useParcelOptions } from "@/components";
 import { parcelsFor, parseShekels, remittancesFor, type Parcel } from "@/domain";
 import { errorText } from "@/i18n";
-import { Button, Chips, EmptyState, Field, GroupedList, Ltr, MoneyInput, Row, Stack, Text, TextInput } from "@/ui";
+import { Button, Chips, EmptyState, Field, GroupedList, Ltr, MoneyInput, Row, Stack, Text, TextInput, type LineGroup } from "@/ui";
 import { change, Office, Save, useAction, useOffice } from "./common";
 import { value } from "./helpers";
 import { HandoverDetails, useHandoverLine } from "./Handover";
@@ -28,12 +28,17 @@ function DailyClose() {
     : id !== null ? panel(id, t(w.handover), <HandoverDetails item={selected} editable />, () => change({ handover: null }, true))
     : undefined;
   if (params.has("new") && allowed("recordCarrierTransfer")) return <Transfer />;
-  const groups = (["short", "submitted", "matched"] as const).flatMap(status => {
+  const groups: LineGroup[] = (["short", "submitted", "matched"] as const).flatMap(status => {
     if (filter !== status && !(filter === "open" && status !== "matched")) return [];
     const lines = handovers.filter(item => item.status === status).reverse().map(item => makeLine(item, () => change({ handover: item.id, parcel: null })));
     return lines.length ? [{ key: status, title: t(status === "submitted" ? w.waiting : status === "short" ? w.shortages : w.matched),
       lines, count: lines.length }] : [];
   });
+  if (filter === "open") {
+    const lines = handovers.filter(r => r.status === "matched" && r.driverOwedAgorot && !r.driverPaid)
+      .map(r => makeLine(r, () => change({ handover: r.id, parcel: null }), "driverOwedAgorot"));
+    if (lines.length) groups.push({ key: "owed", title: t(w.owedDriver), lines, count: lines.length });
+  }
   return <Workspace title={t(w.closeDay)} side={side}
     actions={allowed("recordCarrierTransfer") && <Button variant={side ? "secondary" : "primary"}
       aria-label={t(w.transfer)} onClick={() => change({ new: "1", handover: null, parcel: null })}>

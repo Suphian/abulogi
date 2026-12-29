@@ -50,7 +50,8 @@ describe("dispatch parcel views", () => {
     expect(amounts).toEqual([...amounts].sort((a, b) => b - a));
     expect(amounts.every(amount => amount > 0)).toBe(true);
     expect(collect.some(p => p.status === "delivered" && p.money === "part_paid")).toBe(true);
-    expect(collect.some(p => p.payment === "prepaid" || p.balanceWaived)).toBe(false);
+    expect(collect.some(p => p.payment === "prepaid")).toBe(true);
+    expect(collect.some(p => p.balanceWaived)).toBe(false);
   });
 
   it("denies non-dispatch readers and keeps a second role from widening a dispatcher's search", () => {

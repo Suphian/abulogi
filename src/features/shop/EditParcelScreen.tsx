@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { ContactFields } from "@/components";
 import { useRun } from "@/data";
-import { isEditable, type Parcel, type Text2 } from "@/domain";
+import { isEditable, itemDue, type Parcel, type Text2 } from "@/domain";
 import { storedText } from "@/domain/demoText";
 import { chosenVehicles } from "@/domain/vehicles";
 import { errorText, useLang } from "@/i18n";
@@ -55,7 +55,11 @@ function ContactForm({ parcel }: { parcel: Parcel }) {
       whatsapp: value("whatsapp") || undefined, email: value("email") || undefined,
       landmark: storedText(value("landmark"), buyer.landmark), mapPin,
     };
-    const result = run({ type: "editParcel", parcelId: parcel.id, draft: { ...parcel, buyer: updated, vehicles, fragile } },
+    const result = run({ type: "editParcel", parcelId: parcel.id, draft: {
+      invoiceNumber: parcel.invoiceNumber, contents: parcel.contents, size: parcel.size,
+      payment: parcel.payment, itemAgorot: itemDue(parcel), feeAgorot: parcel.feeAgorot, prepaidAgorot: parcel.prepaidAgorot,
+      buyer: updated, vehicles, fragile,
+    } },
       { success: words.saved });
     if (!result.ok) return show(errorText[result.error.code], result.error.field);
     router.replace(shipmentPath(parcel.id));

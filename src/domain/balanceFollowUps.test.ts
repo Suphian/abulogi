@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { balanceFollowUpsFor, collectorsFor } from "./balanceFollowUps";
-import { admin, approver, dispatch, driver, finance, fixture, owner, proof, receipt, shop, user, window } from "./fixtures";
+import { admin, approver, dispatch, draft, driver, finance, fixture, owner, proof, receipt, shop, user, window } from "./fixtures";
 
 const assign = { type: "assignBalance", parcelId: "ABU-1", userId: finance, dueDay: window.day } as const;
 
@@ -57,4 +57,15 @@ it("uses local due days, updates the balance after top-ups and drops fully paid 
   waived.run(finance, assign);
   waived.run(finance, { type: "waiveBalance", parcelId: assign.parcelId, reason: "Discount" });
   expect(balanceFollowUpsFor(waived.s, user(owner), waived.now)).toEqual([]);
+});
+
+it("follows up only the unpaid delivery fee on a prepaid item", () => {
+  const f = fixture();
+  const parcelId = f.out({ ...draft, payment: "prepaid", itemAgorot: 0, prepaidAgorot: 20000 });
+  f.run(driver, { type: "completeDelivery", parcelId, ...proof, partReason: "Pay later",
+    receipt: { ...receipt, amountAgorot: 750 } });
+  f.run(finance, assign);
+  expect(balanceFollowUpsFor(f.s, user(finance), f.now)).toMatchObject([{ balanceAgorot: 1250 }]);
+  f.run(finance, { type: "recordPayment", parcelId, receipt: { ...receipt, number: "REST", amountAgorot: 1250 } });
+  expect(balanceFollowUpsFor(f.s, user(finance), f.now)).toEqual([]);
 });

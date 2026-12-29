@@ -77,7 +77,7 @@ describe("feature map", () => {
     const demo = features.find(f => f.id === "launch.collect")!;
     const parcel = parcelFor(seed, { kind: "user", userId: demo.person }, demo.route.split("/").at(-1)!);
     expect(parcel?.shopId).toBe("shop-shoes");
-    expect(parcel?.entries[0].amountAgorot).toBe(15000);
+    expect(parcel?.entries[0].amountAgorot).toBe(17000);
     expect(parcel?.proof?.signaturePath).toBeTruthy();
   });
 

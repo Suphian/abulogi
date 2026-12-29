@@ -73,7 +73,7 @@ function examples(role: Role | "buyer" | "visitor") {
     recordPayment: { type: "recordPayment", parcelId: partial.id, receipt: { ...receipt, amountAgorot: 5000 } },
     reportFailure: { type: "reportFailure", parcelId, reason: "no_answer", owner: "dispatch" },
     handBackReturn: { type: "handBackReturn", parcelId, receivedBy: "Seller" },
-    endShift: { type: "endShift", countedAgorot: cashInHand(s, driver).totalAgorot,
+    endShift: { type: "endShift", countedAgorot: cashInHand(s, driver).handOverAgorot,
       carry: { parcelIds: driverLoad(s, user(driver)).map(p => p.id), reason: "Late pickup", until: "2026-12-26" } },
     importOrders: { type: "importOrders", rows: [draft] },
     assignBalance: { type: "assignBalance", parcelId: partial.id, userId: finance, dueDay: window.day },
@@ -82,6 +82,7 @@ function examples(role: Role | "buyer" | "visitor") {
       parcelIds: [s.parcels.find(p => p.assignee?.kind === "carrier" && p.money === "collected")!.id] },
     issueRefund: { type: "issueRefund", parcelId: ready.id, amountAgorot: 2000, reason: "Exchange", method: "cash", number: "RF" },
     waiveBalance: { type: "waiveBalance", parcelId: partial.id, reason: "Discount" },
+    markDriverPaid: { type: "markDriverPaid", remittanceId: s.remittances.find(r => r.driverOwedAgorot)!.id },
     matchRemittance: { type: "matchRemittance", remittanceId: s.remittances.find(r => r.status === "submitted")!.id },
     resolveShortage: { type: "resolveShortage", remittanceId: s.remittances.find(r => r.status === "short")!.id, note: "Found" },
     preparePayout: { type: "preparePayout", shopId: ready.shopId, parcelIds: [ready.id] },
@@ -225,7 +226,10 @@ it("keeps tokens, staff notes and settlement details out of restricted views", (
   const merchant = parcelsFor(s, user(shop));
   expect(merchant.every(p => !p.hold?.note && p.history.every(e => !e.note))).toBe(true);
   for (const p of parcelsFor(s, user(driver))) {
-    expect(p.feeAgorot + p.returnFeeAgorot).toBe(0);
+    expect(p.feeAgorot).toBeGreaterThan(0);
+    expect(p.serviceFeeAgorot).toBe(0);
+    expect(p.serviceFeeBps).toBe(0);
+    expect(p.prepaidAgorot).toBeUndefined();
     expect(p.feePayoutId).toBeUndefined();
     expect(p.entries.every(e => !e.remittanceId && !e.payoutId && e.stage === "held")).toBe(true);
   }

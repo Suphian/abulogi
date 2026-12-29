@@ -49,6 +49,7 @@ export function NextStop({ day, map, secondary, selecting }: {
     : [
       { key: "collect", label: t(words.collect), value: due
         ? <Text strong><Money agorot={due} /></Text> : t(words.paid) },
+      { key: "earn", label: t(words.earn), value: <Money agorot={parcel.feeAgorot} /> },
       { key: "landmark", label: t(words.landmark), value: <bdi>{say(buyer.landmark)}</bdi> },
     ];
   return (

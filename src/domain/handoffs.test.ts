@@ -50,8 +50,11 @@ it.each([driver, dispatch])("allows %s to cancel only before pickup, in scope, a
   f.blocked(shop, cancel, "not_allowed");
   const outside = { ...f.s, users: f.s.users.map(u => u.id === dispatch ? { ...u, areaIds: ["dura"] } : u) };
   expect(execute(outside, user(dispatch), cancel, f.env)).toMatchObject({ error: { code: "not_found" } });
+  expect(f.parcel().boardSince).toBe(f.parcel().createdAt);
+  f.now.setMinutes(f.now.getMinutes() + 15);
   f.run(who, cancel);
-  expect(f.parcel()).toMatchObject({ status: "submitted", assignee: null, stopOrder: null, offerPasses: [driver] });
+  expect(f.parcel().boardSince).toBe(f.now.toISOString());
+  expect(f.parcel()).toMatchObject({ status: "submitted", assignee: null, stopOrder: null, cancelledDrivers: [driver] });
   expect(f.parcel().history.at(-1)).toMatchObject({ type: "pickup_cancelled", by: who, note: cancel.reason });
   expect(parcelFor(f.s, user(driver), parcelId)).toBeNull();
   expect(f.s.messages.filter(m => m.to.kind === "shop").map(m => m.template))

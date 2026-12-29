@@ -2,9 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ContactFields, Money } from "@/components";
+import { ContactFields, PriceSummary } from "@/components";
 import { useRun } from "@/data";
-import { feeFor, parcelsFor, type Parcel, type ParcelSize, type Text2 } from "@/domain";
+import { feeFor, parseShekels, parcelsFor, type Parcel, type ParcelSize, type Text2 } from "@/domain";
 import { storedText } from "@/domain/demoText";
 import { nextInvoiceFor } from "@/domain/merchant";
 import { lastDropOffFor } from "@/domain/merchantHistory";
@@ -37,6 +37,7 @@ function loadDraft(key: string, parcel?: Parcel) {
     if (saved?.fields && typeof saved.fields === "object") {
       saved.fields.whatsapp ??= fields.whatsapp;
       saved.fields.email ??= fields.email;
+      saved.fields.feeAgorot ??= fields.feeAgorot;
       saved.fields.prepaidAgorot ??= fields.prepaidAgorot;
       saved.fields.vehicles ??= fields.vehicles;
       saved.fields.fragile ??= fields.fragile;
@@ -61,6 +62,7 @@ export function ParcelForm({ parcel }: { parcel?: Parcel }) {
   const storageKey = `abulogi.draft.${shopId}.${user?.id}.${parcel?.id ?? "new"}`;
   const [initial] = useState(() => fillUsual(loadDraft(storageKey, parcel), parcelDefaultsFor(state, actor), parcel));
   const [fields, setFields] = useState<WorkingFields>(initial.fields);
+  const [customFee, setCustomFee] = useState(!!initial.fields.feeAgorot);
   const [error, setError] = useState<Problem>();
   const toast = useToast();
   const warned = useRef(false);
@@ -71,6 +73,8 @@ export function ParcelForm({ parcel }: { parcel?: Parcel }) {
   const [savedNumber, setSavedNumber] = useState(parcel?.invoiceNumber);
   const sent = useRef(false);
   const area = state.areas.find(item => item.id === fields.areaId);
+  const suggestion = area && feeFor(area, fields.size, state.settings);
+  const fee = customFee ? fields.feeAgorot : suggestion ? String(suggestion / 100) : "";
   const areas = state.areas.filter(item => item.active);
   const sizes: ParcelSize[] = ["small", "medium", "large"];
   const invoiceNumber = savedNumber ?? nextInvoiceFor(state, actor) ?? "";
@@ -99,6 +103,7 @@ export function ParcelForm({ parcel }: { parcel?: Parcel }) {
   if (!areas.some(item => !item.paused && item.localities.length)) return <EmptyState title={t(words.noAreas)} />;
 
   function change(values: Partial<WorkingFields>) {
+    if (values.feeAgorot !== undefined) setCustomFee(true);
     setFields(previous => {
       // A copied destination belongs to one number, even after restoring a saved draft.
       if (previous.addressPhone && values.phone !== undefined && mobile(values.phone) !== previous.addressPhone) {
@@ -164,7 +169,7 @@ export function ParcelForm({ parcel }: { parcel?: Parcel }) {
     if (fields.mapPin.trim() && !parseMapPin(fields.mapPin)) {
       return show({ field: "mapPin", message: words.badPin });
     }
-    const draft = toDraft(fields, area);
+    const draft = toDraft({ ...fields, feeAgorot: fee }, area);
     const result = run(parcel
       ? { type: "editParcel", parcelId: parcel.id, draft }
       : { type: "createParcel", submitKey: initial.submitKey, draft },
@@ -254,13 +259,14 @@ export function ParcelForm({ parcel }: { parcel?: Parcel }) {
               ]} />
           </Field>
           {fields.payment === "on_delivery" ? (
-            <Field {...label("amountDueAgorot")}><MoneyInput {...input("amountDueAgorot")} /></Field>
+            <Field {...label("itemAgorot")}><MoneyInput {...input("itemAgorot")} /></Field>
           ) : (
             <Field {...label("prepaidAgorot")} optional={t(words.optional)} hint={t(words.prepaidHint)}>
               <MoneyInput {...input("prepaidAgorot")} required={false} />
             </Field>
           )}
         </Grid>
+        <Field {...label("feeAgorot")}><MoneyInput {...input("feeAgorot")} value={fee} /></Field>
         <Divider />
         <Stack gap={ownNumber ? 4 : 2}>
           <Row gap={2} role="group" aria-label={t(words.invoiceNumber)} className={ownNumber ? "items-end" : undefined}>
@@ -280,7 +286,9 @@ export function ParcelForm({ parcel }: { parcel?: Parcel }) {
               }}>{t(ownNumber ? words.keepNumber : words.changeNumber)}</Button>
             )}
           </Row>
-          <Summary due={amountFor(fields)} fee={area && feeFor(area, fields.size, state.settings)} />
+          <PriceSummary itemAgorot={amountFor(fields) ?? 0} feeAgorot={parseShekels(fee) ?? 0}
+            prepaid={fields.payment === "prepaid"}
+            settings={parcel ? { ...state.settings, serviceFeeBps: parcel.serviceFeeBps } : state.settings} />
         </Stack>
         {error && !error.field && <Notice title={t(error.message)} tone="bad" />}
         <Button type="submit" busy={!!destination} disabled={locating} size="large" className="sm:self-end">
@@ -288,26 +296,5 @@ export function ParcelForm({ parcel }: { parcel?: Parcel }) {
         </Button>
       </Stack>
     </form>
-  );
-}
-
-function Summary({ due, fee }: { due: number | null; fee?: number }) {
-  const { t } = useLang();
-  const net = due != null && fee != null ? due - fee : null;
-  return (
-    <Stack gap={2} aria-live="polite">
-      <Row className="justify-between">
-        <Text tone="muted">{t(words.door)}</Text>
-        {due != null ? <Money agorot={due} /> : t(words.unknown)}
-      </Row>
-      <Row className="justify-between">
-        <Text tone="muted">{t(words.deduction)}</Text>
-        {fee != null ? <Money agorot={fee} /> : t(words.unknown)}
-      </Row>
-      <Row className="justify-between">
-        <Text strong>{t(net != null && net < 0 ? words.netDeduction : words.receive)}</Text>
-        {net != null ? <Text strong><Money agorot={Math.abs(net)} /></Text> : t(words.unknown)}
-      </Row>
-    </Stack>
   );
 }

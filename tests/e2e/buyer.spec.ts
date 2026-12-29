@@ -23,7 +23,7 @@ test("a customer confirms availability and requests a new day from the tracking 
   await expect(summary.getByRole("img", { name: "AbuLogi", exact: true })).toBeVisible();
   await expect(summary.getByText("Pickup confirmed", { exact: true })).toBeVisible();
   await expect(summary.getByText(/09:00–12:00/)).toBeVisible();
-  await expect(summary.getByText("₪95", { exact: true })).toBeVisible();
+  await expect(summary.getByText("₪120", { exact: true })).toBeVisible();
   await expect(page.getByText("Wasla Phone Accessories", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Track parcel" }).click();
   await expect(page.getByRole("list", { name: "Where the parcel is" })).toBeVisible();

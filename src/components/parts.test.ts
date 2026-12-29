@@ -129,7 +129,7 @@ describe("shared parcel components", () => {
     const parcels = parcelsFor(state, actor);
     const part = parcels.find(p => p.money === "part_paid")!;
     const partial = render(createElement(BalanceLine, { parcel: part }));
-    expect(partial).toContain("₪100");
+    expect(partial).toContain("₪120");
     expect(partial).toContain("₪50");
     const waived = parcels.find(p => p.balanceWaived)!;
     expect(render(createElement(BalanceLine, { parcel: waived }))).toContain("Waived");

@@ -37,7 +37,7 @@ function sold(f: ReturnType<typeof fixture>, who: string, number = "H-1") {
   f.run(driver, { type: "markPickedUp", parcelId: id });
   f.run(driver, { type: "startDelivery", parcelIds: [id] });
   f.run(driver, { type: "completeDelivery", parcelId: id, ...proof, receipt: { ...receipt, number } });
-  f.run(driver, { type: "endShift", countedAgorot: 15000 });
+  f.run(driver, { type: "endShift", countedAgorot: 13000 });
   f.run(finance, { type: "matchRemittance", remittanceId: f.s.remittances.at(-1)!.id });
   return id;
 }

@@ -1,6 +1,7 @@
 import { has } from "./access";
 import { fail, movable, required, status, type Context, type Handlers } from "./context";
 import { collect, handOver } from "./entries";
+import { shiftAmounts } from "./money";
 import { deliveryPlan } from "./optimize";
 import { runFor } from "./runs";
 import { dayOf, nextStep, validPoint } from "./rules";
@@ -44,15 +45,12 @@ export function deliver(ctx: Context, p: Parcel, signedBy: string, signaturePath
   if (!signedBy?.trim() || (!importedAt && !signaturePath?.trim())) fail("signature_required",
     signedBy?.trim() ? "signaturePath" : "signedBy");
   const at = importedAt ?? ctx.at;
-  if (p.payment === "prepaid") {
-    if (receipt) fail("amount_mismatch");
-  } else if (!receipt) fail("receipt_required");
+  if (!receipt) fail("receipt_required");
   p.status = "delivered";
   p.deliveredAt = at;
   p.proof = { at, signedBy: signedBy.trim(), signaturePath };
   ctx.event(p, "delivered", { at, by: courier(ctx, p), place: p.buyer.locality, holder: { kind: "buyer" } });
-  if (receipt) collect(ctx, p, receipt, false, false, partReason, at);
-  else ctx.event(p, "reconciled", { track: "money", amountAgorot: 0, at });
+  collect(ctx, p, receipt, false, false, partReason, at);
   ctx.notify(p, "delivered_buyer", "buyer", ctx.localTime(at));
   ctx.notify(p, "delivered_shop", "shop", { signedBy: p.proof.signedBy, ...ctx.localTime(at) });
 }
@@ -119,11 +117,14 @@ export const driver = {
     closeCustody(ctx, carry);
     const source = { kind: "driver", userId: ctx.by } as const;
     // Electronic payments went to the bank, not the driver's pocket. Finance matches them on their own.
-    const electronicAgorot = ctx.state.parcels.flatMap(p => p.entries)
-      .filter(e => e.stage === "held" && e.by === ctx.by && e.method === "electronic")
-      .reduce((sum, e) => sum + e.amountAgorot, 0);
-    if (electronicAgorot) handOver(ctx, source, ctx.state.parcels, electronicAgorot, undefined, undefined, "electronic");
-    handOver(ctx, source, ctx.state.parcels, countedAgorot, note, undefined, "cash");
+    const shift = shiftAmounts(ctx.state, ctx.by);
+    if (shift.electronicAgorot) {
+      handOver(ctx, source, ctx.state.parcels, shift.electronicAgorot, undefined, undefined, "electronic",
+        shift.totalAgorot ? undefined : shift);
+    }
+    if (shift.totalAgorot || !shift.electronicAgorot) {
+      handOver(ctx, source, ctx.state.parcels, countedAgorot, note, undefined, "cash", shift);
+    } else if (countedAgorot !== 0) fail("nothing_to_hand_over");
     stopSharing(ctx);
   },
   shareLocation(ctx, { at, source }) {

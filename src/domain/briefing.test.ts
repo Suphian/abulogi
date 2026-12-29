@@ -21,9 +21,9 @@ it("flags a new shipment for assignment and waits for the buyer only after accep
   expect(data().checks).toMatchObject([{ parcel: { id: parcelId }, checks: ["driver"] }]);
 });
 
-it("separates today's forecast from returns, prepaid orders, future windows and blocked collections", () => {
+it("includes prepaid delivery fees and excludes returns, future windows and blocked collections", () => {
   const f = fixture();
-  const open = f.out(), paid = f.out({ ...draft, invoiceNumber: "2", payment: "prepaid", amountDueAgorot: 0 });
+  const open = f.out(), paid = f.out({ ...draft, invoiceNumber: "2", payment: "prepaid", itemAgorot: 0 });
   const back = f.out({ ...draft, invoiceNumber: "3" });
   const tomorrow = f.out({ ...draft, invoiceNumber: "4" });
   const held = f.out({ ...draft, invoiceNumber: "5" });
@@ -32,7 +32,7 @@ it("separates today's forecast from returns, prepaid orders, future windows and 
   f.run(dispatch, { type: "changeWindow", parcelId: tomorrow, window: { ...window, day: "2026-12-26" } });
   f.run({ kind: "buyer", token: f.parcel(paid).buyerToken }, { type: "buyerConfirm" });
   const data = briefingFor(f.s, actor, f.now)!;
-  expect(data.expectedAgorot).toBe(15000);
+  expect(data.expectedAgorot).toBe(17000);
   expect(data.scheduled.map(x => x.parcel.id)).toEqual([open, paid, held]);
   expect(data.ready.map(x => x.parcel.id)).toEqual([paid]);
   expect(data.checks.find(x => x.parcel.id === held)?.checks).toContain("hold");
@@ -40,7 +40,7 @@ it("separates today's forecast from returns, prepaid orders, future windows and 
   expect(data.returns.map(p => p.id)).toEqual([back]);
   // The assignment limit counts every parcel still on a driver, even future work.
   expect(data.capacity.find(d => d.key === driver)?.load).toBe(5);
-  expect(briefingFor(f.s, user(owner), f.now)?.expectedAgorot).toBe(15000);
+  expect(briefingFor(f.s, user(owner), f.now)?.expectedAgorot).toBe(17000);
 });
 
 it("keeps counts, stops and disruption candidates within a dispatcher's area", () => {

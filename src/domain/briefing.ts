@@ -68,7 +68,7 @@ export function briefingFor(state: AppState, actor: Actor, now: Date, day: Day =
       risk: forecast(parcel, estimates.get(parcel.id), now.getTime()),
     })).sort((a, b) => a.end - b.end);
   const scheduled = deliveries.filter(row => row.parcel.window?.day === day);
-  const cod = scheduled.filter(({ parcel: p }) => p.payment === "on_delivery" && nextStep(p) !== "decide");
+  const cod = scheduled.filter(({ parcel: p }) => nextStep(p) !== "decide");
   const atRisk = deliveries.filter(row => row.risk);
   const returns = open.filter(p => (p.status === "returning" || p.returnRequest) &&
     (live || (p.window?.day ?? day) <= day));

@@ -10,7 +10,7 @@ import { Icon } from "@/ui/icons";
 import { downloadCsv } from "./download";
 import { changeParams } from "./panels";
 import { shipmentPath, useShop } from "./shop";
-import { business as b } from "./strings";
+import { business as b, words } from "./strings";
 
 export function Business({ name }: { name: string }) {
   const { t } = useLang();
@@ -92,7 +92,10 @@ export function Sales() {
       <Facts items={[
         ...(["paid", "refunds", "waived", "balance"] as const).map(key =>
           ({ key, label: t(b[key]), value: <Money agorot={report[key]} /> })),
-        { key: "net", label: t(b.net), value: <Money agorot={report.paid - report.refunds} /> },
+        { key: "afterRefunds", label: t(b.net), value: <Money agorot={report.paid - report.refunds} /> },
+        { key: "driver", label: t(words.driverShare), value: <Money agorot={report.driverFees} /> },
+        { key: "service", label: t(words.service), value: <Money agorot={report.serviceFees} /> },
+        { key: "net", label: t(words.receive), value: <Text strong><Money agorot={report.net} /></Text> },
       ]} />
       <Row gap={2} className="justify-between">
         <Text className="flex-1" size="small" tone="muted">{t(b.payoutNote)}</Text>

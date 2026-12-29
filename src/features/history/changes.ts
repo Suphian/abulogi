@@ -13,6 +13,7 @@ const numbers = (value: string) => value.split("/").map(isolate).join(separator)
 function setting(key: keyof Settings, value: string, lang: Lang) {
   const raw = JSON.parse(value);
   switch (key) {
+    case "serviceFeeBps": return isolate(String(raw / 100) + "%");
     case "workDays": return (raw as number[]).map(day => week[day][lang]).join(separator);
     case "allowPartPayment": return (raw ? words.yes : words.no)[lang];
     case "returnFeeAgorot": case "maxAmountDueAgorot": return isolate(formatMoney(raw, lang));
@@ -60,10 +61,9 @@ export function describeChange(action: AuditEntry["action"], value: string | und
     return match ? [numbers(match[1]), sayText(match[2], lang), isolate(match[3])].join(separator) : words.partial[lang];
   }
   if (action === "saveArea") {
-    const [fee, cost, limit, cutoff, active] = value.split(" ");
+    const [fee, limit, cutoff, active] = value.split(" ");
     if (!active) return words.partial[lang];
-    return [w.fee[lang] + " " + isolate(formatMoney(Number(fee), lang)),
-      w.cost[lang] + " " + isolate(formatMoney(Number(cost), lang)),
+    return [w.suggestedFee[lang] + " " + isolate(formatMoney(Number(fee), lang)),
       w.daily[lang] + " " + limit, w.cutoff[lang] + " " + isolate(cutoff),
       (active === "true" ? w.active : w.inactive)[lang]].join(separator);
   }

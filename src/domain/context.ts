@@ -133,6 +133,7 @@ export class Context {
     p.assignee = null;
     p.stopOrder = null;
     p.status = "submitted";
+    p.boardSince = this.at;
     this.event(p, event, { note });
     this.notify(p, "pickup_cancelled_shop", "shop");
   }

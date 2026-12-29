@@ -69,7 +69,7 @@ it("keeps attempts, buyer replies, proof, receipts and returns as labeled record
   const delivery = page("ABU-1015");
   expect(text(delivery)).toContain("Proof of deliverySigned byKareemTime");
   expect(delivery).toContain('aria-label="Signature"');
-  expect(text(delivery)).toContain("ReceiptsTypeBuyer paymentReceipt numberR-ABU-1015Amount₪118MethodCashStatus");
+  expect(text(delivery)).toContain("ReceiptsTypeBuyer paymentReceipt numberR-ABU-1015Amount₪141MethodCashStatus");
   const returned = text(page("ABU-1016", { returnFeeAgorot: 500 }));
   expect(returned).toContain("Return fee₪5");
   expect(returned).toContain("Returned to shopReceived byOmarTime");
@@ -83,8 +83,8 @@ it("puts one labeled request above the same five details, three contacts and ope
   expect(visible).toContain("Winter bootsOn the wayLateSample photo");
   expect(visible).toContain("Needs actionQuestion fromKhutwa ShoesMessageWhen will the order arrive?Answer");
   expect(visible).toContain("DetailsNow withDriver KaramNext stepDeliver to the buyerDelivery timeToday, 14:00–17:00" +
-    "Driver updateHeld at a checkpoint · 15 min agoPaymentNot paid ₪210");
-  expect(visible).toMatch(/PeopleDriverKaram.*BuyerJamal.*ShopKhutwa Shoes.*Tracking.*DeliveryPayment ₪210/);
+    "Driver updateHeld at a checkpoint · 15 min agoPaymentNot paid ₪230");
+  expect(visible).toMatch(/PeopleDriverKaram.*BuyerJamal.*ShopKhutwa Shoes.*Tracking.*DeliveryPayment ₪230/);
   expect(html.match(/aria-label="Contact /g)).toHaveLength(3);
   expect(html.match(/data-variant="primary"/g)).toHaveLength(1);
   expect(html).not.toMatch(/<details|wa\.me|href="tel:|google\.com\/maps/);
@@ -101,10 +101,10 @@ it("keeps the same rows even without a driver, window, update or dispatch action
 });
 
 it.each([
-  ["ABU-1001", "Paid ₪150"], ["ABU-1002", "Refunded ₪15"], ["ABU-1007", "Refunded ₪78"],
-  ["ABU-1008", "Paid ₪90"], ["ABU-1009", "Balance waived ₪5"], ["ABU-1010", "Paid to shop"],
-  ["ABU-1013", "Part paid ₪100 of ₪150"], ["ABU-1015", "Paid ₪118"], ["ABU-1017", "Nothing due"],
-  ["ABU-1020", "Not paid ₪210"], ["ABU-1022", "Paid to shop"], ["ABU-1030", "Nothing due"],
+  ["ABU-1001", "Paid ₪170"], ["ABU-1002", "Refunded ₪15"], ["ABU-1007", "Refunded ₪103"],
+  ["ABU-1008", "Paid ₪115"], ["ABU-1009", "Balance waived ₪5"], ["ABU-1010", "Paid ₪20"],
+  ["ABU-1013", "Part paid ₪120 of ₪170"], ["ABU-1015", "Paid ₪141"], ["ABU-1017", "Nothing due"],
+  ["ABU-1020", "Not paid ₪230"], ["ABU-1022", "Not paid ₪20"], ["ABU-1030", "Nothing due"],
 ])("shows buyer payment for %s independently of payout", (id, value) => {
   expect(text(render(id))).toContain("Payment" + value + "People");
 });

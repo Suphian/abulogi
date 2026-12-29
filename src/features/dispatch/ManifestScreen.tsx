@@ -2,7 +2,7 @@
 
 import { Suspense } from "react";
 import { Money } from "@/components";
-import { manifestCsv, type Parcel } from "@/domain";
+import { balanceOf, manifestCsv, type Parcel } from "@/domain";
 import { windowText } from "@/domain/context";
 import { contactText } from "@/domain/identity";
 import { csv } from "@/i18n/csv";
@@ -28,11 +28,10 @@ function Manifest({ driverId }: { driverId: string }) {
     </Workspace>
   );
   const stops = manifestStops(boardParcels(board), driverId, day);
-  // The export lists the original amount due. Only active deliveries and pickups need collection.
   const download = csv([
     [s.stop, s.parcel, s.window, s.buyer, s.phone, s.town, s.landmark, fileWords.due].map(text => t(text)),
     ...stops.map(p => [p.stopOrder ?? "", p.id, windowText(p.window), say(p.buyer.name), contactText(p.buyer),
-      t(p.buyer.locality), say(p.buyer.landmark), (p.amountDueAgorot / 100).toFixed(2)]),
+      t(p.buyer.locality), say(p.buyer.landmark), (balanceOf(p).balanceAgorot / 100).toFixed(2)]),
   ]);
   const active = new Set([...run.pickups.flatMap(group => group.parcels), ...run.deliveries].map(p => p.id));
   const total = stops.reduce((sum, p) => sum + (active.has(p.id) ? p.amountDueAgorot : 0), 0);

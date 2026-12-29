@@ -127,7 +127,7 @@ test("a saved draft and an existing parcel never take the usual choices", async 
     fields: {
       name: "Test Buyer", phone: "", areaId: "", locality: "", landmark: "", mapPin: "",
       contents: "", size: "small", invoiceNumber: "", payment: "on_delivery",
-      amountDueAgorot: "", prepaidAgorot: "",
+      itemAgorot: "", feeAgorot: "", prepaidAgorot: "",
     },
     submitKey: "1-2-3-4",
   })));

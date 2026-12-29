@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   createSeedState, execute, isEditable, parcelFor, parcelsFor, payoutLineFor, payoutsFor, type Actor, type Env, type Parcel,
 } from "@/domain";
+import { previewOrders } from "@/domain/orders";
+import { orders } from "./bulk/parse";
+import { batch, headers } from "./bulk/strings";
 import { amountFor, fieldsFor, parseMapPin, toDraft, westernDigits } from "./draft";
 import { pickupQrPath } from "./pickupQr";
 import {
@@ -46,6 +49,37 @@ describe("map pin", () => {
 });
 
 describe("form data", () => {
+  it("imports exact item and fee amounts, keeping a prepaid invoice out of the door total", () => {
+    const columns = Object.values(headers).map(h => h.ar);
+    const cells = ["تجريبي", "0599000011", "الخليل", "الخليل", "المدرسة", "حذاء", "صغير"];
+    const rows = orders([
+      { line: 1, fields: columns },
+      { line: 2, fields: ["NEW-1", ...cells, "عند الاستلام", "٢٠٠٫١٠", "٢٠٫٢٥"] },
+      { line: 3, fields: ["NEW-2", ...cells, "مدفوع", "٢٠٠٫١٠", "٢٠٫٢٥"] },
+      { line: 4, fields: ["NEW-3", ...cells, "مدفوع", "90", "1.234"] },
+    ], state.areas);
+    expect(rows.map(r => r.problem)).toEqual([null, null, null]);
+    expect(rows[0].draft).toMatchObject({ itemAgorot: 20010, feeAgorot: 2025 });
+    expect(rows[1].draft).toMatchObject({ itemAgorot: 0, prepaidAgorot: 20010, feeAgorot: 2025 });
+    expect(previewOrders(state, actor, rows.map(r => r.draft), env.now())).toEqual([
+      null, null, { code: "bad_amount", field: "feeAgorot" },
+    ]);
+  });
+
+  it.each([
+    [["Amount"], ["90"]],
+    [["Item price", "Pickup time"], ["90", "2026-12-26 11:00"]],
+    [["Item price", "Delivery fee", "Pickup time"], ["90", "  ", "2026-12-26 11:00"]],
+  ])("flags missing delivery fees with columns %j", (extra, values) => {
+    const columns = Object.values(headers).slice(0, 9).map(h => h.en);
+    const cells = ["NEW-4", "Sample", "0599000011", "Hebron", "Hebron", "School", "Shoes", "Small", "prepaid"];
+    const [row] = orders([{ line: 1, fields: [...columns, ...extra] }, { line: 2, fields: [...cells, ...values] }], state.areas);
+    expect(row.problem).toEqual(batch.needsFee);
+    expect(row.draft.feeAgorot).toBeNaN();
+    expect(row.draft.pickupAt).toBe(extra.includes("Pickup time") ? "2026-12-26 11:00" : undefined);
+    expect(previewOrders(state, actor, [row.draft], env.now())).toEqual([{ code: "bad_amount", field: "feeAgorot" }]);
+  });
+
   it("normalizes both Arabic digit sets while typing", () => {
     expect(westernDigits("طلب ١۵۰٫٢٥")).toBe("طلب 150.25");
   });
@@ -53,8 +87,8 @@ describe("form data", () => {
   it("round trips the saved locality, pin and exact agorot", () => {
     const area = state.areas.find(item => item.id === submitted.buyer.areaId);
     const fields = fieldsFor({ ...submitted, amountDueAgorot: 15009 });
-    expect(fields.amountDueAgorot).toBe("150.09");
-    expect(toDraft(fields, area)).toMatchObject({ buyer: submitted.buyer, amountDueAgorot: 15009 });
+    expect(fields.itemAgorot).toBe("130.09");
+    expect(toDraft(fields, area)).toMatchObject({ buyer: submitted.buyer, itemAgorot: 13009, feeAgorot: 2000 });
     expect(toDraft(fields, state.areas.find(item => item !== area)).buyer.locality.en).toBe("");
   });
 
@@ -73,10 +107,10 @@ describe("form data", () => {
   });
 
   it("uses the selected payment method, including a switch back from prepaid", () => {
-    const fields = { ...fieldsFor(), amountDueAgorot: "١٥٠٫٢٥" };
+    const fields = { ...fieldsFor(), itemAgorot: "١٥٠٫٢٥" };
     expect(amountFor(fields)).toBe(15025);
     expect(amountFor({ ...fields, payment: "prepaid" })).toBe(0);
-    expect(amountFor({ ...fields, amountDueAgorot: "4.555" })).toBeNull();
+    expect(amountFor({ ...fields, itemAgorot: "4.555" })).toBeNull();
   });
 
   it("leaves the invoice number to AbuLogi until the merchant types one", () => {
@@ -185,11 +219,11 @@ describe("parcel lists", () => {
 
 describe("merchant money", () => {
   it("shows the expected proceeds, actual part payment, refund, and fee-only parcels", () => {
-    expect(parcelAmounts(submitted).net).toBe(submitted.amountDueAgorot - submitted.feeAgorot);
+    expect(parcelAmounts(submitted).net).toBe(submitted.amountDueAgorot - submitted.feeAgorot - submitted.serviceFeeAgorot);
     const part = parcels.find(p => p.money === "part_paid")!;
-    expect(parcelAmounts(part).net).toBe(10000 - part.feeAgorot);
+    expect(parcelAmounts(part).net).toBe(9700);
     const prepaid = parcels.find(p => p.payment === "prepaid")!;
-    expect(parcelAmounts(prepaid).net).toBe(-prepaid.feeAgorot);
+    expect(parcelAmounts(prepaid).net).toBe(-prepaid.serviceFeeAgorot);
     expect(parcelAmounts({ ...submitted, status: "cancelled" })).toMatchObject({ fee: 0, net: 0 });
     expect(parcelAmounts({ ...submitted, status: "returned", returnFeeAgorot: 500 }).net).toBe(-500);
   });
@@ -198,7 +232,7 @@ describe("merchant money", () => {
     const refunded = parcels.find(p => p.entries.some(entry => entry.kind === "refund"))!;
     const line = payoutLineFor(refunded);
     const breakdown = payoutBreakdown([line], parcels);
-    expect(breakdown.collected).toBe(16000);
+    expect(breakdown.collected).toBe(18000);
     expect(breakdown.refunds).toHaveLength(1);
     expect(breakdown.refunds[0].entry.amountAgorot).toBe(2000);
     expect(parcelAmounts(refunded).net).toBe(line.netAgorot);
@@ -208,17 +242,18 @@ describe("merchant money", () => {
     const phones = { kind: "user", userId: "u-shop-phones" } as const;
     const paid = payoutsFor(state, phones).find(batch => batch.status === "paid")!;
     const list = parcelsFor(state, phones);
-    expect(payoutBreakdown(paid.lines, list)).toEqual({ collected: 9500, refunds: [] });
+    expect(payoutBreakdown(paid.lines, list)).toEqual({ collected: 12000, refunds: [] });
     const parcel = list.find(p => p.id === paid.lines[0].parcelId)!;
-    const line = payoutLineFor(parcel);
+    const next = payoutsFor(state, phones).find(batch => batch.status === "approved")!;
+    const line = next.lines.find(line => line.parcelId === parcel.id)!;
     expect(line.netAgorot).toBe(-1500);
     expect(payoutBreakdown([line], list).collected).toBe(0);
-    expect(pendingAmount(parcel)).toBe(-1500);
+    expect(pendingAmount(parcel)).toBe(0);
   });
 
   it("keeps money in transit visible when a refund is ready before the payment", () => {
     const parcel = parcels.find(p => p.entries.some(entry => entry.kind === "refund"))!;
     const entries = parcel.entries.map(entry => entry.kind === "payment" ? { ...entry, stage: "held" as const } : entry);
-    expect(pendingAmount({ ...parcel, entries })).toBe(16000 - 2000 - parcel.feeAgorot);
+    expect(pendingAmount({ ...parcel, entries })).toBe(18000 - 2000 - parcel.feeAgorot - parcel.serviceFeeAgorot);
   });
 });

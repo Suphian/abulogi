@@ -121,7 +121,7 @@ export async function fillOrder(page: Page) {
   await field(page, "Landmark").fill("Opposite the sample shop");
   await field(page, "What's inside").fill("Running shoes");
   await expect(page.getByRole("radio", { name: "Payment on delivery" })).toBeChecked();
-  await field(page, "Amount due").fill("150");
+  await field(page, "Item price").fill("150");
 }
 
 export async function createOrder(page: Page, submit: "click" | "doubleClick" | "doubleTap" = "click") {
@@ -180,6 +180,7 @@ async function sign(page: Page) {
 
 export async function deliver(page: Page, due: number, receipt: string, paid = due, method: "Cash" | "Electronic" = "Cash") {
   await page.getByRole("link", { name: "Complete delivery" }).click();
+  await page.waitForURL(/\/complete$/);
   await expect(page.getByRole("main").getByText("₪" + due, { exact: true })).toBeVisible();
   await expect(page.getByRole("radio", { name: "Cash" })).toBeChecked();
   if (method === "Electronic") await page.getByRole("radio", { name: /^Electronic/ }).check();

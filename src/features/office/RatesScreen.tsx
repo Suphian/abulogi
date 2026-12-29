@@ -36,7 +36,7 @@ function Rates() {
     key: a.id, title: t(a.name), note: a.localities.map(town => t(town)).filter(name => name !== t(a.name)).join(t(w.separator)),
     icon: <StateIcon shape={a.paused ? "stopped" : a.active ? "done" : "closed"} label={t(a.paused ? w.paused : a.active ? w.active : w.inactive)} />,
     meta: [
-      { key: "cost", value: <>{t(w.cost)} <Money agorot={a.costAgorot} /></>, width: 115 },
+      { key: "fee", value: t(w.suggestedFee), width: 175 },
       { key: "capacity", value: <>{t(w.daily)} {a.dailyCapacity}</>, width: 150 },
     ],
     endNote: <Ltr>{a.cutoff}</Ltr>, end: <Money agorot={a.feeAgorot} />,
@@ -63,21 +63,19 @@ function AreaForm({ area, close }: { area?: Area; close: () => void }) {
   return <form onSubmit={event => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    const costAgorot = parseShekels(value(data, "cost"));
     const feeAgorot = parseShekels(value(data, "fee"));
-    if (costAgorot === null || feeAgorot === null) return setError(errorText.bad_amount);
+    if (!feeAgorot) return setError(errorText.bad_amount);
     submit({ type: "saveArea", area: {
       id: area?.id, name: names(data), center: { lat: Number(value(data, "lat")), lng: Number(value(data, "lng")) },
       localities: towns.map(i => names(data, "town" + i)), cutoff: value(data, "cutoff"),
-      dailyCapacity: Number(value(data, "capacity")), active: data.has("active"), costAgorot, feeAgorot,
+      dailyCapacity: Number(value(data, "capacity")), active: data.has("active"), feeAgorot,
     } }, { after: close });
   }}>
     <Stack>
       {area?.paused && <Text tone="warn">{t(w.paused)} <bdi>{say(area.paused.reason)}</bdi></Text>}
       <Names value={area?.name} />
       <div className="grid grid-cols-2 gap-3">
-        <Field label={t(w.fee)}><MoneyInput name="fee" required defaultValue={area && amountInput(area.feeAgorot)} /></Field>
-        <Field label={t(w.cost)}><MoneyInput name="cost" required defaultValue={area && amountInput(area.costAgorot)} /></Field>
+        <Field className="col-span-2" label={t(w.suggestedFee)}><MoneyInput name="fee" required defaultValue={area && amountInput(area.feeAgorot)} /></Field>
         <Field label={t(w.daily)}><NumericInput name="capacity" required defaultValue={area?.dailyCapacity} /></Field>
         <Field label={t(w.cutoff)}><TimeInput name="cutoff" required defaultValue={area?.cutoff} /></Field>
         <Field label={t(w.lat)}><NumericInput name="lat" decimal required defaultValue={area?.center.lat} /></Field>

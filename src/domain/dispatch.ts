@@ -90,8 +90,8 @@ export const dispatch = {
   cancelPickup(ctx, { parcelIds, reason }) {
     for (const p of ctx.parcels(parcelIds)) {
       if (p.assignee?.kind === "driver") {
-        const passes = p.offerPasses ??= [];
-        if (!passes.includes(p.assignee.userId)) passes.push(p.assignee.userId);
+        const cancelled = p.cancelledDrivers ??= [];
+        if (!cancelled.includes(p.assignee.userId)) cancelled.push(p.assignee.userId);
       }
       ctx.returnToBoard(p, "pickup_cancelled", reason?.trim() || undefined);
     }

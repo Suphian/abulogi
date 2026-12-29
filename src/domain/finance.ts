@@ -1,7 +1,7 @@
 import { has } from "./access";
 import { fail, required, type Context, type Handlers } from "./context";
 import { addEntry, bankReference, handOver } from "./entries";
-import { balanceOf, isOverdue, outstanding, payable, payoutLineFor } from "./money";
+import { balanceOf, isOverdue, outstanding, payable, payoutLineFor, payoutTotals } from "./money";
 import { dayOf, isAmount, isDay } from "./rules";
 import { hasPayoutAccount } from "./signup";
 import type { Parcel, Payout, Shop } from "./types";
@@ -33,7 +33,7 @@ function payout(ctx: Context, id: string, ...allowed: Payout["status"][]) {
 function moveLines(ctx: Context, batch: Payout, move: "reserve" | "release" | "settle") {
   for (const line of batch.lines) {
     const p = ctx.state.parcels.find(p => p.id === line.parcelId) ?? fail("not_found");
-    if (move === "reserve") p.feePayoutId ??= batch.id;
+    if (move === "reserve" && p.status === "returned") p.feePayoutId ??= batch.id;
     if (move === "release" && p.feePayoutId === batch.id) delete p.feePayoutId;
     for (const e of p.entries.filter(e => line.entryIds.includes(e.id))) {
       if (move === "release") {
@@ -111,19 +111,26 @@ export const finance = {
     if (parcels.some(p => p.assignee?.kind !== "carrier")) fail("not_found");
     handOver(ctx, { kind: "carrier" }, parcels, receivedAgorot, undefined, bankReference(ctx.state, reference));
   },
+  markDriverPaid(ctx, { remittanceId }) {
+    const r = ctx.state.remittances.find(r => r.id === remittanceId) ?? fail("not_found");
+    if (!r.driverOwedAgorot || r.driverPaid || r.status !== "matched") fail("wrong_status");
+    r.driverPaid = { at: ctx.at, by: ctx.by };
+    ctx.audit("remittance", r.id);
+  },
   matchRemittance(ctx, { remittanceId }) { match(ctx, remittanceId, false); },
   resolveShortage(ctx, { remittanceId, note }) { match(ctx, remittanceId, true, note); },
   preparePayout(ctx, { shopId, parcelIds }) {
     const parcels = ctx.parcels(parcelIds);
     if (!ctx.state.shops.some(s => s.id === shopId) || parcels.some(p => p.shopId !== shopId)) fail("not_found");
     if (parcels.some(p => !payable(p))) fail("wrong_status");
-    const lines = parcels.map(payoutLineFor);
-    const collectedAgorot = lines.reduce((total, line) => total + line.collectedAgorot, 0);
-    const feesAgorot = lines.reduce((total, line) => total + line.feeAgorot, 0);
-    const netAgorot = collectedAgorot - feesAgorot;
-    if (netAgorot <= 0) fail("payout_not_positive");
-    const batch: Payout = { id: ctx.env.newId(), shopId, lines, collectedAgorot, feesAgorot,
-      netAgorot, status: "prepared", preparedAt: ctx.at, preparedBy: ctx.by };
+    // A shop's next positive transfer also clears its outstanding deductions.
+    const deductions = ctx.state.parcels.filter(p => p.shopId === shopId && !parcelIds.includes(p.id)
+      && payable(p) && payoutLineFor(p).netAgorot <= 0);
+    const lines = [...parcels, ...deductions].map(payoutLineFor);
+    const totals = payoutTotals(lines);
+    if (totals.netAgorot <= 0) fail("payout_not_positive");
+    const batch: Payout = { id: ctx.env.newId(), shopId, lines, ...totals,
+      status: "prepared", preparedAt: ctx.at, preparedBy: ctx.by };
     ctx.state.payouts.push(batch);
     ctx.audit("payout", batch.id);
     moveLines(ctx, batch, "reserve");

@@ -57,18 +57,17 @@ function Shift({ day }: { day: DriverDay }) {
   const tomorrow = shiftDay(day.run.day, 1);
   const reviewed = load.every(p => checked.includes(p.id + "/" + p.holderSince));
   const carry = load.length ? { parcelIds: load.map(p => p.id), until, reason } : undefined;
-  const { entries, totalAgorot } = cashInHand(state, day.driverId);
+  const { entries, collectedAgorot, totalAgorot, electronicAgorot: electronic, keepAgorot, handOverAgorot,
+    driverOwedAgorot, driverFees } = cashInHand(state, day.driverId);
   const money = parseShekels(counted);
-  const difference = money === null ? null : money - totalAgorot;
+  const difference = money === null ? null : money - handOverAgorot;
   const needsNote = difference !== null && difference !== 0;
   const invalid = money === null || (needsNote && !note.trim()) ||
     (!!carry && (!reviewed || !reason.trim() || until < tomorrow));
   const held = day.assigned.filter(p => p.status === "returning" && p.holder.kind === "driver");
   const handovers = driverHandovers(state, actor, day.run.day);
-  const electronic = entries.reduce((sum, { entry }) =>
-    entry.method === "electronic" ? sum + entry.amountAgorot : sum, 0);
   const snapshot = JSON.stringify([entries.map(({ entry }) => entry.id).sort(),
-    load.map(p => [p.id, p.holderSince, p.status]), day.run.day]);
+    load.map(p => [p.id, p.holderSince, p.status]), day.run.day, driverFees]);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -87,6 +86,9 @@ function Shift({ day }: { day: DriverDay }) {
 
   return (
     <Stack gap={5}>
+      <Row className="justify-between">
+        <Text strong>{t(words.earnedToday)}</Text><Money agorot={day.earnings.todayAgorot} />
+      </Row>
       {ended ? (
         <>
           <Notice tone="good" title={t(words.shiftEnded)} />
@@ -100,17 +102,16 @@ function Shift({ day }: { day: DriverDay }) {
                 {entries.map(({ entry, parcel }) => <Receipt key={entry.id} entry={entry} parcelId={parcel.id} />)}
               </div>
             ) : <EmptyState title={t(words.noReceipts)} />}
-            <Row className="justify-between">
-              <Text strong>{t(words.expected)}</Text>
-              <Text size="title" strong><Money agorot={totalAgorot} /></Text>
-            </Row>
-            {electronic > 0 && <>
-              <Row className="justify-between">
-                <Text>{t(words.electronic)}</Text>
-                <Money agorot={electronic} />
-              </Row>
-              <Text tone="muted" size="small">{t(words.electronicApart)}</Text>
-            </>}
+            <Facts items={[
+              { key: "collected", label: t(words.collected), value: <Money agorot={collectedAgorot} /> },
+              ...(electronic ? [
+                { key: "bank", label: t(words.electronic), value: <Money agorot={electronic} /> },
+                { key: "cash", label: t(words.cash), value: <Money agorot={totalAgorot} /> },
+              ] : []),
+              { key: "keep", label: t(words.keep), value: <Money agorot={keepAgorot} /> },
+              { key: "expected", label: t(words.expected), value: <Text strong><Money agorot={handOverAgorot} /></Text> },
+              ...(driverOwedAgorot ? [{ key: "owed", label: t(words.owed), value: <Money agorot={driverOwedAgorot} /> }] : []),
+            ]} />
           </Section>
           <form noValidate onSubmit={submit}>
             <Stack>
@@ -177,7 +178,7 @@ function Shift({ day }: { day: DriverDay }) {
                   { key: "date", label: t(w.due), value: formatDay(until, lang) },
                   { key: "reason", label: t(w.reason), value: <bdi>{reason}</bdi> },
                 ] : []),
-                { key: "expected", label: t(words.expected), value: <Money agorot={totalAgorot} /> },
+                { key: "expected", label: t(words.expected), value: <Money agorot={handOverAgorot} /> },
                 { key: "count", label: t(words.counted), value: <Money agorot={money ?? 0} /> },
                 { key: "difference", label: t(words.difference), value: <Money agorot={difference ?? 0} /> },
                 ...(needsNote ? [{ key: "note", label: t(words.note), value: <bdi>{note}</bdi> }] : []),
@@ -194,8 +195,8 @@ function Shift({ day }: { day: DriverDay }) {
               <Line key={row.id} icon={<Icon name="wallet" />} title={t(words[row.status])}
                 note={<>{row.method && t(words[row.method])} <Ltr>{formatTime(row.createdAt, lang)}</Ltr></>}
                 end={<Money agorot={row.receivedAgorot} />}
-                endNote={row.receivedAgorot !== row.expectedAgorot &&
-                  <>{t(words.difference)} <Money agorot={row.receivedAgorot - row.expectedAgorot} /></>} />
+                endNote={row.driverOwedAgorot ? <>{t(row.paid ? words.settled : words.owed)} <Money agorot={row.driverOwedAgorot} /></>
+                  : row.receivedAgorot !== row.expectedAgorot && <>{t(words.difference)} <Money agorot={row.receivedAgorot - row.expectedAgorot} /></>} />
             ))}
           </div>
         </Section>

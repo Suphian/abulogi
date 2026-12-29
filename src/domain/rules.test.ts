@@ -14,9 +14,9 @@ it("deduplicates per shop, ignores cancelled invoices and recalculates edited fe
   const duplicate = { ...create, submitKey: "other", draft: { ...draft, invoiceNumber: " s- 1 50" } };
   f.blocked(shop, duplicate, "duplicate_invoice");
   f.run("u-shop-phones", duplicate);
-  f.run(shop, { type: "editParcel", parcelId: "ABU-1", draft: { ...draft, size: "large" } });
+  f.run(shop, { type: "editParcel", parcelId: "ABU-1", draft: { ...draft, size: "large", feeAgorot: 2500 } });
   expect(f.parcel().feeAgorot).toBe(2500);
-  expect(f.parcel().amountDueAgorot).toBe(15000);
+  expect(f.parcel().amountDueAgorot).toBe(15500);
   f.run(shop, { type: "cancelParcel", parcelId: "ABU-1", reason: "Change" });
   f.run(shop, duplicate);
   expect(f.s.parcels).toHaveLength(3);
@@ -36,13 +36,14 @@ it("validates mobile, payment type, limit and whole agorot", () => {
   for (const phone of ["0579000001", "+970529000001", "05990001", "+965599000001", ""]) {
     f.blocked(shop, { ...create, draft: { ...draft, buyer: { ...draft.buyer, phone } } }, "bad_phone");
   }
-  for (const amountDueAgorot of [0, -5, 1.1, Infinity]) {
-    f.blocked(shop, { ...create, draft: { ...draft, amountDueAgorot } }, "bad_amount");
+  for (const itemAgorot of [0, -5, 1.1, Infinity]) {
+    f.blocked(shop, { ...create, draft: { ...draft, itemAgorot } }, "bad_amount");
+    f.blocked(shop, { ...create, draft: { ...draft, feeAgorot: itemAgorot } }, "bad_amount");
   }
   f.blocked(shop, { ...create, draft: { ...draft, payment: "prepaid" } }, "bad_amount");
   const limit = f.s.settings.maxAmountDueAgorot;
-  f.blocked(shop, { ...create, draft: { ...draft, amountDueAgorot: limit + 1 } }, "amount_over_limit");
-  f.run(shop, { ...create, draft: { ...draft, amountDueAgorot: limit } });
+  f.blocked(shop, { ...create, draft: { ...draft, itemAgorot: limit - draft.feeAgorot + 1 } }, "amount_over_limit");
+  f.run(shop, { ...create, draft: { ...draft, itemAgorot: limit - draft.feeAgorot } });
   expect(parseShekels("١٥٠٫٥")).toBe(15050);
   expect(parseShekels("0.29")).toBe(29);
   for (const bad of ["-1", "10.345", "Infinity", "+22", "1e5", ""]) expect(parseShekels(bad)).toBeNull();
@@ -171,4 +172,17 @@ it("keeps a single latest position and exposes coordinates exclusively through t
   f.run(driver, { type: "stopSharingLocation" });
   expect(f.s.driverLocations.map(l => l.userId)).toEqual([other]);
   expect(f.s.audit.length).toBe(before);
+});
+
+it("locks the rate on creation, including subsequent edits", () => {
+  const f = fixture();
+  f.run(shop, create);
+  for (const serviceFeeBps of [-1, 10001, 1.3, NaN]) {
+    f.blocked(admin, { type: "saveSettings", settings: { ...f.s.settings, serviceFeeBps } }, "bad_amount");
+  }
+  f.run(admin, { type: "saveSettings", settings: { ...f.s.settings, serviceFeeBps: 300 } });
+  f.run(shop, { type: "editParcel", parcelId: "ABU-1", draft: { ...draft, itemAgorot: 20000 } });
+  expect(f.parcel().serviceFeeAgorot).toBe(550);
+  f.run(shop, { ...create, submitKey: "next", draft: { ...draft, invoiceNumber: "B", itemAgorot: 20000 } });
+  expect(f.parcel("ABU-2").serviceFeeAgorot).toBe(660);
 });

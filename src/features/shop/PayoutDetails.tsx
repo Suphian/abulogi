@@ -48,8 +48,9 @@ export function PayoutDetails({ payout, parcels, select }: {
         const { key, ...line } = refundLine(t(words.refund), entry, parcelId, select(parcelId));
         return <Line key={key} {...line} />;
       })}
-      <Line icon={null} title={t(words.fees)} end={<Money agorot={-payout.feesAgorot} />} />
-      <Line icon={null} title={t(words.net)} end={<Text strong><Money agorot={payout.netAgorot} /></Text>} />
+      <Line icon={null} title={t(words.driverShare)} end={<Money agorot={-payout.driverFeesAgorot} />} />
+      <Line icon={null} title={t(words.service)} end={<Money agorot={-payout.serviceFeesAgorot} />} />
+      <Line icon={null} title={t(words.receive)} end={<Text strong><Money agorot={payout.netAgorot} /></Text>} />
       <GroupedList label={t(words.parcels)}
         groups={[{ key: payout.id, title: t(words.parcels), count: lines.length, lines }]} />
     </>

@@ -152,7 +152,7 @@ const spare = (r: Route) => r.load < (r.driver.maxStops ?? Infinity);
 
 // The area and the vehicle both count. What a driver already holds stays with them.
 const available = ({ driver }: Route, p: Parcel) => inArea(driver, p.buyer.areaId) &&
-  (assigned(p, driver.id) || !p.offerPasses?.includes(driver.id));
+  (assigned(p, driver.id) || !p.cancelledDrivers?.includes(driver.id));
 
 const covers = (r: Route, p: Parcel) => available(r, p) &&
   (fits(r.driver, p) || (p.holder.kind === "driver" && p.holder.userId === r.driver.id));

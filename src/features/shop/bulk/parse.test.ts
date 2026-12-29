@@ -10,7 +10,7 @@ const actor: Actor = { kind: "user", userId: "u-shop-shoes" };
 
 function sheet(...phones: string[]) {
   const row = (phone: string, i: number) =>
-    ["SHEET-" + i, "Example", phone, "hebron", "Hebron", "School", "Boots", "small", "COD", "90"];
+    ["SHEET-" + i, "Example", phone, "hebron", "Hebron", "School", "Boots", "small", "COD", "90", "20"];
   return orders([Object.values(headers).map(name => name.en), ...phones.map(row)]
     .map((fields, line) => ({ line, fields })), state.areas).map(item => item.draft);
 }

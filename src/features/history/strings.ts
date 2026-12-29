@@ -37,7 +37,7 @@ export const settings: Record<keyof Settings, Text2> = {
   companyName: words.company, supportPhone: w.support, openFrom: w.open, openTo: w.shut, workDays: w.days,
   carrierName: words.carrier, sizeSurchargeAgorot: w.surcharges, returnFeeAgorot: w.returnFee,
   maxAmountDueAgorot: w.maxAmount, payoutDueDays: w.dueDays, allowPartPayment: w.allowPart,
-  serviceFeeBps: { en: "Service fee", ar: "رسوم الخدمة" },
+  serviceFeeBps: w.rate,
 };
 
 export const shopChoices: Record<keyof ShopChange, Text2> = {
@@ -90,6 +90,7 @@ export const sentences: Record<Command["type"], Text2> = {
   recordCarrierTransfer: { en: "{who} recorded a carrier transfer", ar: "{who} · سُجّلت حوالة من شركة النقل" },
   issueRefund: { en: "{who} refunded the buyer for {what}", ar: "{who} · أُعيد مبلغ للمستلم عن الطرد {what}" },
   waiveBalance: { en: "{who} waived the balance on {what}", ar: "{who} · أُعفي المستلم من المتبقي على الطرد {what}" },
+  markDriverPaid: { en: "{who} marked the driver paid", ar: "{who} · تم تأكيد الدفع للسائق" },
   matchRemittance: { en: "{who} matched a handover to its receipts", ar: "{who} · طُوبق المبلغ المسلّم مع الإيصالات" },
   resolveShortage: { en: "{who} settled a shortage", ar: "{who} · سُوّي النقص في المبلغ المسلّم" },
   preparePayout: { en: "{who} prepared a payout for {what}", ar: "{who} · جُهّزت دفعة لمتجر {what}" },

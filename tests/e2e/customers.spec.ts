@@ -25,7 +25,9 @@ for (const lang of ["en", "ar"] as const) {
     await main.getByRole("button", { name: ar ? /^الكل/ : /^All/ }).click();
     await search.fill("INV-220");
     await row.press("Enter");
-    await main.getByRole("link", { name: "ABU-1020" }).click();
+    const shipment = main.getByRole("link", { name: "ABU-1020" });
+    await expect(shipment).toHaveAccessibleDescription(/₪230/);
+    await shipment.click();
     await expect(page).toHaveURL("/shop/shipments/ABU-1020");
   });
 }

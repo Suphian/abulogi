@@ -1,4 +1,4 @@
-import { parseShekels, type Area, type LatLng, type Parcel, type ParcelDraft, type ParcelSize, type PaymentType } from "@/domain";
+import { itemDue, parseShekels, type Area, type LatLng, type Parcel, type ParcelDraft, type ParcelSize, type PaymentType } from "@/domain";
 import { contactFields } from "@/domain/phone";
 import { carryDraft, carryFields, type CarryFields } from "./carry/fields";
 
@@ -53,7 +53,8 @@ export interface DraftFields extends CarryFields {
   size: ParcelSize;
   invoiceNumber: string;
   payment: PaymentType;
-  amountDueAgorot: string;
+  itemAgorot: string;
+  feeAgorot: string;
   prepaidAgorot: string;
 }
 
@@ -66,21 +67,23 @@ export function fieldsFor(parcel?: Parcel): DraftFields {
     mapPin: pin ? `${pin.lat}, ${pin.lng}` : "",
     contents: parcel?.contents ?? "", size: parcel?.size ?? "small", invoiceNumber: parcel?.invoiceNumber ?? "",
     payment: parcel?.payment ?? "on_delivery",
-    amountDueAgorot: parcel?.amountDueAgorot ? String(parcel.amountDueAgorot / 100) : "",
+    itemAgorot: parcel && itemDue(parcel) ? String(itemDue(parcel) / 100) : "",
+    feeAgorot: parcel ? String(parcel.feeAgorot / 100) : "",
     prepaidAgorot: parcel?.prepaidAgorot === undefined ? "" : String(parcel.prepaidAgorot / 100),
     ...carryFields(parcel),
   };
 }
 
 export function amountFor(fields: DraftFields) {
-  return fields.payment === "prepaid" ? 0 : parseShekels(fields.amountDueAgorot);
+  return fields.payment === "prepaid" ? 0 : parseShekels(fields.itemAgorot);
 }
 
 export function toDraft(fields: DraftFields, area?: Area): ParcelDraft {
   const { name, phone, whatsapp, email, areaId, landmark, contents, size, invoiceNumber, payment } = fields;
   const locality = area?.localities.find(item => item.en === fields.locality);
   return {
-    contents, size, invoiceNumber, payment, amountDueAgorot: amountFor(fields) ?? 0,
+    contents, size, invoiceNumber, payment, itemAgorot: amountFor(fields) ?? 0,
+    feeAgorot: parseShekels(fields.feeAgorot) ?? 0,
     prepaidAgorot: payment === "prepaid" && fields.prepaidAgorot.trim()
       ? parseShekels(fields.prepaidAgorot) ?? NaN : undefined,
     ...carryDraft(fields),

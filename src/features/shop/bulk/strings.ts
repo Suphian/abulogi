@@ -11,6 +11,7 @@ export const batch = {
   result: { en: "Check", ar: "الفحص" },
   ready: { en: "Ready", ar: "جاهز" },
   check: { en: "Correct the marked rows and choose the file again. No orders were saved.", ar: "صحّح السطور المحدّدة واختر الملف مجددًا. لم يُحفظ أي طلب." },
+  submitOne: { en: "Create parcel", ar: "إنشاء طرد" },
   submit: { en: "Create {count} parcels", ar: "إنشاء الطرود ({count})" },
   created: { en: "Parcels created", ar: "تم إنشاء الطرود" },
   show: { en: "Show pickup QR codes", ar: "عرض رموز الاستلام" },
@@ -22,12 +23,16 @@ export const batch = {
   phone: { en: "0599000088 or +970599000088", ar: "0599000088 أو ‎+970599000088" },
   size: { en: "Small, medium, large", ar: "صغير، متوسط، كبير" },
   methods: { en: "COD, prepaid", ar: "عند الاستلام، مدفوع" },
-  amount: { en: "Order value in shekels", ar: "قيمة الطلب بالشيكل" },
+  item: { en: "Item price in shekels, even if prepaid", ar: "ثمن الطلب بالشيكل حتى لو دُفع مسبقًا" },
+  fee: { en: "Above 0, even if prepaid", ar: "أكثر من 0 حتى لو دُفع ثمن الطلب" },
+  due: { en: "Customer pays", ar: "يدفع الزبون" },
+  needsFee: { en: "Enter a delivery fee", ar: "أدخل أجرة التوصيل" },
   malformed: { en: "Check the number of columns.", ar: "تأكد من عدد الأعمدة." },
   badTown: { en: "Check the area and town.", ar: "تأكد من المنطقة والبلدة." },
   badPayment: { en: "Check the payment method.", ar: "تأكد من طريقة الدفع." },
   badSize: { en: "Check the parcel size.", ar: "تأكد من حجم الطرد." },
 };
+export const oldAmount = { en: "Amount", ar: "المبلغ" };
 export const headers = {
   invoice: { en: "Invoice", ar: "الفاتورة" },
   name: { en: "Name", ar: "الاسم" },
@@ -38,7 +43,8 @@ export const headers = {
   contents: { en: "Contents", ar: "المحتويات" },
   size: { en: "Size", ar: "الحجم" },
   payment: { en: "Payment", ar: "الدفع" },
-  amount: { en: "Amount", ar: "المبلغ" },
+  item: { en: "Item price", ar: "ثمن الطلب" },
+  fee: { en: "Delivery fee", ar: "أجرة التوصيل" },
   pickupAt: { en: "Pickup time", ar: "موعد الاستلام" },
 };
 export const sample = {
