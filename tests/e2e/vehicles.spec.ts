@@ -50,6 +50,7 @@ test("a shop limits who carries a fragile parcel, and dispatch can only pick a d
   // The buyer hears nothing about either.
   const link = await page.getByRole("link", { name: "Open buyer page" }).getAttribute("href");
   await switchPerson(page, "Karam");
+  await page.goto("/driver?view=deliveries");
   await expect(page.getByRole("button", { name: /Test Buyer Fragile/ })).toBeVisible();
   await stop(page, id);
   await expect(fragile(page)).toBeVisible();

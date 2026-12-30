@@ -23,7 +23,7 @@ export function ShiftScreen() {
   const { t } = useLang();
   const day = useDriverDay();
   return (
-    <Workspace width="reading" title={t(words.shift)} back={{ href: "/driver", label: t(words.stops) }}>
+    <Workspace width="reading" title={t(words.shift)} back={{ href: "/driver?view=deliveries", label: t(words.stops) }}>
       {day ? <Shift day={day} /> : <MissingStop />}
     </Workspace>
   );
@@ -92,7 +92,7 @@ function Shift({ day }: { day: DriverDay }) {
       {ended ? (
         <>
           <Notice tone="good" title={t(words.shiftEnded)} />
-          <Button href="/driver" size="large">{t(words.stops)}</Button>
+          <Button href="/driver?view=deliveries" size="large">{t(words.stops)}</Button>
         </>
       ) : (
         <>

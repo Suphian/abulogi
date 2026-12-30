@@ -41,6 +41,7 @@ test("find the COD order, and scan the merchant’s screen as the assigned drive
   await page.goto("/dispatch/parcels/" + id);
   await assign(page, "Karam");
   await switchPerson(page, "Karam");
+  await page.goto("/driver?view=deliveries");
   await button(page, "Trip options").click();
   await page.getByRole("menuitem", { name: "Scan QR code" }).click();
   await dialog.locator('input[type="file"]').setInputFiles({ name: "pickup.png", mimeType: "image/png", buffer: screenshot });
@@ -88,6 +89,7 @@ test("find the COD order, and scan the merchant’s screen as the assigned drive
 test("a driver's trip preview has directions and leaves stop order untouched on close", async ({ page }) => {
   await offlineTiles(page);
   await start(page, "Karam");
+  await page.goto("/driver?view=deliveries");
   await button(page, "Trip options").click();
   await expect(page.getByRole("menuitem", { name: "Location" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: /Cash in hand/ })).toBeVisible();
@@ -99,7 +101,7 @@ test("a driver's trip preview has directions and leaves stop order untouched on 
   await expect(dialog.getByRole("link", { name: "Navigate" }).first()).toHaveAttribute("href", /maps\/dir.*destination=/);
   await button(dialog, "Close").click();
   await expect(dialog).toBeHidden();
-  await expect(page).toHaveURL("/driver");
+  await expect(page).toHaveURL("/driver?view=deliveries");
   const map = page.getByRole("group", { name: "Driver trips" });
   await expect(map).toHaveCount(0);
   await button(page, "Trip options").click();

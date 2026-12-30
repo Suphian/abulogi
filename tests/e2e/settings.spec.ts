@@ -20,6 +20,36 @@ async function openSettings(page: Page) {
   await expect(choice(page, "Town or neighborhood")).toHaveCount(0);
 }
 
+test("merchant push notifications are optional and persist on this device", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "Notification", { value: {
+      get permission() { return sessionStorage.getItem("test-permission") ?? "default"; },
+      async requestPermission() { sessionStorage.setItem("test-permission", "granted"); return "granted"; },
+    } });
+  });
+  await start(page, "Sameer");
+  await openSettings(page);
+  const alerts = page.getByRole("switch", { name: "Push notifications" });
+  await expect(alerts).not.toBeChecked();
+  await alerts.click();
+  await expect(alerts).toBeChecked();
+  await page.reload();
+  await expect(alerts).toBeChecked();
+  await alerts.click();
+  await page.reload();
+  await expect(alerts).not.toBeChecked();
+});
+
+test("merchant push notifications explain blocked permission", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "Notification", { value: { permission: "denied" } });
+  });
+  await start(page, "Sameer");
+  await openSettings(page);
+  await expect(page.getByRole("switch", { name: "Push notifications" })).toBeDisabled();
+  await expect(page.getByText(/Allow notifications in your browser/)).toBeVisible();
+});
+
 async function save(page: Page) {
   await button(page, "Save changes").click();
   await expect(saved(page)).toBeVisible();

@@ -10,6 +10,8 @@ import { parcelFor, trackFor, type Message, type Role, type User } from "@/domai
 import { useLang } from "@/i18n";
 import { AppFrame, Avatar, Button, Dialog, EmptyState, IconButton, List, Menu, Row, Stack, Text, useToast, Welcome } from "@/ui";
 import { useShopNotices } from "@/data/shopNotices";
+import { notifyShop } from "@/data/shopAlerts";
+import { settings as shopAlertWords } from "@/features/shop/strings";
 import { useOfferAlerts, useOfferNotices } from "@/data/offerAlerts";
 import { words as offerWords } from "@/features/driver/online/strings";
 import { MessageText } from "@/features/messages/MessageText";
@@ -163,9 +165,11 @@ function SignedIn({ user, path, children }: { user: User; path: string; children
   const now = useNow();
   const toast = useToast();
   const show = useCallback((message: Message & { parcelId: string }, signal: AbortSignal) => {
+    // The in-app notice remains available if the device refuses notifications.
+    void notifyShop(user.id, t(shopAlertWords.alertTitle), t(shopAlertWords.pickupUpdate), signal).catch(() => {});
     toast(<LiveMessage message={message} />, message.template === "pickup_accepted" ? "good" : "warn",
       { href: shipmentPath(message.parcelId), signal });
-  }, [toast]);
+  }, [toast, user.id, t]);
   useShopNotices(user.id, show);
   const params = useSearchParams();
   const destination = path === "/dispatch" || path === "/driver" ? path + "?" + params : path;

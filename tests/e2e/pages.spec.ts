@@ -35,10 +35,10 @@ const routes: Route[] = [
   { path: "/dispatch/import", en: "Carrier results", ar: "نتائج شركة النقل", allow: dispatch },
   { path: "/dispatch/manifest/u-driver-1", en: "Manifest", ar: "كشف الطرود", allow: dispatch },
 
-  { path: "/driver", en: "Deliveries", ar: "التوصيلات", allow: driver },
+  { path: "/driver?view=deliveries", en: "Deliveries", ar: "التوصيلات", allow: driver },
   { path: "/driver?view=available", en: "Paths to Opportunity", ar: "دروب الرزق", allow: driver },
   { path: "/driver?view=parcels", en: "Parcels", ar: "الطرود", allow: driver },
-  { path: "/driver?view=overview", en: "Overview", ar: "نظرة عامة", allow: driver },
+  { path: "/driver", en: "Overview", ar: "نظرة عامة", allow: driver },
   { path: "/driver/stops/ABU-1020", en: "Stop details", ar: "تفاصيل المحطة", allow: driver },
   { path: "/driver/stops/ABU-1020/complete", en: "Complete delivery", ar: "إتمام التسليم", allow: driver },
   { path: "/driver/shift", en: "End shift", ar: "إنهاء الوردية", allow: driver },

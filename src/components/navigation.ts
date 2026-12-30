@@ -37,8 +37,8 @@ export const destinations: Destination[] = [
   { href: "/office/rates", label: "rates", parent: "settings", icon: "rates", access: ["saveArea"] },
   { href: "/office/history", label: "history", parent: "settings", icon: "clock", access: ["inviteUser"] },
 
-  { href: "/driver", label: "stops", icon: "route", access: driver },
-  { href: "/driver?view=overview", label: "driverHome", icon: "home", access: driver },
+  { href: "/driver", label: "driverHome", icon: "home", access: driver },
+  { href: "/driver?view=deliveries", label: "stops", icon: "route", access: driver },
   { href: "/driver?view=available", label: "driverOffers", icon: "map", access: driver },
   { href: "/driver?view=parcels", label: "parcels", icon: "parcel", access: driver },
   { href: "/driver/shift", label: "shift", icon: "wallet", access: driver },
@@ -110,7 +110,8 @@ export function navigation(path: string, roles: Role[], allowed: (command: Comma
   // make the Settings list or its edit form available to dispatch.
   const profile = /^\/office\/shops\/[^/]+$/.test(pathname) ? (allowed("saveShop") ? "shops" : "find")
     : /^\/dispatch\/buyers\/[^/]+$/.test(pathname) ? (allowed("assignParcels") ? "find" : "shops") : null;
-  const current = profile ? destinations.find(item => item.label === profile) : destinations.findLast(({ href }) =>
+  const current = pathname.startsWith("/driver/stops/") ? destinations.find(item => item.label === "stops")
+    : profile ? destinations.find(item => item.label === profile) : destinations.findLast(({ href }) =>
     pathname === href || pathname.startsWith(href + "/") || (view && href === pathname + "?view=" + view));
   const visible = destinations.filter(({ access }) =>
     access === "owner" ? roles.includes(access) : access.some(allowed),

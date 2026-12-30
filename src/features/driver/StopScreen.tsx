@@ -33,7 +33,7 @@ export function StopScreen({ id }: { id: string }) {
   const day = useDriverDay();
   const parcel = useStop(id) ?? day?.run.doneToday.find(item => item.id === id);
   return (
-    <Workspace width="reading" title={t(words.stop)} back={{ href: "/driver", label: t(words.stops) }}>
+    <Workspace width="reading" title={t(words.stop)} back={{ href: "/driver?view=deliveries", label: t(words.stops) }}>
       {parcel ? <StopDetail key={id} parcel={parcel} /> : <MissingStop />}
     </Workspace>
   );
@@ -187,7 +187,7 @@ function CancelPickup({ parcel }: { parcel: Parcel }) {
     if (!pending) return;
     const result = run(pending);
     if (!result.ok) return setError(t(errorText[result.error.code]));
-    router.replace("/driver");
+    router.replace("/driver?view=deliveries");
   }
   return <>
     <Divider />

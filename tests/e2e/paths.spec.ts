@@ -63,7 +63,7 @@ test("a driver confirms cancellation and an old dialog cannot cancel the replace
   await expect(button(page, "Picked up")).toBeVisible();
   await button(page, "Cancel pickup").click();
   await button(dialog, "Cancel pickup").click();
-  await expect(page).toHaveURL("/driver");
+  await expect(page).toHaveURL("/driver?view=deliveries");
   await switchPerson(page, "Hala");
   await page.goto("/dispatch/parcels/" + id);
   await assign(page, "Karam");

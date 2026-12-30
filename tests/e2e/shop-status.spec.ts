@@ -5,6 +5,29 @@ test.beforeEach(async ({ page }) => {
   await page.clock.install({ time: new Date("2026-12-27T08:00:00Z") });
 });
 
+test("merchant pickup alerts show a private device notification only when enabled", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "Notification", { value: { permission: "granted" } });
+    ServiceWorkerRegistration.prototype.showNotification = async (_title, options) => {
+      sessionStorage.setItem("test-notice", options?.body ?? "");
+    };
+  });
+  await start(page, "Sameer");
+  await wholeDay(page);
+  await page.goto("/shop/settings");
+  const alerts = page.getByRole("switch", { name: "Push notifications" });
+  await alerts.click();
+  await expect(alerts).toBeChecked();
+  await fillOrder(page);
+  await button(page, "Create parcel").click();
+  await page.waitForURL(/\/shop\/shipments\/ABU-\d+$/);
+  await page.goto("/shop");
+  const body = () => page.evaluate(() => sessionStorage.getItem("test-notice"));
+  expect(await body()).toBeNull();
+  await page.clock.fastForward("05:00");
+  await expect.poll(body).toBe("You have a new pickup update.");
+});
+
 test("a shop raises the fee, sees a driver cancel and follows the next driver through delivery", async ({ page, context, isMobile }) => {
   test.setTimeout(120_000);
   await offlineTiles(page);

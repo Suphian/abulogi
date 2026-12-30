@@ -19,7 +19,7 @@ async function openAvailable(page: Page) {
 }
 
 async function openMyJobs(page: Page) {
-  await page.getByRole("link", { name: "Deliveries", exact: true }).click();
+  await page.getByRole("navigation").getByRole("link", { name: "Deliveries", exact: true }).click();
   await expect(cards(page)).toHaveCount(0);
 }
 
@@ -50,9 +50,11 @@ test.beforeEach(async ({ page, context }) => {
   context.on("page", offlineTiles);
 });
 
-test("Deliveries is the default and the board opens all offers in English and Arabic", async ({ page }) => {
+test("Overview is the default and the board opens all offers in English and Arabic", async ({ page }) => {
   await start(page, "Dana");
   await wholeDay(page);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Overview");
+  await page.getByRole("main").getByRole("link", { name: "Deliveries" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Deliveries");
   await expect(assigned(page).first()).toBeVisible();
   const scan = page.getByRole("searchbox", { name: "Enter parcel ID" });
@@ -70,7 +72,7 @@ test("Deliveries is the default and the board opens all offers in English and Ar
   await expect(page.getByRole("main").getByText("ABU-1039", { exact: true })).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByRole("link", { name: "Back to Deliveries" }).click();
-  await expect(page).toHaveURL("/driver");
+  await expect(page).toHaveURL("/driver?view=deliveries");
 
   await page.goto("/driver?view=available");
   await expect(work(page).getByRole("switch")).toHaveCount(0);
@@ -93,7 +95,7 @@ test("Deliveries is the default and the board opens all offers in English and Ar
   await expect(arabicTools).toHaveCount(0);
   await jobs.click();
   await expect(area.getByRole("listitem")).toHaveCount(0);
-  await expect(page).toHaveURL("/driver");
+  await expect(page).toHaveURL("/driver?view=deliveries");
   await expect(arabicStops.first()).toBeVisible();
   await expect(arabicTools).toBeVisible();
   await expect(page.getByRole("searchbox", { name: "أدخل رقم الطرد" })).toHaveCount(0);
@@ -151,6 +153,7 @@ test("a muted driver rejects one job and takes a live offer without reloading", 
   await wholeDay(dispatch);
   let id = "";
   await start(phone, "Karam");
+  await openMyJobs(phone);
   await expect(assigned(phone).first()).toBeVisible();
   await test.step("without alerts he can browse and reject", async () => {
     await openAvailable(phone);
@@ -288,6 +291,7 @@ test("answering an old card shows the changed job and asks again", async ({ page
 test("a double tap takes one job and touches nothing that moves up", async ({ page }) => {
   await start(page, "Dana");
   await wholeDay(page);
+  await openMyJobs(page);
   const stops = selections(page);
   await expect(button(page, "Select")).toBeVisible();
   await expect(stops).toHaveCount(0);
@@ -339,6 +343,7 @@ test("alerts persist independently of location and link to new work", async ({ p
 
 test("opening a job from the route keeps a full page and a working way back", async ({ page }) => {
   await start(page, "Dana");
+  await openMyJobs(page);
   await expect(assigned(page).first()).toBeVisible();
   const row = assigned(page).filter({ hasText: "ABU-1023" });
   await row.getByRole("button").first().click();

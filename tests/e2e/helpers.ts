@@ -108,6 +108,7 @@ export async function start(page: Page, person?: Person, language: Language = "e
 }
 
 export async function openDriverLocation(page: Page) {
+  await page.goto("/driver?view=deliveries");
   await button(page, "Trip options").click();
   await page.getByRole("menuitem", { name: "Location", exact: true }).click();
 }

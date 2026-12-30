@@ -44,7 +44,7 @@ describe("role menus", () => {
     const menu = navigation("/shop/shipments/ABU-001/edit", ["merchant", "driver"], grants("createParcel", "endShift"));
     expect(menu.current?.href).toBe("/shop/shipments");
     expect(menu.visible.map(item => item.href)).toEqual([
-      "/driver", "/driver?view=overview", "/driver?view=available", "/driver?view=parcels", "/driver/shift", "/shop", "/shop/shipments",
+      "/driver", "/driver?view=deliveries", "/driver?view=available", "/driver?view=parcels", "/driver/shift", "/shop", "/shop/shipments",
       "/shop/customers", "/shop/reports", "/shop/services", "/shop/returns", "/shop/new", "/shop/payouts",
     ]);
     expect(menu.permitted).toBe(true);
@@ -86,7 +86,8 @@ const addresses: [string, string, string[]][] = [
   ["/office/shops", "Settings", administrators],
   ["/office/rates", "Settings", administrators],
   ["/office/history", "Settings", administrators],
-  ["/driver", "Deliveries", drivers],
+  ["/driver", "Overview", drivers],
+  ["/driver?view=deliveries", "Deliveries", drivers],
   ["/driver?view=overview", "Overview", drivers],
   ["/driver?view=available", "Paths to Opportunity", drivers],
   ["/driver?view=parcels", "Parcels", drivers],

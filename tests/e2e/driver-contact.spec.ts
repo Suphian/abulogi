@@ -53,6 +53,7 @@ test("a recipient reaches their driver, and starts fresh with the next one after
 
   // Dana sees it in her list and on the stop, and answers with one tap.
   await start(page, "Dana");
+  await page.goto("/driver?view=deliveries");
   await expect(button(page, "1 new message · Kareem")).toBeVisible();
   await hides(page, kareem);
   await stop(page, id);
@@ -70,7 +71,7 @@ test("a recipient reaches their driver, and starts fresh with the next one after
   await page.getByText("More actions", { exact: true }).click();
   await button(page, "Cancel pickup").click();
   await button(page.getByRole("dialog", { name: "Cancel pickup?" }), "Cancel pickup").click();
-  await expect(page).toHaveURL("/driver");
+  await expect(page).toHaveURL("/driver?view=deliveries");
   await expect(buyer.getByRole("dialog")).toHaveCount(0);
   await expect(card).toHaveCount(0);
   await expect(button(buyer, "Call")).toHaveCount(0);

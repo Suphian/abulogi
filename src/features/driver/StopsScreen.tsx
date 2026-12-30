@@ -43,7 +43,7 @@ function Stops() {
   const canShare = !parcelsView && allowed("shareLocation") && allowed("stopSharingLocation");
 
 
-  if (params.get("view") === "overview") {
+  if (!parcelsView && !available && params.get("view") !== "deliveries") {
     const totals = [
       [words.activeParcels, activeJobs(day.sections)],
       [words.done, day.sections.done.length],
@@ -61,7 +61,7 @@ function Stops() {
           </Card>)}
         </div>
         <NextStop day={day} map={false} selecting={false} />
-        <Button href="/driver" icon={<Icon name="route" />}>{t(onlineWords.deliveries)}</Button>
+        <Button href="/driver?view=deliveries" icon={<Icon name="route" />}>{t(onlineWords.deliveries)}</Button>
       </Stack>
     </Workspace>;
   }

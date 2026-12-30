@@ -39,5 +39,5 @@ export function useStop(id: string) {
 export function MissingStop() {
   const { t } = useLang();
   return <EmptyState title={t(words.missing)} detail={t(words.checkId)}
-    action={<Button variant="secondary" href="/driver">{t(words.stops)}</Button>} />;
+    action={<Button variant="secondary" href="/driver?view=deliveries">{t(words.stops)}</Button>} />;
 }

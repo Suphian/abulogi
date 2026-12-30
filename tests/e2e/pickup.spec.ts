@@ -341,6 +341,7 @@ test("one shop's two locations are two stops, for dispatch and for the driver", 
   const main = page.getByRole("main");
   await expect(button(main.getByRole("group", { name: "Day map" }), /^Khutwa Shoes · 1 parcel · Warehouse/)).toBeVisible();
   await switchPerson(page, "Dana");
+  await page.goto("/driver?view=deliveries");
   for (const name of ["Store", "Warehouse"]) {
     await expect(main.getByRole("region", { name: "Wasla Phone Accessories · " + name, exact: true })).toBeVisible();
   }

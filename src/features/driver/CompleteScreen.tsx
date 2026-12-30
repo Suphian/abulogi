@@ -32,7 +32,7 @@ export function CompleteScreen({ id }: { id: string }) {
   const key = ["abulogi.driver", user.id, id, parcel?.holderSince, rest, due].join(".");
   return (
     <Workspace width="reading" title={t(rest && due > 0 && !saved ? words.rest : words.complete)}
-      back={{ href: parcel ? stopPath(id) : "/driver", label: t(parcel ? words.stop : words.stops) }}>
+      back={{ href: parcel ? stopPath(id) : "/driver?view=deliveries", label: t(parcel ? words.stop : words.stops) }}>
       {!parcel ? <MissingStop /> : saved ? (
         <Stack gap={4} role="status">
           <Row>
@@ -46,7 +46,7 @@ export function CompleteScreen({ id }: { id: string }) {
               <Button variant="secondary" onClick={() => setSaved(null)}>{t(words.rest)}</Button>
             </>
           )}
-          <Button href="/driver" size="large" full>{t(words.next)}</Button>
+          <Button href="/driver?view=deliveries" size="large" full>{t(words.next)}</Button>
         </Stack>
       ) : ready ? (
         <Collection key={key} draftKey={key} parcel={parcel} due={due} rest={rest}

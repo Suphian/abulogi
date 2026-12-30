@@ -4,6 +4,7 @@ import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { WhatsAppField } from "@/components";
 import { screens, words as common } from "@/components/strings";
 import { useRun } from "@/data";
+import { useShopAlerts } from "@/data/shopAlerts";
 import type { Command, ParcelSize, PaymentType, Text2, VehicleKind } from "@/domain";
 import { storedText } from "@/domain/demoText";
 import { contactFields, mobile, whatsappFor } from "@/domain/phone";
@@ -14,7 +15,7 @@ import { words as signIn } from "@/features/sign-in/strings";
 import { errorText, parcelSize, useLang } from "@/i18n";
 import {
   Button, EmptyState, Field, Grid, Notice, PhoneInput, RadioCards, Row, Segments, Select, Stack, Text, TextInput,
-  Workspace,
+  Switch, Workspace,
 } from "@/ui";
 import { Icon } from "@/ui/icons";
 import { FragileSwitch } from "./carry/FragileSwitch";
@@ -36,13 +37,35 @@ function Group({ title, children }: { title: Text2; children: ReactNode }) {
   return <Stack><Text as="h2" strong size="lead">{t(title)}</Text>{children}</Stack>;
 }
 
+function ShopAlerts({ userId }: { userId: string }) {
+  const { t } = useLang();
+  const { status, change } = useShopAlerts(userId);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const unavailable = status === "unsupported" || status === "blocked";
+  return <Stack gap={1}>
+    <Switch label={t(settings.alerts)} checked={status === "on"} disabled={busy || unavailable}
+      aria-describedby="shop-alert-status" onChange={async event => {
+        setBusy(true);
+        setFailed(false);
+        try { await change(event.currentTarget.checked); }
+        catch { setFailed(true); }
+        finally { setBusy(false); }
+      }} />
+    <div id="shop-alert-status" role="status"><Text size="small" tone="muted">
+      {t(failed ? settings.alertError : unavailable ? settings[status] : settings.alertsHint)}
+    </Text></div>
+  </Stack>;
+}
+
 export function SettingsScreen() {
   const { t, theme, setTheme } = useLang();
-  const { state, actor } = useShop();
+  const { state, actor, user } = useShop();
   const saved = shopSettingsFor(state, actor);
   return <Workspace width="reading" title={t(screens.shopSettings)}>
     {!saved ? <EmptyState title={t(errorText.not_allowed)} /> : (
       <Stack gap={8}>
+        {user && <ShopAlerts key={user.id} userId={user.id} />}
         <SettingsForm saved={saved} />
         {/* This list saves on its own, so it stays outside the form above. */}
         <Group title={placesWords.title}><PickupPlaces /></Group>

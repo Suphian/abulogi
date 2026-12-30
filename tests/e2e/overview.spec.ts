@@ -56,9 +56,9 @@ test(role + " pages have one centered header title above the content", async ({ 
   for (const lang of ["en", "ar"] as const) {
     if (lang === "ar") await chooseLanguage(page, lang);
     for (const [suffix, en, ar] of driver ? [
-      ["?view=overview", "Overview", "نظرة عامة"],
+      ["", "Overview", "نظرة عامة"],
       ["?view=available", "Paths to Opportunity", "دروب الرزق"],
-      ["", "Deliveries", "التوصيلات"],
+      ["?view=deliveries", "Deliveries", "التوصيلات"],
       ["?view=parcels", "Parcels", "الطرود"],
       ["/shift", "End shift", "إنهاء الوردية"],
     ] : [
@@ -109,10 +109,7 @@ test(role + " header controls stay together and work in both languages", async (
       await page.goto(destination);
       await page.locator(".ui-home-link:visible").click();
       await expect(page).toHaveURL("/driver");
-      const overview = page.getByRole("link", { name: ar ? "نظرة عامة" : "Overview", exact: true });
-      // The local Next.js badge covers the lower corner of the first phone tab.
-      await overview.click(phone ? { position: { x: 60, y: 10 } } : {});
-      await expect(page).toHaveURL("/driver?view=overview");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(ar ? "نظرة عامة" : "Overview");
       await expect(page.getByRole("main")).toContainText(ar ? "أجرتك اليوم" : "Earned today");
       await expect(page.getByRole("main")).toContainText(ar ? "النقد معك" : "Cash in hand");
       const title = page.getByRole("heading", { level: 1, name: ar ? "نظرة عامة" : "Overview" });

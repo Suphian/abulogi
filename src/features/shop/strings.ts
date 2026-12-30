@@ -32,6 +32,13 @@ export const business = {
 };
 
 export const settings = {
+  alerts: { en: "Push notifications", ar: "الإشعارات الفورية" },
+  alertsHint: { en: "Prototype · Pickup alerts on this device while Abu Logi is open.", ar: "نسخة تجريبية · تصلك إشعارات الاستلام على هذا الجهاز أثناء فتح أبو لوجي." },
+  blocked: { en: "Allow notifications in your browser settings, then try again.", ar: "اسمح بالإشعارات في إعدادات المتصفح، ثم حاول من جديد." },
+  unsupported: { en: "Notifications unavailable here. On iPhone, open Abu Logi from your Home Screen.", ar: "الإشعارات غير متاحة هنا. على آيفون، افتح أبو لوجي من الشاشة الرئيسية." },
+  alertError: { en: "Couldn’t save this setting. Try again.", ar: "تعذّر حفظ الإعداد. حاول من جديد." },
+  alertTitle: { en: "Abu Logi · Prototype", ar: "أبو لوجي · نسخة تجريبية" },
+  pickupUpdate: { en: "You have a new pickup update.", ar: "لديك تحديث جديد بخصوص استلام طرد." },
   parcels: { en: "Usual delivery", ar: "التوصيل المعتاد" },
   look: { en: "Appearance", ar: "المظهر" },
 };

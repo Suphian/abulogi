@@ -120,8 +120,7 @@ test("a new driver sees only a waiting screen until staff approve", async ({ pag
   await button(staff, "Approve driver").click();
   // The waiting page opens by itself.
   await expect(page).toHaveURL("/driver");
-  await expect(heading(page)).toHaveText("Deliveries");
-  await page.goto("/driver?view=overview");
+  await expect(heading(page)).toHaveText("Overview");
   const online = page.getByRole("switch", { name: "Notifications", exact: true });
   await expect(online).not.toBeChecked();
   await online.check();
@@ -137,7 +136,7 @@ test("a declined driver is told, and staff can still approve", async ({ page, co
   await page.goto("/driver");
   await expect(heading(page)).toHaveText("Request declined");
   await button(staff, "Approve driver").click();
-  await expect(heading(page)).toHaveText("Deliveries");
+  await expect(heading(page)).toHaveText("Overview");
 });
 
 test("an unknown phone at sign-in leads to sign-up and is not asked for again", async ({ page }) => {
