@@ -10,7 +10,7 @@ async function send(page: Page, text: string) {
 test("merchant and dispatch exchange support replies across tabs", async ({ page, context }) => {
   test.setTimeout(60000);
   await start(page, "Sameer");
-  const messages = page.locator(".ui-brand-tools:visible").getByRole("button", { name: "Messages" });
+  const messages = page.locator(".ui-sidebar-tools:visible").getByRole("button", { name: "Messages" });
   if (await page.locator(".ui-phone-brand").isVisible()) {
     const menu = await openPhoneMenu(page);
     await menu.getByRole("link", { name: "Messages" }).click();

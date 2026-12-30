@@ -85,7 +85,7 @@ test("Deliveries is the default and the board opens all offers in English and Ar
   const area = page.getByRole("region", { name: "طلبات جديدة" });
   const jobs = page.getByRole("link", { name: "التوصيلات", exact: true });
   const offers = page.getByRole("link", { name: "دروب الرزق", exact: true });
-  await expect(page.getByRole("switch")).toHaveCount(0);
+  await expect(page.getByRole("banner").getByRole("switch", { name: "الإشعارات" })).toBeVisible();
   await expect(button(area, "قبول")).toHaveCount(4);
   const arabicStops = assigned(page, "محطاتي");
   const arabicTools = button(page, "خيارات الرحلة");
@@ -101,6 +101,46 @@ test("Deliveries is the default and the board opens all offers in English and Ar
   await expect(page).toHaveURL("/driver?view=available");
   await page.reload();
   await expect(area.getByRole("listitem")).toHaveCount(4);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test("drivers combine and clear board filters and see their pickup distance", async ({ page }) => {
+  await start(page, "Karam");
+  await wholeDay(page);
+  await openAvailable(page);
+  await expect(cards(page)).toHaveCount(4);
+  await expect(cards(page).first()).toContainText("Delivery window");
+  const order = page.getByRole("combobox", { name: "Sort by" });
+  await order.selectOption("highestPay");
+  await expect(cards(page)).toHaveCount(4);
+  const pay = await cards(page).getByRole("heading").allTextContents();
+  const amounts = pay.map(label => Number(label.replace(/[^0-9.]/g, "")));
+  expect(amounts).toEqual([...amounts].sort((a, b) => b - a));
+  await button(work(page), "Filters").click();
+  await page.getByLabel("Minimum earnings").fill("9999");
+  await expect(cards(page)).toHaveCount(0);
+  await button(work(page), "Clear filters").click();
+  await page.getByLabel("Pickup town").selectOption("Dura");
+  await page.getByLabel("Delivery town").selectOption("Beit Ummar");
+  await expect(card(page, "Dar Home Goods", "Beit Ummar")).toBeVisible();
+  await page.getByLabel("Max route length").fill("0");
+  await expect(cards(page)).toHaveCount(0);
+  await button(work(page), "Clear filters").click();
+  await button(work(page), "Share my location").click();
+  await button(page, "Pretend to drive").click();
+  await expect(cards(page).first()).toContainText("Demo location");
+  await order.selectOption("nearest");
+  await page.getByLabel("Max km to first pickup").fill("500");
+  await expect(cards(page)).toHaveCount(4);
+  await page.getByLabel("Delivery day").selectOption("date");
+  await page.getByLabel("Specific date").fill("2099-01-01");
+  await expect(cards(page)).toHaveCount(0);
+  await chooseLanguage(page, "ar");
+  await expect(page.getByText("لا توجد طلبات مطابقة")).toBeVisible();
+  await button(page, "مسح الفلاتر").click();
+  await expect(page.getByRole("combobox", { name: "ترتيب حسب" })).toHaveValue("nearest");
+  await expect(button(page, "مشاركة موقعي")).toBeVisible();
+  await expect(page.getByText("إلى أول نقطة استلام")).toHaveCount(4);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 

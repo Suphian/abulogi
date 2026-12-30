@@ -11,7 +11,7 @@ import { Icon } from "@/ui/icons";
 import { MissingStop, useDriverDay, usePermission } from "./driver";
 import { DriverTools } from "./DriverTools";
 import { Location } from "./Location";
-import { NewWork, NotificationSwitch } from "./online/NewWork";
+import { NewWork } from "./online/NewWork";
 import { words as onlineWords } from "./online/strings";
 import { parcelId } from "./qr";
 import { activeJobs, scanId, stopPath } from "./route";
@@ -50,7 +50,7 @@ function Stops() {
       [words.cashInHand, <Money key="cash" agorot={run.inHandAgorot} />],
       [words.earnedToday, <Money key="earned" agorot={day.earnings.todayAgorot} />],
     ] as const;
-    return <Workspace title={t(screens.driverHome)} actions={<NotificationSwitch />}>
+    return <Workspace title={t(screens.driverHome)}>
       <Stack>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           {totals.map(([label, value]) => <Card key={label.en}>
@@ -83,8 +83,8 @@ function Stops() {
       </Button>
     ) : undefined}>
       <div className={parcelsView ? undefined : "ui-task-view"}>
-        {available ? <NewWork /> : <>
-          {canShare && <Location route={run} open={location} setOpen={setLocation} />}
+        {canShare && <Location route={run} open={location} setOpen={setLocation} />}
+        {available ? <NewWork onLocation={canShare ? () => setLocation(true) : undefined} /> : <>
           {!parcelsView && <div className="flex justify-end px-4 pb-3">
             <DriverTools route={run} open={open} map={map} setMap={setMap} setLocationOpen={setLocation} />
           </div>}

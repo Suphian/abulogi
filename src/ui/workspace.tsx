@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { IconButton } from "./button";
 import { useModal } from "./dialog";
-import { useBack, useDesktop } from "./frame";
+import { HeaderTitle, useBack, useDesktop } from "./frame";
 import { Icon } from "./icons";
 import type { BackLink, WorkspaceProps } from "./types";
 
@@ -57,6 +57,8 @@ function Side({ title, inlineTitle, closeLabel, onClose, children, arrived }: No
 
 export function Workspace({ title, back, actions, bar, children, side, width = "full" }: WorkspaceProps) {
   const known = useBack(back?.href);
+  const headerTitle = useContext(HeaderTitle);
+  const showTitle = !headerTitle || title !== headerTitle;
   const [arrived] = useState(!!side);
   const list = useRef<HTMLDivElement>(null);
   // The trail keeps this place on laptops. Phones scroll the window, and the browser puts that back.
@@ -64,11 +66,11 @@ export function Workspace({ title, back, actions, bar, children, side, width = "
   return (
     <div className="ui-workspace">
       <div className="ui-work-column">
-        <header className="ui-work-title">
+        {(showTitle || back || actions) && <header className="ui-work-title">
           {back && <BackArrow {...(known ?? back)} />}
-          <h1>{title}</h1>
+          {showTitle && <h1>{title}</h1>}
           {actions}
-        </header>
+        </header>}
         {bar != null && typeof bar !== "boolean" && <div className="ui-work-bar">{bar}</div>}
         <div className="ui-work-scroll" ref={list}>
           <div className="ui-work-content" data-width={width}>{children}</div>

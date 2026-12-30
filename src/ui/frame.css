@@ -100,6 +100,10 @@
   padding-inline: var(--panel-padding);
 }
 .ui-work-title { padding-block: 12px 10px; }
+.ui-work-title:empty { display: none; }
+.ui-work-title:not(:has(h1)) { flex-wrap: wrap; }
+.ui-work-title:not(:has(h1, .ui-icon-button:first-child)) { justify-content: flex-end; }
+.ui-work-title:not(:has(h1)) > .ui-icon-button:first-child { margin-inline-end: auto; }
 .ui-work-title h1 { flex: 1; min-inline-size: 0; font-size: 22px; letter-spacing: -.02em; font-weight: 650; }
 .ui-work-bar { flex-wrap: wrap; gap: 7px; padding-block: 4px 12px; }
 .ui-side {

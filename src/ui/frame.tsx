@@ -19,6 +19,7 @@ export function useDesktop() {
 }
 
 const Back = createContext<AppFrameProps["back"]>(undefined);
+export const HeaderTitle = createContext<string | undefined>(undefined);
 export function useBack(above?: string) {
   return useContext(Back)?.(above);
 }
@@ -55,7 +56,7 @@ export function AppFrame(props: AppFrameProps | PreviousFrame) {
   const contentId = useId();
   const desktop = useDesktop();
   const { children, banner, brand, skipLabel } = props;
-  const { sections, tabs, footer, search, back, moreLabel, closeLabel, fullWidthBrand }: AppFrameProps = "nav" in props ? {
+  const { sections, tabs, footer, search, back, moreLabel, closeLabel, fullWidthBrand, headerTitle }: AppFrameProps = "nav" in props ? {
     ...props, sections: [{ key: "main", items: props.nav }], tabs: props.nav,
     footer: props.topActions, moreLabel: props.moreLabel ?? props.skipLabel,
     closeLabel: props.moreLabel ?? props.skipLabel,
@@ -69,9 +70,11 @@ export function AppFrame(props: AppFrameProps | PreviousFrame) {
   if (unlisted.length) remaining.push({ key: "overflow", items: unlisted });
   const overflow = footer != null || remaining.some(section => section.items.length);
   const searchButton = search && <IconButton label={search.label} icon={<Icon name="search" />} onClick={search.onOpen} />;
+  const heading = headerTitle && <h1 className="ui-brand-title" dir="auto">{headerTitle}</h1>;
   const brandBar = (
     <div className="ui-brand">
       {brand}
+      {desktop && heading}
       {searchButton}
     </div>
   );
@@ -90,7 +93,7 @@ export function AppFrame(props: AppFrameProps | PreviousFrame) {
         {desktop && footer != null && <div className="ui-sidebar-footer">{footer}</div>}
       </aside>
       <div className="ui-frame-body">
-        <PhoneBrand brand={banner ?? brand}>
+        <PhoneBrand brand={<>{banner ?? brand}{!desktop && heading}</>}>
           {searchButton}
           {overflow && !desktop && (
             <OverflowNav label={moreLabel} closeLabel={closeLabel}
@@ -101,7 +104,9 @@ export function AppFrame(props: AppFrameProps | PreviousFrame) {
           )}
         </PhoneBrand>
         <main className="ui-main" id={contentId} tabIndex={-1}>
-          <Back.Provider value={back}>{children}</Back.Provider>
+          <HeaderTitle.Provider value={headerTitle}>
+            <Back.Provider value={back}>{children}</Back.Provider>
+          </HeaderTitle.Provider>
         </main>
       </div>
       {visible.length > 0 && (

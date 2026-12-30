@@ -10,13 +10,13 @@ import { parcelFor, trackFor, type Message, type Role, type User } from "@/domai
 import { useLang } from "@/i18n";
 import { AppFrame, Avatar, Button, Dialog, EmptyState, IconButton, List, Menu, Row, Stack, Text, useToast, Welcome } from "@/ui";
 import { useShopNotices } from "@/data/shopNotices";
-import { useOfferNotices } from "@/data/offerAlerts";
+import { useOfferAlerts, useOfferNotices } from "@/data/offerAlerts";
 import { words as offerWords } from "@/features/driver/online/strings";
 import { MessageText } from "@/features/messages/MessageText";
 import { shipmentPath } from "@/features/shop/shop";
 import { PhoneLink } from "./links";
 import { useDesktop } from "@/ui/frame";
-import { Brand, Masthead } from "@/ui/identity";
+import { Brand, Masthead, NotificationToggle } from "@/ui/identity";
 import { Icon } from "@/ui/icons";
 import { WaitingScreen } from "@/features/sign-up/WaitingScreen";
 import { Commands } from "./Commands";
@@ -66,28 +66,35 @@ function useThemeItems() {
   }));
 }
 
-function WorkspaceTools({ children, onSearch, settingsHref }: {
-  children: ReactNode; onSearch: () => void; settingsHref?: string;
+function WorkspaceTools({ onSearch, settingsHref }: {
+  onSearch: () => void; settingsHref?: string;
 }) {
   const router = useRouter();
-  const { lang, setLang, t } = useLang();
-  const id = useId();
-  const next = lang === "en" ? "ar" : "en";
+  const { lang, t } = useLang();
   const dir = lang === "ar" ? "rtl" : "ltr";
   const themes = useThemeItems();
-  return <div className="ui-brand-tools" dir="ltr">
-    <IconButton label={t(words.search)} icon={<Icon name="search" />} onClick={onSearch} />
+  return <div className="ui-sidebar-tools" dir="ltr">
+    <div className="ui-chat-shortcut" dir={dir}>
+      <IconButton label={t(screens.messages)} icon={<Icon name="messages" />}
+        onClick={() => router.push("/messages?chat=inbox")} />
+      <Link href="/messages?chat=support">{t(words.customerSupport)}</Link>
+    </div>
     <div dir={dir} title={t(screens.settings)}>
       <Menu label={t(screens.settings)} trigger={<Icon name="settings" size={21} />} items={[
         ...(settingsHref ? [{ key: "shop", title: t(screens.shopSettings), icon: <Icon name="shop" />, onChoose: () => router.push(settingsHref) }] : []),
         ...themes,
       ]} />
     </div>
-    <div className="ui-chat-shortcut" dir={dir}>
-      <IconButton label={t(screens.messages)} icon={<Icon name="messages" />}
-        onClick={() => router.push("/messages?chat=inbox")} />
-      <Link href="/messages?chat=support">{t(words.customerSupport)}</Link>
-    </div>
+    <IconButton label={t(words.search)} icon={<Icon name="search" />} onClick={onSearch} />
+  </div>;
+}
+
+function ProfileTools({ children }: { children: ReactNode }) {
+  const { lang, setLang } = useLang();
+  const id = useId();
+  const next = lang === "en" ? "ar" : "en";
+  const dir = lang === "ar" ? "rtl" : "ltr";
+  return <div className="ui-brand-tools" dir="ltr">
     <div dir={dir}>{children}</div>
     <button type="button" className="ui-language-slide" data-selected={lang}
       aria-labelledby={id + next} onClick={() => setLang(next)}>
@@ -129,6 +136,16 @@ function LiveMessage({ message }: { message: Message }) {
   return <MessageText message={message} language={lang} preview compact={!desktop} />;
 }
 
+function NotificationSwitch() {
+  const { t } = useLang();
+  const toast = useToast();
+  const [enabled, setEnabled] = useOfferAlerts();
+  return <NotificationToggle label={t(offerWords.notifications)} checked={enabled} onChange={on => {
+    setEnabled(on);
+    toast(t(on ? offerWords.alertsOn : offerWords.alertsOff));
+  }} />;
+}
+
 function DriverNotices() {
   const toast = useToast();
   const { t } = useLang();
@@ -158,7 +175,14 @@ function SignedIn({ user, path, children }: { user: User; path: string; children
   const driver = menu.permitted && (path === "/driver" || path.startsWith("/driver/"));
   const home = driver ? "/driver" : landingPath(user.roles);
   const showTools = (merchant && menu.permitted) || driver;
+  const headerPage = driver && (path === "/driver" || path === "/driver/shift")
+    ? menu.active
+    : merchant && menu.permitted && menu.current?.href === path
+      ? (path === "/shop/returns" ? "shipments" : menu.current.label)
+      : undefined;
   const profile = workspaceLabel(path, user)?.[lang];
+  const brand = <Brand label={t(words.app)} href={home} profile={profile}
+    action={driver && <NotificationSwitch />} />;
   const shared = path === "/messages" || path === "/features";
   const back = useTrail(user.id);
   const [overlay, setOverlay] = useState<Overlay>(null);
@@ -167,9 +191,7 @@ function SignedIn({ user, path, children }: { user: User; path: string; children
   const account = <AccountMenu user={user} compact={desktop && showTools} phone={!desktop}
     onSwitch={switchPerson} onReset={() => setOverlay("reset")} />;
   const shopSettings = !driver ? menu.visible.find(page => page.label === "shopSettings") : undefined;
-  const tools = desktop && showTools && <WorkspaceTools settingsHref={shopSettings?.href} onSearch={() => setOverlay("search")}>
-    {account}
-  </WorkspaceTools>;
+  const tools = desktop && showTools && <ProfileTools>{account}</ProfileTools>;
   const shop = menu.visible.some(page => page.label === "shipments");
   const phoneFooter = <>
     <div className="ui-nav-section">
@@ -209,10 +231,11 @@ function SignedIn({ user, path, children }: { user: User; path: string; children
       {user.roles.includes("driver") && <DriverNotices key={user.id} />}
       <AppFrame
         fullWidthBrand={merchant || driver}
+        headerTitle={headerPage ? t(screens[headerPage]) : undefined}
         key={path}
         {...nav}
-        brand={<><Brand label={t(words.app)} href={home} profile={profile} />{tools}</>}
-        banner={<Brand label={t(words.app)} href={home} profile={profile} />}
+        brand={<>{brand}{tools}</>}
+        banner={brand}
         moreLabel={t(words.menu)}
         closeLabel={t(words.close)}
         skipLabel={t(words.skip)}
@@ -228,6 +251,7 @@ function SignedIn({ user, path, children }: { user: User; path: string; children
             </span>
             <Icon name="forward" size={20} />
           </button>
+          <WorkspaceTools settingsHref={shopSettings?.href} onSearch={() => setOverlay("search")} />
         </>) :
           <Row gap={1} className="justify-between">
             {account}

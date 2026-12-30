@@ -47,6 +47,48 @@ test("merchant can reach support from the desktop sidebar or phone menu", async 
   }
 });
 
+for (const role of ["driver", "merchant"])
+test(role + " pages have one centered header title above the content", async ({ page, isMobile }) => {
+  test.setTimeout(120000);
+  await page.setViewportSize({ width: isMobile ? 360 : 1440, height: 850 });
+  const driver = role === "driver";
+  await start(page, driver ? "Karam" : "Sameer");
+  for (const lang of ["en", "ar"] as const) {
+    if (lang === "ar") await chooseLanguage(page, lang);
+    for (const [suffix, en, ar] of driver ? [
+      ["?view=overview", "Overview", "نظرة عامة"],
+      ["?view=available", "Paths to Opportunity", "دروب الرزق"],
+      ["", "Deliveries", "التوصيلات"],
+      ["?view=parcels", "Parcels", "الطرود"],
+      ["/shift", "End shift", "إنهاء الوردية"],
+    ] : [
+      ["", "Overview", "نظرة عامة"],
+      ["/shipments", "Shipments", "الشحنات"],
+      ["/returns", "Shipments", "الشحنات"],
+      ["/new", "New parcel", "طرد جديد"],
+      ["/customers", "Customers", "العملاء"],
+      ["/services", "Services", "الخدمات"],
+      ["/reports", "Sales reports", "تقارير المبيعات"],
+      ["/payouts", "Payouts", "مستحقاتي"],
+      ["/settings", "Shop settings", "إعدادات المتجر"],
+    ]) {
+      await page.goto((driver ? "/driver" : "/shop") + suffix);
+      const title = page.getByRole("heading", { level: 1 });
+      await expect(title).toHaveText(lang === "en" ? en : ar);
+      await expect(page.getByRole("banner").getByRole("heading")).toBeVisible();
+      await page.evaluate(() => document.fonts.ready.then(() => true));
+      const box = (await title.boundingBox())!;
+      const header = (await page.getByRole("banner").boundingBox())!;
+      expect(Math.abs(box.x + box.width / 2 - header.x - header.width / 2)).toBeLessThan(2);
+      for (const group of [".ui-profile-brand", isMobile ? ".ui-phone-tools" : ".ui-brand-tools"]) {
+        const tools = (await page.getByRole("banner").locator(group).boundingBox())!;
+        expect(tools.y + tools.height <= box.y || tools.x + tools.width <= box.x || tools.x >= box.x + box.width).toBe(true);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    }
+  }
+});
+
 for (const role of ["merchant", "driver"])
 test(role + " header controls stay together and work in both languages", async ({ page }) => {
   test.setTimeout(60000);
@@ -58,7 +100,9 @@ test(role + " header controls stay together and work in both languages", async (
   await start(page, person, "en");
   const tools = page.locator(phone ? ".ui-phone-tools" : ".ui-brand-tools:visible");
   const buttons = tools.getByRole("button");
-  await expect(buttons).toHaveCount(phone ? 2 : 5);
+  await expect(buttons).toHaveCount(2);
+  const shortcuts = page.locator(".ui-sidebar-tools");
+  const icons = shortcuts.getByRole("button");
   for (const ar of [false, true]) {
     const name = ar ? (driver ? "كرم" : "سمير") : person;
     if (driver) {
@@ -71,14 +115,23 @@ test(role + " header controls stay together and work in both languages", async (
       await expect(page).toHaveURL("/driver?view=overview");
       await expect(page.getByRole("main")).toContainText(ar ? "أجرتك اليوم" : "Earned today");
       await expect(page.getByRole("main")).toContainText(ar ? "النقد معك" : "Cash in hand");
+      const title = page.getByRole("heading", { level: 1, name: ar ? "نظرة عامة" : "Overview" });
+      const alerts = page.getByRole("switch", { name: ar ? "الإشعارات" : "Notifications" });
+      await expect(title).toBeVisible();
+      await expect(alerts).toBeVisible();
+      const heading = (await title.boundingBox())!;
+      const headerBox = (await page.getByRole("banner").boundingBox())!;
+      expect(Math.abs(heading.x + heading.width / 2 - headerBox.x - headerBox.width / 2)).toBeLessThan(2);
+      await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveCount(0);
+      await expect(page.getByRole("banner").getByRole("heading", { level: 1 })).toBeVisible();
+      await expect(page.getByRole("banner").getByRole("switch")).toHaveCount(1);
       const offers = ar ? "دروب الرزق" : "Paths to Opportunity";
       await page.getByRole("link", { name: offers, exact: true }).click();
       await expect(page).toHaveURL("/driver?view=available");
       await expect(page.getByRole("heading", { name: offers, exact: true })).toBeVisible();
     }
     const labels = phone ? (ar ? ["بحث", "القائمة"] : ["Search", "Menu"])
-      : ar ? ["بحث", "الإعدادات", "الرسائل", name, "English"]
-      : ["Search", "Settings", "Messages", name, "العربية"];
+      : [name, ar ? "English" : "العربية"];
     for (const [index, name] of labels.entries()) await expect(buttons.nth(index)).toHaveAccessibleName(name);
     expect(await tools.evaluate(el => {
       const brand = el.parentElement!;
@@ -95,25 +148,34 @@ test(role + " header controls stay together and work in both languages", async (
       const menu = await openPhoneMenu(page);
       await menu.getByRole("button", { name }).click();
       await expect(menu.getByRole("menuitem", { name: ar ? "تبديل المستخدم" : "Switch person" })).toBeVisible();
-    } else await buttons.nth(1).click();
+    } else {
+      const labels = ar ? ["الرسائل", "الإعدادات", "بحث"] : ["Messages", "Settings", "Search"];
+      await expect(icons).toHaveCount(3);
+      for (const [i, label] of labels.entries()) await expect(icons.nth(i)).toHaveAccessibleName(label);
+      const support = (await page.locator(".ui-support-card").boundingBox())!;
+      const row = await icons.evaluateAll(items => items.map(item => item.getBoundingClientRect()));
+      expect(row[0].top).toBeGreaterThan(support.y + support.height);
+      expect(row.every((r, i) => r.top === row[0].top && (!i || r.left >= row[i - 1].right))).toBe(true);
+      await icons.nth(1).click();
+    }
     await expect(page.getByRole("menuitemcheckbox")).toHaveCount(3);
     if (driver) await expect(page.getByRole("menuitem", { name: /Shop settings|إعدادات المتجر/ })).toHaveCount(0);
     await page.getByRole("menuitemcheckbox").first().click();
     if (!phone) {
-      await buttons.nth(3).click();
+      await buttons.first().click();
       await expect(page.getByRole("menuitem").first()).toBeVisible();
     }
     await page.keyboard.press("Escape");
-    await buttons.first().click();
+    await (phone ? buttons.first() : icons.nth(2)).click();
     await expect(page.getByRole("dialog")).toBeVisible();
     await page.keyboard.press("Escape");
     if (phone) {
       const menu = await openPhoneMenu(page);
       await menu.getByRole("link", { name: ar ? "الرسائل" : "Messages" }).click();
     } else {
-      await buttons.nth(2).hover();
-      await expect(tools.getByRole("link", { name: ar ? "خدمة العملاء" : "Customer support" })).toBeVisible();
-      await buttons.nth(2).click();
+      await icons.first().hover();
+      await expect(shortcuts.getByRole("link", { name: ar ? "خدمة العملاء" : "Customer support" })).toBeVisible();
+      await icons.first().click();
     }
     await expect(page).toHaveURL("/messages?chat=inbox");
     await expect(page).toHaveTitle(driver ? (ar ? "أبو لوجي السائق" : "AbuLogi Driver") : (ar ? "أبو لوجي التاجر" : "AbuLogi Merchant"));
@@ -188,7 +250,7 @@ for (const lang of ["en", "ar"] as const) {
         const viewPayouts = main.getByRole("link", { name: lang === "en" ? "View payouts" : "عرض المستحقات" });
         await viewPayouts.click();
         await expect(page).toHaveURL("/shop/payouts");
-        await expect(main.getByRole("heading", { level: 1 })).toHaveText(lang === "en" ? "Payouts" : "مستحقاتي");
+        await expect(page.getByRole("banner").getByRole("heading", { level: 1 })).toHaveText(lang === "en" ? "Payouts" : "مستحقاتي");
       }
     }
     const overview = page.getByRole("link", { name: lang === "en" ? "Overview" : "نظرة عامة", exact: true });
@@ -202,7 +264,7 @@ for (const lang of ["en", "ar"] as const) {
     if (isMobile) await page.setViewportSize({ width: 360, height: 740 });
     await start(page, "Sameer", lang);
     const main = page.getByRole("main");
-    await expect(main.getByRole("heading", { level: 1 })).toHaveText(lang === "en" ? "Overview" : "نظرة عامة");
+    await expect(page.getByRole("banner").getByRole("heading", { level: 1 })).toHaveText(lang === "en" ? "Overview" : "نظرة عامة");
     if (isMobile) {
       await expect(main.locator(".ui-metrics, .ui-summary")).toHaveCount(0);
       await expect(main.locator(".ui-overview section").first().locator("h2")).toContainText(

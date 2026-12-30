@@ -305,6 +305,7 @@ export type NavItem = {
 export type NavSection = { key: string; title?: string; items: readonly NavItem[] };
 export type AppFrameProps = {
   fullWidthBrand?: boolean;
+  headerTitle?: string;
   brand: ReactNode;
   /** The sidebar, in sections. */
   sections: readonly NavSection[];

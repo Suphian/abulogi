@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useOfferAlerts, useOffers } from "@/data/offerAlerts";
-import { wasTaken, useActor, useRun } from "@/data";
+import { useOffers } from "@/data/offerAlerts";
+import { wasTaken, useActor, useNow, useRun } from "@/data";
+import { emptyFilters, matchesOffer, sortOffers, type OfferSort } from "@/domain/offerFilters";
+import { Filters } from "./Filters";
 import type { DriverOffer } from "@/domain";
 import { useLang } from "@/i18n";
-import { Card, Switch, Text, useToast } from "@/ui";
+import { Card, Text } from "@/ui";
 import { OfferCard } from "./OfferCard";
 import { words } from "./strings";
 
@@ -19,22 +21,15 @@ function useMoving(cards: string) {
   return settled !== cards;
 }
 
-export function NotificationSwitch() {
-  const { t } = useLang();
-  const toast = useToast();
-  const [enabled, setEnabled] = useOfferAlerts();
-  return <Switch label={t(words.notifications)} checked={enabled} onChange={event => {
-    const on = event.currentTarget.checked;
-    setEnabled(on);
-    toast(t(on ? words.alertsOn : words.alertsOff));
-  }} />;
-}
-
-export function NewWork() {
+export function NewWork({ onLocation }: { onLocation?: () => void }) {
   const { t } = useLang();
   const run = useRun();
   const actor = useActor();
-  const offers = useOffers();
+  const all = useOffers();
+  const now = useNow();
+  const [filters, setFilters] = useState(emptyFilters);
+  const [order, setOrder] = useState<OfferSort>("recommended");
+  const offers = sortOffers(all.filter(offer => matchesOffer(offer, filters, now)), order, now);
   const moving = useMoving(offers.map(offer => offer.id).join());
   const section = useRef<HTMLElement>(null);
 
@@ -50,6 +45,8 @@ export function NewWork() {
   return (
     <section ref={section} tabIndex={-1} aria-label={t(words.title)}>
       {/* A disappearing offer must never turn a double tap into another acceptance. */}
+      <Filters offers={all} count={offers.length} value={filters} change={setFilters}
+        order={order} setOrder={setOrder} onLocation={onLocation} />
       {moving && <div className="fixed inset-0 z-50 touch-manipulation" />}
       {offers.length ? (
         <ul role="list" className="ui-offer-list">
@@ -61,7 +58,7 @@ export function NewWork() {
         </ul>
       ) : (
         <Card className="grid gap-4 py-4">
-          <Text size="lead" role="status">{t(words.none)}</Text>
+          <Text size="lead" role="status">{t(all.length ? words.noMatch : words.none)}</Text>
         </Card>
       )}
     </section>

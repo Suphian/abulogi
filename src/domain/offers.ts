@@ -196,7 +196,7 @@ function tripKm(items: Offered[]) {
   return Math.round(estimate(items, items[0].pickup!, 0).distanceKm);
 }
 
-function card(c: Candidate, driver: User): DriverOffer {
+function card(c: Candidate, driver: User, fix?: AppState["driverLocations"][number]): DriverOffer {
   const pickups = new Map<string, DriverOffer["pickups"][number]>();
   const dropoffs: DriverOffer["dropoffs"] = [];
   const parcelIds: Id[] = [];
@@ -213,11 +213,16 @@ function card(c: Candidate, driver: User): DriverOffer {
     earliest = Math.min(earliest, scheduled);
   }
   const addedKm = tripKm(c.items);
+  const windows = c.items.flatMap(w => w.parcel.window ? [w.parcel.window] : []);
+  const deliveryWindows = [...new Map(windows.map(w => [w.day + w.from + w.to, w])).values()];
   const terms = termsFor(c.items, addedKm);
   const customers = new Set(c.items.map(({ parcel: p }) => [buyerKey(p.buyer) ?? p.id, p.buyer.locality.en].join()));
   return {
     id: driver.id + ":" + terms, parcelIds, terms, sizes: c.items.map(w => w.parcel.size),
     stopCount: pickups.size + customers.size, pickups: [...pickups.values()], dropoffs, payAgorot: c.pay, addedKm,
+    deliveryWindows,
+    ...(fix && { pickupKm: Math.round(distance(project(fix), c.items[0].pickup!) * 10) / 10,
+      simulatedLocation: fix.source === "pretend" }),
     ...(earliest && { pickupAt: new Date(earliest).toISOString() }), finishAt: new Date(c.finish).toISOString(),
   };
 }
@@ -226,7 +231,9 @@ export const offersFor: DomainApi["offersFor"] = (state: OfferState, actor, now)
   const driver = active(state, actor);
   if (!driver || !eligibleDriver(driver)) return [];
   if (state.driverOffers) return state.driverOffers.userId === driver.id ? state.driverOffers.cards : [];
-  return prepareMarket(state, now).forDriver(driver).choices().map(c => card(c, driver));
+  const fix = state.driverLocations.find(l => l.userId === driver.id &&
+    Date.parse(l.at) <= +now && +now - Date.parse(l.at) <= 5 * MINUTE);
+  return prepareMarket(state, now).forDriver(driver).choices().map(c => card(c, driver, fix));
 };
 
 // A pass removes a viewer, but the driver could still see a higher offer.

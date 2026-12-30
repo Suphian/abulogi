@@ -3,12 +3,12 @@ import { buyerLink, chooseLanguage, field, offlineTiles, start, trackingNumber, 
 
 async function checkLanguage(page: Page, lang: Language) {
   await expect(page.locator("html")).toHaveAttribute("lang", lang);
-  await expect(page.locator("main h1").first()).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
   const path = new URL(page.url()).pathname;
   const role = path.startsWith("/shop") ? { en: " Merchant", ar: " التاجر" }
     : path.startsWith("/driver") ? { en: " Driver", ar: " السائق" } : null;
   await expect(page, page.url()).toHaveTitle((lang === "ar" ? "أبو لوجي" : "AbuLogi") + (role?.[lang] ?? ""));
-  if (role) await expect(page.locator(".ui-profile-brand:visible")).toHaveText(role[lang].trim());
+  if (role) await expect(page.locator(".ui-brand-role:visible")).toHaveText(role[lang].trim());
   // These pages open with a map, which names its sources the same way in both languages.
   const onMap = /^\/(?:shop\/shipments|b)\/[^/]+$/.test(path);
   if (onMap) {

@@ -18,6 +18,7 @@ function PickupTime({ at }: { at?: IsoTime }) {
   return (
     <Text size="lead" strong className="inline-flex items-center gap-2">
       <Icon name={scheduled ? "calendar" : "clock"} />
+      <span>{t(words.timing)}</span>
       {scheduled ? <time dateTime={scheduled}>{moment(scheduled, now, lang)}</time> : t(words.asap)}
     </Text>
   );
@@ -49,11 +50,11 @@ export function OfferCard({ offer, onAnswer }: {
   const { t, lang } = useLang();
   const id = useId();
   const state = useAppState();
+  const now = useNow();
   const { parcelIds: { length: count }, pickups, dropoffs, addedKm } = offer;
   const [before, after] = t(count > 1 ? words.earnTotal : words.earn).split("{amount}");
   const facts = [
     ...(count > 1 ? [plural(count, parcels, lang), plural(stopsOn(state, offer), stops, lang)] : []),
-    addedKm ? t(words.distance, { km: addedKm }) : t(words.sameTown),
     ...offer.sizes.map(size => t(parcelSize[size])),
   ];
   return (
@@ -69,6 +70,23 @@ export function OfferCard({ offer, onAnswer }: {
           <Places icon="shop" label={words.from} names={pickups.map(p => t(p.name) + " · " + t(p.town))} />
           <Places icon="pin" label={words.to} names={dropoffs.map(d => t(d.town))} />
         </dl>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <div className="grid gap-1">
+            <Text tone="muted">{t(words.toPickup)}</Text>
+            <Text strong>{offer.pickupKm == null ? t(words.missing) : t(words.distance, { km: offer.pickupKm })}</Text>
+            {offer.simulatedLocation && <Text>{t(words.simulated)}</Text>}
+          </div>
+          <div className="grid gap-1">
+            <Text tone="muted">{t(words.route)}</Text>
+            <Text strong>{addedKm ? t(words.distance, { km: addedKm }) : t(words.sameTown)}</Text>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Text tone="muted">{t(words.delivery)}</Text>
+          {offer.deliveryWindows?.length ? offer.deliveryWindows.map(w =>
+            <Text strong key={w.day + w.from + w.to}>{moment(w.day, now, lang)} <bdi dir="ltr">{w.from}–{w.to}</bdi></Text>
+          ) : <Text>{t(words.unset)}</Text>}
+        </div>
         <Text as="p" size="lead" tone="muted">{facts.join(" · ")}</Text>
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3">

@@ -250,6 +250,10 @@ export interface DriverOffer {
   payAgorot: Agorot;
   /** Whole kilometres between the towns on this card. */
   addedKm: number;
+  /** Estimate to the first pickup town, only with a recent shared fix. */
+  pickupKm?: number;
+  simulatedLocation?: boolean;
+  deliveryWindows?: NonNullable<Parcel["window"]>[];
   pickupAt?: IsoTime;
   finishAt: IsoTime;
 }

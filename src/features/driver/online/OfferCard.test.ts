@@ -34,5 +34,5 @@ it("ties each pair of large actions to its own trip without exposing parcel IDs 
     expect(button).toContain(i % 2 ? 'data-variant="secondary"' : 'data-variant="primary"');
   });
   const text = html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
-  expect(text).toMatch(/You earn ₪20 ASAP .*Accept Reject You earn ₪20 Tomorrow, 10:00 .*Accept Reject/);
+  expect(text).toMatch(/You earn ₪20 Pickup time ASAP .*Accept Reject You earn ₪20 Pickup time Tomorrow, 10:00 .*Accept Reject/);
 });

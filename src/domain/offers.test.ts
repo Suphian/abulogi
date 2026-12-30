@@ -6,6 +6,7 @@ import { boardNoticesFor } from "./board";
 import { fits, vehicleKinds } from "./vehicles";
 import { roadReview } from "./disruptions";
 import { previewOrders } from "./orders";
+import { emptyFilters, matchesOffer, sortOffers } from "./offerFilters";
 
 function market() {
   const f = fixture();
@@ -21,6 +22,55 @@ function market() {
   const status = (id: string, who = shop) => boardStatusFor(f.s, user(who), id, f.now);
   return { f, post, cards, status };
 }
+
+it("orders all matching jobs independently of recommendation and keeps ties stable", () => {
+  const { post, cards, f } = market();
+  post();
+  const base = cards()[0];
+  const a = { ...base, payAgorot: 900, pickupKm: 4, addedKm: 20, deliveryWindows: [window] };
+  const b = { ...base, payAgorot: 1100, pickupKm: 0, addedKm: 25,
+    pickupAt: new Date(+f.now + 60000).toISOString(), deliveryWindows: [{ ...window, to: "12:00" }] };
+  const c = { ...base, payAgorot: 900, pickupKm: undefined, addedKm: 3, deliveryWindows: [] };
+  const jobs = [a, b, c];
+  expect(sortOffers(jobs, "highestPay", f.now)).toEqual([b, a, c]);
+  expect(sortOffers(jobs, "nearest", f.now)).toEqual([b, a, c]);
+  expect(sortOffers(jobs, "shortest", f.now)).toEqual([c, a, b]);
+  expect(sortOffers(jobs, "earliest", f.now)).toEqual([a, c, b]);
+  expect(sortOffers(jobs, "dueFirst", f.now)).toEqual([b, a, c]);
+  expect(sortOffers(jobs, "recommended", f.now)).toEqual([a, b, c]);
+});
+
+it("filters pickup distance using only a recent fix from this driver", () => {
+  const { f, post, cards } = market();
+  post();
+  f.s.driverLocations = [];
+  const nearby = { ...emptyFilters, pickup: "500" };
+  expect(matchesOffer(cards()[0], nearby, f.now)).toBe(false);
+  f.run(driver, { type: "shareLocation", source: "pretend", at: { lat: 31.53, lng: 35.1 } });
+  const [offer] = cards();
+  expect(offer.simulatedLocation).toBe(true);
+  expect(matchesOffer(offer, nearby, f.now)).toBe(true);
+  expect(cards(other).every(o => o.pickupKm == null)).toBe(true);
+  f.s.driverLocations[0].at = new Date(+f.now - 301000).toISOString();
+  expect(cards()[0].pickupKm).toBeUndefined();
+});
+
+it("combines trip terms and matches delivery days independently of pickup time", () => {
+  const { f, post, cards } = market();
+  post();
+  const [o] = cards();
+  const now = new Date("2026-12-25T22:15:00Z");
+  const offer = { ...o, deliveryWindows: [{ ...window, day: "2026-12-27" }, { ...window, day: "2027-01-02" }] };
+  const filters = { ...emptyFilters, pay: String(o.payAgorot / 100), route: String(o.addedKm),
+    from: o.pickups[0].town.en, to: o.dropoffs[0].town.en, timing: "asap", day: "tomorrow" };
+  expect(matchesOffer(offer, filters, now)).toBe(true);
+  for (const patch of [{ day: "today" }, { timing: "scheduled" }, { pay: "9999" }, { to: "Elsewhere" }]) {
+    expect(matchesOffer(offer, { ...filters, ...patch }, now)).toBe(false);
+  }
+  expect(matchesOffer(offer, { ...filters, day: "date", date: "2027-01-02" }, now)).toBe(true);
+  expect(matchesOffer(offer, { ...filters, day: "week" }, now)).toBe(true);
+  expect(o.deliveryWindows).toEqual([f.s.parcels.at(-1)!.window]);
+});
 
 it.each([
   { feeAgorot: 100 }, { size: "large" }, { pickupAt: "2026-12-26T08:00:00Z" },

@@ -8,7 +8,7 @@ import { boardStatusFor, isEditable, parcelsFor, type Parcel } from "@/domain";
 import { driverUpdateKind, formatBox, holdReason, searchLocalizedParcels, useLang } from "@/i18n";
 import {
   Button, EmptyState, GroupedList, SearchInput, Skeleton,
-  StateIcon, Workspace, type LineGroup, type StateShape,
+  StateIcon, Text, Workspace, type LineGroup, type StateShape,
 } from "@/ui";
 import { useDesktop } from "@/ui/frame";
 import { Icon } from "@/ui/icons";
@@ -125,8 +125,9 @@ function ListView() {
     !query && filter === "problem" ? words.noAttention : words.noResults;
 
   return (
-    <Workspace title={selected.length ? t(words.selected, { count: selected.length }) : t(words.shipments)}
+    <Workspace title={t(words.shipments)}
       actions={<>
+        {selected.length > 0 && <Text role="status" className="me-auto">{t(words.selected, { count: selected.length })}</Text>}
         {codes.length > 0 && (
           <Button variant="secondary" icon={<Icon name="scan" />} href={pickupQrPath(codes.map(p => p.id))}>
             {t(codes.length === 1 ? words.showQr : words.showCodes)}
